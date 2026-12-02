@@ -3,12 +3,14 @@ package platform
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -237,11 +239,13 @@ func (h *Handler) GetTenantOnboarding(c *gin.Context) {
 	readiness, _ := h.computeReadiness(c.Request.Context(), tenantID)
 	school, _ := h.setupSchool(c.Request.Context(), tenantID)
 	grades, _ := h.setupGrades(c.Request.Context())
+	staffAccess, _ := h.setupStaffAccess(c.Request.Context(), tenantID)
 	c.JSON(http.StatusOK, gin.H{
-		"onboarding": state,
-		"readiness":  readiness,
-		"school":     school,
-		"grades":     grades,
+		"onboarding":   state,
+		"readiness":    readiness,
+		"school":       school,
+		"grades":       grades,
+		"staff_access": staffAccess,
 	})
 }
 
@@ -262,6 +266,60 @@ func (h *Handler) setupSchool(ctx context.Context, tenantID string) (*SetupSchoo
 	return school, nil
 }
 
+// setupStaffAccess lists the tenant's active staff with whether each one has a
+// way to sign in. Like computeReadiness it pins one connection because the RLS
+// settings are session-local.
+func (h *Handler) setupStaffAccess(ctx context.Context, tenantID string) ([]SetupStaffAccess, error) {
+	tx, err := h.service.database.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx,
+		`SELECT tm.user_id::text, tm.role,
+		        TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))),
+		        COALESCE(u.phone_number,''), COALESCE(u.email::text,''),
+		        (u.password_hash IS NOT NULL AND u.status = 'ACTIVE'),
+		        live.expires_at::text
+		 FROM tenant_memberships tm
+		 JOIN users u ON u.user_id = tm.user_id
+		 LEFT JOIN LATERAL (
+		     SELECT MIN(it.expires_at) AS expires_at FROM invite_tokens it
+		      WHERE it.tenant_id = tm.tenant_id AND it.user_id = tm.user_id
+		        AND it.used_at IS NULL AND it.expires_at > now()
+		 ) live ON true
+		 WHERE tm.tenant_id = $1 AND tm.status = 'ACTIVE'
+		 ORDER BY tm.created_at`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	staff := make([]SetupStaffAccess, 0)
+	for rows.Next() {
+		var row SetupStaffAccess
+		var canSignIn bool
+		var expires sql.NullString
+		if err := rows.Scan(&row.UserID, &row.Role, &row.Name, &row.PhoneNumber, &row.Email, &canSignIn, &expires); err != nil {
+			return nil, err
+		}
+		switch {
+		case canSignIn:
+			row.InviteStatus = "CAN_SIGN_IN"
+		case expires.Valid:
+			row.InviteStatus = "INVITED"
+			row.InviteExpiresAt = &expires.String
+		default:
+			row.InviteStatus = "NO_INVITE"
+		}
+		staff = append(staff, row)
+	}
+	return staff, rows.Err()
+}
+
 func (h *Handler) setupGrades(ctx context.Context) ([]SetupGrade, error) {
 	rows, err := h.qctx(ctx).Query(
 		`SELECT grade_id, grade_label, level_band, lessons_per_week FROM grades
@@ -280,6 +338,22 @@ func (h *Handler) setupGrades(ctx context.Context) ([]SetupGrade, error) {
 		grades = append(grades, g)
 	}
 	return grades, rows.Err()
+}
+
+// staffSigninCheck turns the two staff counts into the handoff gate. An account
+// with no password and no invite cannot sign in at all, so it blocks handoff; an
+// unused invite is a way in the invitee has not taken up yet, so it only warns.
+func staffSigninCheck(withoutInvite, invited int) ReadinessCheck {
+	switch {
+	case withoutInvite > 0:
+		return ReadinessCheck{"staff_signin", "block", fmt.Sprintf(
+			"%d staff account(s) cannot sign in: they have no password and no invite. Send each one an invite link.", withoutInvite)}
+	case invited > 0:
+		return ReadinessCheck{"staff_signin", "warn", fmt.Sprintf(
+			"%d staff account(s) hold an invite but have not set a password yet.", invited)}
+	default:
+		return ReadinessCheck{"staff_signin", "ok", "Every active staff account can sign in or holds an invite"}
+	}
 }
 
 func (h *Handler) computeReadiness(ctx context.Context, tenantID string) (ReadinessResult, error) {
@@ -376,6 +450,26 @@ func (h *Handler) computeReadiness(ctx context.Context, tenantID string) (Readin
 	} else {
 		checks = append(checks, ReadinessCheck{"payment_channels", "ok", "Payment channels configured"})
 	}
+
+	// Handoff means the school can actually use the accounts it was given. An
+	// active staff account with no password has no way in; an unused invite is a
+	// way in the invitee has not taken up yet, so it warns instead of blocking.
+	const staffNoAccess = `FROM tenant_memberships tm JOIN users u ON u.user_id = tm.user_id
+		 WHERE tm.tenant_id = $1 AND tm.status = 'ACTIVE'
+		   AND NOT (u.password_hash IS NOT NULL AND u.status = 'ACTIVE')`
+	const liveInvite = `EXISTS (SELECT 1 FROM invite_tokens it
+		 WHERE it.tenant_id = tm.tenant_id AND it.user_id = tm.user_id
+		   AND it.used_at IS NULL AND it.expires_at > now())`
+	var staffWithoutInvite, staffInvited int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) `+staffNoAccess+` AND NOT `+liveInvite, tenantID).Scan(&staffWithoutInvite); err != nil {
+		return ReadinessResult{}, err
+	}
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) `+staffNoAccess+` AND `+liveInvite, tenantID).Scan(&staffInvited); err != nil {
+		return ReadinessResult{}, err
+	}
+	checks = append(checks, staffSigninCheck(staffWithoutInvite, staffInvited))
 
 	ready := true
 	for _, ck := range checks {
@@ -804,6 +898,81 @@ func (h *Handler) SetupFinance(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "step": "FINANCE"})
 }
 
+// seededStaffInvite is one row of the handoff list the Seeds step returns: who
+// was seeded, and whether they can already sign in, hold an invite, or have no
+// way in yet. InviteURL is present only when this request minted the token —
+// the plaintext is never stored, so a later copy has to issue a new one.
+type seededStaffInvite struct {
+	UserID       string `json:"user_id"`
+	Name         string `json:"name"`
+	PhoneNumber  string `json:"phone_number"`
+	Email        string `json:"email"`
+	InviteStatus string `json:"invite_status"` // CAN_SIGN_IN | INVITED | NO_INVITE
+	InviteURL    string `json:"invite_url,omitempty"`
+}
+
+// SetupStaffAccess is a staff account and whether it has any way to sign in.
+type SetupStaffAccess struct {
+	UserID          string  `json:"user_id"`
+	Name            string  `json:"name"`
+	Role            string  `json:"role"`
+	PhoneNumber     string  `json:"phone_number"`
+	Email           string  `json:"email"`
+	InviteStatus    string  `json:"invite_status"` // CAN_SIGN_IN | INVITED | NO_INVITE
+	InviteExpiresAt *string `json:"invite_expires_at,omitempty"`
+}
+
+var (
+	errSetupStaffNotFound = errors.New("staff member not found in this school")
+	errSetupStaffActive   = errors.New("staff member can already sign in")
+)
+
+// setupAppBaseURL mirrors the SPA origin convention used by staff invitations
+// and password resets: APP_BASE_URL when deployed, the Vite dev server locally.
+func setupAppBaseURL() string {
+	base := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/")
+	if base == "" {
+		base = "http://localhost:5173"
+	}
+	return base
+}
+
+func inviteAcceptURL(token string) string {
+	return fmt.Sprintf("%s/invite/accept?token=%s", setupAppBaseURL(), token)
+}
+
+func hashSetupInviteToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// staffHasLiveInvite reports whether the account already holds an unused invite
+// that has not expired.
+func staffHasLiveInvite(ctx context.Context, tx *sql.Tx, tenantID, userID string) (bool, error) {
+	var live bool
+	err := tx.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM invite_tokens
+		               WHERE tenant_id=$1 AND user_id=$2 AND used_at IS NULL AND expires_at > now())`,
+		tenantID, userID).Scan(&live)
+	return live, err
+}
+
+// issueStaffInvite mints a single-use invite (7 days) and returns the plaintext
+// token, which only the caller can still read.
+func issueStaffInvite(ctx context.Context, tx *sql.Tx, tenantID, userID, ip string) (string, error) {
+	token, err := generateRandomToken(32)
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO invite_tokens (user_id, tenant_id, token_hash, expires_at, created_by_ip)
+		 VALUES ($1, $2, $3, now() + interval '7 days', NULLIF($4,'')::inet)`,
+		userID, tenantID, hashSetupInviteToken(token), ip); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
 func (h *Handler) SetupSeeds(c *gin.Context) {
 	tenantID, ok := h.requireSetupTenant(c)
 	if !ok {
@@ -818,6 +987,7 @@ func (h *Handler) SetupSeeds(c *gin.Context) {
 		return
 	}
 	actor := c.GetString("user_id")
+	seededStaff := make([]seededStaffInvite, 0, len(req.Staff))
 	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
 		for _, st := range req.Staff {
 			first, _ := st["first_name"].(string)
@@ -846,16 +1016,48 @@ func (h *Handler) SetupSeeds(c *gin.Context) {
 			if _, err := tx.ExecContext(c.Request.Context(), `INSERT INTO tenant_memberships (user_id, tenant_id, role, status) VALUES ($1,$2,'TEACHER','ACTIVE') ON CONFLICT DO NOTHING`, uid, tenantID); err != nil {
 				return err
 			}
-			var smid string
-			_ = tx.QueryRowContext(c.Request.Context(), `INSERT INTO staff_memberships (tenant_id, user_id, role, employment_status) VALUES ($1,$2,'TEACHER','ACTIVE') ON CONFLICT DO NOTHING RETURNING staff_membership_id`, tenantID, uid).Scan(&smid)
-			if smid == "" {
-				_ = tx.QueryRowContext(c.Request.Context(), `SELECT staff_membership_id FROM staff_memberships WHERE tenant_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT 1`, tenantID, uid).Scan(&smid)
+			// The name lives on the account. The wizard's handoff list has to name
+			// the person each invite belongs to, and a seeded teacher has no staff
+			// profile yet. COALESCE keeps a name the person already set.
+			if _, err := tx.ExecContext(c.Request.Context(),
+				`UPDATE users SET first_name = COALESCE(NULLIF(first_name,''), $1),
+				        last_name = COALESCE(NULLIF(last_name,''), $2)
+				 WHERE user_id = $3`,
+				strings.TrimSpace(first), strings.TrimSpace(last), uid); err != nil {
+				return err
 			}
-			if smid != "" {
-				if _, err := tx.ExecContext(c.Request.Context(), `UPDATE staff_memberships SET first_name=$1, last_name=$2 WHERE staff_membership_id=$3`, strings.TrimSpace(first), strings.TrimSpace(last), smid); err != nil {
+
+			// A seeded teacher has no password, so without an invite there is no way
+			// in. Mint one here and hand the plaintext back to the admin; accepting it
+			// sets the password and activates the account (auth.InviteAccept).
+			entry := seededStaffInvite{
+				UserID:       uid,
+				Name:         strings.TrimSpace(first + " " + last),
+				PhoneNumber:  strings.TrimSpace(phone),
+				Email:        strings.ToLower(strings.TrimSpace(email)),
+				InviteStatus: "INVITED",
+			}
+			var hasPassword bool
+			if err := tx.QueryRowContext(c.Request.Context(),
+				`SELECT password_hash IS NOT NULL AND status = 'ACTIVE' FROM users WHERE user_id = $1`, uid).Scan(&hasPassword); err != nil {
+				return err
+			}
+			if hasPassword {
+				entry.InviteStatus = "CAN_SIGN_IN"
+			} else {
+				live, err := staffHasLiveInvite(c.Request.Context(), tx, tenantID, uid)
+				if err != nil {
 					return err
 				}
+				if !live {
+					token, err := issueStaffInvite(c.Request.Context(), tx, tenantID, uid, c.ClientIP())
+					if err != nil {
+						return err
+					}
+					entry.InviteURL = inviteAcceptURL(token)
+				}
 			}
+			seededStaff = append(seededStaff, entry)
 		}
 		var yearID, cgID string
 		_ = tx.QueryRowContext(c.Request.Context(), `SELECT year_id FROM academic_years WHERE tenant_id=$1 AND is_current=true ORDER BY created_at DESC LIMIT 1`, tenantID).Scan(&yearID)
@@ -897,7 +1099,61 @@ func (h *Handler) SetupSeeds(c *gin.Context) {
 	}
 	_ = h.updateOnboarding(c.Request.Context(), tenantID, "IN_PROGRESS", "SEEDS", actor, map[string]any{"seeds": "done"}, map[string]any{"seeds": req})
 	h.auditPlatform(c, tenantID, "PLATFORM_SETUP_SEEDS", map[string]any{"staff": len(req.Staff), "learners": len(req.Learners)})
-	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "step": "SEEDS"})
+	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "step": "SEEDS", "staff": seededStaff})
+}
+
+// SetupStaffInvite mints a fresh invite for one staff account and returns the
+// link. Only a hash is stored, so the link can only be shown at the moment it is
+// issued — the wizard's copy action calls this instead of keeping it.
+func (h *Handler) SetupStaffInvite(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	actor := c.GetString("user_id")
+	inviteURL := ""
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		var canSignIn bool
+		err := tx.QueryRowContext(c.Request.Context(),
+			`SELECT u.password_hash IS NOT NULL AND u.status = 'ACTIVE'
+			 FROM tenant_memberships tm JOIN users u ON u.user_id = tm.user_id
+			 WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'`,
+			tenantID, userID).Scan(&canSignIn)
+		if err == sql.ErrNoRows {
+			return errSetupStaffNotFound
+		}
+		if err != nil {
+			return err
+		}
+		// Replacing the credentials of a working account from the setup wizard is
+		// not this action; a password reset belongs to the account owner.
+		if canSignIn {
+			return errSetupStaffActive
+		}
+		token, err := issueStaffInvite(c.Request.Context(), tx, tenantID, userID, c.ClientIP())
+		if err != nil {
+			return err
+		}
+		inviteURL = inviteAcceptURL(token)
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case errors.Is(err, errSetupStaffActive):
+		validation.Conflict(c, "This account can already sign in and does not need an invite")
+	case err != nil:
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_INVITE", map[string]any{"user_id": userID})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id":     tenantID,
+			"user_id":       userID,
+			"invite_status": "INVITED",
+			"invite_url":    inviteURL,
+		})
+	}
 }
 
 func (h *Handler) CompleteSetup(c *gin.Context) {

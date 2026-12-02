@@ -917,6 +917,7 @@ func Run() error {
 		platformGroup.POST("/tenants/:id/setup/structure", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStructure)
 		platformGroup.POST("/tenants/:id/setup/finance", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupFinance)
 		platformGroup.POST("/tenants/:id/setup/seeds", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupSeeds)
+		platformGroup.POST("/tenants/:id/setup/staff/:user_id/invite", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffInvite)
 		platformGroup.POST("/tenants/:id/setup/complete", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CompleteSetup)
 		platformGroup.POST("/tenants/:id/setup/handoff", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkHandoff)
 	}

@@ -36,7 +36,8 @@ const STEPS = [
   {
     key: "seeds",
     title: "Staff & learner seeds",
-    blurb: "Optional starter records so the school is not empty on day one.",
+    blurb:
+      "Optional starter records so the school is not empty on day one. Seeded teachers get no password, so each needs an invite link before they can sign in.",
   },
   {
     key: "review",
@@ -52,7 +53,7 @@ const STEP_CHECKS: Record<StepKey, string[]> = {
   calendar: ["academic_year", "current_year", "terms"],
   structure: ["structure"],
   finance: ["finance", "payment_channels"],
-  seeds: [],
+  seeds: ["staff_signin"],
   review: ["school_admin"],
 };
 
@@ -64,6 +65,7 @@ const CHECK_LABELS: Record<string, string> = {
   structure: "Create class groups",
   finance: "Create a fee structure",
   payment_channels: "Add an M-PESA payment channel (optional)",
+  staff_signin: "Give every staff account an invite link or a password",
 };
 
 const ONBOARDING_LABELS: Record<string, string> = {
@@ -104,6 +106,16 @@ type LearnerRow = {
 };
 
 type Term = { term_name: string; start_date: string; end_date: string };
+
+type StaffAccessRow = {
+  user_id: string;
+  name: string;
+  role: string;
+  phone_number: string;
+  email: string;
+  invite_status: "CAN_SIGN_IN" | "INVITED" | "NO_INVITE";
+  invite_expires_at?: string;
+};
 
 type Profile = {
   school_name: string;
@@ -319,6 +331,9 @@ export default function TenantSetupPage() {
   const [staffRows, setStaffRows] = useState<StaffRow[]>([emptyStaffRow()]);
   const [learnerRows, setLearnerRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
   const [handoffAck, setHandoffAck] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState<string | null>(null);
+  const [manualInvite, setManualInvite] = useState<{ userId: string; url: string } | null>(null);
 
   const touch = (key: StepKey) => {
     setDirty((d) => ({ ...d, [key]: true }));
@@ -448,7 +463,9 @@ export default function TenantSetupPage() {
   const isReadyForHandoff = onboardingStatus === "READY_FOR_HANDOFF";
 
   const adminCheck = checks.find((c) => c.code === "school_admin");
+  const staffCheck = checks.find((c) => c.code === "staff_signin");
   const blockers = checks.filter((c) => c.status === "block");
+  const staffAccess: StaffAccessRow[] = Array.isArray(data?.staff_access) ? data.staff_access : [];
 
   const stepDone: Record<"profile" | "calendar" | "structure" | "finance", boolean> = {
     profile: steps.profile === "done" || (!!school.school_name && !!school.county),
@@ -469,7 +486,10 @@ export default function TenantSetupPage() {
   ].filter(Boolean).length;
 
   const stepState = (key: StepKey): "done" | "blocked" | "pending" | "optional" => {
-    if (key === "seeds") return seedsDone ? "done" : "optional";
+    if (key === "seeds") {
+      if (checks.some((c) => c.code === "staff_signin" && c.status === "block")) return "blocked";
+      return seedsDone ? "done" : "optional";
+    }
     if (key === "review") return handedOff ? "done" : isReadyForHandoff ? "done" : "pending";
     const codes = STEP_CHECKS[key];
     const stepBlocked = checks.some((c) => codes.includes(c.code) && c.status === "block");
@@ -810,6 +830,34 @@ export default function TenantSetupPage() {
   };
 
   const skipSeeds = () => nextStep();
+
+  // Invite links are stored only as a hash, so copying means issuing a fresh
+  // 7-day link. The clipboard may be unavailable (older browser, no permission),
+  // in which case the link is shown once for a manual copy.
+  const copyInviteLink = async (userId: string) => {
+    setInviteBusy(userId);
+    setError(null);
+    try {
+      const res = await api.post(
+        `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(userId)}/invite`
+      );
+      const url = String(res.data?.invite_url || "");
+      if (!url) throw new Error("The server did not return an invite link");
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedInvite(userId);
+        setManualInvite(null);
+        setTimeout(() => setCopiedInvite((current) => (current === userId ? null : current)), 2000);
+      } catch {
+        setManualInvite({ userId, url });
+      }
+      await load();
+    } catch (e: any) {
+      setError(e?.response?.data?.message || e?.message || "Could not create an invite link");
+    } finally {
+      setInviteBusy(null);
+    }
+  };
 
   const markReady = async () => {
     const ok = await run("complete", async () => {
@@ -1499,6 +1547,85 @@ export default function TenantSetupPage() {
                 Seeded learners are enrolled in the first class group; the school can move them afterwards.
               </p>
             </section>
+
+            <section className="space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">Staff sign-in</h3>
+                <p className="text-[13px] text-gray-600">
+                  Seeded teachers are created without a password, so each one needs an invite link before they can sign
+                  in. The school cannot be marked ready while a staff account has neither.
+                </p>
+              </div>
+
+              {staffAccess.length === 0 ? (
+                <p className="text-sm text-gray-600">No staff accounts yet. Save the staff rows above to create them.</p>
+              ) : (
+                <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+                  {staffAccess.map((row) => {
+                    const name = row.name || row.email || row.phone_number || "Unnamed staff";
+                    const contact = [row.phone_number, row.email].filter(Boolean).join(" · ");
+                    return (
+                      <div
+                        key={row.user_id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900">{name}</p>
+                          <p className="text-[13px] text-gray-600">
+                            {row.role}
+                            {contact ? ` · ${contact}` : ""}
+                            {row.invite_status === "INVITED" && row.invite_expires_at
+                              ? ` · invite expires ${String(row.invite_expires_at).slice(0, 10)}`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={
+                              row.invite_status === "CAN_SIGN_IN"
+                                ? "success"
+                                : row.invite_status === "INVITED"
+                                  ? "info"
+                                  : "warning"
+                            }
+                          >
+                            {row.invite_status === "CAN_SIGN_IN"
+                              ? "Can sign in"
+                              : row.invite_status === "INVITED"
+                                ? "Invited"
+                                : "No invite"}
+                          </Badge>
+                          {row.invite_status !== "CAN_SIGN_IN" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              loading={inviteBusy === row.user_id}
+                              onClick={() => copyInviteLink(row.user_id)}
+                            >
+                              {copiedInvite === row.user_id ? "Copied ✓" : "Copy invite link"}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {manualInvite && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-[13px] text-amber-900">
+                    Copy this link and send it to the staff member. It is not stored and cannot be shown again.
+                  </p>
+                  <input
+                    className="input-field mt-2 font-mono text-[13px]"
+                    readOnly
+                    value={manualInvite.url}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </div>
+              )}
+            </section>
           </div>
         );
 
@@ -1593,6 +1720,31 @@ export default function TenantSetupPage() {
                   seedsDone
                     ? `${validStaffRows.length} staff, ${validLearnerRows.length} learners seeded`
                     : "Skipped — the school starts empty"
+                }
+              />
+              <SummaryRow
+                title="Staff sign-in"
+                state={
+                  staffCheck?.status === "block"
+                    ? "blocked"
+                    : staffCheck?.status === "ok"
+                      ? "done"
+                      : "pending"
+                }
+                body={
+                  <>
+                    {staffCheck?.message || "No staff accounts yet"}
+                    {" "}
+                    {staffCheck?.status !== "ok" && (
+                      <button
+                        type="button"
+                        className="font-medium text-kenyan-red hover:underline"
+                        onClick={() => goTo("seeds")}
+                      >
+                        Manage staff invites
+                      </button>
+                    )}
+                  </>
                 }
               />
               <SummaryRow
@@ -1714,7 +1866,8 @@ export default function TenantSetupPage() {
             </div>
           </Card>
           <p className="mt-3 hidden px-1 text-[13px] text-gray-500 lg:block">
-            Steps 1–4 are required. Seeds are optional.
+            Steps 1–4 are required. Seeds are optional, but every seeded staff account needs an invite link before
+            handoff.
           </p>
         </aside>
 

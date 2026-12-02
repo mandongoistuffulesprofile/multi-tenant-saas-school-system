@@ -81,6 +81,37 @@ func setupString(t *testing.T, h *Handler, tenantID, query string, args ...any) 
 	return s.String
 }
 
+// A school handed off while its staff have no way in is the gap this gate
+// exists to close: no password and no invite must block, a live invite only
+// warns, and no staff at all is not a problem.
+func TestStaffSigninCheck(t *testing.T) {
+	cases := []struct {
+		name          string
+		withoutInvite int
+		invited       int
+		wantStatus    string
+	}{
+		{"no staff accounts", 0, 0, "ok"},
+		{"an account with no password and no invite", 2, 0, "block"},
+		{"invited but not accepted", 0, 3, "warn"},
+		{"both", 1, 2, "block"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			check := staffSigninCheck(tc.withoutInvite, tc.invited)
+			if check.Code != "staff_signin" {
+				t.Fatalf("code = %q, want staff_signin", check.Code)
+			}
+			if check.Status != tc.wantStatus {
+				t.Fatalf("status = %q, want %q (%s)", check.Status, tc.wantStatus, check.Message)
+			}
+			if check.Message == "" {
+				t.Fatal("empty message; the wizard shows it to the operator")
+			}
+		})
+	}
+}
+
 func TestApplyCalendarIsIdempotent(t *testing.T) {
 	h, tenantID := setupTestHandler(t)
 
