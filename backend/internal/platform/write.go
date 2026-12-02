@@ -182,13 +182,18 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		return
 	}
 
+	// The administrator's name lives on the users row (migration 0005); there is
+	// no separate staff record at onboarding time, so the console has to write
+	// it here or the name is lost.
+	firstName, lastName := splitFullName(req.AdminFullName)
+
 	var userID string
 	// email_norm is what the login lookup and the unique index use, so it has to
 	// be written here rather than left NULL for an account created by the console.
 	err = tx.QueryRow(
-		`INSERT INTO users (email, email_norm, phone_number, password_hash, status)
-		 VALUES ($1::citext, LOWER($1::text), $2, $3, 'ACTIVE') RETURNING user_id`,
-		adminEmail, adminPhone, hash).Scan(&userID)
+		`INSERT INTO users (email, email_norm, phone_number, password_hash, status, first_name, last_name)
+		 VALUES ($1::citext, LOWER($1::text), $2, $3, 'ACTIVE', NULLIF($4, ''), NULLIF($5, '')) RETURNING user_id`,
+		adminEmail, adminPhone, hash, firstName, lastName).Scan(&userID)
 	if err != nil {
 		// Two operators onboarding at the same moment can pass the check above;
 		// the unique indexes decide, and that race deserves the same answer.
@@ -203,22 +208,6 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		}
 		validation.DBError(c, err)
 		return
-	}
-
-	if req.AdminFullName != "" {
-		firstName := req.AdminFullName
-		lastName := ""
-		if idx := strings.LastIndex(req.AdminFullName, " "); idx > 0 {
-			firstName = req.AdminFullName[:idx]
-			lastName = req.AdminFullName[idx+1:]
-		}
-		if _, err := tx.Exec(
-			`INSERT INTO staff_memberships (tenant_id, user_id, role, employment_status, first_name, last_name)
-			 VALUES ($1, $2, 'SCHOOL_ADMIN', 'ACTIVE', $3, $4)`,
-			tenantID, userID, firstName, lastName); err != nil {
-			validation.DBError(c, err)
-			return
-		}
 	}
 
 	if _, err := tx.Exec(
@@ -1062,4 +1051,18 @@ func nullableString(s string) interface{} {
 
 func itoa(n int) string {
 	return strconv.Itoa(n)
+}
+
+// splitFullName splits a display name on the last space, so "Wanjiku Mary
+// Njeri" keeps "Wanjiku Mary" as the first name. A single word is all first
+// name and returns an empty last name.
+func splitFullName(full string) (string, string) {
+	full = strings.TrimSpace(full)
+	if full == "" {
+		return "", ""
+	}
+	if idx := strings.LastIndex(full, " "); idx > 0 {
+		return strings.TrimSpace(full[:idx]), strings.TrimSpace(full[idx+1:])
+	}
+	return full, ""
 }

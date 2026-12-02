@@ -280,6 +280,39 @@ func TestCreateTenantReportsTheFailingStatement(t *testing.T) {
 	}
 }
 
+func TestCreateTenantStoresTheAdministratorName(t *testing.T) {
+	h := newOnboardingHandler(t)
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+	email := "admin-name-" + token + "@dup-test.example"
+	tenantID := "dup-name-" + token
+
+	cleanupTenant(t, h, tenantID, email)
+
+	// The console used to write the name into staff_memberships, a table no
+	// migration creates: onboarding with a name failed after the user row was
+	// written. The name belongs on the users row.
+	w := postCreateTenant(t, h, map[string]any{
+		"school_name":     "Named Admin Primary",
+		"subdomain":       tenantID,
+		"admin_email":     email,
+		"admin_phone":     "2547" + token[len(token)-8:],
+		"admin_full_name": "Wanjiku Mary Njeri",
+	})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("got %d, want 201: %s", w.Code, w.Body.String())
+	}
+
+	var firstName, lastName string
+	if err := h.service.database.QueryRow(
+		`SELECT COALESCE(first_name, ''), COALESCE(last_name, '') FROM users WHERE email = $1`,
+		email).Scan(&firstName, &lastName); err != nil {
+		t.Fatalf("read administrator name: %v", err)
+	}
+	if firstName != "Wanjiku Mary" || lastName != "Njeri" {
+		t.Fatalf("stored name %q %q, want %q %q", firstName, lastName, "Wanjiku Mary", "Njeri")
+	}
+}
+
 func TestCreateTenantStoresLoginLookupFields(t *testing.T) {
 	h := newOnboardingHandler(t)
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
