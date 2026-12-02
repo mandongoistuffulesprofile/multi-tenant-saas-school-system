@@ -1982,7 +1982,7 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 	}
 
 	// Confirm the payment exists in this school and the caller may touch it.
-	var status, learnerID, amount, currency, receivedAt string
+	var status, learnerID, amount, currency, receivedAt sql.NullString
 	err := tx.QueryRow(
 		`SELECT status, learner_id, amount::text, currency, received_at
 		 FROM payments
@@ -1997,6 +1997,13 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
+	if !receivedAt.Valid {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "received_at", Code: "INVALID_STATE", Message: "the payment does not have a received_at set"},
+		})
+		return
+	}
+	receivedAt = receivedAt.String
 
 	// Build the canonical receipt from the authoritative payment identity and
 	// the issued-by user, then hash it for storage and verification.
