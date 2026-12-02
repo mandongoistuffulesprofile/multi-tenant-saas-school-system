@@ -84,6 +84,7 @@ const GateAdminPage = lazy(() => import("./pages/GateAdminPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 const ParentHomePage = lazy(() => import("./pages/parent/ParentHomePage"));
 const ParentActivatePage = lazy(() => import("./pages/parent/ParentActivatePage"));
+const InviteAcceptPage = lazy(() => import("./pages/InviteAcceptPage"));
 const ParentForgotPage = lazy(() => import("./pages/parent/ParentForgotPage"));
 const ParentAttendancePage = lazy(() => import("./pages/parent/ParentAttendancePage"));
 const ParentConsentsPage = lazy(() => import("./pages/parent/ParentConsentsPage"));
@@ -172,6 +173,8 @@ export default function App() {
         <Route path="/forgot-password" element={page(ForgotPasswordPage)} />
         <Route path="/auth/reset" element={page(ResetPasswordPage)} />
         <Route path="/parent/activate" element={page(ParentActivatePage)} />
+        {/* Staff invite: public by design, the token is the credential. */}
+        <Route path="/invite/accept" element={page(InviteAcceptPage)} />
         <Route path="/parent/forgot" element={page(ParentForgotPage)} />
 
         {/* Authenticated */}

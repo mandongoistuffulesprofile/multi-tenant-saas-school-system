@@ -457,6 +457,11 @@ func (h *Handler) ParentActivate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": "ACTIVATED", "message": "Parent account activated. You can now log in.", "user_id": userID, "tenant_id": guardianTenant})
 }
 
+// InviteAccept consumes a single-use staff invite: it sets the password,
+// activates the user, marks the token used and returns a session, all in one
+// transaction. Accepting an invite is the last mile of POST /staff — without a
+// session in the response the invitee lands back on the login form having just
+// chosen a password they now have to retype.
 func (h *Handler) InviteAccept(c *gin.Context) {
 	type AcceptRequest struct {
 		InviteToken string `json:"invite_token" binding:"required"`
@@ -469,50 +474,8 @@ func (h *Handler) InviteAccept(c *gin.Context) {
 		return
 	}
 
-	// Hash the presented token (SHA-256, deterministic — matches how the
-	// token was stored at invitation time).
-	tokenHash := HashToken(req.InviteToken)
-
-	// Look up the invite token: must exist, be unexpired, and unused.
-	var inviteID, userID, tenantID string
-	var expiresAt time.Time
-	var usedAt sql.NullTime
-	err := h.database.QueryRow(
-		`SELECT invite_id, user_id::text, tenant_id, expires_at, used_at
-		 FROM invite_tokens
-		 WHERE token_hash = $1`,
-		tokenHash,
-	).Scan(&inviteID, &userID, &tenantID, &expiresAt, &usedAt)
-	if err == sql.ErrNoRows {
-		c.JSON(http.StatusUnauthorized, gin.H{
-			"code":    "INVALID_INVITE",
-			"message": "Invite token is invalid or has already been used",
-		})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    "DB_ERROR",
-			"message": "Database error",
-		})
-		return
-	}
-	if usedAt.Valid {
-		c.JSON(http.StatusUnauthorized, gin.H{
-			"code":    "INVALID_INVITE",
-			"message": "Invite token has already been used",
-		})
-		return
-	}
-	if time.Now().After(expiresAt) {
-		c.JSON(http.StatusUnauthorized, gin.H{
-			"code":    "INVITE_EXPIRED",
-			"message": "Invite token has expired. Request a new invitation.",
-		})
-		return
-	}
-
-	// Validate new password against policy
+	// Validate the password before touching the token, so a weak password does
+	// not burn a valid invite.
 	if policyErr := ValidatePasswordPolicy(req.NewPassword); policyErr != "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"code":    "POLICY_VIOLATION",
@@ -521,7 +484,6 @@ func (h *Handler) InviteAccept(c *gin.Context) {
 		return
 	}
 
-	// Hash the new password and activate the account.
 	passwordHash, err := HashPassword(req.NewPassword)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -531,31 +493,118 @@ func (h *Handler) InviteAccept(c *gin.Context) {
 		return
 	}
 
-	// Atomic: set password, activate user, mark invite token used.
-	_, err = h.database.Exec(
-		`UPDATE users
-		 SET password_hash = $1, status = 'ACTIVE', updated_at = now()
-		 WHERE user_id = $2`,
-		passwordHash, userID,
-	)
+	// Hash the presented token (SHA-256, deterministic — matches how the token
+	// was stored at invitation time).
+	tokenHash := HashToken(req.InviteToken)
+
+	ctx := c.Request.Context()
+	tx, err := h.database.BeginTxx(ctx, nil)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"code":    "DB_ERROR",
-			"message": "Failed to set password",
+		validation.DBError(c, err)
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// FOR UPDATE: two devices accepting the same invite must not both succeed.
+	var inviteID, userID, tenantID string
+	var expiresAt time.Time
+	var usedAt sql.NullTime
+	err = tx.QueryRowContext(ctx,
+		`SELECT invite_id, user_id::text, tenant_id, expires_at, used_at
+		 FROM invite_tokens
+		 WHERE token_hash = $1
+		 FOR UPDATE`,
+		tokenHash,
+	).Scan(&inviteID, &userID, &tenantID, &expiresAt, &usedAt)
+	if err == sql.ErrNoRows || (err == nil && usedAt.Valid) {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"code":    "INVALID_INVITE",
+			"message": "Invite token is invalid or has already been used",
+		})
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if time.Now().After(expiresAt) {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"code":    "INVITE_EXPIRED",
+			"message": "Invite token has expired. Ask your school administrator for a new invitation.",
 		})
 		return
 	}
 
-	_, _ = h.database.Exec(
-		`UPDATE invite_tokens SET used_at = now() WHERE invite_id = $1`,
-		inviteID,
-	)
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE users SET password_hash = $1, status = 'ACTIVE', updated_at = now()
+		 WHERE user_id = $2`, passwordHash, userID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE invite_tokens SET used_at = now() WHERE invite_id = $1`, inviteID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	// The invite names the tenant; read the school and the roles this account
+	// holds there under RLS, in the same transaction.
+	if _, err := tx.ExecContext(ctx,
+		`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	var email string
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(email, '') FROM users WHERE user_id = $1`, userID).Scan(&email); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	var roles []string
+	if err := tx.SelectContext(ctx, &roles,
+		`SELECT role FROM tenant_memberships
+		 WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'
+		 ORDER BY created_at`, userID, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	var schoolName string
+	_ = tx.QueryRowContext(ctx, `SELECT COALESCE(school_name, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName)
+
+	if len(roles) == 0 {
+		c.JSON(http.StatusConflict, gin.H{
+			"code":    "NO_ACTIVE_MEMBERSHIP",
+			"message": "The invitation has no active role for this school. Ask your school administrator to invite you again.",
+		})
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	pair, err := h.jwt.GenerateTokenPair(userID, tenantID, roles)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "TOKEN_ERROR", "message": "Failed to create session"})
+		return
+	}
+	if err := h.persistRefreshToken(userID, pair.RefreshToken); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to store refresh token"})
+		return
+	}
+	h.setSessionCookies(c, pair)
 
 	c.JSON(http.StatusOK, gin.H{
-		"code":      "INVITE_ACCEPTED",
-		"message":   "Invite accepted — account activated",
-		"user_id":   userID,
-		"tenant_id": tenantID,
+		"code":          "INVITE_ACCEPTED",
+		"message":       "Invite accepted — account activated",
+		"user_id":       userID,
+		"tenant_id":     tenantID,
+		"email":         email,
+		"school_name":   schoolName,
+		"roles":         roles,
+		"access_token":  pair.AccessToken,
+		"refresh_token": pair.RefreshToken,
+		"expires_in":    pair.ExpiresIn,
 	})
 }
 

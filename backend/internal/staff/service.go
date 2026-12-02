@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -245,12 +246,16 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 
 	// Send the invite token via SMS (non-blocking; Africa's Talking logs in dev
 	// mode when no credentials are configured).
+	// The link is the usable part: a code with no page to type it into is how
+	// this workflow was broken before the SPA had /invite/accept. The code stays
+	// in the message as a fallback when a phone cannot open the link.
+	inviteLink := fmt.Sprintf("%s/invite/accept?token=%s", appBaseURL(), inviteToken)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		msg := fmt.Sprintf(
-			"You have been invited to join %s at %s. Use this invite code to set your password: %s. It expires in 7 days.",
-			tenantID, req.Role, inviteToken,
+			"You have been invited to join %s as %s. Set your password here: %s (expires in 7 days). Code: %s",
+			tenantID, req.Role, inviteLink, inviteToken,
 		)
 		if h.smsService != nil {
 			_ = h.smsService.SendSMS(ctx, req.PhoneNumber, msg)
@@ -261,6 +266,9 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 		"membership_id": membershipID,
 		"user_id":       userID,
 		"invite_token":  inviteToken,
+		// Returned so the admin UI can show the same link even when SMS delivery
+		// fails (it is fire-and-forget and its error is not observable here).
+		"invite_url": inviteLink,
 	})
 }
 
@@ -430,3 +438,14 @@ func (h *Handler) DeleteStaff(c *gin.Context) {
 }
 
 var _ = http.StatusOK
+
+// appBaseURL is the public origin the SPA is served from. APP_BASE_URL is set in
+// deployed environments; the Vite dev server is the local default, matching the
+// password-reset link convention in the auth package.
+func appBaseURL() string {
+	base := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/")
+	if base == "" {
+		base = "http://localhost:5173"
+	}
+	return base
+}
