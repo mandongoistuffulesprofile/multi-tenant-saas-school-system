@@ -20,8 +20,9 @@ export default function StaffPage() {
   const { roles: userRoles } = useAuthStore();
   // Listing staff is open to clerks, but POST /staff is limited to school
   // administrators. Hide the action instead of letting it 403.
-  const staffRoles = ["HEAD", "DEPUTY", "BURSAR", "CLERK", "TEACHER"];
-  const canManageStaff = staffRoles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as any));
+  // The old check tested the role *list* against itself, so it was always true
+  // and every clerk, bursar and teacher saw a button that then 403'd.
+  const canManageStaff = userRoles.some((r) => (SCHOOL_ADMIN_ROLES as string[]).includes(r));
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [open, setOpen] = useState(false);
@@ -31,6 +32,8 @@ export default function StaffPage() {
     first_name: "", last_name: "",
   });
   const [saving, setSaving] = useState(false);
+  const [invite, setInvite] = useState<{ link: string; name: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const loadStaff = async () => {
     const r = await api.get<StaffRow[]>("/staff");
@@ -50,8 +53,23 @@ export default function StaffPage() {
         await api.patch(`/staff/${editingStaff.membership_id}`, form);
         toast("Staff member updated", { type: "success" });
       } else {
-        await api.post("/staff", form);
-        toast("Staff member created — an invite has been sent to their email/phone", { type: "success" });
+        const res = await api.post<{ invite_token?: string; invite_url?: string }>("/staff", form);
+        const token = res.data?.invite_token;
+        const link =
+          res.data?.invite_url ||
+          (token ? `${window.location.origin}/invite/accept?token=${token}` : "");
+        // The SMS send is fire-and-forget on the server, so its failure cannot be
+        // reported. The link is the reliable delivery path: show it immediately
+        // instead of claiming an SMS arrived.
+        if (link) {
+          setInvite({ link, name: `${form.first_name} ${form.last_name}`.trim() });
+        }
+        toast(
+          link
+            ? "Staff member added. Share the invite link below."
+            : "Staff member added, but no invite link was returned. Ask them to use Forgot password.",
+          { type: link ? "success" : "error" },
+        );
       }
       setOpen(false);
       setEditingStaff(null);
@@ -71,6 +89,18 @@ export default function StaffPage() {
       await loadStaff();
     } catch (err: any) {
       toast(err.response?.data?.message || "Failed to deactivate", { type: "error" });
+    }
+  };
+
+  const copyInvite = async () => {
+    if (!invite) return;
+    try {
+      await navigator.clipboard.writeText(invite.link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Older browsers or no permission: the field is selectable instead.
+      toast("Copy the link from the field", { type: "error" });
     }
   };
 
@@ -232,6 +262,23 @@ export default function StaffPage() {
             <Button variant="primary" type="submit" loading={saving}>{t("save")}</Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog open={invite !== null} onClose={() => setInvite(null)} title="Invite link" className="max-w-lg">
+        <p className="mb-3 text-sm text-slate-600">
+          Send this link to {invite?.name || "the new staff member"}. It expires in 7 days and works once.
+          An SMS was also attempted; if it did not arrive, copy the link.
+        </p>
+        <input
+          readOnly
+          className="input-field font-mono text-xs"
+          value={invite?.link || ""}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <div className="flex justify-end gap-2 pt-4">
+          <Button variant="secondary" onClick={() => setInvite(null)}>Close</Button>
+          <Button variant="primary" onClick={copyInvite}>{copied ? "Copied" : "Copy link"}</Button>
+        </div>
       </Dialog>
     </div>
   );

@@ -160,13 +160,31 @@ func (h *Handler) Login(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"code": "NO_ACTIVE_SCHOOL", "message": "No active school membership"})
 		return
 	}
+	// Login used to mint only the selected membership's role while /auth/refresh
+	// re-read every active role in that school, so the same session changed
+	// permissions after a refresh. Read them here, under the same user-scoped
+	// transaction and before it is rolled back, and mint the same set both paths
+	// produce.
+	var tenantRoles []string
+	if len(memberships) == 1 {
+		_ = tx2.Select(&tenantRoles,
+			`SELECT role FROM tenant_memberships
+			 WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'
+			 ORDER BY created_at`,
+			userID, memberships[0].TenantID,
+		)
+	}
 	_ = tx2.Rollback()
 
 	// If there's only one membership (or one was requested), auto-select it
 	// Otherwise, return all memberships for the client to show a school picker
 	if len(memberships) == 1 {
 		m := memberships[0]
-		tokenPair, err := h.jwt.GenerateTokenPair(userID, m.TenantID, []string{m.Role})
+		roles := tenantRoles
+		if len(roles) == 0 {
+			roles = []string{m.Role}
+		}
+		tokenPair, err := h.jwt.GenerateTokenPair(userID, m.TenantID, roles)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": "TOKEN_ERROR", "message": "Failed to create session"})
 			return
@@ -183,7 +201,7 @@ func (h *Handler) Login(c *gin.Context) {
 			"token_pair": tokenPair,
 			"user_id":    userID,
 			"tenant_id":  m.TenantID,
-			"roles":      []string{m.Role},
+			"roles":      roles,
 		})
 		return
 	}
