@@ -23,18 +23,28 @@ func TenantContextMiddleware(jwtManager *auth.JWTManager, database *db.DB) gin.H
 	return func(c *gin.Context) {
 		claims, fromCookie, err := ParseAccessToken(c, jwtManager)
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"code":       "UNAUTHORIZED",
-				"message":    "Invalid or expired token",
-				"request_id": c.GetString(ContextRequestID),
-			})
-			return
+			// A browser sends every same-site cookie it holds, so a stale
+			// access_token arrives on the very routes that replace it: login,
+			// refresh and invite acceptance. Rejecting the request here closed
+			// those routes to anyone whose access cookie had expired but whose
+			// refresh cookie was still good. On those paths an invalid cookie is
+			// treated as "no session" and the handler decides. A bearer token the
+			// caller chose to send still fails closed.
+			if !isSessionEstablishingPath(c.Request.URL.Path) || hasBearerToken(c) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+					"code":       "UNAUTHORIZED",
+					"message":    "Invalid or expired token",
+					"request_id": c.GetString(ContextRequestID),
+				})
+				return
+			}
+			claims, fromCookie = nil, false
 		}
 
 		// Login and refresh establish a session; they cannot present a CSRF
 		// token yet (or may carry an expired access cookie alongside a valid
 		// refresh cookie). Every other cookie-authenticated mutation needs it.
-		skipCSRF := c.Request.URL.Path == "/api/v1/auth/login" || c.Request.URL.Path == "/api/v1/auth/refresh"
+		skipCSRF := isSessionEstablishingPath(c.Request.URL.Path)
 		if claims != nil && fromCookie && isUnsafeMethod(c.Request.Method) && !skipCSRF {
 			cookie, _ := c.Cookie(auth.CSRFCookie)
 			header := c.GetHeader("X-CSRF-Token")
@@ -60,6 +70,26 @@ func TenantContextMiddleware(jwtManager *auth.JWTManager, database *db.DB) gin.H
 
 		c.Next()
 	}
+}
+
+// isSessionEstablishingPath reports whether a route creates, renews or first
+// uses a session. Signing in is exactly when a browser is most likely to hold a
+// stale access cookie, so these routes must reach their handler to replace it.
+func isSessionEstablishingPath(path string) bool {
+	switch path {
+	case "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/invite/accept":
+		return true
+	default:
+		return false
+	}
+}
+
+// hasBearerToken reports whether the request carried an Authorization: Bearer
+// token, which is an explicit credential rather than a cookie the browser sent
+// on its own. Such a token must still be rejected when it does not validate.
+func hasBearerToken(c *gin.Context) bool {
+	authHeader := c.GetHeader("Authorization")
+	return authHeader != "" && strings.HasPrefix(authHeader, "Bearer ")
 }
 
 func isUnsafeMethod(method string) bool {
