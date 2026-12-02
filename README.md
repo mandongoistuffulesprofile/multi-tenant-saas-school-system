@@ -20,13 +20,20 @@ Multi-tenant school management system: **Go + Gin + PostgreSQL 18 + Redis** API 
 
 ## Quick start (local, one command)
 
-On a fresh clone, install the toolchains and dependencies once:
+On a fresh clone, install the toolchains and dependencies once. The script is
+Linux only and reads every version from the repository (Go from `go.mod`,
+PostgreSQL/Redis from the compose file, Node from `package.json`):
 
 ```bash
-./install_all.sh          # git, curl, Go (from go.mod), Node, PostgreSQL, Redis,
-                          # modules, npm ci, role + database, migrations + seed
-./install_all.sh --check  # report what is missing, change nothing
+./install_all.sh             # install, then migrate + demo seed
+./install_all.sh --check     # print the plan, change nothing
+./install_all.sh --deps-only # modules, npm ci and a compile check only
+./install_all.sh --docker    # leave PostgreSQL/Redis to launch_all.sh
+./install_all.sh --with-chrome  # + Chromium for the screenshot harness
 ```
+
+On NixOS it installs tools with `nix profile` and prints the `configuration.nix`
+lines for the services instead of editing system configuration.
 
 Then:
 
