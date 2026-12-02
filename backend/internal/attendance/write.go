@@ -706,6 +706,41 @@ func (h *Handler) ScanGate(c *gin.Context) {
 	if strings.TrimSpace(userID) != "" {
 		verifiedBy = userID
 	}
+
+	// A guardian badge scanned at the gate means the guardian is collecting a
+	// learner. learner_guardians.can_collect records which guardians may do that;
+	// the flag was stored but never checked, so every guardian badge opened the
+	// gate. A refusal is still logged, unverified, so the gate log shows the
+	// attempt rather than looking like a quiet shift.
+	if strings.EqualFold(holderType.String, "GUARDIAN") {
+		var mayCollect bool
+		if err := q.QueryRow(
+			`SELECT EXISTS (SELECT 1 FROM learner_guardians WHERE guardian_id = $1 AND can_collect)`,
+			holderID.String).Scan(&mayCollect); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if !mayCollect {
+			if _, err := q.Exec(
+				`INSERT INTO gate_events (tenant_id, device_id, tag_id, holder_type, holder_id,
+					event_type, verified, verified_by, verified_at)
+				 VALUES ($1, $2, $3, $4, $5, 'ENTRY', false, $6, now())`,
+				tenantID, deviceID, tagArg, holderType.String, holderID.String, verifiedBy); err != nil {
+				validation.DBError(c, err)
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{
+				"verified":    false,
+				"code":        "COLLECTION_NOT_PERMITTED",
+				"message":     "This guardian is not authorised to collect learners",
+				"holder_type": holderType.String,
+				"holder_id":   holderID.String,
+				"name":        holderName.String,
+			})
+			return
+		}
+	}
+
 	_, err = q.Exec(
 		`INSERT INTO gate_events (tenant_id, device_id, tag_id, holder_type, holder_id,
 			event_type, verified, verified_by, verified_at)
