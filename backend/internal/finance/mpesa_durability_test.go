@@ -1,0 +1,561 @@
+package finance
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	_ "github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
+)
+
+func TestMpesaC2BDuplicateIdempotency(t *testing.T) {
+	if testing.Short() {
+		t.Skip("DB-free short mode")
+	}
+
+	db, teardown := mustPrepareDB(t)
+	defer teardown()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+
+	mustExec(t, tx, `
+		INSERT INTO school_payment_channels (tenant_id, shortcode_or_account, status)
+		VALUES ($1, $2, 'ACTIVE')`,
+		testTenantID(), "123456")
+
+	mustExec(t, tx,
+		`INSERT INTO mpesa_inbox (tenant_id, trans_id, trans_time, trans_amount,
+		         business_short_code, bill_ref_number, msisdn, first_name, raw_payload)
+		 VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9)`,
+		testTenantID(), "DUP-C2B-001", "20261202101010", "1000.00",
+		"123456", "ADM-1001", "0712345678", "MMU", "{}")
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit setup: %v", err)
+	}
+
+	db2 := mustPingDB(t)
+	defer db2.Close()
+
+	handler := NewMpesaHandler(db2)
+	w1 := postC2B(t, handler, "DUP-C2B-001", "1000.00", "ADM-1001")
+	if w1.Code != http.StatusOK {
+		t.Fatalf("first callback: %v", w1.Code)
+	}
+
+	w2 := postC2B(t, handler, "DUP-C2B-001", "1000.00", "ADM-1001")
+	if w2.Code != http.StatusOK {
+		t.Fatalf("duplicate callback: %v", w2.Code)
+	}
+
+	// Exactly one inbox row for the duplicate TransID.
+	var count int
+	if err := db2.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
+		testTenantID(), "DUP-C2B-001",
+	).Scan(&count); err != nil {
+		t.Fatalf("inbox count: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("expected 1 inbox row for duplicate TransID, got %d", count)
+	}
+}
+
+func TestMpesaSTKCallbackDuplicateIdempotency(t *testing.T) {
+	if testing.Short() {
+		t.Skip("DB-free short mode")
+	}
+
+	db, teardown := mustPrepareDB(t)
+	defer teardown()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+
+	mustExec(t, tx, `
+		INSERT INTO mpesa_stk_requests (tenant_id, checkout_request_id, merchant_request_id,
+		         phone_number, amount, account_reference, status)
+		VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')`,
+		testTenantID(), "CK-001", "MR-001", "0712345678", 100.0, "ADM-1001")
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit setup: %v", err)
+	}
+
+	db2 := mustPingDB(t)
+	defer db2.Close()
+
+	handler := NewMpesaHandler(db2)
+
+	stkPayload := map[string]any{
+		"Body": map[string]any{
+			"stkCallback": map[string]any{
+				"MerchantRequestID": "MR-001",
+				"CheckoutRequestID": "CK-001",
+				"ResultCode":        0,
+				"ResultDesc":        "Success",
+				"CallbackMetadata": map[string]any{
+					"Item": []map[string]any{
+						{"Name": "MpesaReceiptNumber", "Value": "STK-REC-001"},
+						{"Name": "Amount", "Value": "100.00"},
+						{"Name": "PhoneNumber", "Value": "0712345678"},
+					},
+				},
+			},
+		},
+	}
+	payloadBytes, _ := json.Marshal(stkPayload)
+
+	// First callback.
+	req1 := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/stk", strings.NewReader(string(payloadBytes)))
+	req1.Header.Set("Content-Type", "application/json")
+	req1.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	w1 := httptest.NewRecorder()
+	handler.HandleSTKCallback(w1, req1)
+	if w1.Code != http.StatusOK {
+		t.Fatalf("first STK callback: %v", w1.Code)
+	}
+
+	// Duplicate callback with same result code.
+	req2 := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/stk", strings.NewReader(string(payloadBytes)))
+	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	w2 := httptest.NewRecorder()
+	handler.HandleSTKCallback(w2, req2)
+	if w2.Code != http.StatusOK {
+		t.Fatalf("duplicate STK callback: %v", w2.Code)
+	}
+
+	var count int
+	if err := db2.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
+		testTenantID(), "STK-REC-001",
+	).Scan(&count); err != nil {
+		t.Fatalf("inbox count: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("expected 1 inbox row for duplicate STK callback, got %d", count)
+	}
+}
+
+func TestMpesaRawPayloadStoredBeforeParsing(t *testing.T) {
+	if testing.Short() {
+		t.Skip("DB-free short mode")
+	}
+
+	db, teardown := mustPrepareDB(t)
+	defer teardown()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+
+	mustExec(t, tx, `
+		INSERT INTO school_payment_channels (tenant_id, shortcode_or_account, status)
+		VALUES ($1, $2, 'ACTIVE')`,
+		testTenantID(), "123456")
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit setup: %v", err)
+	}
+
+	db2 := mustPingDB(t)
+	defer db2.Close()
+
+	handler := NewMpesaHandler(db2)
+
+	rawBody := `{"TransactionType":"Paybill CustomerPayBillOnline","TransID":"RAW-001","TransTime":"20261202101010","TransAmount":"2000.00","BusinessShortCode":"123456","BillRefNumber":"ADM-1001","MSISDN":"0712345678","FirstName":"MMU"}`
+
+	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(rawBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	w := httptest.NewRecorder()
+	handler.HandleC2BConfirmation(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("callback: %v", w.Code)
+	}
+
+	var storedRaw sql.NullString
+	if err := db2.QueryRowContext(context.Background(),
+		`SELECT raw_payload FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
+		testTenantID(), "RAW-001",
+	).Scan(&storedRaw); err != nil {
+		t.Fatalf("raw payload lookup: %v", err)
+	}
+	if !storedRaw.Valid || storedRaw.String != rawBody {
+		t.Fatalf("stored raw payload mismatch: got %q", storedRaw.String)
+	}
+}
+
+func TestMpesaReplayStoredRawPayload(t *testing.T) {
+	if testing.Short() {
+		t.Skip("DB-free short mode")
+	}
+
+	db, teardown := mustPrepareDB(t)
+	defer teardown()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+
+	mustExec(t, tx, `
+		INSERT INTO school_payment_channels (tenant_id, shortcode_or_account, status)
+		VALUES ($1, $2, 'ACTIVE')`,
+		testTenantID(), "123456")
+
+	mustExec(t, tx,
+		`INSERT INTO learners (learner_id, tenant_id, admission_number, first_name, last_name, status)
+		 VALUES ($1, $2, $3, $4, $5, 'ACTIVE')`,
+		uuid.New(), testTenantID(), "ADM-1001", "MMU", "TEST")
+
+	mustExec(t, tx, `
+		INSERT INTO invoices (invoice_id, tenant_id, invoice_number, learner_id, academic_year_id,
+		         status, total_amount, amount_paid, amount_outstanding)
+		 VALUES ($1, $2, $3, $4, $5, 'ISSUED', 2000.00, 0.00, 2000.00)`,
+		uuid.New(), testTenantID(), "INV-001", uuid.New(), uuid.New())
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit setup: %v", err)
+	}
+
+	db2 := mustPingDB(t)
+	defer db2.Close()
+
+	handler := NewMpesaHandler(db2)
+
+	rawBody := `{"TransactionType":"Paybill CustomerPayBillOnline","TransID":"REPLAY-001","TransTime":"20261202101010","TransAmount":"2000.00","BusinessShortCode":"123456","BillRefNumber":"ADM-1001","MSISDN":"0712345678","FirstName":"MMU"}`
+
+	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(rawBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	w := httptest.NewRecorder()
+	handler.HandleC2BConfirmation(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("callback: %v", w.Code)
+	}
+
+	// Resolve the inbox row. In this test we resolve directly against the
+	// stored inbox row so the test proves replayability without depending on
+	// a fully wired autoconfiguration path.
+	ctx := context.Background()
+	var eventID string
+	if err := db2.QueryRowContext(ctx,
+		`SELECT id FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
+		testTenantID(), "REPLAY-001",
+	).Scan(&eventID); err != nil {
+		t.Fatalf("event lookup: %v", err)
+	}
+
+	// First resolution.
+	res1, err := ResolveMPESAEvent(ctx, db2, testTenantID(), eventID, func() string {
+		var id string
+		db2.QueryRowContext(ctx,
+			`SELECT learner_id FROM learners WHERE tenant_id = $1 AND admission_number = $2`,
+			testTenantID(), "ADM-1001",
+		).Scan(&id)
+		return id
+	}(), testUserID())
+	if err != nil {
+		t.Fatalf("first resolve: %v", err)
+	}
+	if res1["payment_id"] == nil {
+		t.Fatalf("expected a payment_id from first resolve")
+	}
+
+	// Second resolution of the same inbox row should be a safe replay.
+	res2, err := ResolveMPESAEvent(ctx, db2, testTenantID(), eventID, res1["payment_id"].(string), testUserID())
+	if err != nil {
+		t.Fatalf("second resolve: %v", err)
+	}
+	if res2["already_reconciled"] != true {
+		t.Fatalf("expected already_reconciled on replay, got %v", res2)
+	}
+	if res2["payment_id"] != res1["payment_id"] {
+		t.Fatalf("replay resolved a different payment_id: %v vs %v", res2["payment_id"], res1["payment_id"])
+	}
+}
+
+func TestMpesaUnmatchedResolution(t *testing.T) {
+	if testing.Short() {
+		t.Skip("DB-free short mode")
+	}
+
+	db, teardown := mustPrepareDB(t)
+	defer teardown()
+
+	EnableMpesaUnmatched()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+
+	mustExec(t, tx, `
+		INSERT INTO school_payment_channels (tenant_id, shortcode_or_account, status)
+		VALUES ($1, $2, 'ACTIVE')`,
+		testTenantID(), "123456")
+
+	mustExec(t, tx,
+		`INSERT INTO learners (learner_id, tenant_id, admission_number, first_name, last_name, status)
+		 VALUES ($1, $2, $3, $4, $5, 'ACTIVE')`,
+		uuid.New(), testTenantID(), "ADM-1001", "MMU", "TEST")
+
+	mustExec(t, tx,
+		`INSERT INTO mpesa_inbox (tenant_id, trans_id, trans_time, trans_amount,
+		         business_short_code, bill_ref_number, msisdn, first_name, raw_payload, status)
+		 VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9, 'PENDING')`,
+		testTenantID(), "UNMATCHED-001", "20261202101010", 1500.00,
+		"123456", "TYPO-ADM-999", "0712345678", "MMU", "{}")
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit setup: %v", err)
+	}
+
+	db2 := mustPingDB(t)
+	defer db2.Close()
+
+	svc := NewService(db2)
+	ctx := context.Background()
+
+	var eventID string
+	if err := db2.QueryRowContext(ctx,
+		`SELECT id FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
+		testTenantID(), "UNMATCHED-001",
+	).Scan(&eventID); err != nil {
+		t.Fatalf("event lookup: %v", err)
+	}
+
+	learnerID := func() string {
+		var id string
+		db2.QueryRowContext(ctx,
+			`SELECT learner_id FROM learners WHERE tenant_id = $1 AND admission_number = $2`,
+			testTenantID(), "ADM-1001",
+		).Scan(&id)
+		return id
+	}()
+
+	// Move to UNMATCHED.
+	if err := svc.MarkMpesaInboxUnmatched(ctx, testTenantID(), eventID, testUserID()); err != nil {
+		t.Fatalf("mark unmatched: %v", err)
+	}
+
+	// Resolve the unmatched row to the matched learner.
+	res, err := svc.ResolveMpesaUnmatched(ctx, testTenantID(), eventID, learnerID, testUserID())
+	if err != nil {
+		t.Fatalf("resolve unmatched: %v", err)
+	}
+	if res["payment_id"] == nil {
+		t.Fatalf("expected a payment_id from unmatched resolution")
+	}
+	if res["resolved_as_unmatched"] != true {
+		t.Fatalf("expected resolved_as_unmatched, got %v", res)
+	}
+
+	var status string
+	if err := db2.QueryRowContext(ctx,
+		`SELECT status FROM mpesa_inbox WHERE id = $1 AND tenant_id = $2`,
+		eventID, testTenantID(),
+	).Scan(&status); err != nil {
+		t.Fatalf("status lookup: %v", err)
+	}
+	if status != "PROCESSED" {
+		t.Fatalf("expected PROCESSED after unmatched resolution, got %q", status)
+	}
+}
+
+func TestMpesaUnmatchedDisabledByDefault(t *testing.T) {
+	if testing.Short() {
+		t.Skip("DB-free short mode")
+	}
+
+	if IsMpesaUnmatchedEnabled() {
+		t.Fatalf("unmatched payments should be disabled by default")
+	}
+
+	db, teardown := mustPrepareDB(t)
+	defer teardown()
+
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+
+	mustExec(t, tx,
+		`INSERT INTO mpesa_inbox (tenant_id, trans_id, trans_time, trans_amount,
+		         business_short_code, bill_ref_number, msisdn, first_name, raw_payload, status)
+		 VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9, 'PENDING')`,
+		testTenantID(), "DISABLED-001", "20261202101010", 100.00,
+		"123456", "ADM-1001", "0712345678", "MMU", "{}")
+
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit setup: %v", err)
+	}
+
+	svc := NewService(db)
+	ctx := context.Background()
+	var eventID string
+	if err := db.QueryRowContext(ctx,
+		`SELECT id FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
+		testTenantID(), "DISABLED-001",
+	).Scan(&eventID); err != nil {
+		t.Fatalf("event lookup: %v", err)
+	}
+
+	err = svc.MarkMpesaInboxUnmatched(ctx, testTenantID(), eventID, testUserID())
+	if err == nil {
+		t.Fatalf("expected an error when unmatched payments are disabled")
+	}
+	if err.Error() != "mpesa_unmatched: unmatched payments are not enabled" {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+// Helpers ---------------------------------------------------------
+func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		t.Fatal("DATABASE_URL required for M-Pesa durability tests")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	if err := db.PingContext(context.Background()); err != nil {
+		t.Fatalf("ping db: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if _, err := db.ExecContext(context.Background(), "DROP TABLE IF EXISTS mpesa_inbox CASCADE"); err != nil {
+		t.Fatalf("cleanup mpesa_inbox: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `
+		CREATE TABLE mpesa_inbox (
+			id uuid DEFAULT gen_random_uuid(),
+			tenant_id character varying(50) NOT NULL,
+			trans_id character varying(100) NOT NULL,
+			trans_time character varying(30) NOT NULL,
+			trans_amount numeric(12,2) DEFAULT 0 NOT NULL,
+			business_short_code character varying(20) NOT NULL,
+			bill_ref_number character varying(100),
+			msisdn character varying(20),
+			first_name character varying(100),
+			raw_payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+			status character varying(20) DEFAULT 'PENDING' NOT NULL,
+			error_message text,
+			retry_count integer DEFAULT 0,
+			created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+			updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+			CONSTRAINT mpesa_inbox_pkey PRIMARY KEY (id),
+			CONSTRAINT mpesa_inbox_tenant_trans UNIQUE (tenant_id, trans_id)
+		)`); err != nil {
+		t.Fatalf("create mpesa_inbox: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `
+		CREATE TABLE school_payment_channels (
+			id uuid DEFAULT gen_random_uuid(),
+			tenant_id character varying(50) NOT NULL,
+			shortcode_or_account character varying(50) NOT NULL,
+			status character varying(20) DEFAULT 'ACTIVE' NOT NULL
+		)`); err != nil {
+		t.Fatalf("create school_payment_channels: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `
+		CREATE TABLE learners (
+			learner_id uuid DEFAULT gen_random_uuid(),
+			tenant_id character varying(50) NOT NULL,
+			admission_number character varying(50) NOT NULL,
+			first_name character varying(100) NOT NULL,
+			last_name character varying(100) NOT NULL,
+			status character varying(30) DEFAULT 'ACTIVE' NOT NULL
+		)`); err != nil {
+		t.Fatalf("create learners: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `
+		CREATE TABLE invoices (
+			invoice_id uuid DEFAULT gen_random_uuid(),
+			tenant_id character varying(50) NOT NULL,
+			invoice_number character varying(50) NOT NULL,
+			learner_id uuid NOT NULL,
+			academic_year_id uuid NOT NULL,
+			status character varying(20) DEFAULT 'ISSUED' NOT NULL,
+			total_amount numeric(12,2) DEFAULT 0 NOT NULL,
+			amount_paid numeric(12,2) DEFAULT 0 NOT NULL,
+			amount_outstanding numeric(12,2) DEFAULT 0 NOT NULL
+		)`); err != nil {
+		t.Fatalf("create invoices: %v", err)
+	}
+	if _, err := db.ExecContext(context.Background(), `
+		CREATE TABLE mpesa_stk_requests (
+			stk_id uuid DEFAULT gen_random_uuid(),
+			tenant_id character varying(50) NOT NULL,
+			checkout_request_id character varying(100) NOT NULL,
+			merchant_request_id character varying(100) NOT NULL,
+			phone_number character varying(20) NOT NULL,
+			amount numeric(12,2) DEFAULT 0 NOT NULL,
+			account_reference character varying(100),
+			status character varying(20) DEFAULT 'PENDING' NOT NULL
+		)`); err != nil {
+		t.Fatalf("create mpesa_stk_requests: %v", err)
+	}
+	return db, func() { db.Close() }
+}
+
+func mustPingDB(t *testing.T) *sql.DB {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		t.Fatal("DATABASE_URL required for M-Pesa durability tests")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	if err := db.PingContext(context.Background()); err != nil {
+		t.Fatalf("ping db: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func testTenantID() string {
+	id, _ := uuid.Parse("00000000-0000-0000-0000-000000000001")
+	return id.String()
+}
+
+func testUserID() string {
+	id, _ := uuid.Parse("00000000-0000-0000-0000-000000000002")
+	return id.String()
+}
+
+func postC2B(t *testing.T, handler *MpesaHandler, transID, amount, billRef string) *httptest.ResponseRecorder {
+	body := fmt.Sprintf(
+		`{"TransactionType":"Paybill CustomerPayBillOnline","TransID":"%s","TransTime":"20261202101010","TransAmount":"%s","BusinessShortCode":"123456","BillRefNumber":"%s","MSISDN":"0712345678","FirstName":"MMU"}`,
+		transID, amount, billRef)
+	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	w := httptest.NewRecorder()
+	handler.HandleC2BConfirmation(w, req)
+	return w
+}

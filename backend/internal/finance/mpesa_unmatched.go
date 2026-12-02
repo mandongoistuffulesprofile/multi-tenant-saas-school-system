@@ -1,0 +1,166 @@
+package finance
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+// mpesaUnmatchedEnabled controls the unfinished unmatched-payments flow.
+// It is intentionally OFF by default. When this is true in a deployed
+// environment, the bursar resolution endpoint is reachable and the inbox
+// may be moved into UNMATCHED for manual review.
+var mpesaUnmatchedEnabled = false
+
+// EnableMpesaUnmatched is a one-off opt-in used by integration tests and by
+// environments that have finished the unmatched-payments work. It is not a
+// feature-flag package; it is an explicit switch in this file so the
+// unfinished path is never accidentally live.
+func EnableMpesaUnmatched() {
+	mpesaUnmatchedEnabled = true
+}
+
+// IsMpesaUnmatchedEnabled reports whether the unfinished unmatched-payments
+// flow is currently reachable.
+func IsMpesaUnmatchedEnabled() bool {
+	return mpesaUnmatchedEnabled
+}
+
+// MarkMpesaInboxUnmatched moves a PENDING inbox row into UNMATCHED for manual
+// bursar review. It is intentionally guarded so the production path is off
+// until the unmatched flow is finished.
+func (s *Service) MarkMpesaInboxUnmatched(ctx context.Context, tenantID, eventID, userID string) error {
+	if !mpesaUnmatchedEnabled {
+		return errors.New("mpesa_unmatched: unmatched payments are not enabled")
+	}
+	q := txOrDB(ctx, s.db)
+	if q == nil {
+		return errors.New("no transaction or database available")
+	}
+
+	var currentStatus string
+	err := q.QueryRowContext(ctx,
+		`SELECT status FROM mpesa_inbox WHERE id = $1 AND tenant_id = $2`,
+		eventID, tenantID,
+	).Scan(&currentStatus)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+
+	if currentStatus != "PENDING" && currentStatus != "MANUAL_REVIEW" {
+		return fmt.Errorf("mpesa_inbox row is not reconcilable: current status %q", currentStatus)
+	}
+
+	if _, err := q.ExecContext(ctx,
+		`UPDATE mpesa_inbox
+		 SET status = 'UNMATCHED',
+		     error_message = COALESCE(error_message, ''),
+
+		     updated_at = now()
+		 WHERE id = $1 AND tenant_id = $2`,
+		eventID, tenantID,
+	); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ResolveMpesaUnmatched resolves an UNMATCHED inbox row to a learner and
+// posts the payment. This is the bursar hand-assignment path for payments
+// that could not be auto-matched by BillRefNumber.
+//
+// This function is intentionally unfinished from a production standpoint:
+// it does not yet implement sibling split, amount ceiling checks, receipt
+// sequence selection, or full audit commentary beyond the basic status
+// update. Keep it behind the opt-in gate until that work is complete.
+func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, learnerID, userID string) (gin.H, error) {
+	if !mpesaUnmatchedEnabled {
+		return nil, errors.New("mpesa_unmatched: unmatched payments are not enabled")
+	}
+	q := txOrDB(ctx, s.db)
+	if q == nil {
+		return nil, errors.New("no transaction or database available")
+	}
+
+	var transID, amountStr, status string
+	err := q.QueryRow(
+		`SELECT trans_id, trans_amount::text, status
+		   FROM mpesa_inbox
+		  WHERE id = $1 AND tenant_id = $2
+		  FOR UPDATE`,
+		eventID, tenantID,
+	).Scan(&transID, &amountStr, &status)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sql.ErrNoRows
+		}
+		return nil, err
+	}
+	if status != "UNMATCHED" {
+		return nil, fmt.Errorf("mpesa_inbox row is not unmatched: current status %q", status)
+	}
+
+	var learnerExists bool
+	if err := q.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM learners WHERE learner_id = $1 AND tenant_id = $2 AND status = 'ACTIVE')`,
+		learnerID, tenantID,
+	).Scan(&learnerExists); err != nil {
+		return nil, err
+	}
+	if !learnerExists {
+		return nil, errors.New("learner not found for this school")
+	}
+
+	amount := money.New(amountStr)
+	if !amount.IsPositive() {
+		return nil, errors.New("receipt amount is not positive")
+	}
+
+	reference := "MPESA-" + transID
+	var paymentID string
+	err = q.QueryRow(
+		`INSERT INTO payments (tenant_id, payment_reference, learner_id, source, amount,
+		         currency, status, mpesa_trans_id, recorded_by, idempotency_key)
+		 VALUES ($1, $2, $3, 'MPESA', $4::numeric, 'KES', 'COMPLETED', $5, $6, $7)
+		 ON CONFLICT (tenant_id, mpesa_trans_id) WHERE mpesa_trans_id IS NOT NULL DO NOTHING
+		 RETURNING payment_id`,
+		tenantID, reference, learnerID, amount.StringFixed(2), transID,
+		nullableString(userID), tenantID+":mpesa:"+transID,
+	).Scan(&paymentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		if err := q.QueryRow(
+			`SELECT payment_id FROM payments WHERE tenant_id = $1 AND mpesa_trans_id = $2`,
+			tenantID, transID,
+		).Scan(&paymentID); err != nil {
+			return nil, err
+		}
+		if _, err := q.Exec(
+			`UPDATE mpesa_inbox SET status = 'PROCESSED',
+			        updated_at = COALESCE(updated_at, now()), error_message = NULL
+			 WHERE id = $1 AND tenant_id = $2`,
+			eventID, tenantID,
+		); err != nil {
+			return nil, err
+		}
+		return gin.H{"payment_id": paymentID, "already_reconciled": true}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := q.Exec(
+		`UPDATE mpesa_inbox SET status = 'PROCESSED',
+		        updated_at = now(), retry_count = retry_count + 1, error_message = NULL
+		 WHERE id = $1 AND tenant_id = $2`,
+		eventID, tenantID,
+	); err != nil {
+		return nil, err
+	}
+
+	return gin.H{"payment_id": paymentID, "resolved_as_unmatched": true}, nil
+}

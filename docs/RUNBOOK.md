@@ -46,12 +46,18 @@ Symptoms: readiness 503 `"dependency":"redis"`; login and rate-limited routes fa
 
 ## M-Pesa callback failing
 
-1. Check `mpesa_raw_inbox` for rows with `processing_status` `PENDING`, `FAILED` or `MANUAL_REVIEW` and `error_log`.
-2. A callback is acknowledged only after the inbox insert commits. If Safaricom shows a non-2xx, the payment was not persisted; replay the callback.
-3. Verify the shortcode is active in `school_payment_channels` and unique (`uq_payment_channel_active_shortcode`).
+1. Check `mpesa_inbox` (the durable inbox written by `backend/internal/finance/mpesa_handler.go`) for rows with `status` `PENDING`, `UNMATCHED`, `MANUAL_REVIEW`, `FAILED` or `PROCESSED`, plus `error_message` and `raw_payload`.
+2. A callback is acknowledged only after the `mpesa_inbox` insert commits. If Safaricom shows a non-2xx, the payment was not persisted; replay the callback.
+3. Verify the shortcode is active in `school_payment_channels` and unique.
 4. Check that the header token matches `MPESA_WEBHOOK_TOKEN`; in production the API refuses to boot without it.
-5. The worker runs every 15 s with `FOR UPDATE SKIP LOCKED`. Restarting the API is safe; idempotency is `(tenant_id, trans_id)`.
-6. For a stuck row, inspect it manually and set `processing_status='PENDING'` only after fixing the cause.
+5. The allocator worker runs every 15 s with `FOR UPDATE SKIP LOCKED`. Restarting the API is safe; idempotency is `(tenant_id, trans_id)`.
+6. For a stuck row, inspect it manually and set `status='PENDING'` only after fixing the cause.
+
+## Unmatched payments
+
+`mpesa_inbox` rows that cannot be auto-matched by `bill_ref_number` are moved to `UNMATCHED` via the opt-in unmatched-payments flow in `backend/internal/finance/mpesa_unmatched.go` (`EnableMpesaUnmatched()`). Bursars resolve them with the guarded endpoint and the payment is posted from the stored raw payload.
+
+This flow is intentionally unfinished and opt-in: it does not yet implement sibling split, amount-ceiling checks, receipt-sequence selection, or full audit commentary. Do not turn it on in production until that work is complete.
 
 ## Outbox backlog
 
