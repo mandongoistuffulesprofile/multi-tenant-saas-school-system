@@ -75,6 +75,7 @@ trap 'printf "\n\033[1;31m[fail]\033[0m line %s failed: %s\n" "$LINENO" "$BASH_C
 
 have() { command -v "$1" >/dev/null 2>&1; }
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }
+SERVICE_BLOCKED=0
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; SUDO_NOTE="running as root"; elif have sudo; then SUDO="sudo"; SUDO_NOTE="sudo"; else SUDO=""; SUDO_NOTE="no sudo, user-only installs"; fi
 
 run() { # mutate only outside --check
@@ -90,7 +91,9 @@ as_root() {
 for candidate in "$HOME/.local/go/bin" "$HOME/toolchain/go/bin" /usr/local/go/bin "$HOME/go/bin"; do
   [ -x "$candidate/go" ] && PATH="$candidate:$PATH"
 done
-[ -d "$HOME/.local/bin" ] && PATH="$PATH:$HOME/.local/bin"
+for candidate in "$HOME/.local/bin" "$HOME/.nix-profile/bin" "/nix/var/nix/profiles/default/bin"; do
+  [ -d "$candidate" ] && PATH="$PATH:$candidate"
+done
 export PATH
 
 # =============================================================================
@@ -110,8 +113,20 @@ ok "host: ${OS_ID} ${OS_LIKE} ${ARCH}, ${SUDO_NOTE}"
 [ -f "$FRONTEND/package-lock.json" ] || die "frontend/package-lock.json is missing — a fresh clone must have it committed."
 ok "repository layout looks right (backend/go.mod, frontend/package-lock.json)"
 
-NET=0
-if curl -fsS --max-time 5 https://go.dev/dl/ -o /dev/null 2>/dev/null; then NET=1; ok "network: go.dev reachable"; else warn "network: cannot reach go.dev — tarball installs will fail"; fi
+# One blocked host must not decide the whole run: check each source separately and
+# report all four, because NixOS may reach the binary cache while go.dev is blocked.
+NET_GO=0; NET_NODE=0; NET_NIX=0; NET_GOPROXY=0
+probe() { curl -fsSL --max-time 6 -o /dev/null "$1" 2>/dev/null; }
+probe https://go.dev/dl/            && NET_GO=1
+probe https://nodejs.org/dist/      && NET_NODE=1
+probe https://cache.nixos.org/nix-cache-info && NET_NIX=1
+probe https://proxy.golang.org/     && NET_GOPROXY=1
+printf '     net:   go.dev %s, nodejs.org %s, cache.nixos.org %s, proxy.golang.org %s\n' \
+  "$([ "$NET_GO" -eq 1 ] && echo ok || echo BLOCKED)" \
+  "$([ "$NET_NODE" -eq 1 ] && echo ok || echo BLOCKED)" \
+  "$([ "$NET_NIX" -eq 1 ] && echo ok || echo BLOCKED)" \
+  "$([ "$NET_GOPROXY" -eq 1 ] && echo ok || echo BLOCKED)"
+[ "$NET_GO" -eq 1 ] && [ "$NET_NODE" -eq 1 ] || warn "some download hosts are unreachable; this run will prefer nix packages for Go/Node where possible"
 
 # =============================================================================
 step=$((step + 1)); say "requirements read from the repository"
@@ -198,8 +213,38 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
   step=$((step + 1)); say "Go ${GO_REQ}"
   # ===========================================================================
   go_ver() { go env GOVERSION 2>/dev/null | sed 's/^go//'; }
-  if have go && version_ge "$(go_ver)" "$GO_REQ"; then
+  go_ok() { have go && version_ge "$(go_ver)" "$GO_REQ"; }
+
+  if go_ok; then
     ok "found Go $(go_ver) — satisfies go.mod"
+  elif [ "$PKG" = "nix" ] && { have nix || have nix-env; }; then
+    why "no Go $(GO_REQ) on PATH; installing it from nixpkgs (no go.dev download needed)"
+    if [ "$CHECK_ONLY" -eq 1 ]; then
+      plan "nix profile install nixpkgs#go (any >= ${GO_REQ}; falls back to the tarball if nixpkgs is older)"
+    else
+      installed_go=0
+      for attr in "go_${GO_REQ%.*}" go; do
+        nix_install "nixpkgs#${attr}" >/dev/null 2>&1 || continue
+        export PATH="$HOME/.nix-profile/bin:$PATH"
+        if go_ok; then installed_go=1; ok "installed Go $(go_ver) from nixpkgs#${attr}"; break; fi
+        warn "nixpkgs#${attr} provides $([ "$(have go)" = "" ] && echo nothing || go_ver); need >= ${GO_REQ}"
+      done
+      if [ "$installed_go" -eq 0 ]; then
+        warn "nixpkgs has no Go >= ${GO_REQ}; falling back to the official tarball"
+        [ "$NET_GO" -eq 1 ] || die "go.dev is unreachable and nixpkgs is too old. Options:
+  1) enable the binary cache and retry, 2) add unstable nixpkgs to your flake and
+  install go_${GO_REQ%.*}, 3) download go${GO_REQ}.linux-amd64.tar.gz elsewhere and
+  unpack it into ~/.local"
+        GO_PREFIX="$HOME/.local"
+        TARBALL="go${GO_REQ}.linux-amd64.tar.gz"
+        TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+        curl -fL --retry 3 "https://go.dev/dl/${TARBALL}" -o "$TMP/go.tgz" || die "could not download ${TARBALL}"
+        mkdir -p "$GO_PREFIX"; tar -C "$GO_PREFIX" -xzf "$TMP/go.tgz"
+        export PATH="$GO_PREFIX/go/bin:$PATH"
+        go_ok || die "Go unpacked but $(go_ver) is not >= ${GO_REQ}"
+        ok "installed Go $(go_ver) into ${GO_PREFIX}/go"
+      fi
+    fi
   else
     why "system Go is $([ "$(have go)" = "" ] && echo absent || go_ver); go.mod requires exactly ${GO_REQ}"
     case "$ARCH" in x86_64|amd64) GOARCH=amd64 ;; aarch64|arm64) GOARCH=arm64 ;; *) die "unsupported arch ${ARCH}" ;; esac
@@ -208,7 +253,7 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
     if [ "$CHECK_ONLY" -eq 1 ]; then
       plan "download https://go.dev/dl/${TARBALL} and unpack into ${GO_PREFIX}"
     else
-      [ "$NET" -eq 1 ] || die "no network to fetch Go ${GO_REQ}"
+      [ "$NET_GO" -eq 1 ] || die "no network to fetch Go ${GO_REQ} (go.dev blocked) and no nixpkgs fallback available"
       TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
       curl -fL --retry 3 "https://go.dev/dl/${TARBALL}" -o "$TMP/go.tgz" || die "could not download ${TARBALL}"
       mkdir -p "$GO_PREFIX"
@@ -224,8 +269,35 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
   step=$((step + 1)); say "Node + npm (>= ${NODE_MAJOR})"
   # ===========================================================================
   node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
-  if have node && have npm && [ "$(node_major)" -ge "$NODE_MAJOR" ]; then
+  node_ok() { have node && have npm && [ "$(node_major)" -ge "$NODE_MAJOR" ]; }
+
+  if node_ok; then
     ok "found Node $(node -v) / npm $(npm -v)"
+  elif [ "$PKG" = "nix" ] && { have nix || have nix-env; }; then
+    why "no Node >= ${NODE_MAJOR} on PATH; installing it from nixpkgs (no nodejs.org download needed)"
+    if [ "$CHECK_ONLY" -eq 1 ]; then
+      plan "nix profile install nixpkgs#nodejs_${NODE_MAJOR} (falls back to the tarball if nixpkgs is older)"
+    else
+      installed_node=0
+      for attr in "nodejs_${NODE_MAJOR}" nodejs; do
+        nix_install "nixpkgs#${attr}" >/dev/null 2>&1 || continue
+        export PATH="$HOME/.nix-profile/bin:$PATH"
+        if node_ok; then installed_node=1; ok "installed Node $(node -v) from nixpkgs#${attr}"; break; fi
+      done
+      if [ "$installed_node" -eq 0 ]; then
+        [ "$NET_NODE" -eq 1 ] || die "nodejs.org is unreachable and nixpkgs has no Node >= ${NODE_MAJOR}; enable the cache or install nodejs_${NODE_MAJOR} yourself"
+        warn "nixpkgs has no Node >= ${NODE_MAJOR}; falling back to the official tarball"
+        case "$ARCH" in x86_64|amd64) NODE_ARCH=x64 ;; aarch64|arm64) NODE_ARCH=arm64 ;; *) die "unsupported arch ${ARCH}" ;; esac
+        NODE_PREFIX="$HOME/.local"; mkdir -p "$NODE_PREFIX"
+        URL="https://nodejs.org/dist/v${NODE_PIN}/node-v${NODE_PIN}-linux-${NODE_ARCH}.tar.xz"
+        TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+        curl -fL --retry 3 "$URL" -o "$TMP/node.tar.xz" || die "could not download Node ${NODE_PIN}"
+        tar -C "$NODE_PREFIX" --strip-components=1 -xJf "$TMP/node.tar.xz"
+        export PATH="$NODE_PREFIX/bin:$PATH"
+        node_ok || die "Node installed but still below ${NODE_MAJOR}"
+        ok "installed Node $(node -v) / npm $(npm -v)"
+      fi
+    fi
   else
     why "system Node is $([ "$(have node)" = "" ] && echo absent || node -v); need >= ${NODE_MAJOR}"
     case "$ARCH" in x86_64|amd64) NODE_ARCH=x64 ;; aarch64|arm64) NODE_ARCH=arm64 ;; *) die "unsupported arch ${ARCH}" ;; esac
@@ -234,7 +306,7 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
     if [ "$CHECK_ONLY" -eq 1 ]; then
       plan "download ${URL} and unpack into ${NODE_PREFIX}"
     else
-      [ "$NET" -eq 1 ] || die "no network to fetch Node"
+      [ "$NET_NODE" -eq 1 ] || die "no network to fetch Node (nodejs.org blocked) and no nixpkgs fallback available"
       TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
       curl -fL --retry 3 "$URL" -o "$TMP/node.tar.xz" || die "could not download Node ${NODE_PIN}"
       mkdir -p "$NODE_PREFIX"
@@ -288,9 +360,10 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
       if have docker; then
         warn "not listening yet — ./launch_all.sh will start both with docker compose"
       else
-        printf '\n' >&2
-        cat >&2 <<'NIX'
-     No Docker and no listening services. Add to /etc/nixos/configuration.nix:
+        SERVICE_BLOCKED=1
+        warn "nothing is listening and Docker is absent; installation continues, the database step will be skipped"
+        cat <<'NIX'
+     Add to /etc/nixos/configuration.nix (this script will not edit it):
 
        services.postgresql.enable = true;
        services.postgresql.ensureDatabases = [ "school_system" ];
@@ -299,7 +372,6 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
 
      then: sudo nixos-rebuild switch && ./install_all.sh
 NIX
-        exit 1
       fi
     elif have systemctl; then
       why "starting them with systemd"
@@ -427,4 +499,10 @@ else
   printf '       PWA=1 ./launch_all.sh       # production build with the service worker\n'
 fi
 [ "$OS_ID" = "nixos" ] && printf '\n     NixOS note: services belong in configuration.nix (see step 7), not in this script.\n'
+if [ "$SERVICE_BLOCKED" -eq 1 ]; then
+  printf '\n'
+  warn "tools and modules are installed, but PostgreSQL/Redis are not running."
+  printf '     Configure them as shown in step 7, then rerun ./install_all.sh (it resumes at the database).\n'
+  exit 1
+fi
 exit 0
