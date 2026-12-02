@@ -281,6 +281,12 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <div className="text-center text-sm">
+          <Link to="/auth/otp" className="text-kenyan-red hover:underline">
+            {t("auth.otp_link")}
+          </Link>
+        </div>
+
         <div className="text-center text-sm text-gray-600">
           {t("auth.no_account")} <Link to="/parent/activate" className="text-kenyan-red hover:underline">{t("auth.contact_admin")}</Link>
         </div>
