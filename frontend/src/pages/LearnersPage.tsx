@@ -28,7 +28,6 @@ const EMPTY_LEARNER_FORM = {
   residence_type: "DAY_SCHOLAR_WITH_LUNCH", kemis_upi: "",
   knec_assessment_no: "", sne_category: "NONE",
   transport_zone_id: "", transport_trip_type: "NONE",
-  guardian_name: "", guardian_phone: "", guardian_email: "", guardian_relationship: "PARENT",
   fee_category: "TUITION", fee_agreed: true,
 };
 const GENDERS = ["Male", "Female"];
@@ -63,6 +62,31 @@ type TransportZone = {
   one_way_fee: number;
 };
 
+// One learner_guardians row joined to its guardian card.
+type GuardianLink = {
+  guardian_id: string;
+  full_name: string;
+  phone_number: string;
+  email?: string;
+  relationship: string;
+  is_primary_payer: boolean;
+  is_emergency_contact: boolean;
+  can_collect: boolean;
+  can_view_fees: boolean;
+};
+
+type GuardianDirectoryEntry = {
+  guardian_id: string;
+  full_name: string;
+  phone_number: string;
+  email?: string;
+  learner_count: number;
+};
+
+const EMPTY_NEW_GUARDIAN = {
+  first_name: "", last_name: "", phone_number: "", email: "", relationship: "PARENT",
+};
+
 export default function LearnersPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -80,6 +104,11 @@ export default function LearnersPage() {
   const resetWizard = () => {
     setForm({ ...EMPTY_LEARNER_FORM });
     setFeeChecks({});
+    setGuardianLinks([]);
+    setGuardianMode("search");
+    setGuardianQuery("");
+    setGuardianResults([]);
+    setNewGuardian({ ...EMPTY_NEW_GUARDIAN });
     setStep(0);
   };
   const [zones, setZones] = useState<TransportZone[]>([]);
@@ -89,6 +118,13 @@ export default function LearnersPage() {
   const [streamOptions, setStreamOptions] = useState<string[]>(STREAMS);
   const [gradeIdByLabel, setGradeIdByLabel] = useState<Record<string, string>>({});
   const [feeChecks, setFeeChecks] = useState<Record<string, boolean>>({});
+  const [guardianLinks, setGuardianLinks] = useState<GuardianLink[]>([]);
+  const [guardianMode, setGuardianMode] = useState<"search" | "new">("search");
+  const [guardianQuery, setGuardianQuery] = useState("");
+  const [guardianResults, setGuardianResults] = useState<GuardianDirectoryEntry[]>([]);
+  const [guardianSearching, setGuardianSearching] = useState(false);
+  const [guardianBusy, setGuardianBusy] = useState(false);
+  const [newGuardian, setNewGuardian] = useState({ ...EMPTY_NEW_GUARDIAN });
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
@@ -203,7 +239,159 @@ export default function LearnersPage() {
         return;
       }
     }
+    // New admissions must arrive with a contact; an existing learner may have
+    // been recorded before guardian links existed, and blocking the wizard would
+    // stop the school from fixing that record.
+    if (step === 1 && guardianLinks.length === 0 && !isEditMode) {
+      toast("Add at least one guardian before continuing", { type: "error" });
+      return;
+    }
     setStep((s) => (s < 2 ? s + 1 : s));
+  };
+
+  const refreshGuardianLinks = async (learnerId: string) => {
+    const r = await api.get<GuardianLink[]>(`/learners/${learnerId}/guardians`).catch(() => null);
+    if (r) setGuardianLinks(Array.isArray(r.data) ? r.data : []);
+  };
+
+  // Linking goes through the guardian endpoints rather than the learner payload,
+  // so the same guardian card can be reused by siblings and the link's
+  // relationship and permissions are explicit.
+  const linkGuardian = async (
+    guardian: { guardian_id: string; full_name: string; phone_number: string; email?: string },
+    relationship: string,
+  ) => {
+    if (guardianLinks.some((g) => g.guardian_id === guardian.guardian_id)) {
+      toast("That guardian is already linked to this learner", { type: "info" });
+      return;
+    }
+    const rel = (relationship || "PARENT").toUpperCase();
+    if (isEditMode && editingLearner) {
+      setGuardianBusy(true);
+      try {
+        await api.post(`/learners/${editingLearner.learner_id}/guardians`, {
+          guardian_id: guardian.guardian_id,
+          relationship: rel,
+          is_emergency_contact: true,
+          can_view_fees: true,
+        });
+        await refreshGuardianLinks(editingLearner.learner_id);
+        loadLearners().catch(() => undefined);
+        toast("Guardian linked", { type: "success" });
+      } catch (err: any) {
+        toast(err.response?.data?.message || "Failed to link guardian", { type: "error" });
+      } finally {
+        setGuardianBusy(false);
+      }
+      return;
+    }
+    setGuardianLinks((prev) => [
+      ...prev,
+      {
+        guardian_id: guardian.guardian_id,
+        full_name: guardian.full_name,
+        phone_number: guardian.phone_number,
+        email: guardian.email || "",
+        relationship: rel,
+        is_primary_payer: prev.length === 0,
+        is_emergency_contact: true,
+        can_collect: false,
+        can_view_fees: true,
+      },
+    ]);
+    setGuardianResults((prev) => prev.filter((g) => g.guardian_id !== guardian.guardian_id));
+    toast("Guardian added to this admission", { type: "success" });
+  };
+
+  const removeGuardian = async (guardian: GuardianLink) => {
+    // The backend refuses too; checking here keeps the button honest and avoids
+    // a round trip that can only fail.
+    if (guardianLinks.length <= 1) {
+      toast("A learner must keep at least one guardian", { type: "error" });
+      return;
+    }
+    if (isEditMode && editingLearner) {
+      setGuardianBusy(true);
+      try {
+        await api.delete(`/learners/${editingLearner.learner_id}/guardians/${guardian.guardian_id}`);
+        await refreshGuardianLinks(editingLearner.learner_id);
+        loadLearners().catch(() => undefined);
+        toast("Guardian unlinked", { type: "success" });
+      } catch (err: any) {
+        toast(err.response?.data?.message || "Failed to unlink guardian", { type: "error" });
+      } finally {
+        setGuardianBusy(false);
+      }
+      return;
+    }
+    setGuardianLinks((prev) => prev.filter((g) => g.guardian_id !== guardian.guardian_id));
+  };
+
+  const searchGuardians = async () => {
+    const query = guardianQuery.trim();
+    if (!query) {
+      toast("Enter a phone number or email to search", { type: "info" });
+      return;
+    }
+    setGuardianSearching(true);
+    try {
+      const r = await api.get<GuardianDirectoryEntry[]>("/guardians", { params: { q: query } });
+      const found = Array.isArray(r.data) ? r.data : [];
+      setGuardianResults(found.filter((g) => !guardianLinks.some((l) => l.guardian_id === g.guardian_id)));
+      if (found.length === 0) toast("No guardian matched that phone or email", { type: "info" });
+    } catch (err: any) {
+      toast(err.response?.data?.message || "Guardian search failed", { type: "error" });
+    } finally {
+      setGuardianSearching(false);
+    }
+  };
+
+  const addGuardian = async () => {
+    const draft = newGuardian;
+    if (!draft.first_name.trim() || !draft.last_name.trim() || !draft.phone_number.trim()) {
+      toast("Guardian first name, last name and phone are required", { type: "error" });
+      return;
+    }
+    setGuardianBusy(true);
+    try {
+      const r = await api.post("/guardians", {
+        first_name: draft.first_name.trim(),
+        last_name: draft.last_name.trim(),
+        phone_number: draft.phone_number.trim(),
+        email: draft.email.trim(),
+      });
+      await linkGuardian(
+        {
+          guardian_id: r.data.guardian_id,
+          full_name: r.data.full_name || `${draft.first_name.trim()} ${draft.last_name.trim()}`,
+          phone_number: r.data.phone_number || draft.phone_number.trim(),
+          email: r.data.email || draft.email.trim(),
+        },
+        draft.relationship,
+      );
+      setNewGuardian({ ...EMPTY_NEW_GUARDIAN });
+      setGuardianMode("search");
+    } catch (err: any) {
+      if (err.response?.status === 409 && err.response.data?.guardian_id) {
+        // The phone already belongs to a guardian card. Link that card rather
+        // than creating a duplicate person for the same family.
+        await linkGuardian(
+          {
+            guardian_id: err.response.data.guardian_id,
+            full_name: `${draft.first_name.trim()} ${draft.last_name.trim()}`,
+            phone_number: draft.phone_number.trim(),
+            email: draft.email.trim(),
+          },
+          draft.relationship,
+        );
+        setNewGuardian({ ...EMPTY_NEW_GUARDIAN });
+        setGuardianMode("search");
+      } else {
+        toast(err.response?.data?.message || "Failed to add guardian", { type: "error" });
+      }
+    } finally {
+      setGuardianBusy(false);
+    }
   };
   const prevStep = () => setStep((s) => (s > 0 ? s - 1 : s));
 
@@ -236,13 +424,6 @@ export default function LearnersPage() {
       transport_trip_type: form.transport_trip_type,
       grade_label: form.grade_label,
       stream_name: form.stream_name,
-      guardians: form.guardian_phone ? [{
-        full_name: form.guardian_name || `${form.last_name} Guardian`,
-        phone_number: form.guardian_phone,
-        email: form.guardian_email,
-        relationship: form.guardian_relationship,
-        is_emergency_contact: true
-      }] : []
     };
     try {
       if (isEditMode && editingLearner) {
@@ -251,6 +432,22 @@ export default function LearnersPage() {
       } else {
         const res = await api.post("/learners", payload);
         const learnerId = res?.data?.learner_id;
+        let guardianFailures = 0;
+        if (learnerId) {
+          for (const g of guardianLinks) {
+            try {
+              await api.post(`/learners/${learnerId}/guardians`, {
+                guardian_id: g.guardian_id,
+                relationship: g.relationship,
+                is_primary_payer: g.is_primary_payer,
+                is_emergency_contact: g.is_emergency_contact,
+                can_view_fees: g.can_view_fees,
+              });
+            } catch {
+              guardianFailures++;
+            }
+          }
+        }
         let savedOptions = 0;
         let skippedOptions = 0;
         if (learnerId) {
@@ -271,9 +468,12 @@ export default function LearnersPage() {
           }
         }
         const skippedNote = skippedOptions ? ` · ${skippedOptions} fee option(s) skipped (no fee structure configured)` : "";
+        const guardianNote = guardianFailures
+          ? ` · ${guardianFailures} guardian link(s) could not be saved; add them from the learner's edit form`
+          : "";
         toast(
-          `Learner admitted${savedOptions ? ` with ${savedOptions} fee category(ies)` : ""}${skippedNote}`,
-          { type: skippedOptions ? "info" : "success" },
+          `Learner admitted${savedOptions ? ` with ${savedOptions} fee category(ies)` : ""}${skippedNote}${guardianNote}`,
+          { type: skippedOptions || guardianFailures ? "info" : "success" },
         );
       }
       setOpen(false);
@@ -330,11 +530,11 @@ export default function LearnersPage() {
       transport_trip_type: l.transport_trip_type || "NONE",
       grade_label: l.grade_label || "",
       stream_name: l.stream_name || "",
-      guardian_name: "",
-      guardian_phone: l.guardian_phone || "",
-      guardian_email: "",
-      guardian_relationship: "PARENT",
     });
+    setGuardianLinks([]);
+    setGuardianResults([]);
+    setGuardianQuery("");
+    refreshGuardianLinks(l.learner_id).catch(() => undefined);
     setOpen(true);
   };
 
@@ -701,25 +901,176 @@ export default function LearnersPage() {
           {step === 1 && (
             <>
               <div className="text-caption text-muted">{t("wizard.step_guardian")}</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label={t("guardian_phone")} required>
-                  <Input
-                    required
-                    type="tel"
-                    placeholder="07XXXXXXXX"
-                    value={form.guardian_phone}
-                    onChange={(e) => setForm({ ...form, guardian_phone: e.target.value })}
-                  />
-                </FormField>
-                <FormField label={t("guardian_email")}>
-                  <Input
-                    type="email"
-                    placeholder="guardian@example.ke"
-                    value={form.guardian_email}
-                    onChange={(e) => setForm({ ...form, guardian_email: e.target.value })}
-                  />
-                </FormField>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-slate-800">Linked guardians</span>
+                  <span className="text-xs text-slate-500">{guardianLinks.length} linked</span>
+                </div>
+                {guardianLinks.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-300 p-3 text-sm text-slate-600">
+                    No guardian linked yet. Search the school's guardian directory or add a new one below.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                    {guardianLinks.map((g) => (
+                      <li key={g.guardian_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                        <div>
+                          <div className="text-sm font-medium text-slate-900">
+                            {g.full_name}
+                            {g.is_primary_payer && (
+                              <span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">Primary payer</span>
+                            )}
+                            {g.is_emergency_contact && (
+                              <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">Emergency contact</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            {g.relationship} · {g.phone_number}{g.email ? ` · ${g.email}` : ""}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="text-sm text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
+                          disabled={guardianLinks.length <= 1 || guardianBusy}
+                          title={guardianLinks.length <= 1 ? "A learner must keep at least one guardian" : "Unlink this guardian"}
+                          onClick={() => removeGuardian(g)}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {guardianLinks.length === 1 && (
+                  <p className="text-xs text-amber-700">
+                    This is the learner's only guardian — link another one before removing them.
+                  </p>
+                )}
               </div>
+
+              <div className="rounded-xl border border-slate-200 p-4 space-y-4">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "search" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                    onClick={() => setGuardianMode("search")}
+                  >
+                    Find existing guardian
+                  </button>
+                  <button
+                    type="button"
+                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "new" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                    onClick={() => setGuardianMode("new")}
+                  >
+                    Add a new guardian
+                  </button>
+                </div>
+
+                {guardianMode === "search" ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+                      <div className="flex-1">
+                        <FormField label="Search by phone or email">
+                          <Input
+                            type="search"
+                            placeholder="07XXXXXXXX or guardian@example.ke"
+                            value={guardianQuery}
+                            onChange={(e) => setGuardianQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                searchGuardians();
+                              }
+                            }}
+                          />
+                        </FormField>
+                      </div>
+                      <Button variant="secondary" onClick={searchGuardians} loading={guardianSearching}>
+                        Search
+                      </Button>
+                    </div>
+                    {guardianResults.length > 0 && (
+                      <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                        {guardianResults.map((g) => (
+                          <li key={g.guardian_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                            <div>
+                              <div className="text-sm font-medium text-slate-900">{g.full_name}</div>
+                              <div className="text-xs text-slate-600">
+                                {g.phone_number}{g.email ? ` · ${g.email}` : ""} · {g.learner_count} learner(s)
+                              </div>
+                            </div>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={guardianBusy}
+                              onClick={() => linkGuardian(
+                                { guardian_id: g.guardian_id, full_name: g.full_name, phone_number: g.phone_number, email: g.email },
+                                newGuardian.relationship,
+                              )}
+                            >
+                              Link
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField label={t("first_name")} required>
+                        <Input
+                          value={newGuardian.first_name}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, first_name: e.target.value })}
+                        />
+                      </FormField>
+                      <FormField label={t("last_name")} required>
+                        <Input
+                          value={newGuardian.last_name}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, last_name: e.target.value })}
+                        />
+                      </FormField>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField label={t("guardian_phone")} required>
+                        <Input
+                          type="tel"
+                          placeholder="07XXXXXXXX"
+                          value={newGuardian.phone_number}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, phone_number: e.target.value })}
+                        />
+                      </FormField>
+                      <FormField label={t("guardian_email")}>
+                        <Input
+                          type="email"
+                          placeholder="guardian@example.ke"
+                          value={newGuardian.email}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, email: e.target.value })}
+                        />
+                      </FormField>
+                    </div>
+                    <FormField label="Relationship">
+                      <select
+                        className="input-field"
+                        value={newGuardian.relationship}
+                        onChange={(e) => setNewGuardian({ ...newGuardian, relationship: e.target.value })}
+                      >
+                        <option value="PARENT">Parent</option>
+                        <option value="MOTHER">Mother</option>
+                        <option value="FATHER">Father</option>
+                        <option value="GUARDIAN">Guardian</option>
+                        <option value="SIBLING">Sibling</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </FormField>
+                    <Button variant="secondary" onClick={addGuardian} loading={guardianBusy}>
+                      Add guardian
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
                 <Button variant="secondary" onClick={prevStep}>← {t("back")}</Button>
                 <Button variant="primary" onClick={nextStep}>{t("next")} →</Button>
