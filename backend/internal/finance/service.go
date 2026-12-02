@@ -596,11 +596,44 @@ func (s *Service) ListPayments(ctx context.Context, tenantID string, limit, offs
 	return payments, nil
 }
 
+// ErrFeesNotPermitted is returned when a guardian may not see fee information:
+// none of their learner_guardians links sets can_view_fees. Both the learner
+// wizard and the guardian endpoints have always stored that flag, but nothing
+// read it, so a guardian not allowed to see balances could still list invoices
+// and receipts.
+var ErrFeesNotPermitted = errors.New("fee information is not shared with this guardian")
+
+// guardianCanViewFees reports whether any of the caller's learner links allows
+// fee visibility. It runs inside the request's tenant transaction, so it sees
+// only this school's links.
+func guardianCanViewFees(ctx context.Context, tenantID, userID string) (bool, error) {
+	q := middleware.TxFromContext(ctx)
+	if q == nil {
+		return false, errors.New("no tenant transaction")
+	}
+	var allowed bool
+	err := q.QueryRow(
+		`SELECT EXISTS (
+			SELECT 1 FROM learner_guardians lg
+			JOIN guardians gd ON gd.guardian_id = lg.guardian_id
+			WHERE gd.user_id = $1 AND gd.tenant_id = $2 AND lg.can_view_fees
+		)`, userID, tenantID).Scan(&allowed)
+	return allowed, err
+}
+
 // ParentInvoices lists the invoices belonging to the learners linked to one
 // guardian user. The staff list is tenant-wide; this one is filtered by the
-// learner_guardians links, so a parent can never read another family's bill.
+// learner_guardians links, so a parent can never read another family's bill,
+// and only links with can_view_fees are included.
 func (s *Service) ParentInvoices(ctx context.Context, tenantID, userID string, limit, offset int) ([]Invoice, error) {
 	q := middleware.TxFromContext(ctx)
+	allowed, err := guardianCanViewFees(ctx, tenantID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, ErrFeesNotPermitted
+	}
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -613,7 +646,7 @@ func (s *Service) ParentInvoices(ctx context.Context, tenantID, userID string, l
 			COALESCE(i.issue_date::text, ''), COALESCE(i.due_date::text, ''), COALESCE(i.paid_at::text, ''),
 			COALESCE(i.created_by::text, ''), i.created_at, i.updated_at
 		 FROM invoices i
-		 JOIN learner_guardians lg ON lg.learner_id = i.learner_id
+		 JOIN learner_guardians lg ON lg.learner_id = i.learner_id AND lg.can_view_fees
 		 JOIN guardians gd ON gd.guardian_id = lg.guardian_id
 		 WHERE i.tenant_id = $1 AND gd.user_id = $2 AND gd.tenant_id = $1
 		 ORDER BY i.created_at DESC
@@ -643,9 +676,16 @@ func (s *Service) ParentInvoices(ctx context.Context, tenantID, userID string, l
 }
 
 // ParentPayments lists completed receipts for the learners linked to one
-// guardian user.
+// guardian user whose link allows fee visibility.
 func (s *Service) ParentPayments(ctx context.Context, tenantID, userID string, limit, offset int) ([]Payment, error) {
 	q := middleware.TxFromContext(ctx)
+	allowed, err := guardianCanViewFees(ctx, tenantID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, ErrFeesNotPermitted
+	}
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -657,7 +697,7 @@ func (s *Service) ParentPayments(ctx context.Context, tenantID, userID string, l
 			COALESCE(p.channel_id::text, ''), p.amount, p.currency, p.status, COALESCE(p.mpesa_trans_id, ''),
 			p.received_at, COALESCE(p.recorded_by::text, ''), COALESCE(p.idempotency_key, ''), p.created_at, p.updated_at
 		 FROM payments p
-		 JOIN learner_guardians lg ON lg.learner_id = p.learner_id
+		 JOIN learner_guardians lg ON lg.learner_id = p.learner_id AND lg.can_view_fees
 		 JOIN guardians gd ON gd.guardian_id = lg.guardian_id
 		 WHERE p.tenant_id = $1 AND gd.user_id = $2 AND gd.tenant_id = $1
 		 ORDER BY p.received_at DESC
@@ -2055,6 +2095,10 @@ func (h *Handler) ListParentInvoices(c *gin.Context) {
 	userID := c.GetString("user_id")
 	limit, offset := paginationParams(c)
 	invoices, err := h.service.ParentInvoices(c.Request.Context(), tenantID, userID, limit, offset)
+	if errors.Is(err, ErrFeesNotPermitted) {
+		validation.Forbidden(c, "Fee information is not shared with you for any linked learner. Ask the school to enable it on your guardian record.")
+		return
+	}
 	if err != nil {
 		validation.DBError(c, err)
 		return
@@ -2067,6 +2111,10 @@ func (h *Handler) ListParentPayments(c *gin.Context) {
 	userID := c.GetString("user_id")
 	limit, offset := paginationParams(c)
 	payments, err := h.service.ParentPayments(c.Request.Context(), tenantID, userID, limit, offset)
+	if errors.Is(err, ErrFeesNotPermitted) {
+		validation.Forbidden(c, "Fee information is not shared with you for any linked learner. Ask the school to enable it on your guardian record.")
+		return
+	}
 	if err != nil {
 		validation.DBError(c, err)
 		return
@@ -2257,14 +2305,16 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 		return
 	}
 
-	// The invoice must belong to a learner linked to this guardian user.
+	// The invoice must belong to a learner linked to this guardian user, and the
+	// link has to allow fee visibility: a guardian who may not see balances must
+	// not be able to pay against an invoice they cannot see.
 	var outstanding float64
 	var admissionNo string
 	err := tx.QueryRow(
 		`SELECT i.amount_outstanding, l.admission_number
 		 FROM invoices i
 		 JOIN learners l ON l.learner_id = i.learner_id
-		 JOIN learner_guardians lg ON lg.learner_id = l.learner_id
+		 JOIN learner_guardians lg ON lg.learner_id = l.learner_id AND lg.can_view_fees
 		 JOIN guardians gd ON gd.guardian_id = lg.guardian_id
 		 WHERE i.invoice_id = $1 AND i.tenant_id = $2 AND gd.user_id = $3
 		 LIMIT 1`,
