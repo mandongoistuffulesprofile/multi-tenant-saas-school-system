@@ -243,22 +243,29 @@ type guardianRow struct {
 // ListGuardians lists the tenant's guardians with how many learners each one is
 // linked to. The gate tag form uses it so a badge is issued to a person, not to
 // a mistyped identifier.
+//
+// `?q=` searches by phone number or email, which is how a school recognises a
+// guardian at the counter: they rarely have the guardian's UUID, and the same
+// person may be recorded under a slightly different spelling of their name.
 func (h *Handler) ListGuardians(c *gin.Context) {
 	tx := middleware.TxFromGin(c)
 	if tx == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
 		return
 	}
-	rows, err := tx.Query(
-		`SELECT g.guardian_id::text, g.first_name || ' ' || g.last_name, g.phone_number,
+	query := `SELECT g.guardian_id::text, g.first_name || ' ' || g.last_name, g.phone_number,
 			COALESCE(g.email, ''), count(lg.learner_id)
 		 FROM guardians g
 		 LEFT JOIN learner_guardians lg ON lg.guardian_id = g.guardian_id
-		 WHERE g.tenant_id = $1
-		 GROUP BY g.guardian_id
-		 ORDER BY g.first_name, g.last_name`,
-		c.GetString("tenant_id"),
-	)
+		 WHERE g.tenant_id = $1`
+	args := []interface{}{c.GetString("tenant_id")}
+	if q := strings.TrimSpace(c.Query("q")); q != "" {
+		query += ` AND (g.phone_number ILIKE $2 OR COALESCE(g.email, '') ILIKE $2)`
+		args = append(args, "%"+q+"%")
+	}
+	query += ` GROUP BY g.guardian_id ORDER BY g.first_name, g.last_name`
+
+	rows, err := tx.Query(query, args...)
 	if err != nil {
 		validation.DBError(c, err)
 		return

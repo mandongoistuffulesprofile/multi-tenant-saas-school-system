@@ -575,11 +575,14 @@ func Run() error {
 		staffGroup.DELETE("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.DeleteStaff)
 	}
 
-	// Guardian directory, used by the gate tag form to pick a person by name.
-	apiV1.GET("/guardians",
-		middleware.RequireAuthGin(jwtManager),
-		middleware.RequireRole(middleware.RoleSchoolAdministrators...),
-		learnerHandler.ListGuardians)
+	// Guardian directory: the gate tag form picks a person by name, the learner
+	// form searches by phone or email and creates a card before linking it.
+	guardianGroup := apiV1.Group("/guardians")
+	guardianGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		guardianGroup.GET("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.ListGuardians)
+		guardianGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.CreateGuardian)
+	}
 
 	// Learner routes
 	learnerGroup := apiV1.Group("/learners")
@@ -590,6 +593,9 @@ func Run() error {
 		learnerGroup.GET("/:id", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.GetLearner)
 		learnerGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UpdateLearner)
 		learnerGroup.POST("/termination", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.TerminateLearners)
+		learnerGroup.GET("/:id/guardians", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.ListLearnerGuardians)
+		learnerGroup.POST("/:id/guardians", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.LinkGuardian)
+		learnerGroup.DELETE("/:id/guardians/:guardian_id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UnlinkGuardian)
 	}
 
 	// Curriculum routes (M5)
