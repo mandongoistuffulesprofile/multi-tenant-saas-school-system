@@ -150,6 +150,7 @@ func (h *Handler) VerifyDocument(c *gin.Context) {
 		return
 	}
 
+	c.Header("Cache-Control", "public, max-age=30, s-maxage=30")
 	c.JSON(http.StatusOK, gin.H{
 		"doc_id":            doc.DocID,
 		"tenant_id":        doc.TenantID,

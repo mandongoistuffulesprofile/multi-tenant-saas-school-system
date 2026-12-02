@@ -350,8 +350,18 @@ func Run() error {
 	// authenticated groups so QR scanners and external verifiers can use it
 	// without a user session. It returns zero learner PII and treats revoked
 	// documents as 410 Gone.
+	//
+	// Public rate limiting uses the same Redis-backed limiter already used for the
+	// auth and tenant limits. This is a route-level choice, not a new generic public
+	// middleware. Monitoring note: the verifier should be watched like any public
+	// callback receiver, because a dead window can leave QR scans without a timely
+	// verification answer (the lookup itself is still safe; only latency/availability
+	// is affected).
 	sealedService := sealed.NewService(database.DB.DB)
-	router.GET("/v/:token", sealed.NewHandler(sealedService).VerifyDocument)
+	sealedLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:sealed:ip", 120, time.Minute)
+	router.GET("/v/:token", middleware.RedisRateLimitMiddleware(sealedLimiter, func(c *gin.Context) string {
+		return "ip:" + c.ClientIP()
+	}), sealed.NewHandler(sealedService).VerifyDocument)
 
 	// Outbound SMS dispatcher: drains QUEUED outbound_messages (SMS) with retries.
 	// Follows the outbox pattern: claim inside tx, commit, dispatch outside tx,
