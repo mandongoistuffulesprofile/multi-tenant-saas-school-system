@@ -1,24 +1,24 @@
-# Sealed document migration runner note
+# Sealed document migration path note
 
-The project's migration runner is `backend/internal/database/migrate.go`. It applies
-only root-level `migrations/*.sql` files matching `00XX_*.sql`, sorted naturally. It
-does **not** apply files under `backend/migrations/`.
+## What is real right now
 
-Current status of the sealing schema work:
+- Applicable runner: `backend/internal/database/migrate.go`. It applies only root-level
+  `migrations/*.sql` files matching `00XX_*.sql`, sorted naturally. It does **not** apply
+  files under `backend/migrations/`.
+- Public verification function: `migrations/0064_sealed_public_verification.sql` is in the
+  runner's root tree. It defines `public.verify_public_document` and the minimal
+  `GRANT EXECUTE`. It reads `public.issued_documents`.
+- Sealing schema draft: `backend/migrations/0020_sealed_documents_and_signatories.sql` is
+  tracked in version control. That file is **not** in the runner's root migration tree, so
+  it is a draft/schema-plan artifact for this project, not a file the runner will apply as-is.
 
-- `backend/migrations/0020_sealed_documents_and_signatories.sql` is the reviewed sealing
-  schema draft. It is tracked in version control, but it is not in the runner's root
-  migration tree.
-- `migrations/0064_sealed_public_verification.sql` adds the public verification SQL
-  function and is in the runner's root migration tree. It depends on
-  `issued_documents` existing, which is created by the sealing schema draft.
+## What is not decided
 
-Next step before this is applied in a live database:
+- The live next migration sequence number for the sealing schema.
+- Whether the sealing schema migration should live in `migrations/` or elsewhere.
+- Whether `issued_documents` already exists in any live database.
 
-1. Decide which root-level migration sequence number and location the actual live sealing
-   schema migration should use.
-2. Move or rewrite the sealing schema migration into the root `migrations/` tree if it is
-   intended to be applied by this runner.
-3. Apply the public verification function migration only after the schema it reads exists.
+## One concrete dependency
 
-This note is informational. It does not change which files are applied.
+- The public verification function depends on `issued_documents` existing. It should be
+  applied only after the schema it reads exists.

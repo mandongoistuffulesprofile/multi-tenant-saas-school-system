@@ -1,4 +1,9 @@
--- Migration 0020: sealed documents, signatory assets, and public verification view
+-- Sealed documents, signatory assets, and public verification view
+--
+-- Status: reviewed schema draft in version control. This file is NOT in the root
+-- migration tree that backend/internal/database/migrate.go applies. It is not the
+-- confirmed next live migration number or location.
+--
 -- Anchored to the canonical baseline readable from migrations/0001_baseline.sql:
 --   public.learners(learner_id uuid PK, admission_number character varying(50), tenant_id character varying(50))
 --   public.invoices(invoice_id uuid PK, tenant_id character varying(50), learner_id uuid, invoice_number character varying(50))
