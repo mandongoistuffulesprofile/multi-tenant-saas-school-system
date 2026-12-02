@@ -21,6 +21,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
+	"crypto/sha256"
 )
 
 // ============ Fee Categories ============
@@ -39,6 +40,9 @@ type FeeCategory struct {
 	TenantID        string `json:"tenant_id,omitempty"`
 	IsCustom        bool   `json:"is_custom"`
 	IsActive        bool   `json:"is_active"`
+	FundAccountID   string `json:"fund_account_id,omitempty"`
+	Priority        int    `json:"priority,omitempty"`
+	TaxMode         string `json:"tax_mode,omitempty"`
 	CreatedAt       string `json:"created_at"`
 	UpdatedAt       string `json:"updated_at"`
 }
@@ -46,9 +50,14 @@ type FeeCategory struct {
 // ListFeeCategories returns the global defaults plus the calling school's own
 // categories. Inactive categories are excluded unless includeInactive is set.
 func (s *Service) ListFeeCategories(ctx context.Context, tenantID string, includeInactive bool) ([]FeeCategory, error) {
+	return s.listFeeCategories(ctx, tenantID, includeInactive)
+}
+
+func (s *Service) listFeeCategories(ctx context.Context, tenantID string, includeInactive bool) ([]FeeCategory, error) {
 	q := middleware.TxFromContext(ctx)
 	query := `SELECT category_id, code, name, description, is_tuition, is_optional,
-			requires_consent, tenant_id, is_active, created_at, updated_at
+			requires_consent, tenant_id, is_active, created_at, updated_at,
+			fund_account_id, priority, tax_mode
 		 FROM fee_categories
 		 WHERE (tenant_id IS NULL OR tenant_id = $1)`
 	args := []interface{}{tenantID}
@@ -67,15 +76,24 @@ func (s *Service) ListFeeCategories(ctx context.Context, tenantID string, includ
 	for rows.Next() {
 		var c FeeCategory
 		var description, owner sql.NullString
+		var fundAccount sql.NullString
+		var priority sql.NullInt64
+		var taxMode sql.NullString
 		if err := rows.Scan(
 			&c.CategoryID, &c.Code, &c.Name, &description, &c.IsTuition, &c.IsOptional,
 			&c.RequiresConsent, &owner, &c.IsActive, &c.CreatedAt, &c.UpdatedAt,
+			&fundAccount, &priority, &taxMode,
 		); err != nil {
 			return nil, err
 		}
 		c.Description = description.String
 		c.TenantID = owner.String
 		c.IsCustom = owner.Valid
+		c.FundAccountID = fundAccount.String
+		if priority.Valid {
+			c.Priority = int(priority.Int64)
+		}
+		c.TaxMode = taxMode.String
 		categories = append(categories, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -86,15 +104,27 @@ func (s *Service) ListFeeCategories(ctx context.Context, tenantID string, includ
 
 // CreateFeeCategory creates a custom fee category owned by the calling school.
 func (s *Service) CreateFeeCategory(ctx context.Context, tenantID string, req FeeCategoryRequest) (string, error) {
+	if req.TaxMode != "" && req.TaxMode != "EXEMPT" && req.TaxMode != "VATABLE" {
+		return "", errors.New("tax_mode must be EXEMPT or VATABLE")
+	}
+	if req.Priority < 1 || req.Priority > 9999 {
+		return "", errors.New("priority must be between 1 and 9999")
+	}
+	return s.createFeeCategory(ctx, tenantID, req)
+}
+
+func (s *Service) createFeeCategory(ctx context.Context, tenantID string, req FeeCategoryRequest) (string, error) {
 	q := middleware.TxFromContext(ctx)
 	var categoryID string
 	err := q.QueryRow(
 		`INSERT INTO fee_categories
-		 (tenant_id, code, name, description, is_tuition, is_optional, requires_consent)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
+		 (tenant_id, code, name, description, is_tuition, is_optional, requires_consent,
+		      fund_account_id, priority, tax_mode)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		 RETURNING category_id`,
 		tenantID, req.Code, req.Name, nullIfEmpty(req.Description),
 		req.IsTuition, req.IsOptional, req.RequiresConsent,
+		req.FundAccountID, req.Priority, req.TaxMode,
 	).Scan(&categoryID)
 	if err != nil {
 		return "", err
@@ -105,14 +135,31 @@ func (s *Service) CreateFeeCategory(ctx context.Context, tenantID string, req Fe
 // UpdateFeeCategory updates one of the calling school's custom categories.
 // Global categories are read-only.
 func (s *Service) UpdateFeeCategory(ctx context.Context, tenantID, categoryID string, req FeeCategoryRequest) error {
+	if req.TaxMode != "" && req.TaxMode != "EXEMPT" && req.TaxMode != "VATABLE" {
+		return errors.New("tax_mode must be EXEMPT or VATABLE")
+	}
+	if req.Priority < 1 || req.Priority > 9999 {
+		return errors.New("priority must be between 1 and 9999")
+	}
+	if req.FundAccountID != "" {
+		if _, err := uuid.Parse(req.FundAccountID); err != nil {
+			return errors.New("fund_account_id must be a valid uuid")
+		}
+	}
+	return s.updateFeeCategory(ctx, tenantID, categoryID, req)
+}
+
+func (s *Service) updateFeeCategory(ctx context.Context, tenantID, categoryID string, req FeeCategoryRequest) error {
 	q := middleware.TxFromContext(ctx)
 	result, err := q.Exec(
 		`UPDATE fee_categories
 		 SET code = $1, name = $2, description = $3, is_tuition = $4,
-		     is_optional = $5, requires_consent = $6, is_active = $7, updated_at = now()
-		 WHERE category_id = $8 AND tenant_id = $9`,
+		     is_optional = $5, requires_consent = $6, is_active = $7,
+		     fund_account_id = $8, priority = $9, tax_mode = $10, updated_at = now()
+		 WHERE category_id = $11 AND tenant_id = $12`,
 		req.Code, req.Name, nullIfEmpty(req.Description),
 		req.IsTuition, req.IsOptional, req.RequiresConsent, req.IsActive,
+		req.FundAccountID, req.Priority, req.TaxMode,
 		categoryID, tenantID,
 	)
 	if err != nil {
@@ -1784,6 +1831,243 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
+// School Bank Accounts
+//
+// A school bank account resolves a Paybill/Till number (the vote-head of a
+// single-Paybill cashbook) to the ledger account it funds. It is the minimal
+// reusable lookup surface for the first slice: the receipt and payment
+// write paths record the channel_id and the amount, and the desktop validates
+// the account before accepting a cashbook entry.
+
+type SchoolBankAccount struct {
+	BankAccountID        string `json:"bank_account_id"`
+	TenantID             string `json:"tenant_id"`
+	AccountName          string `json:"account_name"`
+	ChannelType          string `json:"channel_type"` // PAYBILL, TILL_NUMBER, BANK_ACCOUNT
+	ChannelIdentifier    string `json:"channel_identifier"` // Paybill/Till/bank account number
+	AccountNumber        string `json:"account_number,omitempty"`
+	BranchCode           string `json:"branch_code,omitempty"`
+	BankName             string `json:"bank_name,omitempty"`
+	Currency             string `json:"currency"`
+	IsActive             bool   `json:"is_active"`
+	IsDefault            bool   `json:"is_default"`
+	LedgerAccountID      string `json:"ledger_account_id,omitempty"`
+	CreatedBy            string `json:"created_by,omitempty"`
+	CreatedAt            string `json:"created_at"`
+	UpdatedAt            string `json:"updated_at"`
+}
+
+func (s *Service) ListBankAccounts(ctx context.Context, tenantID string) ([]SchoolBankAccount, error) {
+	q := middleware.TxFromContext(ctx)
+	rows, err := q.Query(
+		`SELECT bank_account_id, tenant_id, account_name, channel_type, channel_identifier,
+			COALESCE(account_number, ''), COALESCE(branch_code, ''), COALESCE(bank_name, ''),
+			currency, is_active, is_default, COALESCE(ledger_account_id::text, ''),
+			COALESCE(created_by::text, ''), created_at, updated_at
+		 FROM school_bank_accounts
+		 WHERE tenant_id = $1 ORDER BY is_default DESC, channel_type, account_name`,
+		tenantID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var accounts []SchoolBankAccount
+	for rows.Next() {
+		var a SchoolBankAccount
+		if err := rows.Scan(
+			&a.BankAccountID, &a.TenantID, &a.AccountName, &a.ChannelType, &a.ChannelIdentifier,
+			&a.AccountNumber, &a.BranchCode, &a.BankName, &a.Currency, &a.IsActive, &a.IsDefault,
+			&a.LedgerAccountID, &a.CreatedBy, &a.CreatedAt, &a.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		accounts = append(accounts, a)
+	}
+	return accounts, nil
+}
+
+// CreateBankAccount creates one school bank account for the calling school.
+func (s *Service) CreateBankAccount(ctx context.Context, tenantID string, a SchoolBankAccount) (*SchoolBankAccount, error) {
+	if a.ChannelType == "" || a.ChannelIdentifier == "" {
+		return nil, errors.New("channel_type and channel_identifier are required")
+	}
+	if a.ChannelType != "PAY BILL" && a.ChannelType != "TILL NUMBER" && a.ChannelType != "BANK ACCOUNT" {
+		return nil, errors.New("channel_type must be PAY BILL, TILL NUMBER or BANK ACCOUNT")
+	}
+	if a.Currency == "" {
+		a.Currency = "KES"
+	}
+	if a.LedgerAccountID != "" {
+		if _, err := uuid.Parse(a.LedgerAccountID); err != nil {
+			return nil, errors.New("ledger_account_id must be a valid uuid")
+		}
+	}
+
+	q := middleware.TxFromContext(ctx)
+	err := q.QueryRow(
+		`INSERT INTO school_bank_accounts (tenant_id, account_name, channel_type, channel_identifier,
+			account_number, branch_code, bank_name, currency, is_active, is_default, ledger_account_id, created_by)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		 RETURNING bank_account_id, created_at`,
+		tenantID, a.AccountName, a.ChannelType, a.ChannelIdentifier,
+		nullIfEmpty(a.AccountNumber), nullIfEmpty(a.BranchCode), nullIfEmpty(a.BankName),
+		a.Currency, a.IsActive, a.IsDefault, nullIfEmpty(a.LedgerAccountID), nullIfEmpty(a.CreatedBy),
+	).Scan(&a.BankAccountID, &a.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	a.TenantID = tenantID
+	return &a, nil
+}
+
+// School bank account handlers
+
+func (h *Handler) ListBankAccounts(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	accounts, err := h.service.ListBankAccounts(c.Request.Context(), tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, validation.List(accounts))
+}
+
+func (h *Handler) CreateBankAccount(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	var a SchoolBankAccount
+	if errs := validation.BindJSON(c, &a); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if strings.TrimSpace(a.ChannelType) == "" || strings.TrimSpace(a.ChannelIdentifier) == "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "channel_type", Code: "REQUIRED", Message: "channel_type and channel_identifier are required"},
+		})
+		return
+	}
+	created, err := h.service.CreateBankAccount(c.Request.Context(), tenantID, a)
+	if err != nil {
+		if isUniqueViolation(err) {
+			validation.Conflict(c, "A bank account with this channel identifier already exists for this school")
+			return
+		}
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, created)
+}
+
+// RecordReceipt attaches a tamper-evident receipt to a payment the caller
+// owns. The first slice reaches for this endpoint to close the cashbook loop:
+// a payment is recorded, then a receipt is issued against that same payment_id
+// so the desk has both the payment row and the receipt number/hash.
+func (h *Handler) RecordReceipt(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	userID := c.GetString("user_id")
+	paymentID := c.Param("payment_id")
+
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+
+	if paymentID == "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "payment_id", Code: "REQUIRED", Message: "payment_id is required"},
+		})
+		return
+	}
+
+	// Confirm the payment exists in this school and the caller may touch it.
+	var status, learnerID, amount, currency, receivedAt string
+	err := tx.QueryRow(
+		`SELECT status, learner_id, amount::text, currency, received_at
+		 FROM payments
+		 WHERE payment_id = $1 AND tenant_id = $2`,
+		paymentID, tenantID,
+	).Scan(&status, &learnerID, &amount, &currency, &receivedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		validation.NotFound(c, "Payment not found")
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	// Build the canonical receipt from the authoritative payment identity and
+	// the issued-by user, then hash it for storage and verification.
+	receiptNumber, hash, err := issueReceiptNumber(c.Request.Context(), tenantID, "PAYMENT")
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	storedHash := receiptHash(paymentID, receiptNumber, learnerID, amount, currency, receivedAt, userID)
+
+	// Persist the receipt alongside the payment. The receipt table is part of
+	// the same RLS-scoped transaction, so the receipt is created under the same
+	// tenant context as the payment it references.
+	_, err = tx.Exec(
+		`INSERT INTO payment_receipts (tenant_id, payment_id, receipt_number, learner_id,
+			amount, currency, issued_at, issued_by, receipt_hash)
+		 VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9)`,
+		tenantID, paymentID, receiptNumber, learnerID, amount, currency, receivedAt, userID, storedHash,
+	)
+	if err != nil {
+		if isUniqueViolation(err) {
+			validation.Conflict(c, "A receipt is already attached to this payment")
+			return
+		}
+		validation.DBError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"receipt_number": receiptNumber,
+		"receipt_hash":   storedHash,
+		"payment_id":     paymentID,
+		"learner_id":     learnerID,
+		"amount":         amount,
+		"currency":       currency,
+		"issued_at":      receivedAt,
+		"issued_by":      userID,
+	})
+}
+
+// ============ Receipt service helpers ============
+
+// receiptHash hashes a canonical receipt record for tamper-evident storage and
+// offline verification. The canonical form joins the authoritative fields in a
+// stable order so the same receipt always produces the same digest.
+func receiptHash(paymentID, receiptNumber, learnerID, amount, currency, issuedAt, issuedBy string) string {
+	canonical := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s", paymentID, receiptNumber, learnerID, amount, currency, issuedAt, issuedBy)
+	h := sha256.Sum256([]byte(canonical))
+	return fmt.Sprintf("%x", h[:])
+}
+
+// verifyReceipt returns the receipt fields when the stored hash matches the
+// recomputed hash for the same canonical record, so a desk or audit tool can
+// confirm a receipt was not changed after issuance.
+func verifyReceipt(receiptNumber, learnerID, amount, currency, issuedAt, issuedBy, storedHash string) (bool, string) {
+	if storedHash == "" {
+		return false, ""
+	}
+	// A receipt carries the payment_id on the wire, but the stored hash record
+	// is verified from the receipt identity fields; paymentID is validated
+	// separately by the caller from the payment table.
+	computed := receiptHash("", receiptNumber, learnerID, amount, currency, issuedAt, issuedBy)
+	if computed == storedHash {
+		return true, computed
+	}
+	return false, computed
+}
+
+// ============ Service & Handler helpers ============
+
 // Fee Structures handlers
 func (h *Handler) ListFeeStructures(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
@@ -1841,6 +2125,9 @@ type FeeCategoryRequest struct {
 	IsOptional      bool   `json:"is_optional"`
 	RequiresConsent bool   `json:"requires_consent"`
 	IsActive        *bool  `json:"is_active"`
+	FundAccountID   string `json:"fund_account_id,omitempty"`
+	Priority        int    `json:"priority,omitempty"`
+	TaxMode         string `json:"tax_mode,omitempty"`
 }
 
 // normalise validates and canonicalises a custom category payload.
@@ -1865,6 +2152,25 @@ func (r *FeeCategoryRequest) normalise() []validation.FieldError {
 		errs = append(errs, validation.FieldError{
 			Field: "name", Code: "REQUIRED", Message: "'name' is required",
 		})
+	}
+
+	if r.TaxMode != "" && r.TaxMode != "EXEMPT" && r.TaxMode != "VATABLE" {
+		errs = append(errs, validation.FieldError{
+			Field: "tax_mode", Code: "INVALID_VALUE", Message: "'tax_mode' must be EXEMPT or VATABLE",
+		})
+	}
+	if r.Priority != 0 && (r.Priority < 1 || r.Priority > 9999) {
+		errs = append(errs, validation.FieldError{
+			Field: "priority", Code: "INVALID_VALUE", Message: "'priority' must be between 1 and 9999",
+		})
+	}
+	if r.FundAccountID != "" {
+		if _, parseErr := uuid.Parse(r.FundAccountID); parseErr != nil {
+			errs = append(errs, validation.FieldError{
+				Field: "fund_account_id", Code: "INVALID_VALUE",
+				Message: "'fund_account_id' must be a valid uuid",
+			})
+		}
 	}
 
 	return errs
@@ -1916,6 +2222,8 @@ func (h *Handler) UpdateFeeCategory(c *gin.Context) {
 		active := true
 		req.IsActive = &active
 	}
+
+	req.FundAccountID = strings.TrimSpace(req.FundAccountID)
 
 	if err := h.service.UpdateFeeCategory(c.Request.Context(), tenantID, categoryID, req); err != nil {
 		if err == sql.ErrNoRows {

@@ -733,6 +733,11 @@ func Run() error {
 		financeGroup.POST("/receipt-sequences/:sequence_id/increment", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.IncrementReceiptSequence)
 
 		// Capitation receipts
+		financeGroup.GET("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListBankAccounts)
+		financeGroup.POST("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateBankAccount)
+
+		financeGroup.POST("/receipts/:payment_id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.RecordReceipt)
+
 		financeGroup.GET("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListCapitationReceipts)
 
 		// Reconciliation runs
