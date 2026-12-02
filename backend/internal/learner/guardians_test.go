@@ -68,17 +68,20 @@ func TestGuardianLinkLifecycle(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	handler := NewHandler(NewService(database))
 
-	// call runs one handler inside a request-scoped tenant transaction, the same
-	// transaction the identity middleware supplies in production.
+	// All steps share one request-scoped tenant transaction: that is the scoped
+	// handle the identity middleware supplies in production, and the fixtures
+	// created by one step (a guardian card, a link) must be visible to the next.
+	// A fresh transaction per step would roll each fixture back before it could
+	// be used.
+	tenantTx, err := database.BeginTenantTx(tenantID, "")
+	if err != nil {
+		t.Fatalf("begin tenant tx: %v", err)
+	}
+	defer tenantTx.Rollback()
+
 	call := func(
 		handle func(*gin.Context), method, path, body string, params map[string]string,
 	) *httptest.ResponseRecorder {
-		tenantTx, err := database.BeginTenantTx(tenantID, "")
-		if err != nil {
-			t.Fatalf("begin tenant tx: %v", err)
-		}
-		defer tenantTx.Rollback()
-
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		if body != "" {
