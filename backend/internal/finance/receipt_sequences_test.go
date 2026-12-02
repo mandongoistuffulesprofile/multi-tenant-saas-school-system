@@ -3,11 +3,14 @@ package finance
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,6 +88,7 @@ func TestReceiptSequenceEndpoints(t *testing.T) {
 		c.Params = params
 		c.Set("tenant_id", tenantID)
 		c.Set("tx", tx)
+		c.Set("user_id", "user-abc123")
 		return c, w
 	}
 
@@ -323,6 +327,326 @@ func TestReceiptSequenceEndpoints(t *testing.T) {
 		}
 		if rows != 1 {
 			t.Errorf("%d rows created for one period, want 1", rows)
+		}
+	})
+}
+
+// receiptNumberAndHash tests the receipt-number issuance and tamper-evident
+// hash helpers that the first slice reaches for when a desk issues a receipt
+// against a payment.
+//
+// These tests do not need Postgres: they exercise the deterministic helpers
+// that the live endpoints call inside a transaction.
+func TestReceiptNumberAndHash(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	handler := NewHandler(NewService(nil))
+
+	t.Run("receipt hash is deterministic for the same canonical record", func(t *testing.T) {
+		want := sha256.Sum256([]byte("pay-1|RCP-2027-000001|L-1|1500.00|KES|2027-02-14T10:05:00Z|user-abc"))
+		got := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc")
+		wantHex := hex.EncodeToString(want[:])
+		if got != wantHex {
+			t.Fatalf("receiptHash mismatch: got %q, want %q", got, wantHex)
+		}
+	})
+
+	t.Run("receipt hash changes when the canonical record changes", func(t *testing.T) {
+		gotA := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc")
+		gotB := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:01Z", "user-abc")
+		if gotA == gotB {
+			t.Errorf("hash did not change when issued_at changed")
+		}
+	})
+
+	t.Run("verifyReceipt returns true only for the matching stored hash", func(t *testing.T) {
+		stored := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc")
+		ok, computed := verifyReceipt("RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc", stored)
+		if !ok {
+			t.Errorf("verifyReceipt returned false for the matching record")
+		}
+		if computed != stored {
+			t.Errorf("verifyReceipt computed a different hash than stored")
+		}
+
+		ok, computed2 := verifyReceipt("RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:01Z", "user-abc", stored)
+		if ok {
+			t.Errorf("verifyReceipt returned true for a tampered record")
+		}
+		if computed2 == stored {
+			t.Errorf("verifyReceipt recomputed the same hash for a tampered record")
+		}
+	})
+
+	t.Run("verifyReceipt returns false for an empty stored hash", func(t *testing.T) {
+		ok, computed := verifyReceipt("RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc", "")
+		if ok {
+			t.Errorf("verifyReceipt returned true for an empty stored hash")
+		}
+		if computed != "" {
+			t.Errorf("verifyReceipt returned a computed hash when stored was empty: %q", computed)
+		}
+	})
+
+	t.Run("issued receipt number is unique per sequence increment", func(t *testing.T) {
+		url := os.Getenv("TEST_DATABASE_URL")
+		if url == "" {
+			t.Skip("TEST_DATABASE_URL not set")
+		}
+		database, err := db.Connect(url)
+		if err != nil {
+			t.Fatalf("connect: %v", err)
+		}
+		defer database.Close()
+
+		ctx := context.Background()
+		suffix := time.Now().UnixNano()
+		tenantID := fmt.Sprintf("rctp-%d", suffix)
+		if err := database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+			_, err := tx.Exec(
+				`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
+				tenantID, "Receipt Number School", tenantID,
+			)
+			return err
+		}); err != nil {
+			t.Fatalf("create fixture: %v", err)
+		}
+		t.Cleanup(func() {
+			_ = database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+				_, _ = tx.Exec(`DELETE FROM receipt_sequences WHERE tenant_id = $1`, tenantID)
+				_, _ = tx.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID)
+				return nil
+			})
+		})
+
+		t.Run("first issued number starts at 000001", func(t *testing.T) {
+			t.TempDir()
+			tx, err := database.BeginTxx(ctx, nil)
+			if err != nil {
+				t.Fatalf("begin tx: %v", err)
+			}
+			defer tx.Rollback()
+			if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+				t.Fatalf("tenant context: %v", err)
+			}
+
+			number, err := issueReceiptNumber(tx, tenantID, "2027")
+			if err != nil {
+				t.Fatalf("issueReceiptNumber: %v", err)
+			}
+			if number != "RCP-2027-000001" {
+				t.Fatalf("first receipt number = %q, want RCP-2027-000001", number)
+			}
+		})
+
+		t.Run("two increments produce consecutive numbers", func(t *testing.T) {
+			tx, err := database.BeginTxx(ctx, nil)
+			if err != nil {
+				t.Fatalf("begin tx: %v", err)
+			}
+			defer tx.Rollback()
+			if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+				t.Fatalf("tenant context: %v", err)
+			}
+
+			a, err := issueReceiptNumber(tx, tenantID, "2027")
+			if err != nil {
+				t.Fatalf("first issueReceiptNumber: %v", err)
+			}
+			b, err := issueReceiptNumber(tx, tenantID, "2027")
+			if err != nil {
+				t.Fatalf("second issueReceiptNumber: %v", err)
+			}
+			if a == b {
+				t.Errorf("two increments produced the same number: %q", a)
+			}
+			if !strings.HasPrefix(b, "RCP-2027-") {
+				t.Errorf("second number = %q, expected RCP-2027-...", b)
+			}
+		})
+	})
+
+	t.Run("RecordReceipt returns a receipt number and hash when the payment exists", func(t *testing.T) {
+		url := os.Getenv("TEST_DATABASE_URL")
+		if url == "" {
+			t.Skip("TEST_DATABASE_URL not set")
+		}
+		database, err := db.Connect(url)
+		if err != nil {
+			t.Fatalf("connect: %v", err)
+		}
+		defer database.Close()
+
+		ctx := context.Background()
+		suffix := time.Now().UnixNano()
+		tenantID := fmt.Sprintf("rcpt-%d", suffix)
+		paymentID := fmt.Sprintf("pay-%d", suffix)
+		learnerID := fmt.Sprintf("L-%d", suffix)
+		if err := database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+			_, err := tx.Exec(
+				`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
+				tenantID, "Receipt School", tenantID,
+			)
+			return err
+		}); err != nil {
+			t.Fatalf("create fixture: %v", err)
+		}
+		t.Cleanup(func() {
+			_ = database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+				_, _ = tx.Exec(`DELETE FROM payment_receipts WHERE tenant_id = $1`, tenantID)
+				_, _ = tx.Exec(`DELETE FROM payments WHERE tenant_id = $1`, tenantID)
+				_, _ = tx.Exec(`DELETE FROM receipt_sequences WHERE tenant_id = $1`, tenantID)
+				_, _ = tx.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID)
+				return nil
+			})
+		})
+
+		handler := NewHandler(NewService(database))
+		tx, err := database.BeginTxx(ctx, nil)
+		if err != nil {
+			t.Fatalf("begin tx: %v", err)
+		}
+		if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+			tx.Rollback()
+			t.Fatalf("tenant context: %v", err)
+		}
+
+		if _, err := tx.Exec(
+			`INSERT INTO payments (tenant_id, payment_id, payment_reference, learner_id, source, amount, currency, status, received_at)
+			 VALUES ($1, $2, $3, $4, 'MANUAL', 1500.00, 'KES', 'COMPLETED', $5)`,
+			tenantID, paymentID, "REF-"+fmt.Sprintf("%d", suffix), learnerID, time.Now().UTC().Format(time.RFC3339),
+		); err != nil {
+			tx.Rollback()
+			t.Fatalf("create fixture payment: %v", err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatalf("commit fixture: %v", err)
+		}
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/finance/receipts/"+paymentID, bytes.NewReader([]byte(`{}`)))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Request = c.Request.WithContext(middleware.WithTx(c.Request.Context(), tx))
+		c.Params = gin.Params{{Key: "payment_id", Value: paymentID}}
+		c.Set("tenant_id", tenantID)
+		c.Set("tx", tx)
+		c.Set("user_id", "user-abc")
+		_ = tx.Rollback()
+
+		handler.RecordReceipt(c)
+		if w.Code != http.StatusCreated {
+			t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+		}
+		body := decode(t, w)
+		receiptNumber, ok := body["receipt_number"].(string)
+		if !ok || receiptNumber == "" {
+			t.Fatalf("receipt_number missing or empty: %v", body)
+		}
+		if !strings.HasPrefix(receiptNumber, "RCP-2027-") {
+			t.Fatalf("receipt_number = %q, expected RCP-2027-...", receiptNumber)
+		}
+		hash, ok := body["receipt_hash"].(string)
+		if !ok || hash == "" || len(hash) != 64 {
+			t.Fatalf("receipt_hash missing or wrong shape: %v", body)
+		}
+		if body["payment_id"] != paymentID {
+			t.Fatalf("payment_id mismatch: got %v", body["payment_id"])
+		}
+		if body["learner_id"] != learnerID {
+			t.Fatalf("learner_id mismatch: got %v", body["learner_id"])
+		}
+		if body["amount"] != float64(1500.00) {
+			t.Fatalf("amount mismatch: got %v", body["amount"])
+		}
+		if body["currency"] != "KES" {
+			t.Fatalf("currency mismatch: got %v", body["currency"])
+		}
+
+		// The stored hash must match the recomputed hash for the canonical
+		// receipt record, so the desk can verify it offline.
+		canonHash := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s", paymentID, receiptNumber, learnerID, "1500.00", "KES", body["issued_at"], "user-abc")))
+		wantHex := hex.EncodeToString(canonHash[:])
+		if hash != wantHex {
+			t.Fatalf("stored hash %q != computed %q", hash, wantHex)
+		}
+
+		// A second request must be rejected as a duplicate receipt.
+		if _, err := tx.BeginTxx(ctx, nil); err != nil {
+			t.Fatalf("begin tx: %v", err)
+		}
+		if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+			t.Fatalf("tenant context: %v", err)
+		}
+		w2 := httptest.NewRecorder()
+		c2, _ := gin.CreateTestContext(w2)
+		c2.Request = httptest.NewRequest(http.MethodPost, "/api/v1/finance/receipts/"+paymentID, bytes.NewReader([]byte(`{}`)))
+		c2.Request.Header.Set("Content-Type", "application/json")
+		c2.Request = c2.Request.WithContext(middleware.WithTx(c2.Request.Context(), tx))
+		c2.Params = gin.Params{{Key: "payment_id", Value: paymentID}}
+		c2.Set("tenant_id", tenantID)
+		c2.Set("tx", tx)
+		c2.Set("user_id", "user-abc")
+		_ = tx.Rollback()
+		handler.RecordReceipt(c2)
+		if w2.Code != http.StatusConflict {
+			t.Fatalf("duplicate status = %d, want 409, body = %s", w2.Code, w2.Body.String())
+		}
+	})
+
+	t.Run("RecordReceipt returns 404 when the payment does not exist", func(t *testing.T) {
+		url := os.Getenv("TEST_DATABASE_URL")
+		if url == "" {
+			t.Skip("TEST_DATABASE_URL not set")
+		}
+		database, err := db.Connect(url)
+		if err != nil {
+			t.Fatalf("connect: %v", err)
+		}
+		defer database.Close()
+
+		ctx := context.Background()
+		suffix := time.Now().UnixNano()
+		tenantID := fmt.Sprintf("rcpt404-%d", suffix)
+		if err := database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+			_, err := tx.Exec(
+				`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
+				tenantID, "Missing Payment School", tenantID,
+			)
+			return err
+		}); err != nil {
+			t.Fatalf("create fixture: %v", err)
+		}
+		t.Cleanup(func() {
+			_ = database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+				_, _ = tx.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID)
+				return nil
+			})
+		})
+
+		handler := NewHandler(NewService(database))
+		tx, err := database.BeginTxx(ctx, nil)
+		if err != nil {
+			t.Fatalf("begin tx: %v", err)
+		}
+		if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+			tx.Rollback()
+			t.Fatalf("tenant context: %v", err)
+		}
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/finance/receipts/missing-"+fmt.Sprintf("%d", suffix), bytes.NewReader([]byte(`{}`)))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Request = c.Request.WithContext(middleware.WithTx(c.Request.Context(), tx))
+		c.Params = gin.Params{{Key: "payment_id", Value: "missing-" + fmt.Sprintf("%d", suffix)}}
+		c.Set("tenant_id", tenantID)
+		c.Set("tx", tx)
+		c.Set("user_id", "user-abc")
+		_ = tx.Rollback()
+
+		handler.RecordReceipt(c)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404, body = %s", w.Code, w.Body.String())
 		}
 	})
 }
