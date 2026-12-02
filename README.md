@@ -20,6 +20,16 @@ Multi-tenant school management system: **Go + Gin + PostgreSQL 18 + Redis** API 
 
 ## Quick start (local, one command)
 
+On a fresh clone, install the toolchains and dependencies once:
+
+```bash
+./install_all.sh          # git, curl, Go (from go.mod), Node, PostgreSQL, Redis,
+                          # modules, npm ci, role + database, migrations + seed
+./install_all.sh --check  # report what is missing, change nothing
+```
+
+Then:
+
 ```bash
 ./launch_all.sh
 ```
