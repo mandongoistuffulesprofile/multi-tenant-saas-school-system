@@ -74,6 +74,9 @@ type OTPVerifyRequest struct {
 	Phone   string `json:"phone" binding:"required"`
 	Code    string `json:"code" binding:"required"`
 	Purpose string `json:"purpose" binding:"required"`
+	// TenantCode picks the school when the phone belongs to several, exactly
+	// like password login's optional school code.
+	TenantCode string `json:"tenant_code"`
 }
 
 func (h *Handler) RequestOTP(c *gin.Context) {
@@ -196,6 +199,26 @@ func (h *Handler) VerifyOTP(c *gin.Context) {
 
 	// Mark as used
 	h.database.Exec(`UPDATE otp_challenges SET used_at = $1 WHERE phone_number = $2 AND purpose = $3`, time.Now(), phone, req.Purpose)
+
+	// A verified login code signs the user in. auth_lookup_credentials matches
+	// the phone the same way password login matches an identifier and returns no
+	// row for an inactive account, so a code verified for a phone without an
+	// active account cannot mint a session. Membership resolution, cookies and
+	// the school-picker contract are shared with password login.
+	if strings.EqualFold(strings.TrimSpace(req.Purpose), "login") {
+		var userID string
+		if err := h.database.QueryRowContext(c.Request.Context(),
+			`SELECT user_id FROM auth_lookup_credentials($1)`, phone,
+		).Scan(&userID); err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"code":    "OTP_NO_ACCOUNT",
+				"message": "No active account for this phone number",
+			})
+			return
+		}
+		h.issueLoginSession(c, userID, strings.TrimSpace(req.TenantCode))
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    "OTP_VERIFIED",

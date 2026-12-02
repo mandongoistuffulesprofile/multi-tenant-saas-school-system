@@ -40,6 +40,7 @@ import PWAUpdateBanner from "./components/PWAUpdateBanner";
 // router, not every admin, finance and compliance screen.
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const OtpLoginPage = lazy(() => import("./pages/OtpLoginPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const SchoolPickerPage = lazy(() => import("./pages/SchoolPickerPage"));
@@ -171,6 +172,7 @@ export default function App() {
           {/* Public */}
         <Route path="/login" element={page(LoginPage)} />
         <Route path="/forgot-password" element={page(ForgotPasswordPage)} />
+        <Route path="/auth/otp" element={page(OtpLoginPage)} />
         <Route path="/auth/reset" element={page(ResetPasswordPage)} />
         <Route path="/parent/activate" element={page(ParentActivatePage)} />
         {/* Staff invite: public by design, the token is the credential. */}

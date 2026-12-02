@@ -336,6 +336,17 @@ export const translations = {
       contact_admin: "Contact your school administrator",
       select_school: "Choose your school",
       username_placeholder: "Enter your username, email or phone",
+      otp_title: "Sign in with a code",
+      otp_subtitle: "We send a 6-digit code to your phone by SMS.",
+      otp_link: "Sign in with an SMS code",
+      otp_resend: "Resend code",
+      otp_wrong_phone: "Use a different number",
+      otp_use_password: "Sign in with a password instead",
+      otp_multi_school:
+        "This number belongs to more than one school ({{schools}}). Enter your school code, then request a new code.",
+      otp_school_code_hint: "Only needed when your number is used at several schools.",
+      otp_phone_required: "Enter your phone number.",
+      otp_code_required: "Enter the 6-digit code from the SMS.",
     },
     gate: {
       title: "Gate Access",
@@ -1190,6 +1201,18 @@ export const translations = {
       contact_admin: "Wasilishani mwenyekiti wa shule yako",
       select_school: "Chagua shule yako",
       username_placeholder: "Weka jina la mtumiaji, barua pepe au simu",
+      otp_title: "Ingia kwa msimbo",
+      otp_subtitle: "Tunatuma msimbo wa tarakimu 6 kwenye simu yako kwa SMS.",
+      otp_link: "Ingia kwa msimbo wa SMS",
+      otp_resend: "Tuma msimbo tena",
+      otp_wrong_phone: "Tumia namba nyingine",
+      otp_use_password: "Ingia kwa nenosiri badala yake",
+      otp_multi_school:
+        "Namba hii inatumika katika shule zaidi ya moja ({{schools}}). Weka msimbo wa shule yako, kisha omba msimbo mpya.",
+      otp_school_code_hint:
+        "Inahitajika tu ikiwa namba yako inatumika katika shule kadhaa.",
+      otp_phone_required: "Weka namba yako ya simu.",
+      otp_code_required: "Weka msimbo wa tarakimu 6 kutoka kwenye SMS.",
     },
     gate: {
       title: "Ufikiaji wa Lango",

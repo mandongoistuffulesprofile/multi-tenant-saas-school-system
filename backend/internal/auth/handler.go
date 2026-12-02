@@ -120,6 +120,14 @@ func (h *Handler) Login(c *gin.Context) {
 		h.redis.Del(c.Request.Context(), "rl:login:fail:"+strings.ToLower(identifier))
 	}
 
+	h.issueLoginSession(c, userID, tenantCode)
+}
+
+// issueLoginSession resolves the active membership(s) of an authenticated
+// user and either mints a tenant-scoped session or returns the school list
+// for the picker. Password login and OTP login both call it, so the two
+// sign-in paths enforce identical membership, role and RLS rules.
+func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 	// Resolve the membership(s) that may mint a session for this user.
 	type membership struct {
 		TenantID   string `db:"tenant_id"`
