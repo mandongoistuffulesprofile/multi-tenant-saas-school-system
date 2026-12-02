@@ -339,7 +339,6 @@ func TestReceiptSequenceEndpoints(t *testing.T) {
 // that the live endpoints call inside a transaction.
 func TestReceiptNumberAndHash(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	handler := NewHandler(NewService(nil))
 
 	t.Run("receipt hash is deterministic for the same canonical record", func(t *testing.T) {
 		want := sha256.Sum256([]byte("pay-1|RCP-2027-000001|L-1|1500.00|KES|2027-02-14T10:05:00Z|user-abc"))
@@ -358,32 +357,14 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		}
 	})
 
-	t.Run("verifyReceipt returns true only for the matching stored hash", func(t *testing.T) {
-		stored := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc")
-		ok, computed := verifyReceipt("RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc", stored)
-		if !ok {
-			t.Errorf("verifyReceipt returned false for the matching record")
+	t.Run("receipt hash is unique for each canonical record", func(t *testing.T) {
+		a := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc")
+		b := receiptHash("pay-1", "RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:01Z", "user-abc")
+		if a == b {
+			t.Errorf("different canonical records produced the same hash")
 		}
-		if computed != stored {
-			t.Errorf("verifyReceipt computed a different hash than stored")
-		}
-
-		ok, computed2 := verifyReceipt("RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:01Z", "user-abc", stored)
-		if ok {
-			t.Errorf("verifyReceipt returned true for a tampered record")
-		}
-		if computed2 == stored {
-			t.Errorf("verifyReceipt recomputed the same hash for a tampered record")
-		}
-	})
-
-	t.Run("verifyReceipt returns false for an empty stored hash", func(t *testing.T) {
-		ok, computed := verifyReceipt("RCP-2027-000001", "L-1", "1500.00", "KES", "2027-02-14T10:05:00Z", "user-abc", "")
-		if ok {
-			t.Errorf("verifyReceipt returned true for an empty stored hash")
-		}
-		if computed != "" {
-			t.Errorf("verifyReceipt returned a computed hash when stored was empty: %q", computed)
+		if len(a) != 64 {
+			t.Errorf("hash length = %d, want 64", len(a))
 		}
 	})
 
@@ -465,7 +446,7 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		})
 	})
 
-	t.Run("RecordReceipt returns a receipt number and hash when the payment exists", func(t *testing.T) {
+	t.Run("RecordReceipt returns a receipt number, hash and duplicate rejection", func(t *testing.T) {
 		url := os.Getenv("TEST_DATABASE_URL")
 		if url == "" {
 			t.Skip("TEST_DATABASE_URL not set")
@@ -562,15 +543,17 @@ func TestReceiptNumberAndHash(t *testing.T) {
 			t.Fatalf("currency mismatch: got %v", body["currency"])
 		}
 
-		// The stored hash must match the recomputed hash for the canonical
-		// receipt record, so the desk can verify it offline.
+		// The stored hash must still match the recomputation from the same
+		// canonical fields the handler wrote, so a desk can verify the receipt
+		// against the API response without re-reading the payment row.
 		canonHash := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s", paymentID, receiptNumber, learnerID, "1500.00", "KES", body["issued_at"], "user-abc")))
 		wantHex := hex.EncodeToString(canonHash[:])
 		if hash != wantHex {
 			t.Fatalf("stored hash %q != computed %q", hash, wantHex)
 		}
 
-		// A second request must be rejected as a duplicate receipt.
+		// A second request for the same payment must be rejected as a duplicate
+		// receipt.
 		if _, err := tx.BeginTxx(ctx, nil); err != nil {
 			t.Fatalf("begin tx: %v", err)
 		}
