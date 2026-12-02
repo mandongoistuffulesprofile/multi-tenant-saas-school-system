@@ -2056,23 +2056,6 @@ func receiptHash(paymentID, receiptNumber, learnerID, amount, currency, issuedAt
 	return fmt.Sprintf("%x", h[:])
 }
 
-// verifyReceipt returns the receipt fields when the stored hash matches the
-// recomputed hash for the same canonical record, so a desk or audit tool can
-// confirm a receipt was not changed after issuance.
-func verifyReceipt(receiptNumber, learnerID, amount, currency, issuedAt, issuedBy, storedHash string) (bool, string) {
-	if storedHash == "" {
-		return false, ""
-	}
-	// A receipt carries the payment_id on the wire, but the stored hash record
-	// is verified from the receipt identity fields; paymentID is validated
-	// separately by the caller from the payment table.
-	computed := receiptHash("", receiptNumber, learnerID, amount, currency, issuedAt, issuedBy)
-	if computed == storedHash {
-		return true, computed
-	}
-	return false, computed
-}
-
 // ============ Service & Handler helpers ============
 
 // Fee Structures handlers
