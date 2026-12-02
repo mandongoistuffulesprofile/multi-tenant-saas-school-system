@@ -60,7 +60,11 @@ function serverRoutes(source) {
 }
 
 // --- frontend calls ----------------------------------------------------------
-const CALL = /\bapi\.(get|post|put|patch|delete)\(\s*[`'"]([^`'"]*)[`'"]/g;
+// The call may carry a TypeScript type argument, as in
+// `api.get<Learner[]>("/learners")`. Leaving it out of this pattern made 46 call
+// sites across 22 files invisible to the check. The type argument is matched
+// greedily up to the parenthesis so nested generics still close correctly.
+const CALL = /\bapi\.(get|post|put|patch|delete)\s*(?:<[^(]*>)?\s*\(\s*[`'"]([^`'"]*)[`'"]/g;
 
 function normalise(path) {
   return path
