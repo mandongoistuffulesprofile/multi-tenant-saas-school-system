@@ -98,6 +98,11 @@ jobs:
       # register, which is how `/assessments/cbc/bulk-sync` reached main.
       - name: SPA calls match registered API routes
         run: node scripts/check-api-contract.mjs
+      # The installer must keep working as versions move: it parses go.mod, the
+      # compose file and package.json, so a rename there should fail here, not on
+      # someone's fresh disk.
+      - name: Installer parses the repo and plans cleanly
+        run: bash -n install_all.sh && ./install_all.sh --check
       - name: Install
         working-directory: frontend
         run: npm ci --no-audit --no-fund
