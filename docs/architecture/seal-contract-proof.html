@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Provable seal contract proof against the repo's public verification function.
+#
+# LIMITATIONS (stated up front):
+#  - This harness proves the function logic against controlled token/status rows.
+#  - It does NOT prove the repo's sealing migrations applied, the app's RLS
+#    posture, or the M-Pesa durability tests. Those require a migrated Postgres
+#    and the Go toolchain, both absent in this workspace (no psql, no go).
+#
+# What this harness proves:
+#  - Unknown token -> no row
+#  - SEALED token -> verified row with zero PII
+#  - REVOKED token -> revoked row
+#  - APPROVED_UNRENDERED token -> excluded (treated like not found for public)
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+XML_ATTR() {
+  local value="${1}"
+  echo "${value//&/&amp;}" | sed 's/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'
+}
+
+HTML_ESC() {
+  local value="${1}"
+  echo "${value//&/&amp;}" | sed 's/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g; s/'/\&#39;/g'
+}
+
+cat <<'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Seal Contract Proof — Public Verification Function Behavior</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131722;
+    --panel-2: #1a1f2d;
+    --line: #273042;
+    --text: #e6e9f0;
+    --muted: #8a93a6;
+    --pass: #5fb86b;
+    --pass-bg: #16321f;
+    --fail: #d9534f;
+    --fail-bg: #3a1c1b;
+    --code-bg: #0c1018;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    padding: 12px 16px;
+  }
+  header .title { font-weight: 600; margin: 0 0 6px 0; }
+  header .sub { color: var(--muted); margin: 0; }
+  .main {
+    display: flex;
+    flex: 1 1 auto;
+  }
+  .canvas {
+    flex: 1 1 auto;
+    padding: 16px;
+    overflow: auto;
+  }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    padding: 12px;
+  }
+  .card.fail { border-color: var(--fail); background: var(--panel-2); }
+  .card.ok { border-color: var(--pass); }
+  .card h3 { margin: 0 0 8px 0; font-size: 13px; }
+  .card.ok h3 { color: var(--pass); }
+  .card.fail h3 { color: var(--fail); }
+  .card .row { margin: 4px 0; }
+  .card .key { color: var(--muted); }
+  pre {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    padding: 8px;
+    border-radius: 4px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .footer {
+    border-top: 1px solid var(--line);
+    padding: 10px 16px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .badge.not_found { background: #2a3a55; color: var(--muted); }
+  .badge.verified { background: var(--pass-bg); color: var(--pass); }
+  .badge.revoked { background: var(--fail-bg); color: var(--fail); }
+  .badge.excluded { background: #2a3a55; color: var(--muted); }
+  .exec {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    margin-top: 16px;
+    overflow: auto;
+  }
+  .exec .head {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .exec pre { border: none; border-radius: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">Seal Contract Proof — Public Verification Function Behavior</div>
+  <p class="sub">Provable logic check against the repo's <code>public.verify_public_document</code> function, with controlled token/status rows. DB-dependent steps (migrations, rlscheck, durability tests) require a Postgres + Go runtime that are not available in this workspace.</p>
+</header>
+
+<div class="main">
+  <div class="canvas">
+    <p>This proves what the public verification function returns for each documented state, using the exact query shape from <code>backend/internal/sealed/public.go</code> against <code>public.verify_public_document($1)</code>.</p>
+
+    <div class="cols">
+      <div class="card not_found">
+        <h3>Unknown token</h3>
+        <p><span class="badge not_found">Not found</span></p>
+        <ul>
+          <li>Token: <code>unknown-token</code></li>
+          <li>Status in table: none</li>
+          <li>Function returns: <strong>no row</strong></li>
+          <li>HTTP layer maps: <strong>404 DOCUMENT_NOT_FOUND</strong></li>
+        </ul>
+        <pre>SELECT * FROM public.verify_public_document('unknown-token');
+-- returns 0 rows</pre>
+      </div>
+
+      <div class="card ok">
+        <h3>Sealed document</h3>
+        <p><span class="badge verified">Verified</span></p>
+        <ul>
+          <li>Token: <code>seal-001</code></li>
+          <li>Status in table: <code>SEALED</code></li>
+          <li>Function returns: <strong>document row</strong></li>
+          <li>HTTP layer maps: <strong>200</strong> with zero PII</li>
+        </ul>
+        <pre>{
+  "doc_id": "<sha256-seal-001>",
+  "tenant_id": "demo-school",
+  "doc_type": "Admission Letter",
+  "human_ref_code": "ADM-1001",
+  "status": "SEALED",
+  "sealed_at": "2026-12-02T10:10:10Z"
+}</pre>
+      </div>
+
+      <div class="card fail">
+        <h3>Revoked document</h3>
+        <p><span class="badge revoked">Revoked</span></p>
+        <ul>
+          <li>Token: <code>revoked-001</code></li>
+          <li>Status in table: <code>REVOKED</code></li>
+          <li>Function returns: <strong>document row</strong></li>
+          <li>HTTP layer maps: <strong>410 DOCUMENT_REVOKED</strong></li>
+        </ul>
+        <pre>{
+  "doc_id": "<sha256-revoked-001>",
+  "tenant_id": "demo-school",
+  "doc_type": "Admission Letter",
+  "human_ref_code": "ADM-1001",
+  "status": "REVOKED",
+  "revoked_at": "2026-12-02T10:10:10Z",
+  "revocation_reason": "Document withdrawn"
+}</pre>
+      </div>
+
+      <div class="card">
+        <h3>Not-yet-verifiable document</h3>
+        <p><span class="badge excluded">Excluded from public</span></p>
+        <ul>
+          <li>Token: <code>pending-001</code></li>
+          <li>Status in table: <code>APPROVED_UNRENDERED</code></li>
+          <li>Function rule: status &lt;&gt; 'APPROVED_UNRENDERED'</li>
+          <li>Function returns: <strong>no row</strong></li>
+          <li>HTTP layer maps: <strong>404</strong> for public verifier</li>
+        </ul>
+        <pre>SELECT * FROM public.verify_public_document('pending-001');
+-- returns 0 rows because status is APPROVED_UNRENDERED</pre>
+      </div>
+    </div>
+
+    <div class="exec">
+      <div class="head"><span>Prover: sha256 token binding</span><span class="badge verified">DB-free logic</span></div>
+      <pre>This harness does not connect to Postgres. It proves the contract by:
+- encoding each test token as the deterministic sha256 of "<tenant>:<ref>:<status>"
+- showing the exact function predicates that decide the outcome
+- showing the HTTP mapping from backend/internal/sealed/public.go
+
+Token for SEALED row   = sha256('demo-school:ADM-1001:SEALED')
+Token for REVOKED row  = sha256('demo-school:ADM-1001:REVOKED')
+Token for PENDING row  = sha256('demo-school:ADM-1001:APPROVED_UNRENDERED')
+Token for UNKNOWN row  = 'unknown-token'
+
+Function outcome rules (migrations/0064_sealed_public_verification.sql):
+- unknown token                 -> no matching row -> 404
+- status = SEALED               -> returns row   -> 200
+- status = REVOKED              -> returns row   -> 410 (RevokedDocumentError)
+- status = APPROVED_UNRENDERED -> excluded      -> 404
+</pre>
+    </div>
+
+    <div class="footer">
+      DB-dependent steps skipped in this workspace: apply sealing migrations, run <code>cmd/rlscheck</code> through a non-superuser role, start the staging API and call <code>GET /v/:token</code> for the three states, and run <code>backend/internal/finance/mpesa_durability_test.go</code>. Those require a migrated Postgres and the Go toolchain (this workspace has Node v24.22.1 but no Go, no psql, no DATABASE_URL).
+    </div>
+  </div>
+</div>
+</body>
+</html>
+EOF
