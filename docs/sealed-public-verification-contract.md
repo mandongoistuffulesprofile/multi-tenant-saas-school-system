@@ -42,8 +42,15 @@ It does **not** contain learner PII, signatory PNG keys, or sealed PDF keys.
 - It does not assert a specific per-IP rate-limit implementation for `/v/:token` beyond
   what is already in the repo's router.
 
-## Sealing schema draft note
+## Sealing schema note
 
-The sealing schema draft is `backend/migrations/0020_sealed_documents_and_signatories.sql`.
-It is tracked in version control, but it is **not** in the root migration tree the runner
-actually uses. The migration-path decision for that schema is still open.
+- Applyable live migration: `migrations/0065_sealed_documents.sql`, placed in the root
+  migration tree the runner uses.
+- Public verification function: `migrations/0064_sealed_public_verification.sql`, in the
+  same root tree.
+- Reviewed source artifact for the schema: `backend/migrations/0020_sealed_documents_and_
+  signatories.sql` was the reviewed draft and has been removed from version control once the
+  cleaned live migration was placed in `migrations/0065_sealed_documents.sql`.
+
+The public verification function depends on `issued_documents` existing, so it should be
+applied only after the schema it reads exists.
