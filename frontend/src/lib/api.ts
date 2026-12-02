@@ -14,6 +14,41 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+const PUBLIC_API_BASE = (import.meta as any).env.VITE_PUBLIC_API_BASE || "";
+
+export const publicApi = PUBLIC_API_BASE
+  ? axios.create({ baseURL: PUBLIC_API_BASE, headers: { "Content-Type": "application/json" } })
+  : api;
+
+export async function fetchPublicSealedDocument(token: string) {
+  if (!token) return null;
+  try {
+    const { data } = await publicApi.get("/v/" + encodeURIComponent(token));
+    return data as PublicSealedDocument;
+  } catch (error: any) {
+    if (!error.response) return null;
+    if (error.response.status === 404) return { kind: "not_found" } as const;
+    if (error.response.status === 410) return { kind: "revoked", data: error.response.data as PublicSealedDocument } as const;
+    return null;
+  }
+}
+
+export type PublicSealedDocument =
+  | { kind: "not_found" }
+  | { kind: "revoked"; data: PublicSealedDocumentPayload }
+  | PublicSealedDocumentPayload;
+
+export type PublicSealedDocumentPayload = {
+  doc_id: string;
+  tenant_id: string;
+  doc_type: string;
+  human_ref_code: string;
+  status: string;
+  sealed_at?: string;
+  revoked_at?: string;
+  revocation_reason?: string;
+};
+
 // Endpoints that must never require authentication. These stay public so a
 // login/refresh flow can bootstrap a session without a cookie yet.
 const PUBLIC_PATHS = [

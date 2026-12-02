@@ -346,6 +346,13 @@ func Run() error {
 	router.POST("/webhooks/mpesa/c2b", mpesaHandler.HandleC2BConfirmation)
 	router.POST("/webhooks/mpesa/stk", mpesaHandler.HandleSTKCallback)
 
+	// Public sealed document verification. This route must remain outside
+	// authenticated groups so QR scanners and external verifiers can use it
+	// without a user session. It returns zero learner PII and treats revoked
+	// documents as 410 Gone.
+	sealedService := sealed.NewService(database.DB.DB)
+	router.GET("/v/:token", sealed.NewHandler(sealedService).VerifyDocument)
+
 	// Outbound SMS dispatcher: drains QUEUED outbound_messages (SMS) with retries.
 	// Follows the outbox pattern: claim inside tx, commit, dispatch outside tx,
 	// then resolve status. Never performs HTTP inside an open transaction.

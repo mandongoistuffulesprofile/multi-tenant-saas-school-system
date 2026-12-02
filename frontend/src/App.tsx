@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { onInstallPromptReady, requestInstall, watchInstallPrompt } from "./lib/installPrompt";
+import { PublicSealedDocument } from "./features/sealed/PublicSealedDocument";
 
 function useInstallPrompt() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -178,6 +179,8 @@ export default function App() {
         {/* Staff invite: public by design, the token is the credential. */}
         <Route path="/invite/accept" element={page(InviteAcceptPage)} />
         <Route path="/parent/forgot" element={page(ParentForgotPage)} />
+        {/* Public sealed document verification: zero PII, no auth, QR/short-token lookup. */}
+        <Route path="/v/:token" element={<PublicSealedDocument />} />
 
         {/* Authenticated */}
         <Route element={<Protected />}>
