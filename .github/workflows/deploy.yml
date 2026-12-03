@@ -1,0 +1,179 @@
+name: Deploy
+
+# Grounded in this repository:
+#   - scripts/deploy.sh builds the images ON the host, runs the migrate
+#     container, starts the stack, gates on https://<DOMAIN>/health/ready and
+#     records infrastructure/docker/.deployed_version.
+#   - Production approval is an environment protection rule (Settings →
+#     Environments → production → Required reviewers), not a YAML flag.
+#   - The stack is Compose on one VPS per environment; there is no cluster.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production' || 'staging') }}
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: |
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.head_branch == 'main')
+      || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
+    environment:
+      name: staging
+      url: https://${{ vars.STAGING_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the SHA that passed CI
+        id: vars
+        run: |
+          set -euo pipefail
+          sha="${{ github.event.workflow_run.head_sha || github.sha }}"
+          short="${sha::12}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=sha-$short" >> "$GITHUB_OUTPUT"
+
+      - name: Require the deployed commit to be on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "${{ steps.vars.outputs.sha }}" origin/main \
+            || { echo "::error::${{ steps.vars.outputs.sha }} is not an ancestor of origin/main"; exit 1; }
+
+      - name: Deploy to staging
+        uses: ./.github/actions/remote-deploy
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          user: ${{ secrets.STAGING_SSH_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          path: ${{ secrets.STAGING_DEPLOY_PATH }}
+          command: >-
+            APP_VERSION='${{ steps.vars.outputs.version }}'
+            DOMAIN='${{ vars.STAGING_DOMAIN }}'
+            ./scripts/deploy.sh
+
+      - name: Smoke test staging
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          url="https://${{ vars.STAGING_DOMAIN }}/health/ready"
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$url" >/dev/null; then echo "ready: $url"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::staging did not become ready at $url"; exit 1
+
+  production:
+    name: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Tags do not deploy to staging first; the release tag plus the required
+    # reviewer on this environment is the gate.
+    if: |
+      startsWith(github.ref, 'refs/tags/v')
+      || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production')
+    # Required reviewers are configured on this environment in GitHub. The job
+    # pauses before any step runs, which is the manual approval gate.
+    environment:
+      name: production
+      url: https://${{ vars.PRODUCTION_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the release version
+        id: vars
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+            echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+            echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Require the release commit to be on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "${{ steps.vars.outputs.sha }}" origin/main \
+            || { echo "::error::${{ steps.vars.outputs.sha }} is not an ancestor of origin/main"; exit 1; }
+
+      # Same command as staging. deploy.sh runs the migrate container first,
+      # so a release that adds migrations applies them before the API starts.
+      - name: Deploy to production
+        uses: ./.github/actions/remote-deploy
+        with:
+          host: ${{ secrets.PRODUCTION_SSH_HOST }}
+          user: ${{ secrets.PRODUCTION_SSH_USER }}
+          key: ${{ secrets.PRODUCTION_SSH_KEY }}
+          path: ${{ secrets.PRODUCTION_DEPLOY_PATH }}
+          command: >-
+            APP_VERSION='${{ steps.vars.outputs.version }}'
+            DOMAIN='${{ vars.PRODUCTION_DOMAIN }}'
+            ./scripts/deploy.sh
+
+      - name: Smoke test production
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          url="https://${{ vars.PRODUCTION_DOMAIN }}/health/ready"
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$url" >/dev/null; then echo "ready: $url"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::production did not become ready at $url"; exit 1
+
+  notify:
+    name: notify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [staging, production]
+    if: always()
+    steps:
+      - name: Slack result
+        env:
+          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          STAGING: ${{ needs.staging.result }}
+          PRODUCTION: ${{ needs.production.result }}
+          REF: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [ -n "${WEBHOOK:-}" ] || { echo "SLACK_WEBHOOK_URL not set; skipping"; exit 0; }
+          failed=""
+          [ "$STAGING" = "failure" ] && failed="staging"
+          [ "$PRODUCTION" = "failure" ] && failed="${failed:+$failed, }production"
+          status="success"; [ -n "$failed" ] && status="failure"
+          text="deploy ${status} · ref ${REF} · staging=${STAGING} production=${PRODUCTION}"
+          [ -n "$failed" ] && text="$text · failed stage: ${failed}"
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "$(printf '{"text":%s}' "$(printf '%s' "$text · by ${ACTOR} · ${RUN_URL}" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')")" \
+            "$WEBHOOK" >/dev/null || { echo "::warning::Slack notification failed"; exit 0; }

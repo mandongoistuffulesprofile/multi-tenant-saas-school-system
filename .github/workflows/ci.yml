@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main, stabilization]
@@ -12,6 +15,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18-alpine
@@ -84,6 +88,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -188,6 +193,7 @@ jobs:
 
   migrations:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18-alpine
@@ -245,7 +251,9 @@ jobs:
     env:
       DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_drill?sslmode=disable
       ADMIN_DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_drill?sslmode=disable
-      BACKUP_DIR: ${{ runner.temp }}/backups
+      # `runner` is not an available context in a job-level env block, so this
+      # cannot be ${{ runner.temp }}: the restore drill gets a fixed path.
+      BACKUP_DIR: /tmp/skulapp-backups
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -351,3 +359,84 @@ jobs:
             docker compose -p skulapp-ci -f docker-compose.prod.yml -f docker-compose.ci.yml --env-file "$ENV_FILE" logs --no-color --tail=200 api || true
             docker compose -p skulapp-ci -f docker-compose.prod.yml -f docker-compose.ci.yml --env-file "$ENV_FILE" down -v --remove-orphans || true
           fi
+
+  # The images a deploy would ship, built with the same Dockerfiles and scanned
+  # at the final filesystem: the API is distroless (no shell, no package
+  # manager, dev toolchain left in the builder stage) and the web image is nginx
+  # plus the Vite output. Failures here are vulnerabilities that would otherwise
+  # reach a school.
+  image-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          load: true
+          tags: skulapp-api:sha-${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          load: true
+          tags: skulapp-web:sha-${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Scan the API image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: skulapp-api:sha-${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan the web image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: skulapp-web:sha-${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # Names the stage that broke, so a red build does not need a click-through.
+  # Slack being down must not turn a green run red, hence the trailing `|| exit 0`.
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [backend, frontend, screenshot-smoke, migrations, restore-drill, prod-compose, image-scan]
+    if: always()
+    steps:
+      - name: Slack result
+        env:
+          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          BASE: ${{ needs.backend.result }}
+          FRONT: ${{ needs.frontend.result }}
+          SMOKE: ${{ needs.screenshot-smoke.result }}
+          MIGR: ${{ needs.migrations.result }}
+          DRILL: ${{ needs.restore-drill.result }}
+          COMPOSE: ${{ needs.prod-compose.result }}
+          SCAN: ${{ needs.image-scan.result }}
+          REF: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [ -n "${WEBHOOK:-}" ] || { echo "SLACK_WEBHOOK_URL not set; skipping"; exit 0; }
+          failed=""
+          for pair in "backend:$BASE" "frontend:$FRONT" "screenshot-smoke:$SMOKE" \
+                      "migrations:$MIGR" "restore-drill:$DRILL" "prod-compose:$COMPOSE" "image-scan:$SCAN"; do
+            name="${pair%%:*}"; result="${pair#*:}"
+            case "$result" in failure|cancelled) failed="${failed:+$failed, }$name" ;; esac
+          done
+          status="success"; [ -n "$failed" ] && status="failure"
+          text="CI ${status} · ${REF} · ${ACTOR}"
+          [ -n "$failed" ] && text="$text · failed: ${failed}"
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "$(printf '{"text":%s}' "$(printf '%s' "$text · ${RUN_URL}" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')")" \
+            "$WEBHOOK" >/dev/null || echo "::warning::Slack notification failed"

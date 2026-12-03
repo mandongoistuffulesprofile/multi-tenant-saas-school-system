@@ -1,0 +1,57 @@
+name: Remote deploy
+description: >-
+  Run a command on the deployment host inside the checked-out repository.
+  Used by the deploy and rollback workflows so both use the same SSH path and
+  the same host-side scripts (scripts/deploy.sh, scripts/rollback.sh).
+
+inputs:
+  host:
+    description: Deployment host (staging or production VPS).
+    required: true
+  user:
+    description: SSH user that owns the repository checkout on the host.
+    required: true
+  key:
+    description: Private SSH key (from the environment's secrets).
+    required: true
+  path:
+    description: Absolute path to the repository on the host.
+    required: true
+  command:
+    description: Command to run, from the repository root on the host.
+    required: true
+
+outputs:
+  stdout:
+    description: Combined stdout/stderr of the remote command.
+    value: ${{ steps.run.outputs.stdout }}
+
+runs:
+  using: composite
+  steps:
+    - name: Load the SSH key
+      uses: webfactory/ssh-agent@v0.9.0
+      with:
+        ssh-private-key: ${{ inputs.key }}
+
+    # The command is passed through the environment and quoted once, so a tag
+    # or domain containing spaces cannot become a second shell word.
+    - name: Run on the host
+      id: run
+      shell: bash
+      env:
+        SSH_HOST: ${{ inputs.host }}
+        SSH_USER: ${{ inputs.user }}
+        REMOTE_PATH: ${{ inputs.path }}
+        REMOTE_CMD: ${{ inputs.command }}
+      run: |
+        set -euo pipefail
+        out="$(ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 \
+          "${SSH_USER}@${SSH_HOST}" \
+          "cd $(printf '%q' "$REMOTE_PATH") && $(printf '%s' "$REMOTE_CMD")" 2>&1)"
+        printf '%s\n' "$out"
+        {
+          echo 'stdout<<LAUNCH_EOF'
+          printf '%s\n' "$out"
+          echo 'LAUNCH_EOF'
+        } >> "$GITHUB_OUTPUT"

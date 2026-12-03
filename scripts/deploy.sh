@@ -46,6 +46,11 @@ for _ in $(seq 1 30); do
 done
 
 if [[ "$healthy" -eq 1 ]]; then
+  # Keep the version being replaced: ./scripts/rollback.sh deploys exactly this
+  # tag from the images already on the host, so a rollback never rebuilds.
+  if [[ -f "$STATE_FILE" ]]; then
+    cp "$STATE_FILE" "$STATE_FILE.prev"
+  fi
   echo "$APP_VERSION" > "$STATE_FILE"
   echo "deployed $APP_VERSION"
   exit 0
@@ -57,6 +62,9 @@ echo "health gate failed for $APP_VERSION" >&2
 if [[ -n "$previous" ]]; then
   echo "rolling back to $previous" >&2
   APP_VERSION="$previous" "${COMPOSE[@]}" up -d --remove-orphans
+  # The recorded version must match what is actually running, or the next
+  # rollback would target the wrong tag.
+  echo "$previous" > "$STATE_FILE"
 fi
 
 exit 1

@@ -1,0 +1,95 @@
+name: Rollback
+
+# One-command rollback: deploys the previous image tag that scripts/deploy.sh
+# recorded, runs the same /health/ready gate as a forward deploy, and reports
+# who rolled back, from which version, to which.
+#
+#   gh workflow run rollback.yml -f environment=production -f reason="api 500s"
+#
+# No image is built here. scripts/rollback.sh refuses if the target image is
+# not already on the host.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which environment to roll back
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+      target_version:
+        description: Version to go back to (blank = the previous recorded one)
+        type: string
+        required: false
+      reason:
+        description: Why (goes into the Slack message)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: rollback-${{ github.event.inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: ${{ github.event.inputs.environment }}
+      url: https://${{ github.event.inputs.environment == 'production' && vars.PRODUCTION_DOMAIN || vars.STAGING_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the rollback on the host
+        id: rb
+        uses: ./.github/actions/remote-deploy
+        with:
+          host: ${{ github.event.inputs.environment == 'production' && secrets.PRODUCTION_SSH_HOST || secrets.STAGING_SSH_HOST }}
+          user: ${{ github.event.inputs.environment == 'production' && secrets.PRODUCTION_SSH_USER || secrets.STAGING_SSH_USER }}
+          key: ${{ github.event.inputs.environment == 'production' && secrets.PRODUCTION_SSH_KEY || secrets.STAGING_SSH_KEY }}
+          path: ${{ github.event.inputs.environment == 'production' && secrets.PRODUCTION_DEPLOY_PATH || secrets.STAGING_DEPLOY_PATH }}
+          command: >-
+            ./scripts/rollback.sh --yes
+            ${{ github.event.inputs.target_version && format('--to {0}', github.event.inputs.target_version) || '' }}
+
+      - name: Smoke test after rollback
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event.inputs.environment }}" = "production" ]; then
+            domain='${{ vars.PRODUCTION_DOMAIN }}'
+          else
+            domain='${{ vars.STAGING_DOMAIN }}'
+          fi
+          url="https://${domain}/health/ready"
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$url" >/dev/null; then echo "ready: $url"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::rollback did not become ready at $url"; exit 1
+
+      - name: Report the rollback
+        env:
+          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          ENVIRONMENT: ${{ github.event.inputs.environment }}
+          REASON: ${{ github.event.inputs.reason }}
+          REQUESTED_TO: ${{ github.event.inputs.target_version }}
+          ACTOR: ${{ github.actor }}
+          OUTPUT: ${{ steps.rb.outputs.stdout }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          from="$(printf '%s\n' "$OUTPUT" | sed -n 's/^ *current *: *//p' | tail -1)"
+          to="$(printf '%s\n' "$OUTPUT" | sed -n 's/^ *rollback *: *//p' | tail -1)"
+          from="${from:-unknown}"; to="${to:-${REQUESTED_TO:-previous}}"
+          text="ROLLBACK · ${ENVIRONMENT} · ${from} -> ${to} · by ${ACTOR} · reason: ${REASON} · ${RUN_URL}"
+          echo "$text"
+          if [ -z "${WEBHOOK:-}" ]; then echo "SLACK_WEBHOOK_URL not set; skipping"; exit 0; fi
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d "$(printf '{"text":%s}' "$(printf '%s' "$text" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')")" \
+            "$WEBHOOK" >/dev/null || { echo "::warning::Slack notification failed"; exit 0; }

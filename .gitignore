@@ -47,3 +47,8 @@ docs/ui-design/screenshots.previous/
 # Local launcher state and build cache (branch/commit/snapshot bookkeeping)
 .dev-state
 .cache/
+
+# Deploy state written on the host by scripts/deploy.sh and read by
+# scripts/rollback.sh. Never committed: it describes one machine, not the repo.
+infrastructure/docker/.deployed_version
+infrastructure/docker/.deployed_version.prev
