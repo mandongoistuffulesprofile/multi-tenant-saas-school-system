@@ -43,6 +43,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/platform"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/reports"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/school"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sealed"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sms"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/staff"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/structure"

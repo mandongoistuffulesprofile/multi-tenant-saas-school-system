@@ -5,6 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
 // mpesaUnmatchedEnabled controls the unfinished unmatched-payments flow.
@@ -34,9 +38,9 @@ func (s *Service) MarkMpesaInboxUnmatched(ctx context.Context, tenantID, eventID
 	if !mpesaUnmatchedEnabled {
 		return errors.New("mpesa_unmatched: unmatched payments are not enabled")
 	}
-	q := txOrDB(ctx, s.db)
+	q := s.database
 	if q == nil {
-		return errors.New("no transaction or database available")
+		return errors.New("no database available")
 	}
 
 	var currentStatus string
@@ -82,13 +86,13 @@ func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, 
 	if !mpesaUnmatchedEnabled {
 		return nil, errors.New("mpesa_unmatched: unmatched payments are not enabled")
 	}
-	q := txOrDB(ctx, s.db)
+	q := s.database
 	if q == nil {
-		return nil, errors.New("no transaction or database available")
+		return nil, errors.New("no database available")
 	}
 
 	var transID, amountStr, status string
-	err := q.QueryRow(
+	err := q.QueryRowContext(ctx,
 		`SELECT trans_id, trans_amount::text, status
 		   FROM mpesa_inbox
 		  WHERE id = $1 AND tenant_id = $2
@@ -106,7 +110,7 @@ func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, 
 	}
 
 	var learnerExists bool
-	if err := q.QueryRow(
+	if err := q.QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM learners WHERE learner_id = $1 AND tenant_id = $2 AND status = 'ACTIVE')`,
 		learnerID, tenantID,
 	).Scan(&learnerExists); err != nil {
@@ -123,23 +127,23 @@ func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, 
 
 	reference := "MPESA-" + transID
 	var paymentID string
-	err = q.QueryRow(
+	err = q.QueryRowContext(ctx,
 		`INSERT INTO payments (tenant_id, payment_reference, learner_id, source, amount,
 		         currency, status, mpesa_trans_id, recorded_by, idempotency_key)
 		 VALUES ($1, $2, $3, 'MPESA', $4::numeric, 'KES', 'COMPLETED', $5, $6, $7)
 		 ON CONFLICT (tenant_id, mpesa_trans_id) WHERE mpesa_trans_id IS NOT NULL DO NOTHING
 		 RETURNING payment_id`,
 		tenantID, reference, learnerID, amount.StringFixed(2), transID,
-		nullableString(userID), tenantID+":mpesa:"+transID,
+		sql.NullString{String: userID, Valid: userID != ""}, tenantID+":mpesa:"+transID,
 	).Scan(&paymentID)
 	if errors.Is(err, sql.ErrNoRows) {
-		if err := q.QueryRow(
+		if err := q.QueryRowContext(ctx,
 			`SELECT payment_id FROM payments WHERE tenant_id = $1 AND mpesa_trans_id = $2`,
 			tenantID, transID,
 		).Scan(&paymentID); err != nil {
 			return nil, err
 		}
-		if _, err := q.Exec(
+		if _, err := q.ExecContext(ctx,
 			`UPDATE mpesa_inbox SET status = 'PROCESSED',
 			        updated_at = COALESCE(updated_at, now()), error_message = NULL
 			 WHERE id = $1 AND tenant_id = $2`,
@@ -153,7 +157,7 @@ func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, 
 		return nil, err
 	}
 
-	if _, err := q.Exec(
+	if _, err := q.ExecContext(ctx,
 		`UPDATE mpesa_inbox SET status = 'PROCESSED',
 		        updated_at = now(), retry_count = retry_count + 1, error_message = NULL
 		 WHERE id = $1 AND tenant_id = $2`,

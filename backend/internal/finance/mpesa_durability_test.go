@@ -10,10 +10,10 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	dbpkg "github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	_ "github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
@@ -127,7 +127,7 @@ func TestMpesaSTKCallbackDuplicateIdempotency(t *testing.T) {
 	req1.Header.Set("Content-Type", "application/json")
 	req1.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
 	w1 := httptest.NewRecorder()
-	handler.HandleSTKCallback(w1, req1)
+	runHandler(w1, handler.HandleSTKCallback, req1)
 	if w1.Code != http.StatusOK {
 		t.Fatalf("first STK callback: %v", w1.Code)
 	}
@@ -137,7 +137,7 @@ func TestMpesaSTKCallbackDuplicateIdempotency(t *testing.T) {
 	req2.Header.Set("Content-Type", "application/json")
 	req2.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
 	w2 := httptest.NewRecorder()
-	handler.HandleSTKCallback(w2, req2)
+	runHandler(w2, handler.HandleSTKCallback, req2)
 	if w2.Code != http.StatusOK {
 		t.Fatalf("duplicate STK callback: %v", w2.Code)
 	}
@@ -188,7 +188,7 @@ func TestMpesaRawPayloadStoredBeforeParsing(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
 	w := httptest.NewRecorder()
-	handler.HandleC2BConfirmation(w, req)
+	runHandler(w, handler.HandleC2BConfirmation, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("callback: %v", w.Code)
 	}
@@ -250,7 +250,7 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
 	w := httptest.NewRecorder()
-	handler.HandleC2BConfirmation(w, req)
+	runHandler(w, handler.HandleC2BConfirmation, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("callback: %v", w.Code)
 	}
@@ -267,15 +267,25 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 		t.Fatalf("event lookup: %v", err)
 	}
 
+	// The resolver is a Service method now, so the test needs the wrapper the
+	// application uses rather than the raw *sql.DB it opened for fixtures.
+	database, err := dbpkg.Connect(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect service db: %v", err)
+	}
+	defer database.Close()
+	svc := NewService(database)
+
+	var learnerID string
+	if err := db2.QueryRowContext(ctx,
+		`SELECT learner_id FROM learners WHERE tenant_id = $1 AND admission_number = $2`,
+		testTenantID(), "ADM-1001",
+	).Scan(&learnerID); err != nil {
+		t.Fatalf("learner lookup: %v", err)
+	}
+
 	// First resolution.
-	res1, err := ResolveMPESAEvent(ctx, db2, testTenantID(), eventID, func() string {
-		var id string
-		db2.QueryRowContext(ctx,
-			`SELECT learner_id FROM learners WHERE tenant_id = $1 AND admission_number = $2`,
-			testTenantID(), "ADM-1001",
-		).Scan(&id)
-		return id
-	}(), testUserID())
+	res1, err := svc.ResolveMPESAEvent(ctx, testTenantID(), eventID, learnerID, testUserID())
 	if err != nil {
 		t.Fatalf("first resolve: %v", err)
 	}
@@ -284,7 +294,7 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 	}
 
 	// Second resolution of the same inbox row should be a safe replay.
-	res2, err := ResolveMPESAEvent(ctx, db2, testTenantID(), eventID, res1["payment_id"].(string), testUserID())
+	res2, err := svc.ResolveMPESAEvent(ctx, testTenantID(), eventID, learnerID, testUserID())
 	if err != nil {
 		t.Fatalf("second resolve: %v", err)
 	}
@@ -336,7 +346,12 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 	db2 := mustPingDB(t)
 	defer db2.Close()
 
-	svc := NewService(db2)
+	database, err := dbpkg.Connect(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect service db: %v", err)
+	}
+	defer database.Close()
+	svc := NewService(database)
 	ctx := context.Background()
 
 	var eventID string
@@ -414,7 +429,12 @@ func TestMpesaUnmatchedDisabledByDefault(t *testing.T) {
 		t.Fatalf("commit setup: %v", err)
 	}
 
-	svc := NewService(db)
+	database, err := dbpkg.Connect(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect service db: %v", err)
+	}
+	defer database.Close()
+	svc := NewService(database)
 	ctx := context.Background()
 	var eventID string
 	if err := db.QueryRowContext(ctx,
@@ -434,6 +454,24 @@ func TestMpesaUnmatchedDisabledByDefault(t *testing.T) {
 }
 
 // Helpers ---------------------------------------------------------
+// runHandler invokes a gin handler against an already-built request, filling the
+// recorder. The handlers take a *gin.Context, not a ResponseWriter/Request pair.
+func runHandler(rec *httptest.ResponseRecorder, h gin.HandlerFunc, req *http.Request) {
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = req
+	h(c)
+}
+
+// mustExec runs a statement inside the caller's transaction and fails the test
+// on error. Fixture inserts are intentionally fatal: a partially seeded
+// transaction would make the assertion that follows meaningless.
+func mustExec(t *testing.T, tx *sql.Tx, query string, args ...any) {
+	t.Helper()
+	if _, err := tx.Exec(query, args...); err != nil {
+		t.Fatalf("fixture exec failed: %v\nquery: %s", err, query)
+	}
+}
+
 func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
@@ -556,6 +594,6 @@ func postC2B(t *testing.T, handler *MpesaHandler, transID, amount, billRef strin
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
 	w := httptest.NewRecorder()
-	handler.HandleC2BConfirmation(w, req)
+	runHandler(w, handler.HandleC2BConfirmation, req)
 	return w
 }

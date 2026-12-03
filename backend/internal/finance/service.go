@@ -2003,17 +2003,15 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 		})
 		return
 	}
-	receivedAt = receivedAt.String
-
 	// Build the canonical receipt from the authoritative payment identity and
 	// the issued-by user, then hash it for storage and verification.
-	receiptNumber, hash, err := issueReceiptNumber(c.Request.Context(), tenantID, "PAYMENT")
+	receiptNumber, err := issueReceiptNumber(tx, tenantID, "PAYMENT")
 	if err != nil {
 		validation.DBError(c, err)
 		return
 	}
 
-	storedHash := receiptHash(paymentID, receiptNumber, learnerID, amount, currency, receivedAt, userID)
+	storedHash := receiptHash(paymentID, receiptNumber, learnerID.String, amount.String, currency.String, receivedAt.String, userID)
 
 	// Persist the receipt alongside the payment. The receipt table is part of
 	// the same RLS-scoped transaction, so the receipt is created under the same
@@ -2037,10 +2035,10 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 		"receipt_number": receiptNumber,
 		"receipt_hash":   storedHash,
 		"payment_id":     paymentID,
-		"learner_id":     learnerID,
-		"amount":         amount,
-		"currency":       currency,
-		"issued_at":      receivedAt,
+		"learner_id":     learnerID.String,
+		"amount":         amount.String,
+		"currency":       currency.String,
+		"issued_at":      receivedAt.String,
 		"issued_by":      userID,
 	})
 }

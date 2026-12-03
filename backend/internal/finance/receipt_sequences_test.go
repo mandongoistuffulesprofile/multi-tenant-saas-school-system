@@ -554,20 +554,24 @@ func TestReceiptNumberAndHash(t *testing.T) {
 
 		// A second request for the same payment must be rejected as a duplicate
 		// receipt.
-		if _, err := tx.BeginTxx(ctx, nil); err != nil {
+		// The first attempt used tx; the duplicate attempt needs its own
+		// transaction, taken from the pool rather than begun on a finished tx.
+		tx2, err := database.BeginTxx(ctx, nil)
+		if err != nil {
 			t.Fatalf("begin tx: %v", err)
 		}
-		if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		defer tx2.Rollback()
+		if _, err := tx2.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
 			t.Fatalf("tenant context: %v", err)
 		}
 		w2 := httptest.NewRecorder()
 		c2, _ := gin.CreateTestContext(w2)
 		c2.Request = httptest.NewRequest(http.MethodPost, "/api/v1/finance/receipts/"+paymentID, bytes.NewReader([]byte(`{}`)))
 		c2.Request.Header.Set("Content-Type", "application/json")
-		c2.Request = c2.Request.WithContext(middleware.WithTx(c2.Request.Context(), tx))
+		c2.Request = c2.Request.WithContext(middleware.WithTx(c2.Request.Context(), tx2))
 		c2.Params = gin.Params{{Key: "payment_id", Value: paymentID}}
 		c2.Set("tenant_id", tenantID)
-		c2.Set("tx", tx)
+		c2.Set("tx", tx2)
 		c2.Set("user_id", "user-abc")
 		_ = tx.Rollback()
 		handler.RecordReceipt(c2)
