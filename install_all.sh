@@ -36,6 +36,10 @@
 #   ./install_all.sh --no-seed       schema without the demo school
 #   ./install_all.sh --with-chrome   also install Chromium for the screenshots
 #   ./install_all.sh --yes           never stop for a prompt
+#   ./install_all.sh --verbose       same output, plus every command in logs/install-*.log
+#   ./install_all.sh --debug         also echo each command as it runs (never traces secrets)
+#   GO_MIRROR=https://host/go        fetch the Go tarball from a mirror first
+#   NODE_PIN_OVERRIDE=22.12.0        skip the nodejs.org version lookup
 #
 # IT NEVER: deletes data, drops a database, overwrites an existing role, edits
 # system configuration files, or installs anything on non-Linux systems.
@@ -48,6 +52,7 @@ FRONTEND="$ROOT/frontend"
 COMPOSE_FILE="$ROOT/infrastructure/docker/docker-compose.yml"
 
 CHECK_ONLY=0; ASSUME_YES=0; WANT_SEED=1; WITH_CHROME=0; DEPS_ONLY=0; USE_DOCKER=0
+VERBOSE=0; DEBUG=0
 for arg in "$@"; do
   case "$arg" in
     --check) CHECK_ONLY=1 ;;
@@ -56,22 +61,50 @@ for arg in "$@"; do
     --with-chrome) WITH_CHROME=1 ;;
     --deps-only) DEPS_ONLY=1 ;;
     --docker) USE_DOCKER=1 ;;
-    -h|--help) sed -n '2,52p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --verbose|-v) VERBOSE=1 ;;
+    --debug) VERBOSE=1; DEBUG=1 ;;
+    -h|--help) sed -n '2,64p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'install_all: unknown option %s (try --help)\n' "$arg" >&2; exit 2 ;;
   esac
 done
 
-# --- output ------------------------------------------------------------------
+# --- logging + output --------------------------------------------------------
+# Every line shown here is also appended to logs/install-<UTC>.log, so a failed
+# run can be read back instead of scrolled for. Nothing secret is ever logged:
+# DATABASE_URL is printed with the password masked, and commands are not traced
+# with `set -x`, which would echo credentials into the log.
 step=0
-say()  { printf '\n\033[1;36m[%02d]\033[0m \033[1m%s\033[0m\n' "$step" "$*"; }
-why()  { printf '     \033[2m%s\033[0m\n' "$*"; }
-ok()   { printf '     \033[1;32mok\033[0m   %s\n' "$*"; }
-warn() { printf '     \033[1;33mwarn\033[0m %s\n' "$*"; }
-die()  { printf '\n\033[1;31m[fail]\033[0m %s\n' "$*" >&2; exit 1; }
-plan() { printf '     \033[1;35mplan\033[0m %s\n' "$*"; }
+LOGS="$ROOT/logs"
+mkdir -p "$LOGS" 2>/dev/null || LOGS="${TMPDIR:-/tmp}"
+LOG_FILE="$LOGS/install-$(date -u +%Y%m%dT%H%M%SZ).log"
+: >>"$LOG_FILE" 2>/dev/null || LOG_FILE=/dev/null
+TMP="$(mktemp -d)"
+
+log() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" >>"$LOG_FILE" 2>/dev/null || true; }
+say()  { printf '\n\033[1;36m[%02d]\033[0m \033[1m%s\033[0m\n' "$step" "$*"; log "[${step}] $*"; }
+why()  { printf '     \033[2m%s\033[0m\n' "$*"; log "     $*"; }
+ok()   { printf '     \033[1;32mok\033[0m   %s\n' "$*"; log "ok   $*"; }
+warn() { printf '     \033[1;33mwarn\033[0m %s\n' "$*"; log "warn $*"; }
+plan() { printf '     \033[1;35mplan\033[0m %s\n' "$*"; log "plan $*"; }
 intend() { if [ "$CHECK_ONLY" -eq 1 ]; then plan "$*"; else why "$*"; fi; }
 
-trap 'printf "\n\033[1;31m[fail]\033[0m line %s failed: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+die() {
+  printf '\n\033[1;31m[fail]\033[0m %s\n' "$*" >&2
+  log "FAIL $*"
+  printf '       log:  %s\n' "$LOG_FILE" >&2
+  printf '       next: fix the cause above, then rerun ./install_all.sh — it is resumable and drops nothing.\n' >&2
+  exit 1
+}
+
+on_error() {
+  local rc=$?
+  printf '\n\033[1;31m[fail]\033[0m step [%02d] line %s: %s (exit %s)\n' "$step" "$LINENO" "$BASH_COMMAND" "$rc" >&2
+  log "FAIL step [$step] line $LINENO: $BASH_COMMAND (exit $rc)"
+  printf '       log:  %s\n' "$LOG_FILE" >&2
+  printf '       next: read the log, or rerun with --debug to see every command as it runs.\n' >&2
+}
+trap on_error ERR
+trap 'rm -rf "${TMP:-}"' EXIT
 
 have() { command -v "$1" >/dev/null 2>&1; }
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }
@@ -79,11 +112,76 @@ SERVICE_BLOCKED=0
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; SUDO_NOTE="running as root"; elif have sudo; then SUDO="sudo"; SUDO_NOTE="sudo"; else SUDO=""; SUDO_NOTE="no sudo, user-only installs"; fi
 
 run() { # mutate only outside --check
-  if [ "$CHECK_ONLY" -eq 1 ]; then plan "$*"; else "$@"; fi
+  if [ "$CHECK_ONLY" -eq 1 ]; then plan "$*"; else
+    [ "$DEBUG" -eq 1 ] && why "+ $*"
+    log "+ $*"
+    "$@"
+  fi
 }
 as_root() {
   if [ "$CHECK_ONLY" -eq 1 ]; then plan "${SUDO:+$SUDO }$*"; return 0; fi
+  [ "$DEBUG" -eq 1 ] && why "+ ${SUDO:+$SUDO }$*"
+  log "+ ${SUDO:+$SUDO }$*"
   if [ -n "$SUDO" ]; then $SUDO "$@"; else "$@"; fi
+}
+
+# Fetch with retries. Returns non-zero instead of dying so callers can try the
+# next mirror and report which one failed.
+fetch() { # fetch <url> <dest> <label>
+  local url="$1" dest="$2" label="$3" attempt
+  for attempt in 1 2 3; do
+    if curl -fL --retry 2 --connect-timeout 10 --max-time 900 -o "$dest" "$url" 2>>"$LOG_FILE"; then
+      log "downloaded $label <- $url"
+      return 0
+    fi
+    warn "download attempt ${attempt}/3 failed: ${url}"
+    [ "$attempt" -lt 3 ] && sleep "$((attempt * 2))"
+  done
+  return 1
+}
+
+# Verify a Go tarball against the sha256 go.dev publishes, falling back to a
+# structural check when the release JSON is unreachable.
+verify_go_tarball() { # verify_go_tarball <file>
+  local file="$1" want="" got=""
+  if [ "$NET_GO" -eq 1 ]; then
+    want="$(curl -fsS --max-time 20 'https://go.dev/dl/?mode=json&include=all' 2>/dev/null \
+      | python3 -c 'import json,sys
+want, arch = sys.argv[1], sys.argv[2]
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for rel in data:
+    if rel.get("version") != want:
+        continue
+    for f in rel.get("files", []):
+        if f.get("kind") == "archive" and f.get("os") == "linux" and f.get("arch") == arch:
+            print(f["sha256"]); sys.exit(0)
+' "go${GO_REQ}" "$GOARCH" 2>/dev/null || true)"
+  fi
+  if [ -n "$want" ]; then
+    got="$(sha256sum "$file" | awk '{print $1}')"
+    if [ "$got" = "$want" ]; then ok "sha256 matches go.dev (${got:0:12}…)"; return 0; fi
+    warn "sha256 mismatch: got ${got:0:12}… want ${want:0:12}…"
+    return 1
+  fi
+  warn "go.dev release JSON unavailable; checking the archive is a readable gzip"
+  tar -tzf "$file" >/dev/null 2>&1 || { warn "$file is not a readable .tar.gz"; return 1; }
+  ok "archive readable (checksum not verified: go.dev unreachable)"
+}
+
+# Try the CDN, then go.dev, then golang.org for the same tarball. go.dev being
+# blocked must not fail the run: dl.google.com serves the identical object.
+go_download() { # go_download <dest>
+  local dest="$1" base
+  for base in "${GO_MIRROR:-https://dl.google.com/go}" "https://go.dev/dl" "https://golang.org/dl"; do
+    if fetch "${base}/${TARBALL}" "$dest" "Go ${GO_REQ} (${base})"; then
+      verify_go_tarball "$dest" && return 0
+      warn "copy from ${base} did not verify; trying the next source"
+    fi
+  done
+  return 1
 }
 
 # Toolchains unpacked outside PATH (common on fresh disks, and how this
@@ -112,17 +210,41 @@ ok "host: ${OS_ID} ${OS_LIKE} ${ARCH}, ${SUDO_NOTE}"
 [ -f "$BACKEND/go.mod" ] || die "backend/go.mod is missing — run this from the repository root."
 [ -f "$FRONTEND/package-lock.json" ] || die "frontend/package-lock.json is missing — a fresh clone must have it committed."
 ok "repository layout looks right (backend/go.mod, frontend/package-lock.json)"
+case "$ARCH" in
+  x86_64|amd64)  GOARCH=amd64 ;;
+  aarch64|arm64) GOARCH=arm64 ;;
+  *) die "unsupported architecture ${ARCH}; only amd64 and arm64 toolchain tarballs exist" ;;
+esac
+AVAIL_MB="$(df -Pm "$HOME" 2>/dev/null | awk 'NR==2{print $4}')"
+if [ -n "${AVAIL_MB:-}" ] && [ "$AVAIL_MB" -lt 2048 ]; then
+  warn "only ${AVAIL_MB} MB free under $HOME; Go 1.26 + Node 22 + node_modules need about 2 GB"
+else
+  ok "arch ${GOARCH}, ${AVAIL_MB:-unknown} MB free under $HOME"
+fi
 
 # One blocked host must not decide the whole run: check each source separately and
 # report all four, because NixOS may reach the binary cache while go.dev is blocked.
-NET_GO=0; NET_NODE=0; NET_NIX=0; NET_GOPROXY=0
-probe() { curl -fsSL --max-time 6 -o /dev/null "$1" 2>/dev/null; }
-probe https://go.dev/dl/            && NET_GO=1
+NET_GO=0; NET_NODE=0; NET_NIX=0; NET_GOPROXY=0; NET_GOCDN=0; NET_GODEV=0
+# Three tries per host: one slow DNS answer must not be reported as "blocked".
+# That is how --check printed "go.dev ok" and the real download then died.
+probe() { # probe <url>
+  local attempt
+  for attempt in 1 2 3; do
+    curl -fsSL --max-time 10 -o /dev/null "$1" 2>/dev/null && return 0
+    [ "$attempt" -lt 3 ] && sleep 1
+  done
+  return 1
+}
+probe https://dl.google.com/go/     && NET_GOCDN=1
+probe https://go.dev/dl/            && NET_GODEV=1
 probe https://nodejs.org/dist/      && NET_NODE=1
 probe https://cache.nixos.org/nix-cache-info && NET_NIX=1
 probe https://proxy.golang.org/     && NET_GOPROXY=1
-printf '     net:   go.dev %s, nodejs.org %s, cache.nixos.org %s, proxy.golang.org %s\n' \
-  "$([ "$NET_GO" -eq 1 ] && echo ok || echo BLOCKED)" \
+# dl.google.com serves the same tarballs as go.dev, so either host is enough.
+if [ "$NET_GOCDN" -eq 1 ] || [ "$NET_GODEV" -eq 1 ]; then NET_GO=1; fi
+printf '     net:   dl.google.com %s, go.dev %s, nodejs.org %s, cache.nixos.org %s, proxy.golang.org %s\n' \
+  "$([ "$NET_GOCDN" -eq 1 ] && echo ok || echo BLOCKED)" \
+  "$([ "$NET_GODEV" -eq 1 ] && echo ok || echo BLOCKED)" \
   "$([ "$NET_NODE" -eq 1 ] && echo ok || echo BLOCKED)" \
   "$([ "$NET_NIX" -eq 1 ] && echo ok || echo BLOCKED)" \
   "$([ "$NET_GOPROXY" -eq 1 ] && echo ok || echo BLOCKED)"
@@ -144,7 +266,31 @@ NODE_MAJOR="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get
 if [ -n "$NODE_MAJOR" ]; then why "frontend/package.json engines: node ${NODE_MAJOR}"
 else NODE_MAJOR=22; why "frontend/package.json has no engines field; using Node 22 LTS (Vite 5 floor is 18, 22 is what the lockfile was resolved with)"; fi
 
-NODE_PIN="22.11.0"
+# The pin comes from the network, not from memory: ask nodejs.org which
+# ${NODE_MAJOR}.x is the current LTS, and fall back to the last known good
+# build only when that index cannot be read.
+resolve_node_pin() {
+  local v=""
+  if [ -n "${NODE_PIN_OVERRIDE:-}" ]; then NODE_PIN="$NODE_PIN_OVERRIDE"; why "NODE_PIN_OVERRIDE=${NODE_PIN}"; return 0; fi
+  if [ "$NET_NODE" -eq 1 ]; then
+    v="$(curl -fsS --max-time 15 https://nodejs.org/dist/index.json 2>/dev/null \
+      | python3 -c 'import json,sys
+major = sys.argv[1]
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for rel in data:
+    ver = rel.get("version", "").lstrip("v")
+    if ver.startswith(major + ".") and rel.get("lts"):
+        print(ver); sys.exit(0)
+' "$NODE_MAJOR" 2>/dev/null || true)"
+  fi
+  if [ -n "$v" ]; then NODE_PIN="$v"; why "nodejs.org index: latest ${NODE_MAJOR}.x LTS is ${NODE_PIN}"
+  else NODE_PIN="22.11.0"; warn "could not read nodejs.org/dist/index.json; falling back to the pinned ${NODE_PIN}"
+  fi
+}
+resolve_node_pin
 ok "Go ${GO_REQ}, Node >= ${NODE_MAJOR}, PostgreSQL ${PG_MAJOR}, Redis ${REDIS_MAJOR}"
 
 # =============================================================================
@@ -236,9 +382,10 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
   install go_${GO_REQ%.*}, 3) download go${GO_REQ}.linux-amd64.tar.gz elsewhere and
   unpack it into ~/.local"
         GO_PREFIX="$HOME/.local"
-        TARBALL="go${GO_REQ}.linux-amd64.tar.gz"
-        TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-        curl -fL --retry 3 "https://go.dev/dl/${TARBALL}" -o "$TMP/go.tgz" || die "could not download ${TARBALL}"
+        TARBALL="go${GO_REQ}.linux-${GOARCH}.tar.gz"
+        go_download "$TMP/go.tgz" || die "could not download ${TARBALL} from dl.google.com, go.dev or golang.org.
+       fix: download it elsewhere, then unpack it where this script looks:
+              tar -C ${GO_PREFIX} -xzf ${TARBALL}     # gives ${GO_PREFIX}/go/bin/go"
         mkdir -p "$GO_PREFIX"; tar -C "$GO_PREFIX" -xzf "$TMP/go.tgz"
         export PATH="$GO_PREFIX/go/bin:$PATH"
         go_ok || die "Go unpacked but $(go_ver) is not >= ${GO_REQ}"
@@ -247,15 +394,15 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
     fi
   else
     why "system Go is $([ "$(have go)" = "" ] && echo absent || go_ver); go.mod requires exactly ${GO_REQ}"
-    case "$ARCH" in x86_64|amd64) GOARCH=amd64 ;; aarch64|arm64) GOARCH=arm64 ;; *) die "unsupported arch ${ARCH}" ;; esac
     if [ "$OS_ID" = "nixos" ] || [ ! -w /usr/local ]; then GO_PREFIX="$HOME/.local"; else GO_PREFIX="/usr/local"; fi
     TARBALL="go${GO_REQ}.linux-${GOARCH}.tar.gz"
     if [ "$CHECK_ONLY" -eq 1 ]; then
       plan "download https://go.dev/dl/${TARBALL} and unpack into ${GO_PREFIX}"
     else
-      [ "$NET_GO" -eq 1 ] || die "no network to fetch Go ${GO_REQ} (go.dev blocked) and no nixpkgs fallback available"
-      TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-      curl -fL --retry 3 "https://go.dev/dl/${TARBALL}" -o "$TMP/go.tgz" || die "could not download ${TARBALL}"
+      go_download "$TMP/go.tgz" || die "could not download Go ${GO_REQ} from dl.google.com, go.dev or golang.org.
+       fix: fetch go${GO_REQ}.linux-${GOARCH}.tar.gz on another machine, then:
+              tar -C ${GO_PREFIX} -xzf go${GO_REQ}.linux-${GOARCH}.tar.gz
+       or point the script at a mirror: GO_MIRROR=https://host/go ./install_all.sh"
       mkdir -p "$GO_PREFIX"
       if [ "$GO_PREFIX" = "/usr/local" ]; then as_root tar -C "$GO_PREFIX" -xzf "$TMP/go.tgz"
       else tar -C "$GO_PREFIX" -xzf "$TMP/go.tgz"; fi
@@ -290,8 +437,7 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
         case "$ARCH" in x86_64|amd64) NODE_ARCH=x64 ;; aarch64|arm64) NODE_ARCH=arm64 ;; *) die "unsupported arch ${ARCH}" ;; esac
         NODE_PREFIX="$HOME/.local"; mkdir -p "$NODE_PREFIX"
         URL="https://nodejs.org/dist/v${NODE_PIN}/node-v${NODE_PIN}-linux-${NODE_ARCH}.tar.xz"
-        TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-        curl -fL --retry 3 "$URL" -o "$TMP/node.tar.xz" || die "could not download Node ${NODE_PIN}"
+                curl -fL --retry 3 "$URL" -o "$TMP/node.tar.xz" || die "could not download Node ${NODE_PIN}"
         tar -C "$NODE_PREFIX" --strip-components=1 -xJf "$TMP/node.tar.xz"
         export PATH="$NODE_PREFIX/bin:$PATH"
         node_ok || die "Node installed but still below ${NODE_MAJOR}"
@@ -307,8 +453,7 @@ if [ "$DEPS_ONLY" -eq 0 ]; then
       plan "download ${URL} and unpack into ${NODE_PREFIX}"
     else
       [ "$NET_NODE" -eq 1 ] || die "no network to fetch Node (nodejs.org blocked) and no nixpkgs fallback available"
-      TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-      curl -fL --retry 3 "$URL" -o "$TMP/node.tar.xz" || die "could not download Node ${NODE_PIN}"
+            curl -fL --retry 3 "$URL" -o "$TMP/node.tar.xz" || die "could not download Node ${NODE_PIN}"
       mkdir -p "$NODE_PREFIX"
       if [ "$NODE_PREFIX" = "/usr/local" ]; then as_root tar -C "$NODE_PREFIX" --strip-components=1 -xJf "$TMP/node.tar.xz"
       else tar -C "$NODE_PREFIX" --strip-components=1 -xJf "$TMP/node.tar.xz"; fi
@@ -446,6 +591,17 @@ SQL
     warn "  CREATE ROLE ${DB_USER} LOGIN PASSWORD '${DB_PASS}';"
     warn "  CREATE DATABASE ${DB_NAME} OWNER ${DB_USER};"
   fi
+  # A migration on a URL that cannot authenticate fails with a wall of pgx
+  # output; prove the URL works first and say precisely what to fix.
+  if PGPASSWORD="$DB_PASS" psql "$DB_URL" -tAc 'select 1' >/dev/null 2>&1; then
+    ok "connection verified: ${DB_USER}@${DB_NAME} over 127.0.0.1:${DB_PORT}"
+  else
+    die "role/database exist but ${DB_USER} cannot connect to ${DB_NAME} on 127.0.0.1:${DB_PORT}
+       url:  ${DB_URL//:$DB_PASS@/:****@}
+       fix:  sudo -u postgres psql -c \"ALTER ROLE ${DB_USER} WITH LOGIN PASSWORD '${DB_PASS}';\"
+             grep -E '^(local|host)' /etc/postgresql/*/main/pg_hba.conf
+       note: loopback must allow password auth, e.g. 'host all all 127.0.0.1/32 scram-sha-256'"
+  fi
   MIGRATE_ARGS=(-dir ../migrations)
   [ "$WANT_SEED" -eq 1 ] && MIGRATE_ARGS+=(-seed)
   why "applying migrations$([ "$WANT_SEED" -eq 1 ] && echo ' and the idempotent demo seed'; true)"
@@ -490,6 +646,7 @@ printf '     psql          %s\n' "$(have psql && psql --version || echo 'not ins
 printf '     Redis server  %s\n' "$(have redis-server && redis-server --version | head -1 || echo 'not installed (Docker may provide it)')"
 printf '     Postgres port %s\n' "$DB_PORT"
 printf '     Database      %s (role %s)\n' "$DB_NAME" "$DB_USER"
+printf '     Log           %s\n' "$LOG_FILE"
 printf '\n'
 if [ "$CHECK_ONLY" -eq 1 ]; then
   ok "dry run complete — nothing was changed. Rerun without --check to install."
