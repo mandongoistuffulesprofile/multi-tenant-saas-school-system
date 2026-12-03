@@ -24,7 +24,7 @@ interface TabBarProps {
 export default function TabBar({ tabs, currentPath, prefixMatch = false, onNavigate }: TabBarProps) {
   const { t } = useTranslation();
   return (
-    <nav aria-label={t("primary_navigation", { defaultValue: "Primary" })}
+    <nav aria-label={t("common.primary_navigation", { defaultValue: "Primary" })}
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
       <div className="flex h-16 items-center justify-around px-1">
         {tabs.map((tab) => {

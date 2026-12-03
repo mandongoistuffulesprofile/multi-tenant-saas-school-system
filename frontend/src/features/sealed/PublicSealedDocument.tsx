@@ -1,23 +1,34 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { fetchPublicSealedDocument, PublicSealedDocument } from "../../lib/api";
+import { fetchPublicSealedDocument, type PublicSealedDocumentResult } from "../../lib/api";
 
 export function PublicSealedDocument() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? searchParams.get("t") ?? "";
-  const [document, setDocument] = useState<PublicSealedDocument | null>(null);
+  const [result, setResult] = useState<PublicSealedDocumentResult | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!token) {
-      setDocument(null);
+      setResult(null);
       return;
     }
+    let alive = true;
     setLoading(true);
-    fetchPublicSealedDocument(token).then((result) => {
-      setDocument(result);
-      setLoading(false);
-    });
+    fetchPublicSealedDocument(token)
+      .then((resolved) => {
+        if (!alive) return;
+        setResult(resolved);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setResult(null);
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, [token]);
 
   if (!token) {
@@ -36,7 +47,7 @@ export function PublicSealedDocument() {
     );
   }
 
-  if (document === null || document.kind === "not_found") {
+  if (result === null || result.kind === "not_found") {
     return (
       <div className="public-sealed-document">
         <p>This document could not be verified.</p>
@@ -45,21 +56,18 @@ export function PublicSealedDocument() {
     );
   }
 
-  if (document.kind === "revoked") {
+  if (result.kind === "revoked") {
     return (
       <div className="public-sealed-document revoked">
         <h2>This document has been revoked</h2>
         <p>This document is no longer valid.</p>
-        {document.data.revoked_at ? (
-          <p>Revoked at: {document.data.revoked_at}</p>
-        ) : null}
-        {document.data.revocation_reason ? (
-          <p>Reason: {document.data.revocation_reason}</p>
-        ) : null}
+        {result.data.revoked_at ? <p>Revoked at: {result.data.revoked_at}</p> : null}
+        {result.data.revocation_reason ? <p>Reason: {result.data.revocation_reason}</p> : null}
       </div>
     );
   }
 
+  const document = result.data;
   return (
     <div className="public-sealed-document verified">
       <h2>Document verified</h2>
@@ -78,8 +86,8 @@ export function PublicSealedDocument() {
         ) : null}
       </dl>
       <p className="muted">
-        This is a public verification summary. It does not include learner
-        personal details or the original signatory image.
+        This is a public verification summary. It does not include learner personal details or the original
+        signatory image.
       </p>
     </div>
   );

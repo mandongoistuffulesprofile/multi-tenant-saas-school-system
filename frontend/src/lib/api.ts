@@ -24,19 +24,23 @@ export async function fetchPublicSealedDocument(token: string) {
   if (!token) return null;
   try {
     const { data } = await publicApi.get("/v/" + encodeURIComponent(token));
-    return data as PublicSealedDocument;
+    return { kind: "verified", data: data as PublicSealedDocumentPayload } as const;
   } catch (error: any) {
     if (!error.response) return null;
     if (error.response.status === 404) return { kind: "not_found" } as const;
-    if (error.response.status === 410) return { kind: "revoked", data: error.response.data as PublicSealedDocument } as const;
+    if (error.response.status === 410)
+      return { kind: "revoked", data: error.response.data as PublicSealedDocumentPayload } as const;
     return null;
   }
 }
 
-export type PublicSealedDocument =
+/** Discriminated result of a public verification attempt. `verified` wraps the
+ * payload so the three outcomes cannot be confused with a document that merely
+ * happens to have a `kind` field. */
+export type PublicSealedDocumentResult =
   | { kind: "not_found" }
   | { kind: "revoked"; data: PublicSealedDocumentPayload }
-  | PublicSealedDocumentPayload;
+  | { kind: "verified"; data: PublicSealedDocumentPayload };
 
 export type PublicSealedDocumentPayload = {
   doc_id: string;
