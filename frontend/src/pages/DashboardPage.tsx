@@ -23,6 +23,7 @@ import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
 import { ACADEMIC_ROLES, FINANCE_ROLES, SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import ViewState from "../components/organisms/ViewState";
+import GettingStartedChecklist from "../components/organisms/GettingStartedChecklist";
 import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
 import { useToast } from "../components/toast/ToastProvider";
@@ -414,6 +415,12 @@ export default function DashboardPage() {
             board report.
           </p>
         </div>
+      )}
+
+      {/* First-run checklist: the wizard configured the school, this is the work
+          that makes it usable. Hidden for roles that cannot act on any of it. */}
+      {(canFinance || canAcademic) && (
+        <GettingStartedChecklist storageKey={`onboarding:${tenantId || schoolCode}:v1`} />
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
