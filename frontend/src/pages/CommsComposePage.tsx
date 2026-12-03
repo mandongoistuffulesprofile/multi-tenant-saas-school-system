@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
+import { smsSegmentInfo } from "../lib/smsSegments";
 import { useToast } from "../components/toast/ToastProvider";
 
 interface Template {
@@ -249,6 +250,7 @@ export default function CommsComposePage() {
               onChange={(e) => setBody(e.target.value)}
               placeholder="Type your message…"
             />
+            {channel === "SMS" && <SmsSegmentCounter body={body} recipients={result?.total_recipients} />}
           </div>
 
           {result && (
@@ -277,6 +279,74 @@ export default function CommsComposePage() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Segment accounting for the SMS composer.
+ *
+ * The gateway bills and delivers per 160-septet part, and one character outside
+ * the GSM-7 alphabet drops the capacity to 70 — so the number that matters is
+ * not `body.length` but which alphabet the message forces. This shows both, the
+ * cost per guardian, and the total once the audience has been resolved.
+ */
+function SmsSegmentCounter({ body, recipients }: { body: string; recipients?: number }) {
+  const info = useMemo(() => smsSegmentInfo(body), [body]);
+  const total = recipients && info.segments ? recipients * info.segments : 0;
+  const ucs2 = info.encoding === "UCS-2";
+
+  return (
+    <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
+        <span
+          className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+            ucs2 ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-700"
+          }`}
+        >
+          {info.encoding}
+        </span>
+        <span className="font-medium tabular-nums text-slate-800">
+          {info.units} / {info.perSegment}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          {info.segments === 0
+            ? "empty message"
+            : `${info.segments} SMS part${info.segments === 1 ? "" : "s"} per guardian`}
+        </span>
+        {total > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="font-medium tabular-nums text-slate-800">
+              {total.toLocaleString()} billed SMS for {recipients?.toLocaleString()} guardians
+            </span>
+          </>
+        )}
+      </div>
+
+      <p className="mt-1 leading-snug">
+        {ucs2 ? (
+          <>
+            This message contains{" "}
+            {info.blockingCharacters.map((char, index) => (
+              <span key={char}>
+                {index > 0 && ", "}
+                <code className="rounded bg-white px-1 font-mono text-[11px] text-amber-800">{char}</code>
+              </span>
+            ))}
+            {info.blockingCharacters.length === 1 ? " which is" : " which are"} not in the GSM-7 alphabet, so it
+            is sent as UCS-2: 70 characters per part instead of 160 (67 once it splits). It costs about{" "}
+            {Math.round((160 / 70) * 10) / 10}× more than plain text.
+          </>
+        ) : (
+          <>
+            Plain GSM-7: 160 characters per part, 153 per part once the message splits. Replace typographic quotes
+            with straight ones and emoji with words to stay in this alphabet.
+          </>
+        )}{" "}
+        Your SMS gateway bills per part, per guardian.
+      </p>
     </div>
   );
 }
