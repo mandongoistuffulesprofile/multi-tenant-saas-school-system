@@ -32,6 +32,9 @@ export default function PWAInstallCard({
 
     const ready = (event: unknown) => {
       if (!mounted) return;
+      // Ignore the null replay that means "no install prompt available"; only
+      // a real beforeinstallprompt event makes the button actionable.
+      if (!event) return;
       setState({ kind: "ready", prompt: event });
     };
 

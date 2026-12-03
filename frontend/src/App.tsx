@@ -10,7 +10,9 @@ function useInstallPrompt() {
     let mounted = true;
     const handleReady = (event: any) => {
       if (!mounted) return;
-      setReady(true);
+      // `event` is the real beforeinstallprompt event, or null when install is
+      // unavailable (no service worker, already installed, or not yet fired).
+      setReady(event ? true : false);
     };
     onInstallPromptReady(handleReady);
     watchInstallPrompt();
