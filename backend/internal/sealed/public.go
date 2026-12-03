@@ -83,7 +83,7 @@ func (s *Service) VerifyDocument(ctx context.Context, token string) (*PublicDocu
 	}
 
 	if doc.Status == "REVOKED" {
-		return &doc, &RevokedDocumentError{Doc: doc}
+		return &doc, &RevokedDocumentError{Doc: &doc}
 	}
 
 	return &doc, nil

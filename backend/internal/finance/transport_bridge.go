@@ -1,5 +1,3 @@
-package finance
-
 // TransportBridge converts float64 transport shapes that arrive from inbound
 // M-Pesa or finance DTOs into exact string values that sealed documents and
 // reports may safely embed.
