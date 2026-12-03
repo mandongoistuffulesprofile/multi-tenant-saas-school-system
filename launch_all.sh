@@ -103,6 +103,7 @@ confirm() { # confirm <question>; requires --yes when there is no TTY
 db_url_user() { printf '%s' "$DB_URL" | sed -E 's#^[a-z]+://([^:]+):.*#\1#'; }
 db_url_pass() { printf '%s' "$DB_URL" | sed -E 's#^[a-z]+://[^:]+:([^@]+)@.*#\1#'; }
 db_url_name() { printf '%s' "$DB_URL" | sed -E 's#^[a-z]+://[^/]+/([^?]+).*#\1#'; }
+db_url_host() { printf '%s' "$DB_URL" | sed -E 's#^[a-z]+://([^@]+@)?([^:/?]+).*#\2#'; }
 
 API_PID=""
 WEB_PID=""
@@ -324,16 +325,33 @@ psql_super() { # SQL on stdin, as the local postgres superuser
 ensure_database() {
   if db_query 'SELECT 1' >/dev/null 2>&1; then ok "Database connection works."; return 0; fi
 
-  local u pw nm
-  u="$(db_url_user)"; pw="$(db_url_pass)"; nm="$(db_url_name)"
+  local u pw nm host
+  u="$(db_url_user)"; pw="$(db_url_pass)"; nm="$(db_url_name)"; host="$(db_url_host)"
+
+  # This path is a developer convenience: it uses the local postgres superuser
+  # (sudo -u postgres) and a throwaway password. It must never run against a
+  # real database, where roles come from scripts/provision_roles.sh and the
+  # password comes from the secret store.
+  case "$host" in
+    127.0.0.1|localhost|::1|"") ;;
+    *) die "refusing to provision ${u}@${host}: that is not a local database.
+       Provisioning uses sudo -u postgres and is for development only.
+       For a deployed database:  ADMIN_DATABASE_URL=... APP_DB_PASSWORD=... ./scripts/provision_roles.sh
+       and migrations run through ./scripts/deploy.sh (compose run --rm migrate)." 3 ;;
+  esac
+  if [ "${APP_ENV:-development}" = "production" ]; then
+    die "APP_ENV=production with a local database is not a supported launcher mode.
+       Production roles come from scripts/provision_roles.sh; deploy with ./scripts/deploy.sh." 3
+  fi
+
   say "Database not usable yet; creating role '${u}' and database '${nm}' as the postgres superuser..."
+  # CREATE only when the role is absent. An existing role's password is never
+  # rewritten here — a wrong password in DATABASE_URL must be fixed deliberately.
   if psql_super <<SQL
 DO \$\$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${u}') THEN
     CREATE ROLE ${u} LOGIN PASSWORD '${pw}';
-  ELSE
-    ALTER ROLE ${u} WITH LOGIN PASSWORD '${pw}';
   END IF;
 END
 \$\$;
@@ -346,11 +364,13 @@ SQL
       return 0
     fi
   fi
-  die "PostgreSQL is up but ${u}@${nm} is still unusable on 127.0.0.1:5432
+  die "PostgreSQL is up but ${u}@${nm} is still unusable on ${host}:5432
        url:  ${DB_URL//:$pw@/:****@}
-       fix:  sudo -u postgres psql -c \"ALTER ROLE ${u} WITH LOGIN PASSWORD '<password>';\"
-             grep -E '^(local|host)' /etc/postgresql/*/main/pg_hba.conf   # loopback needs scram/md5
-       note: the role/database may exist but refuse password auth from 127.0.0.1" 3
+       this launcher did NOT change any existing role's password.
+       fix:  the role and database may already exist with a different password:
+               sudo -u postgres psql -c \"ALTER ROLE ${u} WITH LOGIN PASSWORD '<the one in DATABASE_URL>';\"
+             loopback must allow password auth, e.g. host all all 127.0.0.1/32 scram-sha-256
+               grep -E '^(local|host)' /etc/postgresql/*/main/pg_hba.conf" 3
 }
 ensure_database
 
