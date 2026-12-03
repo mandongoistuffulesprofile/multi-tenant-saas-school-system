@@ -6,6 +6,7 @@ import Button from "../../components/atoms/Button";
 import Badge from "../../components/atoms/Badge";
 import ViewState from "../../components/organisms/ViewState";
 import { api } from "../../lib/api";
+import { useBreadcrumbLabel } from "../../lib/breadcrumbLabels";
 import { KENYA_COUNTY_NAMES, subCountiesFor } from "../../data/kenyaLocations";
 
 type CheckStatus = "ok" | "warn" | "block";
@@ -310,6 +311,10 @@ export default function TenantSetupPage() {
     kemis_code: "",
     knec_code: "",
   });
+
+  // The crumb for /platform/tenants/:id otherwise reads "Details". Name it with
+  // the school once the profile has loaded.
+  useBreadcrumbLabel(profile.school_name, `/platform/tenants/${tenantId}`);
   const [calendar, setCalendar] = useState<Calendar>({
     year_label: `${new Date().getFullYear()}`,
     start_date: "",
