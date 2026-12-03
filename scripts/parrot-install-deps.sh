@@ -49,7 +49,16 @@ need() { command -v "$1" >/dev/null 2>&1; }
 # Run psql as the PostgreSQL superuser whether we are root or using sudo.
 pg_su() {
   if [ "$(id -u)" -eq 0 ]; then
-    su postgres -s /bin/sh -c "$*"
+    # Already root: never rely on sudo (it may not be installed on a root shell),
+    # and never flatten the argument list into one string — SQL and file paths
+    # contain spaces and quotes.
+    if need runuser; then
+      runuser -u postgres -- "$@"
+    else
+      quoted=""
+      printf -v quoted '%q ' "$@"
+      su -s /bin/sh postgres -c "$quoted"
+    fi
   else
     sudo -u postgres "$@"
   fi
@@ -303,12 +312,19 @@ else
   step "6/6 Building, migrating, seeding (--no-start)"
 fi
 cd "$BACKEND"
-go mod download
-go build -o ./migrate ./cmd/migrate
-go build -o ./api ./cmd/api
+go mod download \
+  || fail "go mod download failed in $BACKEND (go.sum is present, so check network/proxy and the toolchain version)"
+
+# Both binaries are built BEFORE any migration runs: cmd/api does not migrate on
+# boot, so a failed build must surface here rather than as a half-applied DB.
+info "building backend/migrate (go build ./cmd/migrate)"
+go build -o ./migrate ./cmd/migrate \
+  || fail "go build failed for package backend/cmd/migrate (./cmd/migrate); no migration was run"
+info "building backend/api (go build ./cmd/api)"
+go build -o ./api ./cmd/api \
+  || fail "go build failed for package backend/cmd/api (./cmd/api); no migration was run"
 info "built backend/migrate and backend/api"
 
-# cmd/api does not migrate on boot; this is a separate step and must run first.
 ./migrate -dir ../migrations \
   || fail "migrations failed (if it reports a checksum conflict, do not edit history: use -baseline or a fresh database)"
 info "migrations applied"
