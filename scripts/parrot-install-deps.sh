@@ -97,6 +97,8 @@ else
 import json, sys
 path, want_minor, arch = sys.argv[1], sys.argv[2], sys.argv[3]
 data = json.load(open(path))
+
+stable_minors = sorted({r["version"][2:].rsplit(".", 1)[0] for r in data if r.get("stable")})
 for rel in data:
     if not rel.get("stable"):
         continue
@@ -108,29 +110,90 @@ for rel in data:
                 and f.get("kind") == "archive" and f.get("filename", "").endswith(".tar.gz")):
             print(f["version"], f["filename"], f["sha256"])
             sys.exit(0)
+
+sys.stderr.write(
+    "no stable go%s.x archive for linux/%s in the go.dev JSON\\n" % (want_minor, arch)
+    + "stable releases published there: %s\\n" % (", ".join(stable_minors) or "none")
+)
 sys.exit(1)
 PY
-  )" || fail "no stable download of go${REQUIRED_MINOR}.x for linux/$goarch in the go.dev JSON"
+  )" || fail "go.dev publishes no stable go${REQUIRED_MINOR}.x linux/$goarch tarball (versions listed above); install it by hand or relax the go.mod pin deliberately"
 
   go_ver="$(printf '%s' "$picked" | awk '{print $1}')"
   go_file="$(printf '%s' "$picked" | awk '{print $2}')"
   go_sha="$(printf '%s' "$picked" | awk '{print $3}')"
   info "selected $go_ver ($go_file)"
 
+  # Download + verify the tarball first. Nothing under /usr/local is touched
+  # until the checksum has passed and the staged toolchain has run.
   curl -fL --retry 3 -o "/tmp/$go_file" "https://go.dev/dl/$go_file"
-  printf '%s  %s\n' "$go_sha" "/tmp/$go_file" | sha256sum -c - || fail "checksum mismatch for $go_file"
+  printf '%s  %s\n' "$go_sha" "/tmp/$go_file" | sha256sum -c - \
+    || fail "checksum mismatch for $go_file; /usr/local/go was not touched (tarball left at /tmp/$go_file)"
 
-  $SUDO rm -rf /usr/local/go
-  $SUDO tar -C /usr/local -xzf "/tmp/$go_file"
-  rm -f "/tmp/$go_file"
+  STAGE="/usr/local/go.stage.$$"
+  BACKUP="/usr/local/go.prev.$$"
+  had_previous=0
+  swapped=0
+
+  # If anything fails from here on, put the original toolchain back and clean up.
+  cleanup_go_install() {
+    rc=$?
+    if [ "$swapped" -eq 1 ] && [ "$had_previous" -eq 1 ]; then
+      $SUDO rm -rf /usr/local/go 2>/dev/null || true
+      $SUDO mv "$BACKUP" /usr/local/go 2>/dev/null || true
+      printf '    restored the previous /usr/local/go after a failed install\n' >&2
+    fi
+    $SUDO rm -rf "$STAGE" 2>/dev/null || true
+    if [ "$had_previous" -eq 1 ] && [ "$swapped" -eq 0 ] && [ -e "$BACKUP" ]; then
+      # Never left holding a half-moved tree.
+      [ -e /usr/local/go ] || $SUDO mv "$BACKUP" /usr/local/go 2>/dev/null || true
+    fi
+    return "$rc"
+  }
+  trap 'cleanup_go_install' EXIT
+
+  info "extracting $go_ver to $STAGE (existing /usr/local/go left in place)"
+  $SUDO rm -rf "$STAGE"
+  $SUDO mkdir -p "$STAGE"
+  $SUDO tar -C "$STAGE" --strip-components=1 -xzf "/tmp/$go_file"
+
+  # Prove the staged toolchain runs and is new enough before swapping it in.
+  staged_ver="$($SUDO "$STAGE/bin/go" version | awk '{print $3}' | sed 's/^go//')" \
+    || fail "the staged toolchain at $STAGE cannot run; /usr/local/go was not touched"
+  ver_ge "$staged_ver" "$REQUIRED_GO" \
+    || fail "staged Go is $staged_ver but backend/go.mod requires $REQUIRED_GO; /usr/local/go was not touched"
+  info "staged toolchain runs: go$staged_ver"
+
+  if [ -e /usr/local/go ] || [ -L /usr/local/go ]; then
+    $SUDO mv /usr/local/go "$BACKUP"
+    had_previous=1
+    info "moved the existing toolchain to $BACKUP"
+  fi
+
+  if ! $SUDO mv "$STAGE" /usr/local/go; then
+    if [ "$had_previous" -eq 1 ]; then
+      $SUDO mv "$BACKUP" /usr/local/go || true
+      had_previous=0
+      swapped=0
+    fi
+    fail "could not move the staged toolchain into /usr/local/go (previous install restored)"
+  fi
+  swapped=1
+
   $SUDO tee /etc/profile.d/go.sh >/dev/null <<'SH'
 export PATH=/usr/local/go/bin:$PATH
 SH
   export PATH=/usr/local/go/bin:$PATH
   hash -r
-  info "installed $(go version)"
-  ver_ge "$(go version | awk '{print $3}' | sed 's/^go//')" "$REQUIRED_GO" \
-    || fail "downloaded Go is still older than $REQUIRED_GO"
+  installed_now="$(go version | awk '{print $3}' | sed 's/^go//')"
+  ver_ge "$installed_now" "$REQUIRED_GO" \
+    || fail "installed Go reports $installed_now, still older than $REQUIRED_GO (previous install kept at $BACKUP)"
+  info "installed go$installed_now"
+
+  # Success: drop the backup and the tarball, and stop the rollback trap.
+  if [ "$had_previous" -eq 1 ]; then $SUDO rm -rf "$BACKUP"; fi
+  rm -f "/tmp/$go_file"
+  trap - EXIT
 fi
 
 # ---------------------------------------------------------------- 3. services
