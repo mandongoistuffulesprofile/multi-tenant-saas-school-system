@@ -177,7 +177,9 @@ pg_ready() {
 }
 
 docker_ready() {
-  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+  # `docker ps` is the real test: `docker info` can succeed while the socket
+  # refuses a non-member of the docker group.
+  command -v docker >/dev/null 2>&1 && docker ps >/dev/null 2>&1
 }
 
 COMPOSE_CMD=()
@@ -305,7 +307,13 @@ elif port_open 5432; then
   die "Port 5432 is occupied but PostgreSQL is not accepting connections. Fix that service first." 3
 elif docker_ready; then
   say "PostgreSQL is not running; starting it with Docker Compose..."
-  compose up -d postgres >/dev/null
+  if ! compose up -d postgres >/dev/null 2>"$LOG_DIR/docker-postgres.err"; then
+    tail -n 3 "$LOG_DIR/docker-postgres.err" >&2 || true
+    die "docker compose could not start PostgreSQL.
+       Usually the daemon socket is not writable by this user:
+         sudo usermod -aG docker \$USER    # then log out and back in
+       Or use the native server instead:  sudo systemctl start postgresql" 3
+  fi
   wait_for 60 pg_ready \
     || die "PostgreSQL did not become ready within 60s." 3
   ok "PostgreSQL started with Docker."
@@ -377,24 +385,41 @@ ensure_database
 # ---------------------------------------------------------------------------
 # 2. Redis (optional, but rate limiting is degraded without it)
 # ---------------------------------------------------------------------------
-if redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then
+redis_pong() { redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; }
+
+if redis_pong; then
   ok "Redis is already running on 127.0.0.1:6379."
-elif ! port_open 6379 && docker_ready; then
-  say "Redis is not running; starting it with Docker Compose..."
-  compose up -d redis >/dev/null
-  for _ in $(seq 1 30); do
-    if redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then
-      break
-    fi
-    sleep 1
-  done
-  if redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then
-    ok "Redis started with Docker."
-  else
-    warn "Redis did not start; continuing without it (rate limits fall back)."
-  fi
+elif port_open 6379; then
+  warn "Port 6379 is open but Redis does not answer PING; continuing without it."
 else
-  warn "Redis is not reachable on 127.0.0.1:6379; continuing without it."
+  REDIS_STARTED=0
+  # Native service first: a laptop that runs PostgreSQL natively should run
+  # Redis the same way, and it avoids the docker-group permission trap.
+  if command -v redis-server >/dev/null 2>&1; then
+    say "Starting Redis with systemd..."
+    if [ "$(id -u)" -eq 0 ]; then
+      systemctl enable --now redis-server >/dev/null 2>&1 || systemctl enable --now redis >/dev/null 2>&1 || true
+    else
+      sudo systemctl enable --now redis-server >/dev/null 2>&1 || sudo systemctl enable --now redis >/dev/null 2>&1 || true
+    fi
+    for _ in $(seq 1 15); do redis_pong && { REDIS_STARTED=1; break; }; sleep 1; done
+  fi
+  if [ "$REDIS_STARTED" -eq 0 ] && docker_ready; then
+    say "Starting Redis with Docker Compose..."
+    if compose up -d redis >/dev/null 2>"$LOG_DIR/docker-redis.err"; then
+      for _ in $(seq 1 30); do redis_pong && { REDIS_STARTED=1; break; }; sleep 1; done
+    else
+      warn "docker compose could not start Redis:"
+      tail -n 3 "$LOG_DIR/docker-redis.err" >&2 || true
+    fi
+  fi
+  if [ "$REDIS_STARTED" -eq 1 ]; then
+    ok "Redis started."
+  else
+    warn "Redis is not running; continuing without it (rate limiting degrades, nothing fails)."
+    warn "  fix: sudo systemctl start redis-server"
+    warn "       or grant docker access: sudo usermod -aG docker \$USER && re-login"
+  fi
 fi
 
 if redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then REDIS_UP=1; fi
