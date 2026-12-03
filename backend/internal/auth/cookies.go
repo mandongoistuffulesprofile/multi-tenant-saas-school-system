@@ -3,6 +3,7 @@ package auth
 import (
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -16,8 +17,24 @@ const (
 // setSessionCookies writes the browser session. Access and refresh tokens are
 // HttpOnly so XSS cannot read them; the CSRF token is deliberately readable by
 // JavaScript so the SPA can echo it in the X-CSRF-Token header (double submit).
+// secureCookie decides the Secure attribute. It is secure by default: a
+// deployment that forgets to set APP_ENV must not silently downgrade session
+// cookies to plaintext-capable. Only an explicit development/test environment
+// turns it off, and TLS terminated in front of the app always wins.
+func secureCookie(c *gin.Context) bool {
+	if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) {
+	case "development", "dev", "test", "testing", "local":
+		return false
+	default:
+		return true
+	}
+}
+
 func (h *Handler) setSessionCookies(c *gin.Context, pair *TokenPair) {
-	secure := os.Getenv("APP_ENV") == "production" || c.GetHeader("X-Forwarded-Proto") == "https"
+	secure := secureCookie(c)
 
 	accessMaxAge := int(pair.ExpiresIn)
 	if accessMaxAge <= 0 {
@@ -69,7 +86,7 @@ func clearSessionCookies(c *gin.Context) {
 			Path:     cookie.path,
 			MaxAge:   -1,
 			HttpOnly: cookie.name != CSRFCookie,
-			Secure:   os.Getenv("APP_ENV") == "production" || c.GetHeader("X-Forwarded-Proto") == "https",
+			Secure:   secureCookie(c),
 			SameSite: http.SameSiteLaxMode,
 		})
 	}

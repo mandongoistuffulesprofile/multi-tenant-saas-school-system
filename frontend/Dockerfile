@@ -1,4 +1,4 @@
-FROM node:20-alpine AS build
+FROM node:22.23.4-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 # npm/cli#4828: the checked-in lockfile was generated on a glibc host and may

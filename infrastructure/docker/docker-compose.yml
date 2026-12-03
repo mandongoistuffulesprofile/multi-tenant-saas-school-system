@@ -7,6 +7,8 @@ services:
     image: postgres:18-alpine
     container_name: school_postgres
     restart: always
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-school_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_secret_password}
@@ -25,6 +27,8 @@ services:
     image: redis:7-alpine
     container_name: school_redis
     restart: always
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "6379:6379"
     healthcheck:
@@ -41,6 +45,8 @@ services:
       dockerfile: Dockerfile
     container_name: school_migrate
     restart: "no"
+    security_opt:
+      - no-new-privileges:true
     entrypoint: ["/migrate"]
     command: ["-dir", "/migrations"]
     environment:
@@ -57,6 +63,8 @@ services:
       dockerfile: Dockerfile
     container_name: school_api
     restart: on-failure
+    security_opt:
+      - no-new-privileges:true
     environment:
       APP_ENV: development
       DATABASE_URL: postgres://${POSTGRES_USER:-school_admin}:${POSTGRES_PASSWORD:-dev_secret_password}@postgres:5432/${POSTGRES_DB:-school_system}?sslmode=disable

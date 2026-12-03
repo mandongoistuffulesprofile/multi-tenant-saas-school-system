@@ -195,6 +195,8 @@ func (db *DB) DoWithRetry(fn func() error) error {
 		if attempt > 0 {
 			multiplier := 1 << (attempt - 1)
 			backoff := time.Duration(float64(base) * float64(multiplier))
+			// #nosec G404 -- retry jitter only needs to spread wake-ups; it is not
+			// a secret and predictability has no security consequence here.
 			jitter := time.Duration(rand.Float64() * float64(backoff))
 			time.Sleep(backoff + jitter)
 		}
