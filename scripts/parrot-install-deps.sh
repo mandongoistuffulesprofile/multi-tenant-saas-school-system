@@ -17,6 +17,7 @@
 #   ./scripts/parrot-install-deps.sh              # full run
 #   ./scripts/parrot-install-deps.sh --no-start   # install/migrate/seed, don't start the API
 #   PORT=9090 ./scripts/parrot-install-deps.sh    # different API port
+#   ./scripts/parrot-install-deps.sh --self-test  # prove the Go swap/rollback, temp dir only
 set -Eeuo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,10 +31,12 @@ DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${DB_PORT:-5432}"
 PORT="${PORT:-8080}"
 START_API=1
+SELF_TEST=0
 
 for arg in "$@"; do
   case "$arg" in
     --no-start) START_API=0 ;;
+    --self-test) SELF_TEST=1 ;;
     -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown argument: $arg (try --help)" >&2; exit 2 ;;
   esac
@@ -64,6 +67,180 @@ pg_su() {
   fi
 }
 ver_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
+
+# ------------------------------------------------------- Go toolchain install
+# Both helpers take the install root explicitly so --self-test can exercise the
+# real code against a temp directory instead of /usr/local.
+
+# Put the previous tree back after a failed swap. A backup path is mentioned
+# only when a backup actually exists.
+restore_go_backup() {
+  local root="$1" backup="$2"
+  if [ ! -e "$backup" ]; then
+    info "swap failed; there was no previous $root/go to restore"
+    return 1
+  fi
+  $SUDO rm -rf "$root/go"
+  if $SUDO mv "$backup" "$root/go"; then
+    info "swap failed; restored the previous $root/go"
+    return 0
+  fi
+  info "swap failed AND the restore failed; the previous tree is still at $backup"
+  return 1
+}
+
+# Extract a verified tarball into $root/go. The existing tree is kept until the
+# staged binary has run and satisfies $want, so every failure leaves it intact.
+install_go_tarball() {
+  local tarball="$1" root="$2" want="$3"
+  local stage="$root/go.stage.$$" backup="$root/go.prev.$$"
+  local had_previous=0 staged_ver=""
+
+  $SUDO rm -rf "$stage"
+  if ! $SUDO mkdir -p "$stage" || ! $SUDO tar -C "$stage" --strip-components=1 -xzf "$tarball" 2>/dev/null; then
+    $SUDO rm -rf "$stage"
+    info "could not extract $tarball; $root/go untouched"
+    return 1
+  fi
+
+  staged_ver="$($SUDO "$stage/bin/go" version 2>/dev/null | awk '{print $3}' | sed 's/^go//')"
+  if [ -z "$staged_ver" ]; then
+    $SUDO rm -rf "$stage"
+    info "the staged toolchain does not run; $root/go untouched"
+    return 1
+  fi
+  if ! ver_ge "$staged_ver" "$want"; then
+    $SUDO rm -rf "$stage"
+    info "staged Go is $staged_ver but $want is required; $root/go untouched"
+    return 1
+  fi
+
+  if [ -e "$root/go" ] || [ -L "$root/go" ]; then
+    if ! $SUDO mv "$root/go" "$backup"; then
+      $SUDO rm -rf "$stage"
+      info "could not move $root/go aside; nothing was changed"
+      return 1
+    fi
+    had_previous=1
+  fi
+
+  if ! $SUDO mv "$stage" "$root/go"; then
+    restore_go_backup "$root" "$backup"
+    $SUDO rm -rf "$stage"
+    return 1
+  fi
+
+  [ "$had_previous" -eq 1 ] && $SUDO rm -rf "$backup"
+  info "installed go$staged_ver into $root/go"
+  return 0
+}
+
+# Exercise the swap and rollback paths against a temp directory. No writes
+# outside it, no downloads, no database.
+self_test() {
+  local failures=0 out
+  SUDO=""
+  SELF_TEST_TMP="$(mktemp -d)"
+  tmp="$SELF_TEST_TMP"
+  trap 'rm -rf "${SELF_TEST_TMP:-}"' EXIT
+
+  t_ok()  { info "ok: $*"; }
+  t_bad() { printf '    FAILED: %s\n' "$*" >&2; failures=$((failures + 1)); }
+  leftovers() { compgen -G "$1/go.stage.*" >/dev/null || compgen -G "$1/go.prev.*" >/dev/null; }
+
+  # $1 = tarball path, $2 = version the fake go reports, $3 = ok|noexec
+  fake_tarball() {
+    local out="$1" ver="$2" mode="${3:-ok}" build="$1.build"
+    rm -rf "$build"; mkdir -p "$build/go/bin"
+    printf '#!/bin/sh\necho "go version go%s linux/amd64"\n' "$ver" > "$build/go/bin/go"
+    chmod +x "$build/go/bin/go"
+    [ "$mode" = noexec ] && chmod -x "$build/go/bin/go"
+    tar -czf "$out" -C "$build" go
+    rm -rf "$build"
+  }
+
+  info "self-test root: $tmp"
+
+  fake_tarball "$tmp/ok.tar.gz" 1.26.11
+
+  mkdir -p "$tmp/root1"
+  if install_go_tarball "$tmp/ok.tar.gz" "$tmp/root1" 1.26.0 >/dev/null && [ -x "$tmp/root1/go/bin/go" ]; then
+    if leftovers "$tmp/root1"; then t_bad "case1: stage/backup left behind"; else t_ok "case1: fresh install, no leftovers"; fi
+  else
+    t_bad "case1: fresh install failed"
+  fi
+
+  mkdir -p "$tmp/root2/go/bin"; echo old > "$tmp/root2/go/marker"
+  if install_go_tarball "$tmp/ok.tar.gz" "$tmp/root2" 1.26.0 >/dev/null \
+     && [ ! -e "$tmp/root2/go/marker" ] && ! leftovers "$tmp/root2"; then
+    t_ok "case2: upgrade replaced the old tree and removed the backup"
+  else
+    t_bad "case2: upgrade did not replace/clean up correctly"
+  fi
+
+  fake_tarball "$tmp/old.tar.gz" 1.0.0
+  mkdir -p "$tmp/root3/go/bin"; echo old > "$tmp/root3/go/marker"
+  if install_go_tarball "$tmp/old.tar.gz" "$tmp/root3" 1.26.0 >/dev/null; then
+    t_bad "case3: install accepted an older Go"
+  elif [ -e "$tmp/root3/go/marker" ] && ! leftovers "$tmp/root3"; then
+    t_ok "case3: older Go rejected, previous tree intact"
+  else
+    t_bad "case3: previous tree missing or leftovers remain"
+  fi
+
+  fake_tarball "$tmp/broken.tar.gz" 1.26.11 noexec
+  mkdir -p "$tmp/root4/go/bin"; echo old > "$tmp/root4/go/marker"
+  if install_go_tarball "$tmp/broken.tar.gz" "$tmp/root4" 1.26.0 >/dev/null; then
+    t_bad "case4: install accepted a toolchain that cannot run"
+  elif [ -e "$tmp/root4/go/marker" ] && ! leftovers "$tmp/root4"; then
+    t_ok "case4: unrunnable toolchain rejected, previous tree intact"
+  else
+    t_bad "case4: previous tree missing or leftovers remain"
+  fi
+
+  printf 'not a tarball\n' > "$tmp/corrupt.tar.gz"
+  mkdir -p "$tmp/root5/go/bin"; echo old > "$tmp/root5/go/marker"
+  if install_go_tarball "$tmp/corrupt.tar.gz" "$tmp/root5" 1.26.0 >/dev/null; then
+    t_bad "case5: install accepted a corrupt archive"
+  elif [ -e "$tmp/root5/go/marker" ] && ! leftovers "$tmp/root5"; then
+    t_ok "case5: corrupt archive rejected, previous tree intact"
+  else
+    t_bad "case5: previous tree missing or leftovers remain"
+  fi
+
+  mkdir -p "$tmp/root6/go/bin" "$tmp/root6/go.prev.1/bin"
+  printf '#!/bin/sh\necho "go version go1.25.0 linux/amd64"\n' > "$tmp/root6/go.prev.1/bin/go"
+  chmod +x "$tmp/root6/go.prev.1/bin/go"
+  if restore_go_backup "$tmp/root6" "$tmp/root6/go.prev.1" >/dev/null \
+     && [ -x "$tmp/root6/go/bin/go" ] && [ ! -e "$tmp/root6/go.prev.1" ]; then
+    t_ok "case6: rollback restored the backup into place"
+  else
+    t_bad "case6: rollback did not restore the backup"
+  fi
+
+  mkdir -p "$tmp/root7/go/bin"
+  out="$(restore_go_backup "$tmp/root7" "$tmp/root7/go.prev.1" 2>&1)"
+  if [ "$(printf '%s' "$out" | grep -c 'go.prev')" -eq 0 ] && [ -d "$tmp/root7/go" ]; then
+    t_ok "case7: no-backup rollback keeps the tree and names no backup"
+  else
+    t_bad "case7: no-backup rollback message or tree is wrong"
+  fi
+
+  printf '\n'
+  if [ "$failures" -eq 0 ]; then
+    info "self-test: all cases passed"
+    return 0
+  fi
+  info "self-test: $failures case(s) failed"
+  return 1
+}
+
+if [ "$SELF_TEST" -eq 1 ]; then
+  step "self-test: Go install swap + rollback (temp dir only)"
+  self_test || fail "self-test failed"
+  printf '\nself-test passed; nothing outside the temp directory was touched.\n'
+  exit 0
+fi
 
 [ -f "$BACKEND/go.mod" ] || fail "backend/go.mod not found at $BACKEND"
 [ -d "$MIGRATIONS" ] || fail "migrations dir not found at $MIGRATIONS"
@@ -139,70 +316,16 @@ PY
   printf '%s  %s\n' "$go_sha" "/tmp/$go_file" | sha256sum -c - \
     || fail "checksum mismatch for $go_file; /usr/local/go was not touched (tarball left at /tmp/$go_file)"
 
-  STAGE="/usr/local/go.stage.$$"
-  BACKUP="/usr/local/go.prev.$$"
-  had_previous=0
-  swapped=0
-
-  # If anything fails from here on, put the original toolchain back and clean up.
-  cleanup_go_install() {
-    rc=$?
-    if [ "$swapped" -eq 1 ] && [ "$had_previous" -eq 1 ]; then
-      $SUDO rm -rf /usr/local/go 2>/dev/null || true
-      $SUDO mv "$BACKUP" /usr/local/go 2>/dev/null || true
-      printf '    restored the previous /usr/local/go after a failed install\n' >&2
-    fi
-    $SUDO rm -rf "$STAGE" 2>/dev/null || true
-    if [ "$had_previous" -eq 1 ] && [ "$swapped" -eq 0 ] && [ -e "$BACKUP" ]; then
-      # Never left holding a half-moved tree.
-      [ -e /usr/local/go ] || $SUDO mv "$BACKUP" /usr/local/go 2>/dev/null || true
-    fi
-    return "$rc"
-  }
-  trap 'cleanup_go_install' EXIT
-
-  info "extracting $go_ver to $STAGE (existing /usr/local/go left in place)"
-  $SUDO rm -rf "$STAGE"
-  $SUDO mkdir -p "$STAGE"
-  $SUDO tar -C "$STAGE" --strip-components=1 -xzf "/tmp/$go_file"
-
-  # Prove the staged toolchain runs and is new enough before swapping it in.
-  staged_ver="$($SUDO "$STAGE/bin/go" version | awk '{print $3}' | sed 's/^go//')" \
-    || fail "the staged toolchain at $STAGE cannot run; /usr/local/go was not touched"
-  ver_ge "$staged_ver" "$REQUIRED_GO" \
-    || fail "staged Go is $staged_ver but backend/go.mod requires $REQUIRED_GO; /usr/local/go was not touched"
-  info "staged toolchain runs: go$staged_ver"
-
-  if [ -e /usr/local/go ] || [ -L /usr/local/go ]; then
-    $SUDO mv /usr/local/go "$BACKUP"
-    had_previous=1
-    info "moved the existing toolchain to $BACKUP"
-  fi
-
-  if ! $SUDO mv "$STAGE" /usr/local/go; then
-    if [ "$had_previous" -eq 1 ]; then
-      $SUDO mv "$BACKUP" /usr/local/go || true
-      had_previous=0
-      swapped=0
-    fi
-    fail "could not move the staged toolchain into /usr/local/go (previous install restored)"
-  fi
-  swapped=1
+  install_go_tarball "/tmp/$go_file" /usr/local "$REQUIRED_GO" \
+    || fail "Go install failed; the previous toolchain (if any) is still in place (tarball kept at /tmp/$go_file)"
+  rm -f "/tmp/$go_file"
 
   $SUDO tee /etc/profile.d/go.sh >/dev/null <<'SH'
 export PATH=/usr/local/go/bin:$PATH
 SH
   export PATH=/usr/local/go/bin:$PATH
   hash -r
-  installed_now="$(go version | awk '{print $3}' | sed 's/^go//')"
-  ver_ge "$installed_now" "$REQUIRED_GO" \
-    || fail "installed Go reports $installed_now, still older than $REQUIRED_GO (previous install kept at $BACKUP)"
-  info "installed go$installed_now"
-
-  # Success: drop the backup and the tarball, and stop the rollback trap.
-  if [ "$had_previous" -eq 1 ]; then $SUDO rm -rf "$BACKUP"; fi
-  rm -f "/tmp/$go_file"
-  trap - EXIT
+  info "using $(go version)"
 fi
 
 # ---------------------------------------------------------------- 3. services
