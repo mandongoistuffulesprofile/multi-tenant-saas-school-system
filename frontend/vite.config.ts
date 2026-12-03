@@ -14,12 +14,14 @@ const keepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 32 });
 
 // Vendor chunks: stable code stays cached across dep upgrades so a one-line
 // change in a page does not invalidate the entire bundle for every user.
-const manualChunks = {
-  react: ["react", "react-dom", "react-router-dom"],
-  i18n: ["i18next", "react-i18next"],
-  state: ["zustand", "axios"],
-  lucide: ["lucide-react"],
-};
+// Vite 8 bundles with Rolldown, which replaces the object form of manualChunks
+// with advancedChunks.groups.
+const vendorGroups = [
+  { name: "react", test: /node_modules[\\/](react|react-dom|react-router|react-router-dom)[\\/]/ },
+  { name: "i18n", test: /node_modules[\\/](i18next|react-i18next)[\\/]/ },
+  { name: "state", test: /node_modules[\\/](zustand|axios)[\\/]/ },
+  { name: "lucide", test: /node_modules[\\/]lucide-react[\\/]/ },
+];
 
 export default defineConfig(({ command }) => {
   const isBuild = command === "build";
@@ -49,7 +51,7 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 800,
       rollupOptions: {
         output: {
-          manualChunks,
+          advancedChunks: { groups: vendorGroups },
         },
       },
     },

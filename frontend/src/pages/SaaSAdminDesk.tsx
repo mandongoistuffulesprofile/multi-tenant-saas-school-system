@@ -1,6 +1,7 @@
 import { api } from "../lib/api";
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { formatKES } from '../utils/kenyaFormatters';
 
@@ -92,7 +93,7 @@ export function normalizeKenyanPhone(raw: string): string | null {
  * needs to know whether they are looking at the last second or the last minute —
  * the 409 panel can only explain a stale read after the fact.
  */
-export function describeRegistryAge(ms: number, t: (key: string, options?: any) => string): string {
+export function describeRegistryAge(ms: number, t: TFunction): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   if (seconds < 5) return t('saas_desk.read_now');
   if (seconds < 60) return t('saas_desk.read_seconds', { count: seconds });
