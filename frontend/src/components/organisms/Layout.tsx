@@ -251,6 +251,22 @@ export default function Layout({ children }: LayoutProps) {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // The drawer is the only way to navigate on a phone, so Escape must close it
+  // and the page behind it must not scroll while it is open.
+  useEffect(() => {
+    const isDrawerOpen = !collapsed && window.innerWidth < 1024;
+    if (!isDrawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCollapsed(true);
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [collapsed]);
+
   /* EN/SW toggle: persists and switches every translated surface. */
   const toggleLang = () => {
     const next = lang === "en" ? "sw" : "en";
@@ -391,7 +407,9 @@ export default function Layout({ children }: LayoutProps) {
             <button
               type="button"
               className="lg:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100"
-              aria-label="Toggle navigation"
+              aria-label={collapsed ? "Open navigation" : "Close navigation"}
+              aria-expanded={!collapsed}
+              aria-controls="primary-navigation"
               onClick={() => setCollapsed((c) => !c)}
             >
               ≡
@@ -442,6 +460,7 @@ export default function Layout({ children }: LayoutProps) {
           />
         )}
         <aside
+          id="primary-navigation"
           className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out print:hidden ${
             collapsed ? "-translate-x-full" : "translate-x-0"
           } lg:relative lg:translate-x-0`}
@@ -458,7 +477,7 @@ export default function Layout({ children }: LayoutProps) {
                 ×
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            <nav aria-label="Primary navigation" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
               {canSeeItem(TOP_ITEM) && (
                 <NavLink
                   key={TOP_ITEM.path}
