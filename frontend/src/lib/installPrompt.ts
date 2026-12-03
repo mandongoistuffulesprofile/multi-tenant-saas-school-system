@@ -17,31 +17,49 @@ export type InstallPromptState =
 
 let storedPrompt: BeforeInstallPromptEvent | null = null;
 
-/** Stand-in event for listeners when the browser has nothing to prompt with. */
-function noPromptEvent(): BeforeInstallPromptEvent {
-  return {
-    type: "beforeinstallprompt",
-    platforms: [],
-    prompt: () => Promise.resolve(),
-    userChoice: Promise.resolve({ outcome: "dismissed", platform: "" }),
-  } as unknown as BeforeInstallPromptEvent;
-}
-
 function notify(detail: BeforeInstallPromptEvent | null): void {
   window.dispatchEvent(new CustomEvent(INSTALL_EVENT, { detail }));
 }
 
-export function onInstallPromptReady(listener: (event: BeforeInstallPromptEvent) => void): () => void {
+/**
+ * Subscribe to install-prompt readiness.
+ *
+ * The current prompt (or `null` when there is nothing to prompt with) is
+ * replayed synchronously to the listener so a card that mounts *after* the
+ * browser fired `beforeinstallprompt` still receives it. Without this replay a
+ * late subscriber would wait forever on an event that already happened.
+ */
+export function onInstallPromptReady(
+  listener: (event: BeforeInstallPromptEvent | null) => void,
+): () => void {
   const handler = (event: Event) => {
     const detail = (event as CustomEvent<BeforeInstallPromptEvent | null>).detail;
-    listener(detail ?? noPromptEvent());
+    listener(detail ?? storedPrompt);
   };
   window.addEventListener(INSTALL_EVENT, handler);
+  listener(storedPrompt);
   return () => window.removeEventListener(INSTALL_EVENT, handler);
 }
 
+function isStandalone(): boolean {
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
 export async function watchInstallPrompt(): Promise<void> {
-  if (!("serviceWorker" in navigator) || !("beforeinstallprompt" in window)) {
+  // `beforeinstallprompt` is an event, not a window property, so the only
+  // reliable capability check is service-worker support. The previous
+  // `!("beforeinstallprompt" in window)` guard was always true and prevented
+  // the real listener from ever being registered.
+  if (!("serviceWorker" in navigator)) {
+    notify(null);
+    return;
+  }
+
+  // Already installed (launched from a home-screen icon): nothing to prompt.
+  if (isStandalone()) {
     notify(null);
     return;
   }
@@ -64,7 +82,7 @@ export async function watchInstallPrompt(): Promise<void> {
 }
 
 export async function requestInstall(): Promise<boolean> {
-  if (!("serviceWorker" in navigator) || !("beforeinstallprompt" in window)) {
+  if (!("serviceWorker" in navigator)) {
     return false;
   }
 

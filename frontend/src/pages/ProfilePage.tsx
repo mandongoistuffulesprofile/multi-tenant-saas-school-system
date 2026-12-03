@@ -87,9 +87,17 @@ export default function ProfilePage() {
       });
       setConfigured(true);
       setCurrentPassword("");
+      setAnswers(["", "", ""]);
       setRecoveryMessage("Recovery questions saved. You can now reset your password without SMS or email.");
     } catch (err: any) {
-      setRecoveryError(err.response?.data?.message || "Could not save recovery questions.");
+      const status = err.response?.status;
+      const serverMsg = err.response?.data?.message;
+      setRecoveryError(
+        serverMsg ||
+          (status
+            ? `Could not save recovery questions (HTTP ${status}).`
+            : "Could not save recovery questions — no response from the server. Check your connection and try again."),
+      );
     } finally {
       setRecoveryLoading(false);
     }
