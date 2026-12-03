@@ -43,3 +43,7 @@ stats.html
 # Screenshot capture scratch space (promoted PNGs live in docs/ui-design/screenshots)
 docs/ui-design/screenshots.new/
 docs/ui-design/screenshots.previous/
+
+# Local launcher state and build cache (branch/commit/snapshot bookkeeping)
+.dev-state
+.cache/
