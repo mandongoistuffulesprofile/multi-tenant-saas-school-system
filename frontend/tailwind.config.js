@@ -25,6 +25,9 @@ export default {
           700: "#7A5A3A",
         },
         success: "#2E6B57",
+        // Bright variant for green-on-navy surfaces (events log, live indicators).
+        // #2E6B57 is only 3.1:1 on brand-900; this is 9.4:1 and still the same hue.
+        "status-live": "#4FD1A5",
         warning: "#A66A1F",
         danger: "#A33A3A",
         kenyan: {
