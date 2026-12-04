@@ -293,6 +293,9 @@ export default function App() {
             <Route path="/teacher/progress" element={page(ClassProgressPage)} />
             <Route path="/teacher/evidence" element={page(EvidenceCapturePage)} />
             <Route path="/teacher/remarks" element={page(LearnerRemarksPage)} />
+            {/* The bottom tab bar links here; without this route the Profile tab
+                fell through to NotFound. */}
+            <Route path="/teacher/profile" element={page(ProfilePage)} />
             <Route path="/teacher/sync" element={page(SyncCentrePage)} />
           </Route>
 
