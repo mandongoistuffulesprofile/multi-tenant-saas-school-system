@@ -73,6 +73,7 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
     id: "finance",
     label: "nav_finance",
     items: [
+      { path: "/finance/money-in", label: "money_in" },
       { path: "/finance/invoices", label: "invoices" },
       { path: "/finance/payments", label: "payments" },
       { path: "/finance/mpesa", label: "mpesa_ledger" },
@@ -130,6 +131,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/staff": ADMIN_ROLES,
   "/finance/invoices": FINANCE_ROLES,
   "/finance/payments": FINANCE_ROLES,
+  "/finance/money-in": FINANCE_ROLES,
   "/finance/mpesa": FINANCE_ROLES,
   "/finance/fee-categories": FINANCE_ROLES,
   "/finance/fee-structures": FINANCE_ROLES,
@@ -160,7 +162,7 @@ function sectionForPath(path: string): string | null {
 
 const LABEL_KEYS = new Set([
   "learners", "grades_streams", "teaching_allocation", "staff", "invoices", "payments",
-  "fee_categories", "fee_structures", "mpesa_ledger", "reconciliation",
+  "money_in", "fee_categories", "fee_structures", "mpesa_ledger", "reconciliation",
   "calendar", "curriculum", "assessment", "reports", "attendance", "comms", "compliance",
   "breach_register", "consent_notices", "dsr_requests", "retention_policies", "dpia",
   "knec", "school", "integrations", "gate_admin", "gate_terminal", "dashboard", "profile",
@@ -198,6 +200,7 @@ const NAV_PAGES: { keys: string; path: string }[] = [
   { keys: "staff faculty", path: "/staff" },
   { keys: "invoices billing invoicing", path: "/finance/invoices" },
   { keys: "payments settlements receiving cash", path: "/finance/payments" },
+  { keys: "money in receipts collections matched unmatched", path: "/finance/money-in" },
   { keys: "mpesa mobile money receipts suspense reconcile", path: "/finance/mpesa" },
   { keys: "fee categories classification", path: "/finance/fee-categories" },
   { keys: "fee structures matrix", path: "/finance/fee-structures" },
@@ -630,6 +633,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "/finance/fee-structures": FileText,
   "/finance/invoices": Receipt,
   "/finance/payments": CreditCard,
+  "/finance/money-in": Receipt,
   "/finance/mpesa": Smartphone,
   "/finance/reconciliation": Scale,
   "/grades-streams": Layers,
