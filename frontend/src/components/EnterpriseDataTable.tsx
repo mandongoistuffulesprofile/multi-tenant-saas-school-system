@@ -117,7 +117,7 @@ export function EnterpriseDataTable<T extends Record<string, any>>({
               ))
             ) : (
               <tr>
-                <td colSpan={columns.length} className="text-center py-8 text-slate-400">
+                <td colSpan={columns.length} className="text-center py-8 text-slate-500">
                   Hakuna rekodi zilizopatikana (No records found).
                 </td>
               </tr>

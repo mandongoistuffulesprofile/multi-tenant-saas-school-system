@@ -30,7 +30,7 @@ export default function ImpersonationPage() {
           <Theater className="w-12 h-12 mx-auto mb-3 stroke-[1.5] text-slate-500" />
           <h2 className="text-heading mb-2">{t("saas.impersonating", { defaultValue: "Impersonation Active" })}</h2>
           <p className="text-body">{t("saas.readonly_mode", { defaultValue: "Read-only mode — all actions audited" })}</p>
-          <div className="mt-4 p-4 rounded-xl bg-kenyan-red/10 border border-kenyan-red/20 text-kenyan-red text-sm font-medium">
+          <div className="mt-4 p-4 rounded-xl bg-brand-800/10 border border-brand-800/20 text-brand-800 text-sm font-medium">
             {t("saas.session_expires", { defaultValue: "Session expires in" })} <span className="font-mono">59:42</span>
           </div>
           <Button variant="primary" onClick={() => setActive(false)} fullWidth>{t("saas.end_session")}</Button>

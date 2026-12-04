@@ -400,24 +400,24 @@ export const SaaSAdminDesk: React.FC = () => {
         {/* Global SaaS Platform Metrics */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 text-xs">
           <div>
-            <span className="text-slate-400">{t('saas_desk.metric_schools')}</span>
+            <span className="text-slate-500">{t('saas_desk.metric_schools')}</span>
             <div className="text-2xl font-black text-white font-mono mt-0.5">{t('saas_desk.metric_schools_value', { count: tenants.length })}</div>
             <p className="text-[10px] text-emerald-400">{t('saas_desk.rls_note')}</p>
           </div>
           <div>
-            <span className="text-slate-400">{t('saas_desk.metric_learners')}</span>
+            <span className="text-slate-500">{t('saas_desk.metric_learners')}</span>
             <div className="text-2xl font-black text-emerald-400 font-mono mt-0.5">{totalLearners.toLocaleString()}</div>
-            <p className="text-[10px] text-slate-400">{t('saas_desk.learners_note')}</p>
+            <p className="text-[10px] text-slate-500">{t('saas_desk.learners_note')}</p>
           </div>
           <div>
-            <span className="text-slate-400">{t('saas_desk.metric_mrr')}</span>
+            <span className="text-slate-500">{t('saas_desk.metric_mrr')}</span>
             <div className="text-2xl font-black text-blue-400 font-mono mt-0.5">{formatKES(totalProjectedRevenue)}</div>
-            <p className="text-[10px] text-slate-400">{t('saas_desk.mrr_note')}</p>
+            <p className="text-[10px] text-slate-500">{t('saas_desk.mrr_note')}</p>
           </div>
           <div>
-            <span className="text-slate-400">{t('saas_desk.metric_staff')}</span>
+            <span className="text-slate-500">{t('saas_desk.metric_staff')}</span>
             <div className="text-2xl font-black text-blue-400 font-mono mt-0.5">{totalStaff.toLocaleString()}</div>
-            <p className="text-[10px] text-slate-400">{t('saas_desk.staff_note')}</p>
+            <p className="text-[10px] text-slate-500">{t('saas_desk.staff_note')}</p>
           </div>
         </div>
       </div>
@@ -555,7 +555,7 @@ export const SaaSAdminDesk: React.FC = () => {
               <h3 className="text-base font-black uppercase tracking-wide">
                 {t('saas_desk.impersonation_title')}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 {t('saas_desk.impersonation_scope', { name: impTarget.name })}
               </p>
             </div>
@@ -621,13 +621,13 @@ export const SaaSAdminDesk: React.FC = () => {
                 <h3 className="text-base font-black uppercase tracking-wide">
                   {t('saas_desk.wizard_title')}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   {t('saas_desk.wizard_subtitle')}
                 </p>
               </div>
               <button
                 onClick={() => setIsOnboardingOpen(false)}
-                className="text-slate-400 hover:text-white font-bold cursor-pointer"
+                className="text-slate-500 hover:text-white font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -747,7 +747,7 @@ export const SaaSAdminDesk: React.FC = () => {
                 className={`w-full p-2 border rounded-lg font-mono ${errors.email ? 'border-red-400 bg-red-50' : 'border-slate-300'}`}
               />
               {errors.email && <p className="text-[11px] text-red-600 mt-1 mb-3">{errors.email}</p>}
-              <p className="text-[10px] text-slate-400 mb-3">
+              <p className="text-[10px] text-slate-500 mb-3">
                 {t('saas_desk.email_help')}
               </p>
 
@@ -781,7 +781,7 @@ export const SaaSAdminDesk: React.FC = () => {
               <h3 className="text-base font-black uppercase tracking-wide">
                 {t('saas_desk.created_title')}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">{createdTenant.schoolName}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{createdTenant.schoolName}</p>
             </div>
             <div className="p-5 space-y-3 text-xs">
               <div>

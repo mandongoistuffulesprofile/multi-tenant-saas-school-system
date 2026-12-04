@@ -148,7 +148,7 @@ export default function DsrRequestsPage() {
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Data Subject Requests</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
+            <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
               Add DSR Request
             </button>
           </div>
@@ -166,7 +166,7 @@ export default function DsrRequestsPage() {
                 { key: "due_date", header: "Due Date", render: (r) => fmtDate(r.due_date) },
                 { key: "responded_at", header: "Responded", render: (r) => fmtDate(r.responded_at) },
                 { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
+                  <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditModal(r)}>Edit</button>
                 )},
               ]}
             />

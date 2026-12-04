@@ -155,7 +155,7 @@ export default function InviteAcceptPage() {
         )}
 
         <p className="mt-6 text-center text-sm text-slate-600">
-          Already activated? <Link className="text-kenyan-red hover:underline" to="/login">Sign in</Link>
+          Already activated? <Link className="text-brand-800 hover:underline" to="/login">Sign in</Link>
         </p>
       </Card>
     </div>

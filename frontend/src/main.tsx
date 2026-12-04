@@ -4,6 +4,9 @@ import { BrowserRouter } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import App from "./App";
 import i18n from "./i18n";
+// Self-hosted variable Inter (weight axis). Bundled with the app, so the
+// first paint never waits on a third-party font host.
+import "@fontsource-variable/inter/wght.css";
 import "./styles/index.css";
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import { ToastProvider } from "./components/toast/ToastProvider";

@@ -61,7 +61,7 @@ export default function FinanceLearnerStatementPage() {
             <select
               value={selectedLearner}
               onChange={(e) => { setSelectedLearner(e.target.value); if (e.target.value) loadStatement(e.target.value); }}
-              className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-kenyan-red focus:border-transparent"
+              className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-800 focus:border-transparent"
             >
               <option value="">Select a learner…</option>
               {learners.map((l) => (

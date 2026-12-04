@@ -174,11 +174,11 @@ export default function AttendancePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
             <div className="card p-6">
               <h3 className="text-caption uppercase tracking-wide mb-2">Registers</h3>
-              <p className="text-3xl font-bold text-kenyan-red">{registers.length}</p>
+              <p className="text-3xl font-bold text-brand-800">{registers.length}</p>
             </div>
             <div className="card p-6">
               <h3 className="text-caption uppercase tracking-wide mb-2">Present Marks</h3>
-              <p className="text-3xl font-bold text-kenyan-green">{presentCount}</p>
+              <p className="text-3xl font-bold text-success">{presentCount}</p>
             </div>
             <div className="card p-6">
               <h3 className="text-caption uppercase tracking-wide mb-2">Absent Marks</h3>
@@ -198,9 +198,9 @@ export default function AttendancePage() {
                 { key: "actions", header: "Actions", render: (r) => (
                   <div className="flex gap-2">
                     {r.status === "OPEN" && (
-                      <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => handleCloseRegister(r.register_id)}>Close</button>
+                      <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => handleCloseRegister(r.register_id)}>Close</button>
                     )}
-                    <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditRegister(r)}>Edit</button>
+                    <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditRegister(r)}>Edit</button>
                     <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteRegister(r.register_id)}>Delete</button>
                   </div>
                 )},

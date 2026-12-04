@@ -68,7 +68,7 @@ export default function ParentProgressPage() {
                       <div className="mt-2 text-sm text-gray-600">{card.comment}</div>
                     )}
                     <div className="mt-3 flex gap-2">
-                      <a href={`/reports/cards/${card.card_id}/print`} className="text-sm text-kenyan-red hover:underline font-medium">
+                      <a href={`/reports/cards/${card.card_id}/print`} className="text-sm text-brand-800 hover:underline font-medium">
                         {t("view_print", { defaultValue: "View / Print" })}
                       </a>
                     </div>
@@ -85,7 +85,7 @@ export default function ParentProgressPage() {
 
 function ButtonLink({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="text-sm text-kenyan-red hover:underline font-medium">
+    <button type="button" onClick={onClick} className="text-sm text-brand-800 hover:underline font-medium">
       {children}
     </button>
   );

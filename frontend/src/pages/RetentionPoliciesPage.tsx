@@ -98,7 +98,7 @@ export default function RetentionPoliciesPage() {
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Retention Policies</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
+            <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
               Add Retention Policy
             </button>
           </div>
@@ -114,7 +114,7 @@ export default function RetentionPoliciesPage() {
                 { key: "action_after_retention", header: "Action After Retention" },
                 { key: "is_active", header: "Status", render: (r) => statusBadge(r.is_active) },
                 { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
+                  <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditModal(r)}>Edit</button>
                 )},
               ]}
             />

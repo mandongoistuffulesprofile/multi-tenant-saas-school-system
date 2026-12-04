@@ -121,7 +121,7 @@ export default function IntegrationsPage() {
               <div className="card p-6 mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-body font-semibold text-gray-900">Payment Channels</h3>
-                  <button className="px-3 py-1.5 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setChannelModal(true)}>
+                  <button className="px-3 py-1.5 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setChannelModal(true)}>
                     Add Channel
                   </button>
                 </div>
@@ -156,7 +156,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.tuition_invoicing}
                         onChange={(e) => saveFinanceSettings({ tuition_invoicing: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-gray-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Tuition Invoicing</span>
                     </label>
@@ -166,7 +166,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.optional_services}
                         onChange={(e) => saveFinanceSettings({ optional_services: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-gray-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Optional Services</span>
                     </label>
@@ -176,7 +176,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.capitation_tracking}
                         onChange={(e) => saveFinanceSettings({ capitation_tracking: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-gray-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Capitation Tracking</span>
                     </label>
@@ -186,7 +186,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.arrears_reminders}
                         onChange={(e) => saveFinanceSettings({ arrears_reminders: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-gray-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Arrears Reminders</span>
                     </label>
@@ -196,7 +196,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.report_withholding}
                         onChange={(e) => saveFinanceSettings({ report_withholding: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-gray-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Report Withholding</span>
                     </label>
@@ -206,7 +206,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.gate_arrears_denial}
                         onChange={(e) => saveFinanceSettings({ gate_arrears_denial: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-gray-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Gate Arrears Denial</span>
                     </label>

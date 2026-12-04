@@ -71,11 +71,11 @@ export default function CompliancePage() {
               <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Notices</h3>
-                  <p className="text-2xl font-bold text-kenyan-red">{notices.length}</p>
+                  <p className="text-2xl font-bold text-brand-800">{notices.length}</p>
                 </div>
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Consent</h3>
-                  <p className="text-2xl font-bold text-kenyan-green">{records.length}</p>
+                  <p className="text-2xl font-bold text-success">{records.length}</p>
                 </div>
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Logs</h3>

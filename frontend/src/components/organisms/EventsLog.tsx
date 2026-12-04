@@ -212,12 +212,12 @@ export default function EventsLog({
       {/* ---------- header ---------- */}
       <header className="flex flex-col gap-3 border-b border-white/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <Terminal aria-hidden="true" className="h-4 w-4 text-slate-400" />
+          <Terminal aria-hidden="true" className="h-4 w-4 text-slate-500" />
           <div>
             <h2 id="events-log-heading" className="text-sm font-semibold text-white">
               {title}
             </h2>
-            <p className="text-xs text-slate-400">{subtitle}</p>
+            <p className="text-xs text-slate-500">{subtitle}</p>
           </div>
         </div>
 
@@ -241,7 +241,7 @@ export default function EventsLog({
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear filter"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
               >
                 <X aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
@@ -287,7 +287,7 @@ export default function EventsLog({
       </header>
 
       {/* ---------- status line (polite, so refreshes don't interrupt) ---------- */}
-      <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-xs text-slate-400">
+      <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-xs text-slate-500">
         <span>
           {isFiltered
             ? `${filtered.length} of ${rows.length} event${rows.length === 1 ? "" : "s"}`
@@ -311,7 +311,7 @@ export default function EventsLog({
       ) : status === "error" ? (
         <div className="px-4 py-10 text-center">
           <p className="text-sm font-medium text-[#F08C8C]">Could not load the events log</p>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-400">{errorMsg}</p>
+          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">{errorMsg}</p>
           <button
             type="button"
             onClick={() => void load("initial")}
@@ -326,7 +326,7 @@ export default function EventsLog({
           <p className="mt-2 text-sm font-medium text-slate-200">
             {isFiltered ? "No events match this filter" : "No events recorded yet."}
           </p>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-400">
+          <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
             {isFiltered
               ? "Clear the filter to see every event in the current window."
               : "Events appear here as tenants sign in and records change. Monitoring starts with the first event."}
@@ -348,7 +348,7 @@ export default function EventsLog({
               <caption className="sr-only">
                 {title}: event, actor, resource, source IP and time. Sortable columns are buttons in their headers.
               </caption>
-              <thead className="bg-white/5 text-[11px] uppercase tracking-wide text-slate-400">
+              <thead className="bg-white/5 text-[11px] uppercase tracking-wide text-slate-500">
                 <tr>
                   {COLS.map((col) => {
                     const active = col.sortable && sort.key === col.key;
@@ -403,7 +403,7 @@ export default function EventsLog({
                     </td>
                     <td className="hidden px-4 py-2.5 md:table-cell">
                       {row.resource_type ? (
-                        <span className="font-mono text-xs text-slate-400">
+                        <span className="font-mono text-xs text-slate-500">
                           {row.resource_type}
                           {row.resource_id ? `:${row.resource_id.slice(0, 8)}` : ""}
                         </span>
@@ -412,7 +412,7 @@ export default function EventsLog({
                       )}
                     </td>
                     <td className="hidden px-4 py-2.5 lg:table-cell">
-                      <span className="font-mono text-xs text-slate-400">{row.ip_address || "—"}</span>
+                      <span className="font-mono text-xs text-slate-500">{row.ip_address || "—"}</span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
                       <time dateTime={row.accessed_at} title={row.accessed_at} className="tabular-nums text-slate-300">
@@ -431,11 +431,11 @@ export default function EventsLog({
               <li key={row.log_id} className="px-4 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <span className={`font-mono text-[13px] ${actionTone(row.action)}`}>{row.action}</span>
-                  <time dateTime={row.accessed_at} className="shrink-0 text-xs tabular-nums text-slate-400">
+                  <time dateTime={row.accessed_at} className="shrink-0 text-xs tabular-nums text-slate-500">
                     {relativeTime(row.accessed_at)}
                   </time>
                 </div>
-                <p className="mt-1 truncate text-xs text-slate-400">
+                <p className="mt-1 truncate text-xs text-slate-500">
                   {row.user_id || "—"}
                   {row.ip_address ? ` · ${row.ip_address}` : ""}
                 </p>

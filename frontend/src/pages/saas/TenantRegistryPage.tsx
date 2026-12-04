@@ -99,12 +99,12 @@ export default function TenantRegistryPage() {
               header: "Plan",
               render: (row: any) => {
                 const sub = subByTenant.get(row.tenant_id);
-                if (!sub) return <span className="text-xs text-slate-400">No plan</span>;
+                if (!sub) return <span className="text-xs text-slate-500">No plan</span>;
                 const plan = planById.get(sub.plan_id);
                 return (
                   <Link
                     to="/platform/subscriptions"
-                    className="text-xs font-medium text-kenyan-red hover:underline"
+                    className="text-xs font-medium text-brand-800 hover:underline"
                   >
                     {plan?.name || "Unknown plan"}
                   </Link>
@@ -119,7 +119,7 @@ export default function TenantRegistryPage() {
                 return sub ? (
                   <BadgeVariant status={sub.status} />
                 ) : (
-                  <span className="text-xs text-slate-400">—</span>
+                  <span className="text-xs text-slate-500">—</span>
                 );
               },
             },
@@ -146,7 +146,7 @@ export default function TenantRegistryPage() {
                   <button
                     type="button"
                     onClick={() => navigate(`/platform/tenants/${row.tenant_id}/setup`)}
-                    className="rounded-lg border px-2.5 py-1 text-xs font-medium text-kenyan-red transition hover:bg-kenyan-red/5"
+                    className="rounded-lg border px-2.5 py-1 text-xs font-medium text-brand-800 transition hover:bg-brand-800/5"
                   >
                     Setup
                   </button>
@@ -206,7 +206,7 @@ export default function TenantRegistryPage() {
 
 function BadgeVariant({ status }: { status: string }) {
   const colors: Record<string, string> = {
-    ACTIVE: "bg-kenyan-green/20 text-kenyan-green",
+    ACTIVE: "bg-success/20 text-success",
     PAST_DUE: "bg-amber-100 text-amber-700",
     SUSPENDED: "bg-red-100 text-red-700",
     CANCELLED: "bg-gray-100 text-gray-700",

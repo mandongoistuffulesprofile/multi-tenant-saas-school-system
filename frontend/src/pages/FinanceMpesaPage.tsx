@@ -190,7 +190,7 @@ export default function FinanceMpesaPage() {
                     sortable: false,
                     render: (e) => (
                       <button
-                        className="rounded-lg bg-kenyan-red px-3 py-1.5 text-xs font-medium text-white hover:bg-kenyan-red/90"
+                        className="rounded-lg bg-brand-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-800/90"
                         onClick={(ev) => { ev.stopPropagation(); setSelected(e); setLearnerID(""); }}
                       >
                         {t("mpesa_page.reconcile")}
@@ -287,7 +287,7 @@ export default function FinanceMpesaPage() {
                   {t("mpesa_page.cancel")}
                 </button>
                 <button
-                  className="rounded-lg bg-kenyan-red px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                   onClick={resolve}
                   disabled={!learnerID || resolving}
                 >

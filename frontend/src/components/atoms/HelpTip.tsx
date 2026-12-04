@@ -17,7 +17,7 @@ export default function HelpTip({ text }: { text: string }) {
         type="button"
         aria-label="More information"
         aria-describedby={id}
-        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-400 transition hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
+        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-500 transition hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
       >
         <Info className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

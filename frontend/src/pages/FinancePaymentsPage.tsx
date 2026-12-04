@@ -132,7 +132,7 @@ export default function FinancePaymentsPage() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">{t("finance.payments.title", { defaultValue: "Payments" })}</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setPayModal(true)}>
+            <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setPayModal(true)}>
               {t("finance.payments.record", { defaultValue: "Record Payment" })}
             </button>
           </div>
@@ -180,7 +180,7 @@ export default function FinancePaymentsPage() {
                   ))}
                 </select>
                 {selectedLearner && selectedLearner.outstanding > 0 && (
-                  <p className="text-xs text-kenyan-red mt-1">Outstanding balance: KES {formatMoney(selectedLearner.outstanding)}</p>
+                  <p className="text-xs text-brand-800 mt-1">Outstanding balance: KES {formatMoney(selectedLearner.outstanding)}</p>
                 )}
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>

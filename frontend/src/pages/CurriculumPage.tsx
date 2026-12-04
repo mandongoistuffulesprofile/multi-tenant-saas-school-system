@@ -153,7 +153,7 @@ export default function CurriculumPage() {
                                     <button
                                       type="button"
                                       onClick={() => toggleStrand(strand)}
-                                      className="flex items-center gap-2 text-sm text-gray-800 hover:text-kenyan-red py-1"
+                                      className="flex items-center gap-2 text-sm text-gray-800 hover:text-brand-800 py-1"
                                     >
                                       <span className="text-xs font-mono text-gray-400">{strand.code}</span>
                                       {strand.name}

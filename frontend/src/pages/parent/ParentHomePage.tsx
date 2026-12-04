@@ -38,7 +38,7 @@ export default function ParentHomePage() {
         {learners.map((child) => (
           <Card key={child.learner_id} className="p-4">
             <div className="flex items-center justify-between mb-3">
-              <div className="w-12 h-12 rounded-full bg-kenyan-red/10 flex items-center justify-center text-lg text-kenyan-red">👦</div>
+              <div className="w-12 h-12 rounded-full bg-brand-800/10 flex items-center justify-center text-lg text-brand-800">👦</div>
               <Badge variant="default">{child.grade_label ?? "—"}</Badge>
             </div>
             <h3 className="text-heading mb-1">{child.first_name} {child.last_name}</h3>

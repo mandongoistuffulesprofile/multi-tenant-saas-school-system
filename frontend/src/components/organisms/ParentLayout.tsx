@@ -28,7 +28,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="font-display font-bold text-kenyan-red text-lg">SkulApp</span>
+          <span className="font-display font-bold text-brand-800 text-lg">SkulApp</span>
         </div>
         <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
           <Badge variant="default" className="text-xs">{t("online", { defaultValue: "Online" })}</Badge>

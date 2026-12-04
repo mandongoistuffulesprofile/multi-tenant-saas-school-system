@@ -64,7 +64,7 @@ export default function LoginPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
         <div className="w-full max-w-md p-6 bg-white rounded-2xl shadow-sm border border-gray-200">
-          <h2 className="text-xl font-bold text-kenyan-red mb-6">
+          <h2 className="text-xl font-bold text-brand-800 mb-6">
             {t("auth.sign_in")}
           </h2>
           <div className="p-4 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm">
@@ -72,7 +72,7 @@ export default function LoginPage() {
           </div>
           <button
             onClick={() => setError("")}
-            className="mt-4 w-full text-sm text-kenyan-red hover:underline"
+            className="mt-4 w-full text-sm text-brand-800 hover:underline"
           >
             {t("common.btn_back", { defaultValue: "Try again" })}
           </button>
@@ -85,7 +85,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="w-full max-w-md p-6 space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-kenyan-red">
+          <h1 className="text-2xl font-bold text-brand-800">
             {t("auth.welcome")}
           </h1>
           <p className="text-gray-600">{t("auth.welcome_subtitle")}</p>
@@ -133,7 +133,7 @@ export default function LoginPage() {
               />
               <button
                 type="button"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-kenyan-red transition"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-brand-800 transition"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? t("auth.hide_password") : t("auth.show_password")}
               >
@@ -143,7 +143,7 @@ export default function LoginPage() {
           </div>
 
           <div className="text-right">
-            <Link to="/forgot-password" className="text-sm text-kenyan-red hover:underline">
+            <Link to="/forgot-password" className="text-sm text-brand-800 hover:underline">
               {t("forgot_password")}
             </Link>
           </div>
@@ -158,13 +158,13 @@ export default function LoginPage() {
         </form>
 
         <div className="text-center text-sm">
-          <Link to="/auth/otp" className="text-kenyan-red hover:underline">
+          <Link to="/auth/otp" className="text-brand-800 hover:underline">
             {t("auth.otp_link")}
           </Link>
         </div>
 
         <div className="text-center text-sm text-gray-600">
-          {t("auth.no_account")} <Link to="/platform/tenants" className="text-kenyan-red hover:underline">{t("auth.contact_platform_admin")}</Link>
+          {t("auth.no_account")} <Link to="/platform/tenants" className="text-brand-800 hover:underline">{t("auth.contact_platform_admin")}</Link>
         </div>
       </div>
     </div>

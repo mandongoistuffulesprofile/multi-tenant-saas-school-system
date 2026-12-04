@@ -68,7 +68,7 @@ export default function SyncCentrePage() {
             <p className="text-caption text-muted">{t("teacher.changes_waiting", { defaultValue: "Changes waiting to sync to the server" })}</p>
           </div>
           <div className="text-right">
-            <div className="text-3xl font-bold text-kenyan-red">{count}</div>
+            <div className="text-3xl font-bold text-brand-800">{count}</div>
             <div className="text-caption text-muted">{t("teacher.items", { defaultValue: "items" })}</div>
           </div>
         </div>

@@ -49,7 +49,7 @@ export const OfficialDocumentWrapper: React.FC<OfficialPrintDocProps> = ({
           <div className="w-52 border-b border-dashed border-slate-600 pb-1 text-center text-slate-500 italic">
             Saini ya Mwalimu Mkuu & Muhuri Rasmi
           </div>
-          <p className="text-[10px] text-slate-400">Mfumo Salama wa EduKe SaaS &bull; Hati Rasmi</p>
+          <p className="text-[10px] text-slate-500">Mfumo Salama wa EduKe SaaS &bull; Hati Rasmi</p>
         </div>
 
         <div className="text-right">

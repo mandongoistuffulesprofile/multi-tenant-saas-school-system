@@ -160,7 +160,7 @@ export default function ParentFeesPage() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-heading">{'Total Outstanding'}</h2>
-            <div className="text-3xl font-bold text-kenyan-red">{formatKES(totalOutstanding)}</div>
+            <div className="text-3xl font-bold text-brand-800">{formatKES(totalOutstanding)}</div>
           </div>
         </div>
         <DataTable

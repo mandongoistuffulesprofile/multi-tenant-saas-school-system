@@ -57,7 +57,7 @@ export const FloatingBulkDock: React.FC<FloatingBulkDockProps> = ({
             </button>
           )}
         </div>
-        <button onClick={onClear} className="text-slate-400 hover:text-white text-xs p-1 cursor-pointer">
+        <button onClick={onClear} className="text-slate-500 hover:text-white text-xs p-1 cursor-pointer">
           <X className="w-4 h-4" />
         </button>
       </div>

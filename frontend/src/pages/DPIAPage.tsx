@@ -99,7 +99,7 @@ export default function DPIAPage() {
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Data Protection Impact Assessments</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
+            <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
               Add DPIA
             </button>
           </div>

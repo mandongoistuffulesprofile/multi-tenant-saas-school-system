@@ -104,7 +104,7 @@ export default function FinanceReceiptSequencesPage() {
                 { key: "current_period", header: "Current Period" },
                 { key: "actions", header: "Actions", render: (r) => (
                   <div className="flex gap-2">
-                    <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEdit(r)}>Edit</button>
+                    <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEdit(r)}>Edit</button>
                   </div>
                 )},
               ]}

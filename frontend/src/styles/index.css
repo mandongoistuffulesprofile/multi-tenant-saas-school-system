@@ -22,8 +22,33 @@
     --color-text-muted: #667085;
     --color-accent: #16283A;
     --color-success: #2E6B57;
-    --color-warning: #A66A1F;
+    /* #A66A1F measured 4.47:1 on white: a fail as text and as a white-on-fill.
+     * Kept in step with the same token in tailwind.config.js. */
+    --color-warning: #8F5A17;
     --color-danger: #A33A3A;
+
+    /* Density tokens for the semantic type scale below. Comfortable on a
+       phone held at arm's length; .density-compact restores 12px captions for
+       finance/admin tables, where column count matters more. */
+    --fs-display: 1.75rem;
+    --fs-heading: 1.125rem;
+    --fs-body: 1rem;
+    --fs-caption: 0.875rem;
+    --lh-display: 1.15;
+    --lh-heading: 1.35;
+    --lh-body: 1.55;
+  }
+
+  @media (max-width: 640px) {
+    :root {
+      --fs-display: 1.5rem;
+    }
+  }
+
+  .density-compact {
+    --fs-body: 0.9375rem;
+    --fs-caption: 0.75rem;
+    --lh-body: 1.45;
   }
 
   html {
@@ -57,21 +82,45 @@
     @apply block text-sm font-medium text-slate-700 mb-1.5;
   }
 
-  /* Type scale — replaces raw Tailwind utility classes in markup */
+  /* Type scale — replaces raw Tailwind utility classes in markup.
+   * Sizes come from the density tokens in src/index.css: comfortable on a
+   * phone, 12px again inside .density-compact (finance/admin tables). */
   .text-display {
-    @apply text-2xl md:text-3xl font-semibold text-slate-900 tracking-tight;
+    @apply font-semibold text-slate-900 tracking-tight;
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
   }
   .text-heading {
-    @apply text-lg font-semibold text-slate-900 tracking-tight;
+    @apply font-semibold text-slate-900 tracking-tight;
+    font-size: var(--fs-heading);
+    line-height: var(--lh-heading);
   }
   .text-body {
-    @apply text-sm text-gray-600;
+    @apply text-gray-600;
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
   }
   .text-caption {
-    @apply text-xs text-gray-500;
+    @apply text-gray-500;
+    font-size: var(--fs-caption);
+    line-height: 1.4;
   }
+  /* Was gray-400 (#9CA3AF), which measures 2.54:1 on white: unreadable
+   * secondary copy. gray-500 is 4.83:1. */
   .text-muted {
-    @apply text-xs text-gray-400;
+    @apply text-gray-500;
+    font-size: var(--fs-caption);
+    line-height: 1.4;
+  }
+
+  /* Money, admission numbers and percentages. Tabular figures keep a column
+     of amounts aligned. This rule lived in src/index.css, which nothing
+     imported, so every `.financial-data` figure rendered in proportional
+     digits. */
+  .financial-data,
+  .financial-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
 
   .text-kenyan-red { color: var(--kenyan-red); }

@@ -11,7 +11,7 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const LEVEL_COLORS: Record<LevelCode, string> = {
-  EE: "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20",
+  EE: "bg-success/10 text-success border-success/20",
   ME: "bg-blue-100 text-blue-700 border-blue-200",
   AE: "bg-amber-100 text-amber-700 border-amber-200",
   BE: "bg-red-100 text-red-700 border-red-200",
@@ -19,7 +19,7 @@ const LEVEL_COLORS: Record<LevelCode, string> = {
 
 const VARIANTS: Record<string, string> = {
   default: "bg-gray-100 text-gray-700 border-gray-200",
-  success: "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20",
+  success: "bg-success/10 text-success border-success/20",
   info: "bg-blue-100 text-blue-700 border-blue-200",
   warning: "bg-amber-100 text-amber-700 border-amber-200",
   danger: "bg-red-100 text-red-700 border-red-200",

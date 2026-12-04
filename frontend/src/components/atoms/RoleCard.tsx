@@ -23,9 +23,9 @@ export default function RoleCard({
     "flex items-center justify-between p-4 rounded-xl border transition-all duration-200 cursor-pointer text-left";
   const border =
     selected
-      ? "border-kenyan-red bg-kenyan-red/5"
+      ? "border-brand-800 bg-brand-800/5"
       : "border-gray-200 bg-white hover:bg-gray-50";
-  const ring = selected ? "ring-2 ring-kenyan-red" : "";
+  const ring = selected ? "ring-2 ring-brand-800" : "";
 
   return (
     <button
@@ -43,7 +43,7 @@ export default function RoleCard({
       <span
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
           status === "active"
-            ? "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20"
+            ? "bg-success/10 text-success border-success/20"
             : "bg-gray-100 text-gray-600 border-gray-200"
         }`}
       >

@@ -205,8 +205,8 @@ export default function CommsComposePage() {
                       onClick={() => toggleGrade(g.grade_id)}
                       className={`px-3 py-1.5 text-xs rounded-full border transition ${
                         gradeIds.includes(g.grade_id)
-                          ? "bg-kenyan-red text-white border-kenyan-red"
-                          : "bg-white text-gray-700 border-gray-300 hover:border-kenyan-red"
+                          ? "bg-brand-800 text-white border-brand-800"
+                          : "bg-white text-gray-700 border-gray-300 hover:border-brand-800"
                       }`}
                     >
                       {g.grade_label}

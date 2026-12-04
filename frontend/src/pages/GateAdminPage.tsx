@@ -314,7 +314,7 @@ export default function GateAdminPage() {
               {pairing ? "Pairing…" : "Pair device"}
             </Button>
             {pairingCode && (
-              <div className="rounded-lg border border-kenyan-green/40 bg-kenyan-green/10 px-3 py-2 text-sm">
+              <div className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm">
                 Pairing code: <strong className="font-mono tracking-widest">{pairingCode}</strong>
                 <p className="text-caption text-muted mt-1">Write it down now — it is shown to link this terminal.</p>
               </div>
@@ -361,7 +361,7 @@ export default function GateAdminPage() {
                   </span>
                   <button
                     type="button"
-                    className="text-xs text-gray-500 hover:text-kenyan-red shrink-0"
+                    className="text-xs text-gray-500 hover:text-brand-800 shrink-0"
                     onClick={() => { setSelectedHolder(null); setTagForm((f) => ({ ...f, holder_id: "" })); }}
                   >
                     Change
@@ -380,7 +380,7 @@ export default function GateAdminPage() {
                   />
                   <p className="text-caption text-muted mt-1">{HOLDER_HELP[tagForm.holder_type]}</p>
                   {holderState === "error" && (
-                    <p className="text-xs text-kenyan-red mt-1">Could not load the {tagForm.holder_type.toLowerCase()} list.</p>
+                    <p className="text-xs text-brand-800 mt-1">Could not load the {tagForm.holder_type.toLowerCase()} list.</p>
                   )}
                   {holderState === "content" && holderMatches.length === 0 && (
                     <p className="text-xs text-gray-500 mt-1">
@@ -430,7 +430,7 @@ export default function GateAdminPage() {
           </Button>
         </div>
         {tapsState === "error" ? (
-          <p className="text-sm text-kenyan-red py-2">Could not load recent taps.</p>
+          <p className="text-sm text-brand-800 py-2">Could not load recent taps.</p>
         ) : tapsState === "loading" ? (
           <p className="text-sm text-gray-500 py-4 text-center">Loading recent taps…</p>
         ) : taps.length === 0 ? (

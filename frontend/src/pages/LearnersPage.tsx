@@ -594,7 +594,7 @@ export default function LearnersPage() {
           <p className="text-body">{t("learner_registry")}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link to="/imports/learners" className="text-sm font-medium text-kenyan-red hover:underline">
+          <Link to="/imports/learners" className="text-sm font-medium text-brand-800 hover:underline">
             Import CSV
           </Link>
           <Button
@@ -645,7 +645,7 @@ export default function LearnersPage() {
           <span className="text-sm text-slate-600">Show:</span>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success bg-green-50 text-success font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "" : "ACTIVE")}
           >
             Active
@@ -659,7 +659,7 @@ export default function LearnersPage() {
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-kenyan-red bg-red-50 text-kenyan-red font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-brand-800 bg-red-50 text-brand-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "" : "terminated")}
           >
             Terminated / departed
@@ -709,7 +709,7 @@ export default function LearnersPage() {
             )},
             { key: "actions", header: "Actions", sortable: false, className: "w-10", render: (row) => canManageLearners ? (
               <div className="flex gap-2">
-                <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEdit(row)}>Edit</button>
+                <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEdit(row)}>Edit</button>
                 {row.status === "ACTIVE" && <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeactivate(row.learner_id)}>Deactivate</button>}
               </div>
             ) : (
@@ -931,7 +931,7 @@ export default function LearnersPage() {
                         </div>
                         <button
                           type="button"
-                          className="text-sm text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
+                          className="text-sm text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-500"
                           disabled={guardianLinks.length <= 1 || guardianBusy}
                           title={guardianLinks.length <= 1 ? "A learner must keep at least one guardian" : "Unlink this guardian"}
                           onClick={() => removeGuardian(g)}
@@ -953,14 +953,14 @@ export default function LearnersPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "search" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "search" ? "border-success bg-green-50 text-success font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
                     onClick={() => setGuardianMode("search")}
                   >
                     Find existing guardian
                   </button>
                   <button
                     type="button"
-                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "new" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "new" ? "border-success bg-green-50 text-success font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
                     onClick={() => setGuardianMode("new")}
                   >
                     Add a new guardian

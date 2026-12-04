@@ -76,7 +76,7 @@ export function cellStateLabel(state: CellSyncState | undefined): { text: string
     case "syncing":
       return { text: "syncing", tone: "text-blue-700" };
     case "synced":
-      return { text: "saved", tone: "text-kenyan-green" };
+      return { text: "saved", tone: "text-success" };
     case "failed":
       return { text: "needs attention", tone: "text-red-700" };
     default:

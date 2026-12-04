@@ -143,7 +143,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="mt-4 text-kenyan-red hover:underline text-sm"
+                className="mt-4 text-brand-800 hover:underline text-sm"
               >
                 Sign Out
               </button>
@@ -161,7 +161,7 @@ export default function ProfilePage() {
             <span
               className={`text-xs font-semibold px-3 py-1 rounded-full border ${
                 configured
-                  ? "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20"
+                  ? "bg-success/10 text-success border-success/20"
                   : "bg-amber-100 text-amber-700 border-amber-200"
               }`}
             >
@@ -234,7 +234,7 @@ export default function ProfilePage() {
               </p>
             )}
             {recoveryMessage && (
-              <p className="text-sm text-kenyan-green" role="status">
+              <p className="text-sm text-success" role="status">
                 {recoveryMessage}
               </p>
             )}

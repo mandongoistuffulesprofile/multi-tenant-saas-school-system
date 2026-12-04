@@ -649,7 +649,7 @@ export default function DashboardPage() {
           <div className="mt-4 flex-1 space-y-2">
             {events.length === 0 ? (
               <div className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center">
-                <Smartphone className="mx-auto h-5 w-5 text-slate-400" />
+                <Smartphone className="mx-auto h-5 w-5 text-slate-500" />
                 <p className="mt-2 text-sm font-medium text-slate-700">No receipts yet</p>
                 <p className="mt-1 text-xs text-slate-500">
                   Receipts appear after the Safaricom callback is configured and the first payment arrives.
@@ -895,7 +895,7 @@ function Metric({
           {label}
           <HelpTip text={hint} />
         </span>
-        <span className={tone === "warning" ? "text-amber-700" : "text-slate-400"}>{icon}</span>
+        <span className={tone === "warning" ? "text-amber-700" : "text-slate-500"}>{icon}</span>
       </div>
       <div className={`mt-2 break-words text-xl font-semibold tabular-nums ${tone === "warning" ? "text-amber-900" : "text-slate-900"}`}>
         {value}

@@ -159,7 +159,7 @@ export default function FinanceInvoicesPage() {
                 { key: "amount_paid", header: "Paid", render: (r) => r.amount_paid != null ? `KES ${r.amount_paid}` : "—" },
                 { key: "amount_outstanding", header: "Outstanding", render: (r) => r.amount_outstanding != null ? `KES ${r.amount_outstanding}` : "—" },
                 { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openInvoiceLines(r)}>View Lines</button>
+                  <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openInvoiceLines(r)}>View Lines</button>
                 )},
               ]}
             />

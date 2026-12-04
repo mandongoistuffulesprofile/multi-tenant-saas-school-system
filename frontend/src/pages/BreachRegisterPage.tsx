@@ -153,7 +153,7 @@ export default function BreachRegisterPage() {
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Breach Register</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
+            <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
               Record Breach
             </button>
           </div>
@@ -171,7 +171,7 @@ export default function BreachRegisterPage() {
                 { key: "affected_count", header: "Affected" },
                 { key: "reported_to_authority", header: "Reported", render: (r) => r.reported_to_authority ? "Yes" : "No" },
                 { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
+                  <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditModal(r)}>Edit</button>
                 )},
               ]}
             />

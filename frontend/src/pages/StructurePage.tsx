@@ -293,7 +293,7 @@ export default function StructurePage() {
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
                   activeTab === tab.id
-                    ? "border-kenyan-red text-kenyan-red"
+                    ? "border-brand-800 text-brand-800"
                     : "border-transparent text-gray-500 hover:text-gray-700"
                 }`}
               >
@@ -317,7 +317,7 @@ export default function StructurePage() {
                     { key: "created_at", header: "Created", render: (r) => r.created_at ? new Date(r.created_at).toLocaleDateString() : "—" },
                     { key: "actions", header: "Actions", render: (r) => (
                       <div className="flex gap-2">
-                        <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditStream(r)}>Edit</button>
+                        <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditStream(r)}>Edit</button>
                         <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteStream(r.stream_id)}>Delete</button>
                       </div>
                     )},
@@ -345,7 +345,7 @@ export default function StructurePage() {
                     { key: "learner_count", header: "Learners" },
                     { key: "actions", header: "Actions", render: (r) => (
                       <div className="flex gap-2">
-                        <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditCG(r)}>Edit Teacher</button>
+                        <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditCG(r)}>Edit Teacher</button>
                         <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteCG(r.class_group_id)}>Delete</button>
                       </div>
                     )},

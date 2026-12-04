@@ -28,18 +28,27 @@ export default {
         // Bright variant for green-on-navy surfaces (events log, live indicators).
         // #2E6B57 is only 3.1:1 on brand-900; this is 9.4:1 and still the same hue.
         "status-live": "#4FD1A5",
-        warning: "#A66A1F",
+        // Was #A66A1F, which measured 4.47:1 on white and 4.27:1 on the app
+        // background: a fail at body size both as text and as a white-on-fill.
+        // #8F5A17 is 5.76:1 and 5.51:1, same hue.
+        warning: "#8F5A17",
         danger: "#A33A3A",
-        kenyan: {
-          red: "#16283A",
-          green: "#2E6B57",
-          black: "#0F1F2E",
-          masai: "#A67C52",
-        },
+        // Secondary copy. `text-muted` was used 32 times and defined nowhere, so
+        // it rendered as full-strength body text. slate-500 measures 4.76:1.
+        muted: "#64748B",
+        // NOTE: the `kenyan` aliases were removed. Every `kenyan-red` call site
+        // meant "red" but rendered the brand navy; they now name brand-800
+        // explicitly. Do not reintroduce colour aliases named after a hue.
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        display: ["Poppins", "system-ui", "sans-serif"],
+        // Self-hosted variable Inter, bundled by @fontsource-variable/inter.
+        // The Google Fonts <link> is gone: it was a third-party render-blocking
+        // request on the critical path of a phone-first app.
+        sans: ['"Inter Variable"', "Inter", "system-ui", "sans-serif"],
+        // One family everywhere. `display` used to declare Poppins, which was
+        // never loaded, so every `font-display` heading silently fell back to
+        // system-ui and differed from the body.
+        display: ['"Inter Variable"', "Inter", "system-ui", "sans-serif"],
       },
       borderRadius: {
         xl: "0.875rem",

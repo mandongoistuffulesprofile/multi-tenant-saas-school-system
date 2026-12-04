@@ -74,7 +74,7 @@ export default function SchoolPickerPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-md p-6 bg-white rounded-2xl shadow-sm border border-gray-200">
-        <h2 className="text-xl font-bold text-kenyan-red mb-6">{t("tenant_id")}</h2>
+        <h2 className="text-xl font-bold text-brand-800 mb-6">{t("tenant_id")}</h2>
         <div className="space-y-3">
           {schools.map((school) => (
             <RoleCard

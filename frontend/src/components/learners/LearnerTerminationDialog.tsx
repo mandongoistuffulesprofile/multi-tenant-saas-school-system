@@ -106,7 +106,7 @@ export function LearnerTerminationDialog({
                   type="button"
                   className={`rounded-xl border-2 p-3 text-left text-sm transition-colors ${
                     category === c.value
-                      ? "border-kenyan-red bg-red-50 text-kenyan-red font-medium"
+                      ? "border-brand-800 bg-red-50 text-brand-800 font-medium"
                       : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                   }`}
                   onClick={() => setCategory(c.value)}

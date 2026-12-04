@@ -442,7 +442,7 @@ export default function Layout({ children }: LayoutProps) {
             >
               ≡
             </button>
-            <span className="font-display font-semibold tracking-tight text-kenyan-red text-lg">Shule Yetu</span>
+            <span className="font-display font-semibold tracking-tight text-brand-800 text-lg">Shule Yetu</span>
           </>
         }
         center={
@@ -513,7 +513,7 @@ export default function Layout({ children }: LayoutProps) {
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
                       isActive
-                        ? "bg-kenyan-red/10 text-kenyan-red font-medium"
+                        ? "bg-brand-800/10 text-brand-800 font-medium"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`
                   }
@@ -529,7 +529,7 @@ export default function Layout({ children }: LayoutProps) {
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
                       isActive
-                        ? "bg-kenyan-red/10 text-kenyan-red font-medium"
+                        ? "bg-brand-800/10 text-brand-800 font-medium"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                     }`
                   }
@@ -572,7 +572,7 @@ export default function Layout({ children }: LayoutProps) {
                             className={({ isActive }) =>
                               `flex items-center gap-3 pl-6 pr-3 py-2 rounded-xl text-sm transition ${
                                 isActive
-                                  ? "bg-kenyan-red/10 text-kenyan-red font-medium"
+                                  ? "bg-brand-800/10 text-brand-800 font-medium"
                                   : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                               }`
                             }
@@ -594,7 +594,7 @@ export default function Layout({ children }: LayoutProps) {
                     className={({ isActive }) =>
                       `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
                         isActive
-                          ? "bg-kenyan-red/10 text-kenyan-red font-medium"
+                          ? "bg-brand-800/10 text-brand-800 font-medium"
                           : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                       }`
                     }
@@ -613,7 +613,13 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 p-6 print:p-0">
+        {/* Finance and admin tables opt into compact density; every other
+            surface keeps the comfortable phone-first sizes. */}
+        <div
+          className={`flex-1 min-w-0 p-6 print:p-0 ${
+            location.pathname.startsWith("/finance") ? "density-compact" : ""
+          }`}
+        >
           {showRecoveryHint && (
             <div
               role="status"

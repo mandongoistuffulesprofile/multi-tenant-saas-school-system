@@ -101,22 +101,22 @@ export const BOMOversight: React.FC = () => {
         <div className="enterprise-card p-4">
           <span className="text-[11px] text-slate-500 uppercase font-bold">{L.learners}</span>
           <div className="text-xl font-black text-blue-800 financial-data">{data.learners}</div>
-          <p className="text-[10px] text-slate-400 mt-1">GET /learners <span className="text-emerald-600">live</span></p>
+          <p className="text-[10px] text-slate-500 mt-1">GET /learners <span className="text-emerald-600">live</span></p>
         </div>
         <div className="enterprise-card p-4">
           <span className="text-[11px] text-slate-500 uppercase font-bold">{L.teachers}</span>
           <div className="text-xl font-black text-purple-700 financial-data">{data.teachers}</div>
-          <p className="text-[10px] text-slate-400 mt-1">TLR {data.learners && data.teachers ? `1 : ${Math.round(data.learners / Math.max(data.teachers, 1))}` : "—"}</p>
+          <p className="text-[10px] text-slate-500 mt-1">TLR {data.learners && data.teachers ? `1 : ${Math.round(data.learners / Math.max(data.teachers, 1))}` : "—"}</p>
         </div>
         <div className="enterprise-card p-4">
           <span className="text-[11px] text-slate-500 uppercase font-bold">{L.attendance}</span>
           <div className="text-xl font-black text-emerald-700 financial-data">{data.attendancePct != null ? `${data.attendancePct}%` : "—"}</div>
-          <p className="text-[10px] text-slate-400 mt-1">GET /attendance/marks <span className="text-emerald-600">live</span></p>
+          <p className="text-[10px] text-slate-500 mt-1">GET /attendance/marks <span className="text-emerald-600">live</span></p>
         </div>
         <div className="enterprise-card p-4">
           <span className="text-[11px] text-slate-500 uppercase font-bold">{L.nabiu}</span>
           <div className="text-xl font-black text-rose-600 financial-data">{data.withoutUpi}/{data.learners}</div>
-          <p className="text-[10px] text-repeat text-slate-400 mt-1">upi_nemis_number</p>
+          <p className="text-[10px] text-repeat text-slate-500 mt-1">upi_nemis_number</p>
         </div>
       </div>
 
@@ -129,7 +129,7 @@ export const BOMOversight: React.FC = () => {
           <div><div className="text-slate-500 font-bold text-[10px] uppercase">{L.outstanding}</div><div className="text-base font-black text-rose-600 financial-data">{formatKES(data.outstanding)}</div></div>
           <div><div className="text-slate-500 font-bold text-[10px] uppercase">{L.efficiency}</div><div className="text-base font-black financial-data">{data.invoiced ? Math.round((data.collected / data.invoiced) * 1000) / 10 : 0}%</div></div>
         </div>
-        <p className="text-[10px] text-slate-400 mt-2">{L.forensicsNote}</p>
+        <p className="text-[10px] text-slate-500 mt-2">{L.forensicsNote}</p>
       </div>
 
       {/* Honest gap block */}

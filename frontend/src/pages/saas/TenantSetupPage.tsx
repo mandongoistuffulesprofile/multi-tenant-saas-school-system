@@ -229,7 +229,7 @@ function SelectField({
     <div>
       <label className="label">
         {label}
-        {required && <span className="ml-0.5 text-kenyan-red">*</span>}
+        {required && <span className="ml-0.5 text-brand-800">*</span>}
       </label>
       <select className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{placeholder}</option>
@@ -1087,7 +1087,7 @@ export default function TenantSetupPage() {
                   </div>
                   <button
                     type="button"
-                    className="mt-2 text-[13px] font-medium text-kenyan-red hover:underline"
+                    className="mt-2 text-[13px] font-medium text-brand-800 hover:underline"
                     onClick={() => {
                       setCalendar({ ...calendar, terms: calendar.terms.filter((_, i) => i !== index) });
                       touch("calendar");
@@ -1139,7 +1139,7 @@ export default function TenantSetupPage() {
                     <button
                       type="button"
                       aria-label={`Remove stream ${stream}`}
-                      className="text-gray-400 hover:text-kenyan-red"
+                      className="text-gray-400 hover:text-brand-800"
                       onClick={() => removeStream(stream)}
                     >
                       ×
@@ -1182,7 +1182,7 @@ export default function TenantSetupPage() {
                         onClick={() => toggleGrade(grade.grade_id)}
                         className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                           selected
-                            ? "border-kenyan-red bg-red-50 text-kenyan-red"
+                            ? "border-brand-800 bg-red-50 text-brand-800"
                             : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                         }`}
                       >
@@ -1297,7 +1297,7 @@ export default function TenantSetupPage() {
                         onClick={() => toggleFinanceGrade(grade.grade_id)}
                         className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
                           selected
-                            ? "border-kenyan-red bg-red-50 text-kenyan-red"
+                            ? "border-brand-800 bg-red-50 text-brand-800"
                             : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
                         }`}
                       >
@@ -1427,7 +1427,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove staff row ${index + 1}`}
-                        className="justify-self-start text-sm text-gray-400 hover:text-kenyan-red sm:justify-self-auto"
+                        className="justify-self-start text-sm text-gray-400 hover:text-brand-800 sm:justify-self-auto"
                         onClick={() => {
                           setStaffRows(staffRows.length === 1 ? [emptyStaffRow()] : staffRows.filter((r) => r.id !== row.id));
                           touch("seeds");
@@ -1517,7 +1517,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove learner row ${index + 1}`}
-                        className="justify-self-start text-sm text-gray-400 hover:text-kenyan-red sm:justify-self-auto"
+                        className="justify-self-start text-sm text-gray-400 hover:text-brand-800 sm:justify-self-auto"
                         onClick={() => {
                           setLearnerRows(
                             learnerRows.length === 1 ? [emptyLearnerRow()] : learnerRows.filter((r) => r.id !== row.id)
@@ -1743,7 +1743,7 @@ export default function TenantSetupPage() {
                     {staffCheck?.status !== "ok" && (
                       <button
                         type="button"
-                        className="font-medium text-kenyan-red hover:underline"
+                        className="font-medium text-brand-800 hover:underline"
                         onClick={() => goTo("seeds")}
                       >
                         Manage staff invites
@@ -1797,7 +1797,7 @@ export default function TenantSetupPage() {
   return (
     <div className="p-4 pb-0">
       <nav aria-label="Breadcrumb" className="text-sm">
-        <Link to="/platform/tenants" className="font-medium text-kenyan-red hover:underline">
+        <Link to="/platform/tenants" className="font-medium text-brand-800 hover:underline">
           ← Tenant Registry
         </Link>
       </nav>
@@ -1845,7 +1845,7 @@ export default function TenantSetupPage() {
                       onClick={() => goTo(step.key)}
                       aria-current={isActive ? "step" : undefined}
                       className={`flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left transition-colors ${
-                        isActive ? "bg-red-50 text-kenyan-red" : "hover:bg-gray-50"
+                        isActive ? "bg-red-50 text-brand-800" : "hover:bg-gray-50"
                       }`}
                     >
                       <span className={`mt-0.5 w-4 shrink-0 text-center text-sm font-bold ${stateColor(state)}`}>
@@ -1972,7 +1972,7 @@ export default function TenantSetupPage() {
                     stepState(step.key) === "done"
                       ? "bg-green-600"
                       : stepState(step.key) === "blocked"
-                        ? "bg-kenyan-red"
+                        ? "bg-brand-800"
                         : "bg-gray-200"
                   }`}
                 />

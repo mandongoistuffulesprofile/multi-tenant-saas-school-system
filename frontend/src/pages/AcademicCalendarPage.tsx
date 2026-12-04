@@ -181,7 +181,7 @@ export default function AcademicCalendarPage() {
                 <button className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium hover:bg-gray-50 transition" onClick={() => setWindowModal(true)}>
                   {t("calendar_page.add_exam_window")}
                 </button>
-                <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openTermModal}>
+                <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openTermModal}>
                   {t("calendar_page.add_term")}
                 </button>
               </div>

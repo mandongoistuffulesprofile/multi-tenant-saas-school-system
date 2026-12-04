@@ -73,13 +73,13 @@ export default function ParentReceiptsPage() {
 }
 
 function BadgeVariant({ row }: { row: any }) {
-  const colors: Record<string, string> = { COMPLETED: "bg-kenyan-green/20 text-kenyan-green", PENDING: "bg-amber-100 text-amber-700", FAILED: "bg-red-100 text-red-700" };
+  const colors: Record<string, string> = { COMPLETED: "bg-success/20 text-success", PENDING: "bg-amber-100 text-amber-700", FAILED: "bg-red-100 text-red-700" };
   return <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[row.status] || "bg-gray-100 text-gray-700"}`}>{row.status}</span>;
 }
 
 function ButtonLink({ text }: { text: string }) {
   return (
-    <button type="button" className="text-sm text-kenyan-red hover:underline font-medium">
+    <button type="button" className="text-sm text-brand-800 hover:underline font-medium">
       {text}
     </button>
   );

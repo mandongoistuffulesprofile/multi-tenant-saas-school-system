@@ -70,7 +70,7 @@ export default function ImportLearnersPage() {
           <h1 className="text-display">{t("import_learners.title")}</h1>
           <p className="text-body">{t("import_learners.subtitle")}</p>
         </div>
-        <Link to="/learners" className="text-sm font-medium text-kenyan-red hover:underline">
+        <Link to="/learners" className="text-sm font-medium text-brand-800 hover:underline">
           {t("import_learners.back")}
         </Link>
       </div>
@@ -85,7 +85,7 @@ export default function ImportLearnersPage() {
           />
           <button
             type="button"
-            className="text-sm text-kenyan-red hover:underline"
+            className="text-sm text-brand-800 hover:underline"
             onClick={() => { setCsv(SAMPLE); setPreview(null); }}
           >
             {t("import_learners.use_sample")}
@@ -113,7 +113,7 @@ export default function ImportLearnersPage() {
           </button>
           <button
             type="button"
-            className="rounded-lg bg-kenyan-red px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+            className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
             disabled={busy !== null || !preview || preview.importable === 0}
             onClick={() => void submit(false)}
           >

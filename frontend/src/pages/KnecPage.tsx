@@ -84,11 +84,11 @@ export default function KnecPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Tools</h3>
-                  <p className="text-3xl font-bold text-kenyan-red">{tools.length}</p>
+                  <p className="text-3xl font-bold text-brand-800">{tools.length}</p>
                 </div>
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Submissions</h3>
-                  <p className="text-3xl font-bold text-kenyan-green">{submissions.length}</p>
+                  <p className="text-3xl font-bold text-success">{submissions.length}</p>
                 </div>
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Exports</h3>

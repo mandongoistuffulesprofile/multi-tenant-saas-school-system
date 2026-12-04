@@ -339,9 +339,9 @@ export default function CommsPage() {
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Communications</h2>
             <div className="flex gap-2">
-              {activeTab === "templates" && <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateTemplate}>Add Template</button>}
-              {activeTab === "broadcasts" && <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateBroadcast}>Create Broadcast</button>}
-              {activeTab === "optouts" && <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateOptOut}>Add Opt-out</button>}
+              {activeTab === "templates" && <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateTemplate}>Add Template</button>}
+              {activeTab === "broadcasts" && <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateBroadcast}>Create Broadcast</button>}
+              {activeTab === "optouts" && <button className="px-4 py-2 rounded-lg bg-brand-800 text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateOptOut}>Add Opt-out</button>}
               <a href="/comms/compose" className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-medium hover:opacity-90 transition">
                 Compose Message
               </a>
@@ -351,10 +351,10 @@ export default function CommsPage() {
           {/* Tab Navigation */}
           <div className="border-b border-gray-200 mb-6">
             <nav className="flex gap-6" aria-label="Communications tabs">
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "templates" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("templates")}>Templates</button>
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "broadcasts" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("broadcasts")}>Broadcasts</button>
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "messages" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("messages")}>Messages</button>
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "optouts" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("optouts")}>Opt-outs</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "templates" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("templates")}>Templates</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "broadcasts" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("broadcasts")}>Broadcasts</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "messages" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("messages")}>Messages</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "optouts" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("optouts")}>Opt-outs</button>
             </nav>
           </div>
 
@@ -376,7 +376,7 @@ export default function CommsPage() {
                       { key: "is_default", header: "Default", render: (r) => r.is_default ? "Yes" : "No" },
                       { key: "actions", header: "Actions", render: (r) => (
                         <div className="flex gap-2">
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditTemplate(r)}>Edit</button>
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditTemplate(r)}>Edit</button>
                           <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => deleteTemplate(r.template_id)}>Delete</button>
                         </div>
                       )},
@@ -401,8 +401,8 @@ export default function CommsPage() {
                       { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
                       { key: "actions", header: "Actions", render: (r) => (
                         <div className="flex gap-2">
-                          {r.status === "DRAFT" && <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => sendBroadcast(r.broadcast_id)}>Send</button>}
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => window.open(`/comms/compose?broadcast=${r.broadcast_id}`, "_blank")}>View</button>
+                          {r.status === "DRAFT" && <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => sendBroadcast(r.broadcast_id)}>Send</button>}
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => window.open(`/comms/compose?broadcast=${r.broadcast_id}`, "_blank")}>View</button>
                         </div>
                       )},
                     ]}
@@ -425,7 +425,7 @@ export default function CommsPage() {
                       { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
                       { key: "actions", header: "Actions", render: (r) => (
                         r.status === "FAILED" ? (
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => retryMessage(r.message_id)}>Retry</button>
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => retryMessage(r.message_id)}>Retry</button>
                         ) : (
                           <span className="text-gray-400">—</span>
                         )
@@ -590,7 +590,7 @@ export default function CommsPage() {
                             key={g.grade_id}
                             type="button"
                             onClick={() => setBroadcastForm({ ...broadcastForm, grade_ids: broadcastForm.grade_ids.includes(g.grade_id) ? broadcastForm.grade_ids.filter((id) => id !== g.grade_id) : [...broadcastForm.grade_ids, g.grade_id] })}
-                            className={`px-3 py-1.5 text-xs rounded-full border transition ${broadcastForm.grade_ids.includes(g.grade_id) ? "bg-kenyan-red text-white border-kenyan-red" : "bg-white text-gray-700 border-gray-300 hover:border-kenyan-red"}`}
+                            className={`px-3 py-1.5 text-xs rounded-full border transition ${broadcastForm.grade_ids.includes(g.grade_id) ? "bg-brand-800 text-white border-brand-800" : "bg-white text-gray-700 border-gray-300 hover:border-brand-800"}`}
                           >
                             {g.grade_label}
                           </button>

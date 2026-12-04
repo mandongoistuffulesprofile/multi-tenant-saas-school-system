@@ -20,7 +20,7 @@ export default function Button({
   const base =
     "inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
   const variants: Record<string, string> = {
-    // brand-800 is the same navy `kenyan-red` resolved to, but naming it
+    // brand-800 is the same navy `brand-800` resolved to, but naming it
     // directly stops the alias lying. The old hover was Tailwind's *actual*
     // red-700, so every primary button flashed red under the pointer.
     primary:
