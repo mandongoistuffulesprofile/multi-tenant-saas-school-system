@@ -72,6 +72,7 @@ const FinanceFeeCategoriesPage = lazy(() => import("./pages/FinanceFeeCategories
 const FinanceFeeStructuresPage = lazy(() => import("./pages/FinanceFeeStructuresPage"));
 const FinanceInvoicesPage = lazy(() => import("./pages/FinanceInvoicesPage"));
 const FinancePaymentsPage = lazy(() => import("./pages/FinancePaymentsPage"));
+const FinanceMoneyInPage = lazy(() => import("./pages/FinanceMoneyInPage"));
 const FinanceMpesaPage = lazy(() => import("./pages/FinanceMpesaPage"));
 const FinanceReconciliationPage = lazy(() => import("./pages/FinanceReconciliationPage"));
 const HoldingTankReconciliationPage = lazy(() => import("./pages/HoldingTankReconciliationPage"));
@@ -222,6 +223,7 @@ export default function App() {
             <Route path="/finance/fee-structures" element={guard(FINANCE_ROLES, page(FinanceFeeStructuresPage))} />
             <Route path="/finance/invoices" element={guard(FINANCE_ROLES, page(FinanceInvoicesPage))} />
             <Route path="/finance/payments" element={guard(FINANCE_ROLES, page(FinancePaymentsPage))} />
+            <Route path="/finance/money-in" element={guard(FINANCE_ROLES, page(FinanceMoneyInPage))} />
             <Route path="/finance/mpesa" element={guard(FINANCE_ROLES, page(FinanceMpesaPage))} />
             <Route path="/finance/reconciliation" element={guard(FINANCE_ROLES, page(FinanceReconciliationPage))} />
             <Route path="/finance/holding-tank" element={guard(FINANCE_ROLES, page(HoldingTankReconciliationPage))} />

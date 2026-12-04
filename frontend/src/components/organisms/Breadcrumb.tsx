@@ -17,6 +17,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   finance: "Finance",
   invoices: "Invoices",
   payments: "Payments",
+  "money-in": "Money In",
   mpesa: "M-Pesa Ledger",
   "fee-categories": "Fee Categories",
   "fee-structures": "Fee Structures",
