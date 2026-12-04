@@ -110,12 +110,9 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
     label: "nav_outreach_compliance",
     items: [
       { path: "/comms", label: "comms" },
+      // The five data-protection registers live one click inside the
+      // Compliance hub, so a head teacher's menu is not a list of paperwork.
       { path: "/compliance", label: "compliance" },
-      { path: "/compliance/breach-register", label: "breach_register" },
-      { path: "/compliance/consent-notices", label: "consent_notices" },
-      { path: "/compliance/dsr-requests", label: "dsr_requests" },
-      { path: "/compliance/retention-policies", label: "retention_policies" },
-      { path: "/compliance/dpia", label: "dpia" },
       { path: "/knec", label: "knec" },
     ],
   },

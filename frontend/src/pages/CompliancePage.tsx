@@ -1,9 +1,24 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
+
+/**
+ * Compliance hub. The five registers used to sit in the sidebar as separate
+ * items, which put data-protection paperwork next to daily teaching work in a
+ * head teacher's menu. They are linked from here instead, so the sidebar says
+ * "Compliance" once and the records live one click in.
+ */
+const REGISTERS = [
+  { to: "/compliance/breach-register", label: "Data breaches" },
+  { to: "/compliance/consent-notices", label: "Consent notices" },
+  { to: "/compliance/dsr-requests", label: "Data requests" },
+  { to: "/compliance/retention-policies", label: "Retention rules" },
+  { to: "/compliance/dpia", label: "Privacy impact" },
+];
 
 export default function CompliancePage() {
   const [notices, setNotices] = useState<any[]>([]);
@@ -36,6 +51,19 @@ export default function CompliancePage() {
       <div className="min-h-screen bg-gray-50 p-4">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-heading mb-6">Compliance (ODPC)</h2>
+
+          <nav aria-label="Compliance registers" className="mb-6 flex flex-wrap gap-2">
+            {REGISTERS.map((r) => (
+              <Link
+                key={r.to}
+                to={r.to}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:border-slate-400"
+              >
+                {r.label}
+              </Link>
+            ))}
+          </nav>
+
           {loading ? (
             <Skeleton rows={5} columns={5} />
           ) : (
