@@ -77,9 +77,21 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/finance/invoices", label: "invoices" },
       { path: "/finance/payments", label: "payments" },
       { path: "/finance/mpesa", label: "mpesa_ledger" },
+      { path: "/finance/stk", label: "M-PESA request" },
       { path: "/finance/fee-categories", label: "fee_categories" },
       { path: "/finance/fee-structures", label: "fee_structures" },
       { path: "/finance/reconciliation", label: "reconciliation" },
+    ],
+  },
+  {
+    // These three were fully built but had no entry point anywhere in the UI, so
+    // a bursar could not refund, correct or print a statement at all.
+    id: "finance_records",
+    label: "Statements & corrections",
+    items: [
+      { path: "/finance/statement", label: "Learner statement" },
+      { path: "/finance/refunds", label: "Refunds" },
+      { path: "/finance/adjustments", label: "Adjustments" },
     ],
   },
   {
@@ -125,7 +137,9 @@ const BOTTOM_ITEM: SideItem = { path: "/profile", label: "profile" };
 const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/dashboard": [...ADMIN_ROLES, "TEACHER", "PARENT", "GUARDIAN"],
   "/profile": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "GUARDIAN", "ADMIN"],
-  "/learners": [...ADMIN_ROLES, "TEACHER"],
+  // The route guard is ACADEMIC_ROLES, which includes BURSAR; a bursar needs the
+  // directory to find an admission number before recording money.
+  "/learners": [...ADMIN_ROLES, "TEACHER", "BURSAR"],
   "/grades-streams": SCHOOL_ADMIN_ROLES,
   "/teaching-allocation": SCHOOL_ADMIN_ROLES,
   "/staff": ADMIN_ROLES,
@@ -136,6 +150,10 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/finance/fee-categories": FINANCE_ROLES,
   "/finance/fee-structures": FINANCE_ROLES,
   "/finance/reconciliation": FINANCE_ROLES,
+  "/finance/stk": FINANCE_ROLES,
+  "/finance/statement": FINANCE_ROLES,
+  "/finance/refunds": FINANCE_ROLES,
+  "/finance/adjustments": FINANCE_ROLES,
   // Calendar is an admin surface (the route guard is ADMIN_ROLES); listing
   // TEACHER here showed a link that immediately redirected to /dashboard.
   "/calendar": ADMIN_ROLES,
@@ -178,6 +196,7 @@ function isKey(label: string) {
 const SECTION_LABELS: Record<string, string> = {
   people: "People",
   finance: "Finance",
+  finance_records: "Statements & corrections",
   academics: "Academics",
   outreach: "Outreach & Compliance",
   system: "System",
@@ -207,6 +226,11 @@ const NAV_PAGES: { keys: string; path: string }[] = [
   { keys: "fee categories classification", path: "/finance/fee-categories" },
   { keys: "fee structures matrix", path: "/finance/fee-structures" },
   { keys: "reconciliation matching", path: "/finance/reconciliation" },
+  // Rare setup screens: no sidebar entry, but reachable by name in Command-K
+  // instead of being unreachable altogether.
+  { keys: "credits prepayments overpayment standing credit", path: "/finance/credits" },
+  { keys: "receipt sequences numbering books", path: "/finance/receipt-sequences" },
+  { keys: "holding tank suspense unmatched receipts", path: "/finance/holding-tank" },
   { keys: "calendar terms year", path: "/calendar" },
   { keys: "curriculum cbc areas", path: "/curriculum" },
   { keys: "assessment exams events", path: "/assessment" },
