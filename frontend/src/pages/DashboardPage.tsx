@@ -435,7 +435,7 @@ export default function DashboardPage() {
       {/* First-run checklist: the wizard configured the school, this is the work
           that makes it usable. Hidden for roles that cannot act on any of it. */}
       {(canFinance || canAcademic) && (
-        <GettingStartedChecklist storageKey={`onboarding:${tenantId || schoolCode}:v1`} />
+        <GettingStartedChecklist />
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

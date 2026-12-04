@@ -133,7 +133,7 @@ const BOTTOM_ITEM: SideItem = { path: "/profile", label: "profile" };
 
 const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/dashboard": [...ADMIN_ROLES, "TEACHER", "PARENT", "GUARDIAN"],
-  "/profile": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "GUARDIAN", "ADMIN"],
+  "/profile": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "GUARDIAN"],
   // The route guard is ACADEMIC_ROLES, which includes BURSAR; a bursar needs the
   // directory to find an admission number before recording money.
   "/learners": [...ADMIN_ROLES, "TEACHER", "BURSAR"],
@@ -368,7 +368,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const allowed = (path: string) => (ALL_ITEM_ROLES[path] || []).some((r) => roles.includes(r));
 
-  const canSeeItem = (item: SideItem) => allowed(item.path) || allowed(item.path + "");
+  const canSeeItem = (item: SideItem) => allowed(item.path);
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const cur = sectionForPath(location.pathname);
@@ -668,7 +668,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "/compliance": ShieldCheck,
   "/attendance": Clock,
   "/knec": FileText,
-  "/platform": Settings,
+  "/platform/operations": Settings,
   "/parent": User2,
   "/profile": User,
 };

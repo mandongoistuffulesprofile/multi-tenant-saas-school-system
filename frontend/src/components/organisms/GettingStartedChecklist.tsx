@@ -91,8 +91,6 @@ interface SettingStartedProps {
   items?: ChecklistItem[];
   /** Override the completion check per item id. Defaults to real data checks. */
   checks?: Record<string, () => Promise<boolean>>;
-  /** Retained for call-site compatibility; completion is server-derived now. */
-  storageKey?: string;
   title?: string;
   className?: string;
 }
