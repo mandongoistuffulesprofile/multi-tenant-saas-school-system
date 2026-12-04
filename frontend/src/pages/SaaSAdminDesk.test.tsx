@@ -556,7 +556,12 @@ describe("platform admin desk", () => {
     // The clerk saw GRACE_PERIOD and reinstates; another operator suspended the
     // school first, so the platform answers 409 and the row refreshes as SUSPENDED.
     let reads = 0;
-    harness.get.mockImplementation(async () => {
+    harness.get.mockImplementation(async (url: string) => {
+      // The desk also reads pricing on every refresh; only the registry read
+      // advances the licence status this test sequences.
+      if (url === "/platform/subscriptions" || url === "/platform/plans") {
+        return { data: [] };
+      }
       reads += 1;
       return {
         data: [
