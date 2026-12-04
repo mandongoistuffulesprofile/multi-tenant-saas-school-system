@@ -5,7 +5,7 @@
 // silently.
 
 import { api } from "./api";
-import { getQueue, removeFromQueue, bumpRetry, isOnline, getDeviceId, QueuedOp, getAssessmentResults, getAttendanceMarks, clearOfflineData } from "./offline";
+import { getQueue, removeFromQueue, bumpRetry, isOnline, getDeviceId, QueuedOp, getAssessmentResults, getAttendanceMarks, clearOfflineData, markAssessmentRecordsSynced } from "./offline";
 import { useAuthStore } from "./authStore";
 import { toast } from "./toast";
 
@@ -101,10 +101,12 @@ export async function syncNow(): Promise<{ synced: number; failed: number; confl
         // Remove applied items. Conflicts are recorded server-side and
         // surfaced in Sync Centre; remove from local queue to avoid endless
         // replays of the same conflicting client_uuid.
+        const deliveredIds: string[] = [];
         for (const op of pending) {
           const uuid = String((op.payload as Record<string, unknown> | undefined)?.id ?? op.id);
           if (appliedUUIDs.has(uuid)) {
             await removeFromQueue(tenantId, op.id);
+            deliveredIds.push(uuid);
             synced += 1;
           } else if (conflictUUIDs.has(uuid)) {
             await removeFromQueue(tenantId, op.id);
@@ -113,6 +115,12 @@ export async function syncNow(): Promise<{ synced: number; failed: number; confl
             await bumpRetry(tenantId, op.id);
             failed += 1;
           }
+        }
+
+        // The rows the marks grid reads still said `pending`; without this a
+        // mark would show as waiting long after it reached the server.
+        if (deliveredIds.length > 0) {
+          await markAssessmentRecordsSynced(tenantId, deliveredIds).catch(() => undefined);
         }
       } catch {
         // Network error while pushing: bump retry on every pending item and

@@ -17,6 +17,16 @@ import {
 } from "../../lib/offline";
 import { Learner, AssessmentResult, LevelCode } from "../../lib/types";
 import { useToast } from "../../components/toast/ToastProvider";
+import { onSyncChange } from "../../lib/sync";
+import {
+  cellKey,
+  cellStateLabel,
+  cellStatesFromRecords,
+  summariseCellStates,
+  CellSyncState,
+} from "../../lib/gradingSync";
+
+const LEARNER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const FOUR_LEVELS: LevelCode[] = ["EE", "ME", "AE", "BE"];
 const EIGHT_LEVELS: LevelCode[] = ["EE1", "EE2", "ME1", "ME2", "AE1", "AE2", "BE1", "BE2"];
@@ -65,26 +75,43 @@ export default function GradingGridPage() {
       return;
     }
     setSyncing(true);
+    const keys = entries.map((e) => cellKey(e.learner_id, e.sub_strand_id ?? ""));
+    // The grid says "syncing" per cell instead of one spinner for a whole class.
+    setCellStates((s) => {
+      const next = { ...s };
+      keys.forEach((key) => { next[key] = "syncing"; });
+      return next;
+    });
     try {
       const r = await api.post("/assessment/results/batch", {
         assessment_event_id: selectedEvent,
         results: entries,
       });
-      const synced = r.data?.saved ?? 0;
+      // Prefer the per-item answer when the server sends one: with a partial
+      // failure the aggregate count cannot say which cells were stored.
+      const results: any[] | null = Array.isArray(r.data?.results) ? r.data.results : null;
+      const applied = new Set<string>();
+      if (results) {
+        for (const item of results) {
+          const uuid = String(item?.client_uuid ?? "");
+          if (uuid && String(item?.status ?? "").toUpperCase() === "APPLIED") applied.add(uuid);
+        }
+      }
       const failed = r.data?.failed ?? 0;
-      toast(
-        failed > 0
-          ? `Synced ${synced}/${entries.length} results; ${failed} failed and remain on this device.`
-          : `Synced ${synced}/${entries.length} results to the server.`,
-        { type: failed > 0 ? "error" : "success" }
-      );
-      // Cache locally as already-synced; do not enqueue duplicate offline ops.
+      const delivered = (e: { client_uuid: string }) =>
+        results ? applied.has(e.client_uuid) : failed === 0;
+
+      const deliveredEntries = entries.filter(delivered);
+      const pendingEntries = entries.filter((e) => !delivered(e));
+
+      // Only delivered cells are recorded as synced. The previous version
+      // marked every entry synced even when the server reported failures, so
+      // those marks were silently dropped instead of staying queued.
       await Promise.all(
-        entries.map((e) => {
-          const clientId = `${selectedEvent}:${e.learner_id}:${e.sub_strand_id}`;
-          return recordOfflineAssessment(tenantId!, {
-            id: clientId,
-            client_uuid: clientId,
+        deliveredEntries.map((e) =>
+          recordOfflineAssessment(tenantId!, {
+            id: e.client_uuid,
+            client_uuid: e.client_uuid,
             learner_id: e.learner_id,
             event_id: selectedEvent,
             sub_strand_id: e.sub_strand_id,
@@ -94,10 +121,30 @@ export default function GradingGridPage() {
             device_id: getDeviceId(),
             client_ts: new Date().toISOString(),
             teacher_id: roles.includes("TEACHER") ? (useAuthStore.getState().userId || "") : "",
-          } as any, { enqueue: false });
-        })
+          } as any, { enqueue: false }),
+        ),
+      );
+
+      setCellStates((s) => {
+        const next = { ...s };
+        deliveredEntries.forEach((e) => { next[cellKey(e.learner_id, e.sub_strand_id ?? "")] = "synced"; });
+        pendingEntries.forEach((e) => { next[cellKey(e.learner_id, e.sub_strand_id ?? "")] = "pending"; });
+        return next;
+      });
+
+      toast(
+        pendingEntries.length > 0
+          ? `Synced ${deliveredEntries.length}/${entries.length} results; ${pendingEntries.length} remain on this device.`
+          : `Synced ${deliveredEntries.length}/${entries.length} results to the server.`,
+        { type: pendingEntries.length > 0 ? "error" : "success" },
       );
     } catch {
+      // Nothing reached the server: the rows stay queued and the cells say so.
+      setCellStates((s) => {
+        const next = { ...s };
+        keys.forEach((key) => { next[key] = "pending"; });
+        return next;
+      });
       toast("Sync failed — results stay queued offline.", { type: "error" });
     } finally {
       setSyncing(false);
@@ -112,6 +159,9 @@ export default function GradingGridPage() {
   const [events, setEvents] = useState<any[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<string>("");
   const [cells, setCells] = useState<Record<string, LevelCode>>({}); // key: learnerId|subStrandId
+  // Per-cell delivery state, read from the rows on this device rather than
+  // assumed: a tap is only "saved" once the row says so.
+  const [cellStates, setCellStates] = useState<Record<string, CellSyncState>>({});
   const [subStrands, setSubStrands] = useState<any[]>([]);
   const [selectedSubStrand, setSelectedSubStrand] = useState<string>("");
   const [gradingMode, setGradingMode] = useState<string>("AUTO");
@@ -202,19 +252,28 @@ export default function GradingGridPage() {
     return () => { alive = false; };
   }, [selectedEvent, events]);
 
-  useEffect(() => {
+  const refreshSaved = useCallback(async () => {
     if (!tenantId) return;
-    getAssessmentResults(tenantId).then((saved) => {
-      const map: Record<string, LevelCode> = {};
-      saved.forEach((r) => {
-        const p = r.payload as any;
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(p.learner_id || ""))) return; // skip stale/corrupt offline rows
-        const key = `${p.learner_id}|${p.sub_strand_id}`;
-        if (p.level_code) map[key] = p.level_code;
-      });
-      setCells(map);
+    const saved = await getAssessmentResults(tenantId);
+    const levels: Record<string, LevelCode> = {};
+    saved.forEach((r) => {
+      const p = r.payload as any;
+      if (!LEARNER_UUID.test(String(p.learner_id || ""))) return; // skip stale/corrupt offline rows
+      const key = cellKey(p.learner_id, p.sub_strand_id ?? "");
+      if (p.level_code) levels[key] = p.level_code;
     });
+    setCells(levels);
+    setCellStates(cellStatesFromRecords(saved));
   }, [tenantId]);
+
+  useEffect(() => {
+    refreshSaved().catch(() => undefined);
+    // The background sync flips delivered rows; re-read when it reports a run
+    // so the grid stops claiming a mark is still waiting.
+    return onSyncChange(() => {
+      refreshSaved().catch(() => undefined);
+    });
+  }, [refreshSaved]);
 
   if (state === "loading") return <ViewState state="loading" />;
   if (state === "error") {
@@ -272,16 +331,22 @@ export default function GradingGridPage() {
     learnerName: `${l.first_name} ${l.last_name}`,
     subStrandId: selectedSubStrand,
     subStrandName: selectedSubStrand,
-    level: selectedSubStrand ? cells[`${l.learner_id}|${selectedSubStrand}`] as LevelCode | undefined : undefined,
+    level: selectedSubStrand ? cells[cellKey(l.learner_id, selectedSubStrand)] as LevelCode | undefined : undefined,
+    syncLabel: selectedSubStrand
+      ? cellStateLabel(cellStates[cellKey(l.learner_id, selectedSubStrand)])
+      : null,
   }));
+
+  const summary = summariseCellStates(cellStates);
 
   const handleLevel = (learnerId: string, level: LevelCode) => {
     if (!selectedSubStrand) {
       toast("Select a sub-strand before grading.", { type: "error" });
       return;
     }
-    const key = `${learnerId}|${selectedSubStrand}`;
+    const key = cellKey(learnerId, selectedSubStrand);
     setCells((c) => ({ ...c, [key]: level }));
+    setCellStates((s) => ({ ...s, [key]: "pending" }));
     const clientId = `${selectedEvent}:${learnerId}:${selectedSubStrand}`;
     recordOfflineAssessment(tenantId!, {
       id: clientId,
@@ -316,6 +381,16 @@ export default function GradingGridPage() {
         <div className="text-right">
           <div className="text-xs font-bold text-gray-900">{syncedCount}/{total}</div>
           <div className="text-caption text-muted">{'graded'}</div>
+          {summary.pending > 0 && (
+            <div className="text-[10px] font-semibold text-amber-700">
+              {summary.pending} waiting to sync
+            </div>
+          )}
+          {summary.failed > 0 && (
+            <div className="text-[10px] font-semibold text-red-700">
+              {summary.failed} need attention
+            </div>
+          )}
           <button
             type="button"
             onClick={handleInstantSync}
@@ -386,6 +461,11 @@ export default function GradingGridPage() {
                         );
                       })}
                     </div>
+                    {cell.syncLabel && (
+                      <span className={`mt-1 block text-[10px] font-semibold ${cell.syncLabel.tone}`}>
+                        {cell.syncLabel.text}
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

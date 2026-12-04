@@ -214,6 +214,33 @@ export async function deleteAssessmentResult(tenantId: string, id: ID): Promise<
   await deleteRecord(tenantId, "assessment_results", id);
 }
 
+/**
+ * Marks locally stored assessment rows as delivered.
+ *
+ * The background sync removes applied operations from the queue, but the row it
+ * wrote when the teacher tapped still said `pending`. The marks grid reads the
+ * row, so without this a mark would show as waiting forever after it had
+ * actually reached the server.
+ */
+export async function markAssessmentRecordsSynced(tenantId: string, ids: string[]): Promise<void> {
+  if (!tenantId || ids.length === 0) return;
+  const database = await ensureTenantDB(tenantId);
+  await new Promise<void>((resolve, reject) => {
+    const t = database.transaction(["assessment_results"], "readwrite");
+    const store = t.objectStore("assessment_results");
+    for (const id of ids) {
+      const req = store.get(id);
+      req.onsuccess = () => {
+        const row = req.result as StoredRecord<any> | undefined;
+        if (!row) return;
+        store.put({ ...row, state: "synced", updated_at: new Date().toISOString() });
+      };
+    }
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error);
+  });
+}
+
 export async function deleteAttendanceMark(tenantId: string, id: ID): Promise<void> {
   await deleteRecord(tenantId, "attendance_marks", id);
 }
