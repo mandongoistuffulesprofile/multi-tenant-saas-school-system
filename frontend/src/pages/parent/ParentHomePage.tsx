@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { GraduationCap } from "lucide-react";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
 import Card from "../../components/atoms/Card";
@@ -38,7 +39,9 @@ export default function ParentHomePage() {
         {learners.map((child) => (
           <Card key={child.learner_id} className="p-4">
             <div className="flex items-center justify-between mb-3">
-              <div className="w-12 h-12 rounded-full bg-brand-800/10 flex items-center justify-center text-lg text-brand-800">👦</div>
+              <div className="w-12 h-12 rounded-full bg-brand-800/10 flex items-center justify-center text-brand-800">
+                <GraduationCap className="h-5 w-5" aria-hidden="true" />
+              </div>
               <Badge variant="default">{child.grade_label ?? "—"}</Badge>
             </div>
             <h3 className="text-heading mb-1">{child.first_name} {child.last_name}</h3>

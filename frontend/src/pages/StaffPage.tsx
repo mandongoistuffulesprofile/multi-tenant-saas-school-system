@@ -11,12 +11,14 @@ import Dialog from "../components/dialog/Dialog";
 import { StaffRow, StaffCreateRequest } from "../lib/types";
 import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import { useToast } from "../components/toast/ToastProvider";
+import { useConfirm } from "../components/confirm/ConfirmProvider";
 
 const roles = ["HEAD", "DEPUTY", "BURSAR", "CLERK", "TEACHER"];
 
 export default function StaffPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const { roles: userRoles } = useAuthStore();
   // Listing staff is open to clerks, but POST /staff is limited to school
   // administrators. Hide the action instead of letting it 403.
@@ -82,7 +84,14 @@ export default function StaffPage() {
   };
 
   const handleDelete = async (membershipId: string) => {
-    if (!confirm("Deactivate this staff member? They will lose access to the school.")) return;
+    const confirmed = await confirm({
+      title: "Deactivate this staff member?",
+      body: "They lose access to this school immediately. Their records and history are kept, and access can be restored later.",
+      confirmLabel: "Deactivate",
+      cancelLabel: "Keep active",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/staff/${membershipId}`);
       toast("Staff member deactivated", { type: "success" });

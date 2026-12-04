@@ -1,6 +1,7 @@
 import { api } from "../../lib/api";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckCircle2 } from "lucide-react";
 import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
@@ -223,7 +224,10 @@ export default function ParentFeesPage() {
             </div>
           )}
           {lastStatus === "confirmed" && (
-            <div className="text-sm text-green-700">✓ {'Payment confirmed by Safaricom. Find the receipt under Receipts.'}</div>
+            <div className="flex items-center gap-1.5 text-sm text-green-700">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {'Payment confirmed by Safaricom. Find the receipt under Receipts.'}
+            </div>
           )}
           {lastStatus === "rejected" && (
             <div className="text-sm text-amber-600">{'M-Pesa STK is not enabled for this school yet.'}</div>

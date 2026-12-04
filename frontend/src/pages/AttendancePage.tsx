@@ -7,6 +7,7 @@ import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { useConfirm } from "../components/confirm/ConfirmProvider";
 
 type ClassGroup = {
   class_group_id: string;
@@ -40,6 +41,7 @@ export default function AttendancePage() {
   const [savingRegister, setSavingRegister] = useState(false);
   const { t } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
 
   const fmt = (d: any) => {
     if (!d) return "—";
@@ -128,7 +130,14 @@ export default function AttendancePage() {
   };
 
   const handleDeleteRegister = async (id: string) => {
-    if (!confirm("Delete this attendance register? All marks will be removed.")) return;
+    const confirmed = await confirm({
+      title: "Delete this attendance register?",
+      body: "Every mark recorded in this register is removed, so the day's attendance cannot be reconstructed from it. This cannot be undone.",
+      confirmLabel: "Delete register",
+      cancelLabel: "Keep register",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/attendance/registers/${id}`);
       toast("Register deleted", { type: "success" });

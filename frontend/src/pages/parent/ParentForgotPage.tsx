@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Card from "../../components/atoms/Card";
 import Input from "../../components/atoms/Input";
 import Button from "../../components/atoms/Button";
+import { CheckCircle2 } from "lucide-react";
 import { api } from "../../lib/api";
 
 export default function ParentForgotPage() {
@@ -48,7 +49,7 @@ export default function ParentForgotPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
         <Card className="w-full max-w-md p-6 text-center">
-          <div className="text-4xl mb-3">✓</div>
+          <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-success" aria-hidden="true" />
           <h2 className="text-heading mb-2">{t("auth.reset_password", { defaultValue: "Reset Password" })}</h2>
           <p className="text-body">{t("auth.password_reset_done", { defaultValue: "Your password has been reset." })}</p>
           <Button variant="primary" onClick={() => navigate("/login")} fullWidth>{t("sign_in")}</Button>

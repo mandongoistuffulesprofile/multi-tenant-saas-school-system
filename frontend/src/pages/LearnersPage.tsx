@@ -12,6 +12,7 @@ import ViewState from "../components/organisms/ViewState";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
 import { useToast } from "../components/toast/ToastProvider";
+import { useConfirm } from "../components/confirm/ConfirmProvider";
 import { Learner, LearnerCreateRequest } from "../lib/types";
 import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import { SponsorshipBadge } from "../components/learners/SponsorshipBadge";
@@ -90,6 +91,7 @@ const EMPTY_NEW_GUARDIAN = {
 export default function LearnersPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const { roles } = useAuthStore();
   // Teachers and clerks may read the register, but POST /learners (and the
   // CSV import) are restricted to school administrators.
@@ -490,7 +492,14 @@ export default function LearnersPage() {
   };
 
   const handleDeactivate = async (learnerId: string) => {
-    if (!confirm("Deactivate this learner? They will no longer appear in active lists.")) return;
+    const confirmed = await confirm({
+      title: "Deactivate this learner?",
+      body: "They drop out of active class lists and attendance registers. Marks, invoices and history are kept, and they can be reactivated.",
+      confirmLabel: "Deactivate learner",
+      cancelLabel: "Keep active",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.patch(`/learners/${learnerId}`, { status: "INACTIVE" });
       toast("Learner deactivated", { type: "success" });

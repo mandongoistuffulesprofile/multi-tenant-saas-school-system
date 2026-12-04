@@ -7,6 +7,7 @@ import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { useConfirm } from "../components/confirm/ConfirmProvider";
 
 type ReportTemplate = {
   template_id: string;
@@ -41,6 +42,7 @@ export default function ReportsPage() {
   const [savingGrading, setSavingGrading] = useState(false);
   const { t } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
 
   const handleGenerateRun = async (termId?: string) => {
     const template = templates.find((tpl: any) => tpl.is_default) ?? templates[0];
@@ -174,7 +176,14 @@ export default function ReportsPage() {
   };
 
   const handleDeleteTemplate = async (id: string) => {
-    if (!confirm("Deactivate this template? It will no longer be available for new runs.")) return;
+    const confirmed = await confirm({
+      title: "Deactivate this report template?",
+      body: "It stays in history but can no longer be chosen for new report runs. Cards already generated keep their layout.",
+      confirmLabel: "Deactivate template",
+      cancelLabel: "Keep active",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/reports/templates/${id}`);
       toast("Template deactivated", { type: "success" });

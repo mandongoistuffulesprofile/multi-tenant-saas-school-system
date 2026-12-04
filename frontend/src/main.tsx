@@ -10,6 +10,7 @@ import "@fontsource-variable/inter/wght.css";
 import "./styles/index.css";
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import { ToastProvider } from "./components/toast/ToastProvider";
+import { ConfirmProvider } from "./components/confirm/ConfirmProvider";
 import { installSyncHooks, registerBackgroundSync } from "./lib/sync";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
 import { bootstrapSession } from "./lib/bootstrapSession";
@@ -28,9 +29,11 @@ bootstrapSession().finally(() => {
       <I18nextProvider i18n={i18n}>
         <BrowserRouter>
           <ToastProvider>
-            <ErrorBoundary>
-              <App />
-            </ErrorBoundary>
+            <ConfirmProvider>
+              <ErrorBoundary>
+                <App />
+              </ErrorBoundary>
+            </ConfirmProvider>
           </ToastProvider>
         </BrowserRouter>
       </I18nextProvider>

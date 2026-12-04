@@ -5,6 +5,7 @@ import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
 import { useToast } from "../components/toast/ToastProvider";
 import { SharpScanQR } from "../components/icons";
+import { Check } from "lucide-react";
 
 export default function KioskPage() {
   const { t } = useTranslation();
@@ -83,8 +84,8 @@ export default function KioskPage() {
 
           {verified ? (
             <div className="text-center py-12">
-              <div className="w-16 h-16 rounded-full bg-green-500/20 border border-green-500 text-green-400 flex items-center justify-center mx-auto mb-4 text-4xl font-bold">
-                ✓
+              <div className="w-16 h-16 rounded-full bg-green-500/20 border border-green-500 text-green-400 flex items-center justify-center mx-auto mb-4">
+                <Check className="h-8 w-8" aria-hidden="true" />
               </div>
               <h2 className="text-xl font-semibold text-green-400 mb-2">
                 {t("gate.access_granted", { defaultValue: "Access granted" })}

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { formatKES } from '../utils/kenyaFormatters';
 
 type WizardField = 'name' | 'slug' | 'email' | 'phone';
@@ -626,10 +627,12 @@ export const SaaSAdminDesk: React.FC = () => {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsOnboardingOpen(false)}
-                className="text-slate-500 hover:text-white font-bold cursor-pointer"
+                aria-label={t("common.close")}
+                className="cursor-pointer rounded p-1 text-slate-500 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                ✕
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 

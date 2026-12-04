@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Eye } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
 
@@ -96,7 +97,8 @@ export default function ImpersonationBanner() {
   return (
     <div className="w-full bg-slate-900 text-white text-xs px-4 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
       <span className="font-bold tracking-wide">
-        🎭 AUDIT SESSION: viewing <b>{session.school}</b> as school admin
+        <Eye className="mr-1 inline h-3.5 w-3.5 align-text-bottom" aria-hidden="true" />
+        AUDIT SESSION: viewing <b>{session.school}</b> as school admin
         {endsAt ? ` (until ${endsAt})` : ""} — every action is attributed and logged
         (Platform Audit)
       </span>

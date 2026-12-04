@@ -5,6 +5,7 @@ import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { useConfirm } from "../components/confirm/ConfirmProvider";
 
 type Template = {
   template_id: string;
@@ -97,6 +98,7 @@ export default function CommsPage() {
   const [activeTab, setActiveTab] = useState<"templates" | "messages" | "broadcasts" | "optouts">("messages");
   const { t } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
 
   // Template modal
   const [templateModal, setTemplateModal] = useState(false);
@@ -213,7 +215,14 @@ export default function CommsPage() {
   };
 
   const deleteTemplate = async (templateId: string) => {
-    if (!confirm("Delete this template?")) return;
+    const confirmed = await confirm({
+      title: "Delete this message template?",
+      body: "It is removed from the composer. Messages already sent are not affected.",
+      confirmLabel: "Delete template",
+      cancelLabel: "Keep template",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/comms/templates/${templateId}`);
       toast("Template deleted", { type: "success" });
@@ -265,7 +274,13 @@ export default function CommsPage() {
   };
 
   const sendBroadcast = async (broadcastId: string) => {
-    if (!confirm("Send this broadcast now?")) return;
+    const confirmed = await confirm({
+      title: "Send this broadcast now?",
+      body: "It goes to every guardian in the selected audience. A sent message cannot be recalled.",
+      confirmLabel: "Send broadcast",
+      cancelLabel: "Not yet",
+    });
+    if (!confirmed) return;
     try {
       await api.post(`/comms/broadcasts/${broadcastId}/send`);
       toast("Broadcast queued for sending", { type: "success" });

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 import { toast, subscribe } from "../../lib/toast";
 import type { Toast } from "../../lib/toast";
 
@@ -73,11 +74,11 @@ interface ToastProps {
 function Toast({ toast: t, onDismiss }: ToastProps & { onDismiss: () => void }) {
   const { t: tr } = useTranslation();
 
-  const typeConfig: Record<string, { bg: string; border: string; text: string; icon: string }> = {
-    success: { bg: "bg-green-50", border: "border-green-200", text: "text-green-700", icon: "✓" },
-    error: { bg: "bg-red-50", border: "border-red-200", text: "text-red-700", icon: "!" },
-    warning: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-700", icon: "⚠" },
-    info: { bg: "bg-blue-50", border: "border-blue-200", text: "text-blue-700", icon: "i" },
+  const typeConfig: Record<string, { bg: string; border: string; text: string }> = {
+    success: { bg: "bg-green-50", border: "border-green-200", text: "text-green-700" },
+    error: { bg: "bg-red-50", border: "border-red-200", text: "text-red-700" },
+    warning: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-700" },
+    info: { bg: "bg-blue-50", border: "border-blue-200", text: "text-blue-700" },
   };
 
   const cfg = typeConfig[t.type] ?? typeConfig.info;
@@ -89,7 +90,19 @@ function Toast({ toast: t, onDismiss }: ToastProps & { onDismiss: () => void }) 
       role="alert"
       aria-live="polite"
     >
-      <div className="flex-shrink-0 mt-0.5 font-bold">{cfg.icon}</div>
+      {/* One icon family, not text glyphs: ✓/!/⚠ render differently on every
+          Android font stack and are invisible to screen readers. */}
+      <div className="flex-shrink-0 mt-0.5">
+        {t.type === "success" ? (
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+        ) : t.type === "error" ? (
+          <XCircle className="h-4 w-4" aria-hidden="true" />
+        ) : t.type === "warning" ? (
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Info className="h-4 w-4" aria-hidden="true" />
+        )}
+      </div>
       <div className="leading-none">
         {t.title ? (
           <>

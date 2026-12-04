@@ -7,6 +7,7 @@ import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { useConfirm } from "../components/confirm/ConfirmProvider";
 
 type Stream = { stream_id: string; stream_name: string; created_at: string };
 type Grade = { grade_id: string; grade_label: string; level_band: string; lessons_per_week: number };
@@ -43,6 +44,7 @@ export default function StructurePage() {
   const [loading, setLoading] = useState(true);
   const { t } = useTranslation();
   const { toast } = useToast();
+  const confirm = useConfirm();
 
   // Streams
   const [streams, setStreams] = useState<Stream[]>([]);
@@ -134,7 +136,14 @@ export default function StructurePage() {
   };
 
   const handleDeleteStream = async (id: string) => {
-    if (!confirm("Delete this stream? Class groups using it will block deletion.")) return;
+    const confirmed = await confirm({
+      title: "Delete this stream?",
+      body: "Deletion is blocked while any class group still uses it. This cannot be undone.",
+      confirmLabel: "Delete stream",
+      cancelLabel: "Keep stream",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/structure/streams/${id}`);
       toast("Stream deleted", { type: "success" });
@@ -179,7 +188,14 @@ export default function StructurePage() {
   };
 
   const handleDeleteCG = async (id: string) => {
-    if (!confirm("Delete this class group? Enrolments or assignments will block deletion.")) return;
+    const confirmed = await confirm({
+      title: "Delete this class group?",
+      body: "Deletion is blocked while learners are enrolled or teachers are assigned. This cannot be undone.",
+      confirmLabel: "Delete class group",
+      cancelLabel: "Keep class group",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/structure/class-groups/${id}`);
       toast("Class group deleted", { type: "success" });
@@ -221,7 +237,14 @@ export default function StructurePage() {
   };
 
   const handleDeleteTA = async (id: string) => {
-    if (!confirm("Delete this teaching assignment?")) return;
+    const confirmed = await confirm({
+      title: "Delete this teaching assignment?",
+      body: "The teacher stops appearing against this subject and class in the current allocation.",
+      confirmLabel: "Delete assignment",
+      cancelLabel: "Keep assignment",
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await api.delete(`/structure/teaching-assignments/${id}`);
       toast("Assignment deleted", { type: "success" });

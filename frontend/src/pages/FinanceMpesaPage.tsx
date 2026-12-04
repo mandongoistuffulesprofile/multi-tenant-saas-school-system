@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AlertTriangle } from "lucide-react";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
@@ -153,7 +154,8 @@ export default function FinanceMpesaPage() {
             <section className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-amber-900 flex items-center gap-2">
-                  ⚠️ {t("mpesa_page.needs_review")}
+                  <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                  {t("mpesa_page.needs_review")}
                 </h3>
                 <button className="text-xs text-amber-700 hover:underline" onClick={load}>
                   {t("mpesa_page.refresh")}
