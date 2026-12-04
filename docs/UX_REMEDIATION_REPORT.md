@@ -229,3 +229,43 @@ Not run, and required before this is called done:
 - [ ] 360px: sidebar drawer opens/closes, bottom TabBar reachable with a thumb
 - [ ] Marks entry with the network dropped mid-entry; refresh; confirm no silent loss
 - [ ] Record a payment twice quickly; confirm one payment
+
+## 8. Addendum — second pass
+
+Three further fixes, all frontend-only, committed after the report above.
+
+| Commit | Problem | Fix |
+| --- | --- | --- |
+| `1e31694` | Nine finance pages were routed and implemented but linked from nowhere; a bursar could not refund, correct a payment or print a statement | Statements / Refunds / Adjustments are a sidebar group; `/finance/stk` joins Finance; credits, receipt sequences and holding tank are reachable from Command-K. BURSAR now sees the learner directory, which its route guard already allowed. |
+| `ece8353` | The teacher home page loaded every learner in the school and called it "My classes" | Learner search (name or admission number) plus a class picker from `/structure/class-groups`, which teachers may read. Initials replace the camera emoji. |
+| `6ab93ff` | Five ODPC registers sat in a head teacher's top-level menu | Linked from the Compliance hub; the sidebar keeps Compliance, Comms and KNEC. |
+
+Checks after these: `tsc --noEmit` 0, `vitest` 91/91, `vite build` 0.
+
+### What still needs a backend change (one small endpoint)
+
+`MyClassesPage` cannot honestly filter to a teacher's own classes, and this is a data gap rather
+than a UI gap:
+
+- `GET /staff` is `RoleAdministrationStaff` (`server.go:591`), which excludes TEACHER.
+- `GET /me/memberships` returns `tenant_id`, `school_name`, `subdomain`, `role` — no
+  `membership_id` (`backend/internal/auth/handler.go:46-51`).
+- `GET /structure/teaching-assignments` is teacher-readable and returns `staff_membership_id`,
+  `class_group_id` and a class label when called unfiltered (`backend/internal/structure/service.go`),
+  but nothing on the client maps the signed-in user to a `staff_membership_id`.
+
+Smallest fix: add `membership_id` to the `/me/memberships` payload (one column on an existing
+query). Then the page filters assignments by that id and the class picker opens on the teacher's
+own classes. This was not written here because no Go toolchain exists in this environment and
+shipping uncompiled backend SQL would be a guess.
+
+### Revised deferred list
+
+1. Per-teacher class filter — needs the `membership_id` addition above.
+2. Marks entry under a dropped connection — unverified; `GradingGridPage` already caches and queues.
+3. Backend field errors flattened into one sentence on the onboarding form
+   (`TenantOnboardingPage.tsx:208`).
+4. County accepted as free text on onboarding despite the county list.
+5. Onboarding hardcodes the plan catalogue instead of reading `/platform/plans`.
+6. `GettingStartedChecklist` accepts a `storageKey` it ignores.
+7. Dead code: `canSeeItem`'s duplicate clause, the `"ADMIN"` phantom role, the `/platform` icon key.
