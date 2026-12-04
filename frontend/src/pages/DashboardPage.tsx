@@ -24,6 +24,7 @@ import { api } from "../lib/api";
 import { ACADEMIC_ROLES, FINANCE_ROLES, SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import ViewState from "../components/organisms/ViewState";
 import GettingStartedChecklist from "../components/organisms/GettingStartedChecklist";
+import { MorningBriefing } from "../components/organisms/MorningBriefing";
 import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
 import { useToast } from "../components/toast/ToastProvider";
@@ -255,6 +256,29 @@ export default function DashboardPage() {
     });
   }, [arrears]);
 
+  // Arrears age and the value stranded in reconciliation, derived from data
+  // already loaded. No extra request, no estimated figure.
+  const briefing = useMemo(() => {
+    const now = Date.now();
+    const day = 86_400_000;
+    let overdueCount = 0;
+    let oldestOverdueDays = 0;
+    for (const row of arrears) {
+      if (!row.oldest_due_date) continue;
+      const due = new Date(row.oldest_due_date).getTime();
+      if (!Number.isFinite(due)) continue;
+      const days = Math.floor((now - due) / day);
+      if (days > 30) {
+        overdueCount += 1;
+        oldestOverdueDays = Math.max(oldestOverdueDays, days);
+      }
+    }
+    const unmatchedValue = events
+      .filter((event) => event.status === "SUSPENSE")
+      .reduce((sum, event) => sum + Number(event.amount || 0), 0);
+    return { overdueCount, oldestOverdueDays, unmatchedValue };
+  }, [arrears, events]);
+
   const publishedCards = cards.filter((c) => String(c.status).toUpperCase() === "PUBLISHED").length;
   const latestRun = runs[0];
   const reportPercent = cards.length > 0 ? Math.round((publishedCards * 100) / cards.length) : 0;
@@ -430,6 +454,26 @@ export default function DashboardPage() {
             board report.
           </p>
         </div>
+      )}
+
+      {/* The briefing reads the figures below back in plain language. It is
+          skipped entirely when a finance panel failed to load, so it can never
+          state a position built on half the numbers. */}
+      {canFinance && (
+        <MorningBriefing
+          collected={finance.collected}
+          outstanding={finance.outstanding}
+          collectionRate={finance.collection_rate}
+          invoiceCount={finance.invoice_count}
+          unmatchedCount={finance.unmatched_count || 0}
+          unmatchedValue={briefing.unmatchedValue}
+          learnerCount={arrears.length}
+          overdueCount={briefing.overdueCount}
+          oldestOverdueDays={briefing.oldestOverdueDays}
+          loadingErrors={Boolean(
+            failedSources.finance || failedSources.arrears || failedSources.mpesa
+          )}
+        />
       )}
 
       {/* First-run checklist: the wizard configured the school, this is the work
