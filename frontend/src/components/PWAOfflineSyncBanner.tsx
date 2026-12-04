@@ -1,6 +1,8 @@
 import React from "react";
-import { CloudOff, RefreshCw } from "lucide-react";
+import { AlertTriangle, CloudOff, RefreshCw } from "lucide-react";
 import { onSyncChange, queueCount } from "../lib/sync";
+import { onOfflineCacheIncomplete } from "../serviceWorkerRegistration";
+import type { OfflineCacheStatus } from "../serviceWorkerRegistration";
 
 /**
  * Connection and queue status for staffroom networks.
@@ -15,6 +17,11 @@ export const PWAOfflineSyncBanner: React.FC = () => {
   );
   const [pending, setPending] = React.useState(0);
   const [reconnected, setReconnected] = React.useState(false);
+  // A partial precache is a real limitation of this device, not a transient
+  // network blip, so it stays visible until the next successful deployment.
+  const [incomplete, setIncomplete] = React.useState<OfflineCacheStatus | null>(null);
+
+  React.useEffect(() => onOfflineCacheIncomplete(setIncomplete), []);
 
   React.useEffect(() => {
     let alive = true;
@@ -51,7 +58,22 @@ export const PWAOfflineSyncBanner: React.FC = () => {
     };
   }, []);
 
-  if (!isOffline && pending === 0 && !reconnected) return null;
+  if (!isOffline && pending === 0 && !reconnected && !incomplete) return null;
+
+  const incompleteLine = incomplete ? (
+    <div
+      role="alert"
+      className="flex items-center justify-center gap-2 border-b border-amber-300 bg-amber-100 px-4 py-2 text-xs font-medium text-amber-950"
+    >
+      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>
+        Offline copy incomplete: {incomplete.failedCount} file
+        {incomplete.failedCount === 1 ? "" : "s"} could not be saved
+        {incomplete.installError ? ` (${incomplete.installError})` : ""}. This screen still needs a connection;
+        reconnect and reload to finish saving it.
+      </span>
+    </div>
+  ) : null;
 
   const copy = isOffline
     ? pending > 0
@@ -62,22 +84,27 @@ export const PWAOfflineSyncBanner: React.FC = () => {
       : `${pending} change${pending === 1 ? "" : "s"} queued for sync.`;
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`flex items-center justify-center gap-2 border-b px-4 py-2 text-xs font-medium ${
-        isOffline
-          ? "border-amber-300 bg-amber-50 text-amber-900"
-          : "border-teal-200 bg-teal-50 text-teal-900"
-      }`}
-    >
-      {isOffline ? (
-        <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-      ) : (
-        <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
-      )}
-      <span>{copy}</span>
-    </div>
+    <>
+      {incompleteLine}
+      {isOffline || pending > 0 || reconnected ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`flex items-center justify-center gap-2 border-b px-4 py-2 text-xs font-medium ${
+            isOffline
+              ? "border-amber-300 bg-amber-50 text-amber-900"
+              : "border-teal-200 bg-teal-50 text-teal-900"
+          }`}
+        >
+          {isOffline ? (
+            <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{copy}</span>
+        </div>
+      ) : null}
+    </>
   );
 };
 
