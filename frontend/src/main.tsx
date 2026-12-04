@@ -15,8 +15,28 @@ import { installSyncHooks, registerBackgroundSync } from "./lib/sync";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
 import { bootstrapSession } from "./lib/bootstrapSession";
 import { captureClientSource } from "./lib/clientSource";
+import { requestDurableStorage } from "./utils/durableStorage";
 
 captureClientSource();
+
+// Ask the browser, once per launch, to exempt the service-worker cache and the
+// offline drafts from storage-pressure eviction. Fire-and-forget: the answer
+// does not change what the app can do, only whether the OS may reclaim what it
+// has already stored. A refusal is logged rather than shown, because there is
+// nothing the user could do about it in the app.
+void requestDurableStorage()
+  .then((granted) => {
+    if (!granted) {
+      console.info(
+        "[storage] Persistent storage not granted; cached pages and unsynced drafts may be evicted when the device is low on space."
+      );
+    }
+  })
+  .catch(() => {
+    // Some browsers reject instead of resolving false. Treat it as a refusal:
+    // startup must never fail because of a storage hint.
+  });
+
 installSyncHooks();
 registerServiceWorker();
 // After the SW is ready, ask the browser to flush the outbox when the
