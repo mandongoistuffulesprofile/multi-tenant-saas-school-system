@@ -429,6 +429,10 @@ export const translations = {
       failed_to_create_tenant: "Could not create the school. Please try again.",
     },
     teacher: {
+      find_learner: "Find a learner by name or admission number",
+      choose_class: "Class",
+      all_classes: "All classes",
+      no_match: "No learner matches that search.",
       graded: "Graded",
       select_assessment_event: "Select Assessment Event",
       tap_cell: "Tap a cell to mark",
@@ -1356,6 +1360,10 @@ export const translations = {
       not_found: "Rilasi iliyotoleweka hakuongozwa.",
     },
     teacher: {
+      find_learner: "Tafuta mwanafunzi kwa jina au namba ya udahili",
+      choose_class: "Darasa",
+      all_classes: "Madarasa yote",
+      no_match: "Hakuna mwanafunzi anayelingana na utafutaji huo.",
       my_classes: "Mikundi Yangu",
       grading: "Kuangalia",
       attendance: "Hudhuria",
