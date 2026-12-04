@@ -163,7 +163,9 @@ function formatWhen(iso: string): string {
     if (diffHr < 24) return `${diffHr}h ago`;
     const diffDay = Math.floor(diffHr / 24);
     if (diffDay < 7) return `${diffDay}d ago`;
-    return d.toLocaleDateString();
+    // Explicit locale: a bare toLocaleDateString() follows the device, so the
+    // same audit line read 04/03 on one phone and 03/04 on another.
+    return d.toLocaleDateString("en-GB");
   } catch {
     return iso;
   }
