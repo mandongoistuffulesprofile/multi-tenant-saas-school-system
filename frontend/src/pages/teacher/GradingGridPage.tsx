@@ -6,6 +6,7 @@ import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
+import OfflineNotice from "../../components/atoms/OfflineNotice";
 import DataTable from "../../components/organisms/DataTable";
 import {
   recordOfflineAssessment,
@@ -227,11 +228,7 @@ export default function GradingGridPage() {
   if (events.length === 0) return <ViewState state="empty" message={'No assessment events'} />;
 
   const offlineNotice = source === "cache" ? (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-      Offline — showing assessment events saved{" "}
-      {cachedAt ? new Date(cachedAt).toLocaleString() : "earlier"}. Marks you record are kept on this device and sync when
-      the connection returns.
-    </div>
+    <OfflineNotice what="assessment events" cachedAt={cachedAt} />
   ) : null;
 
   if (!selectedEvent) {

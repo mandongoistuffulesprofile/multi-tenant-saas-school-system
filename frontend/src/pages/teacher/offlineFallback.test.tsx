@@ -48,6 +48,8 @@ vi.mock("../../components/toast/ToastProvider", () => ({
 
 import AttendanceRegisterPage from "./AttendanceRegisterPage";
 import GradingGridPage from "./GradingGridPage";
+import MyClassesPage from "./MyClassesPage";
+import ClassProgressPage from "./ClassProgressPage";
 
 const CACHED_AT = "2026-11-14T08:12:00.000Z";
 
@@ -148,6 +150,32 @@ describe("teacher marking screens without a connection", () => {
     // The old behaviour said there were no events at all, hiding the outage.
     expect(text).not.toContain("No assessment events");
     expect(harness.readReference).toHaveBeenCalledWith("tenant-1", "grading.events");
+  });
+
+  it("opens the class list from the saved roster", async () => {
+    cacheWith({
+      "classes.learners": learners,
+      "classes.groups": [],
+    });
+
+    await render(MyClassesPage);
+
+    const text = container.textContent || "";
+    expect(text).toContain("Offline — showing the class list saved");
+    expect(text).toContain("Amina");
+    expect(harness.readReference).toHaveBeenCalledWith("tenant-1", "classes.learners");
+  });
+
+  it("opens class progress from the saved learner list", async () => {
+    cacheWith({ "progress.learners": learners });
+
+    await render(ClassProgressPage);
+
+    const text = container.textContent || "";
+    expect(text).toContain("Offline — showing the learner list saved");
+    // The old behaviour collapsed an outage into "no learners".
+    expect(text).toContain("Total Learners");
+    expect(harness.readReference).toHaveBeenCalledWith("tenant-1", "progress.learners");
   });
 
   it("asks the teacher to open each screen once online when nothing was saved", async () => {

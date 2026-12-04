@@ -6,6 +6,7 @@ import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
+import OfflineNotice from "../../components/atoms/OfflineNotice";
 import DataTable from "../../components/organisms/DataTable";
 import {
   recordOfflineAttendance,
@@ -110,13 +111,7 @@ export default function AttendanceRegisterPage() {
   }
   if (registers.length === 0) return <ViewState state="empty" message={t("no_registers", { defaultValue: "No attendance registers" })} />;
 
-  const offlineNotice = source === "cache" ? (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-      Offline — showing the register saved{" "}
-      {cachedAt ? new Date(cachedAt).toLocaleString() : "earlier"}. Marks you record are kept on this device and sync when
-      the connection returns.
-    </div>
-  ) : null;
+  const offlineNotice = source === "cache" ? <OfflineNotice what="the register" cachedAt={cachedAt} /> : null;
 
   if (!selected) {
     return (

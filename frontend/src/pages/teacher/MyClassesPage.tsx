@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api";
+import { useAuthStore } from "../../lib/authStore";
 import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import ViewState from "../../components/organisms/ViewState";
+import OfflineNotice from "../../components/atoms/OfflineNotice";
+import { cacheReference, readReference } from "../../lib/offline";
 import { Learner } from "../../lib/types";
 
 /**
@@ -31,31 +34,63 @@ const classLabel = (g: ClassGroupRow) =>
 
 export default function MyClassesPage() {
   const { t } = useTranslation();
+  const { tenantId } = useAuthStore();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [learners, setLearners] = useState<Learner[]>([]);
   const [classes, setClasses] = useState<ClassGroupRow[]>([]);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState<string>("");
+  const [source, setSource] = useState<"network" | "cache">("network");
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
-  const load = () => {
+  const load = useCallback(async () => {
     setState("loading");
-    Promise.all([
-      api.get<Learner[]>("/learners"),
-      // Teachers may read class groups (RoleAcademicStaff); a failure here must
-      // not hide the roster, so it degrades to "no class filter".
-      api
-        .get<ClassGroupRow[]>("/structure/class-groups")
-        .catch(() => ({ data: [] as ClassGroupRow[] })),
-    ])
-      .then(([learnerRes, classRes]) => {
-        setLearners(Array.isArray(learnerRes.data) ? learnerRes.data : []);
-        setClasses(Array.isArray(classRes.data) ? classRes.data : []);
+    try {
+      const [learnerRes, classRes] = await Promise.all([
+        api.get<Learner[]>("/learners"),
+        // Teachers may read class groups (RoleAcademicStaff); a failure here
+        // must not hide the roster, so it degrades to "no class filter".
+        api
+          .get<ClassGroupRow[]>("/structure/class-groups")
+          .catch(() => ({ data: [] as ClassGroupRow[] })),
+      ]);
+      const roster = Array.isArray(learnerRes.data) ? learnerRes.data : [];
+      const groups = Array.isArray(classRes.data) ? classRes.data : [];
+      setLearners(roster);
+      setClasses(groups);
+      setSource("network");
+      setState("content");
+      if (tenantId) {
+        // A teacher checks their roll every morning; save it so the same list
+        // opens when the staffroom connection is down.
+        await Promise.all([
+          cacheReference(tenantId, "classes.learners", roster),
+          cacheReference(tenantId, "classes.groups", groups),
+        ]);
+      }
+    } catch {
+      const [cachedRoster, cachedGroups] = tenantId
+        ? await Promise.all([
+            readReference<Learner[]>(tenantId, "classes.learners"),
+            readReference<ClassGroupRow[]>(tenantId, "classes.groups"),
+          ])
+        : [null, null];
+      if (cachedRoster) {
+        setLearners(cachedRoster.data);
+        setClasses(cachedGroups?.data ?? []);
+        setSource("cache");
+        setCachedAt(cachedRoster.cachedAt);
         setState("content");
-      })
-      .catch(() => setState("error"));
-  };
+      } else {
+        setState("error");
+      }
+    }
+  }, [tenantId]);
 
-  useEffect(load, []);
+  useEffect(() => { load(); }, [load]);
+
+  const offlineNotice =
+    source === "cache" ? <OfflineNotice what="the class list" cachedAt={cachedAt} note="New marks still save on this device and sync when the connection returns." /> : null;
 
   const selectedClass = classes.find((c) => c.class_group_id === classId) || null;
 
@@ -97,6 +132,7 @@ export default function MyClassesPage() {
 
   return (
     <div className="space-y-4 p-4">
+      {offlineNotice}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           type="search"
