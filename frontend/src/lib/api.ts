@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type AxiosRequestConfig } from "axios";
 import { useAuthStore } from "./authStore";
 import { getClientSource } from "./clientSource";
 
@@ -12,6 +12,42 @@ export const api = axios.create({
   // Credentials (cookies) are sent cross-origin so HttpOnly session cookies
   // are attached to every request.
   withCredentials: true,
+});
+
+// Idempotency key for mutating requests. The backend already honours
+// X-Idempotency-Key (Redis cache + DB ON CONFLICT on payments, refunds,
+// adjustments, credits, STK requests, fee categories, staff, learners...).
+// We attach one derived from method+URL+body so a retry on a spotty Kenyan
+// network never double-charges a parent or creates a duplicate invoice.
+function idempotencyKey(config: AxiosRequestConfig): string {
+  const method = (config.method || "GET").toUpperCase();
+  const url = config.url || "";
+  const body = JSON.stringify(config.data ?? "");
+  return `${method}:${url}:${body}`;
+}
+
+api.interceptors.request.use((config) => {
+  // Administrative telemetry only: installed PWA vs browser, no user data.
+  config.headers["X-Client-Source"] = getClientSource();
+  if (isPublicPath(config.url)) {
+    return config;
+  }
+  if (
+    config.method &&
+    !["get", "head", "options"].includes(config.method.toLowerCase())
+  ) {
+    const token = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("csrf_token="))
+      ?.split("=")[1];
+    if (token) {
+      config.headers["X-CSRF-Token"] = token;
+    }
+    // Attach idempotency key for all mutating requests. Backend returns the
+    // cached response on replay, so a double-submit is harmless.
+    config.headers["X-Idempotency-Key"] = idempotencyKey(config);
+  }
+  return config;
 });
 
 const PUBLIC_API_BASE = (import.meta as any).env.VITE_PUBLIC_API_BASE || "";

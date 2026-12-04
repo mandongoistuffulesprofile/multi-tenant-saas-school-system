@@ -42,7 +42,7 @@ export default function FinanceRefundsPage() {
 
   const paymentLabel = (id: string) => {
     const p = payments.find((pmt) => pmt.payment_id === id);
-    return p ? `${p.payment_reference || p.payment_id} · KES ${p.amount?.toLocaleString()} · {p.learner_id}` : id;
+    return p ? `${p.payment_reference || p.payment_id} · KES ${p.amount?.toLocaleString()} · ${p.learner_id}` : id;
   };
 
   const handleCreateRefund = async (e: React.FormEvent) => {
