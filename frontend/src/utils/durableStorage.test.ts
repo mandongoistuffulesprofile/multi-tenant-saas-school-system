@@ -28,25 +28,17 @@ describe("requestDurableStorage", () => {
     await expect(requestDurableStorage()).resolves.toBe(false);
   });
 
-  it("returns true without asking again when storage is already persistent", async () => {
+  it("returns true without calling persist when storage is already persistent", async () => {
     const persist = vi.fn(async () => true);
     stubStorage({ persisted: async () => true, persist });
     await expect(requestDurableStorage()).resolves.toBe(true);
     expect(persist).not.toHaveBeenCalled();
   });
 
-  it("returns false when the browser refuses the request", async () => {
-    stubStorage({ persisted: async () => false, persist: async () => false });
-    await expect(requestDurableStorage()).resolves.toBe(false);
-  });
-
-  it("asks at most once per call", async () => {
-    const persist = vi.fn(async () => true);
+  it("returns false when the browser refuses the persistence request", async () => {
+    const persist = vi.fn(async () => false);
     stubStorage({ persisted: async () => false, persist });
-    await requestDurableStorage();
-    await requestDurableStorage();
-    // Second call sees persisted() still false in this stub, so it asks again;
-    // what matters is that one call never asks twice.
-    expect(persist).toHaveBeenCalledTimes(2);
+    await expect(requestDurableStorage()).resolves.toBe(false);
+    expect(persist).toHaveBeenCalledTimes(1);
   });
 });
