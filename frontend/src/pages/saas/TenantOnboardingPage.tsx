@@ -129,6 +129,12 @@ export default function TenantOnboardingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // County feeds reports and the KEMIS/NEMIS register, so a free-text value
+    // that matches no county is worse than making the operator pick one.
+    if (!KENYA_COUNTIES.includes(form.county.trim())) {
+      setError("Choose a county from the list.");
+      return;
+    }
     setProcessing(true);
     setError(null);
     try {
@@ -142,9 +148,20 @@ export default function TenantOnboardingPage() {
         plan: form.plan,
       });
       setCreatedTenant(res.data);
-    } catch (err: any) {
-      setError(err.response?.data?.message || t("errors.failed_to_create_tenant", { defaultValue: "Failed to create tenant" }));
-    } finally {
+          } catch (err: any) {
+        // The API answers validation failures with {message, errors:[{field,
+        // message}]}. Showing only `message` turned a rejected plan or phone
+        // number into "Invalid request", with no clue which field to fix.
+        const data = err.response?.data;
+        const fieldErrors: string[] = Array.isArray(data?.errors)
+          ? data.errors.map((item: any) => item?.message).filter(Boolean)
+          : [];
+        setError(
+          fieldErrors.length
+            ? fieldErrors.join(" ")
+            : data?.message || t("errors.failed_to_create_tenant", { defaultValue: "Failed to create tenant" }),
+        );
+      } finally {
       setProcessing(false);
     }
   };
@@ -206,7 +223,7 @@ export default function TenantOnboardingPage() {
       <h1 className="text-display font-display">{t("saas.onboard", { defaultValue: "Onboard New School" })}</h1>
 
       {error && (
-        <div className="p-3 bg-slate-100 text-slate-900 font-semibold text-sm rounded-lg border border-red-200" role="alert">
+        <div className="p-3 rounded-lg border border-red-100 bg-red-50 text-sm text-red-700" role="alert">
           {error}
         </div>
       )}
