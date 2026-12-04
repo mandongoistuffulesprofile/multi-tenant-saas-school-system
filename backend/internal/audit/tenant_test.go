@@ -74,6 +74,46 @@ func TestTenantActionRecordsAttribution(t *testing.T) {
 	}
 }
 
+// TestTenantChangeRecordsBeforeAndAfter pins the correction audit: a term whose
+// dates were fixed must carry what it said before, not just what it says now.
+func TestTenantChangeRecordsBeforeAndAfter(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := &recordingExecer{}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPatch, "/api/v1/calendar/terms/term-1", nil)
+	c.Request.RemoteAddr = "203.0.113.9:4321"
+	c.Set("tenant_id", "school-a")
+	c.Set("user_id", "user-1")
+	c.Set("request_id", "req-2")
+
+	TenantChange(rec, c, "TERM_UPDATED", "terms", "term-1",
+		map[string]any{"end_date": "2026-04-03"},
+		map[string]any{"end_date": "2026-04-10"})
+
+	if rec.query == "" {
+		t.Fatal("no audit insert was issued")
+	}
+	for _, column := range []string{"old_values", "new_values", "user_id", "record_id", "request_id"} {
+		if !strings.Contains(rec.query, column) {
+			t.Fatalf("audit insert does not write %s:\n%s", column, rec.query)
+		}
+	}
+	if rec.args[2] != "TERM_UPDATED" || rec.args[3] != "terms" || rec.args[4] != "term-1" {
+		t.Fatalf("audit identity args = %v %v %v", rec.args[2], rec.args[3], rec.args[4])
+	}
+
+	var before, after map[string]any
+	if err := json.Unmarshal([]byte(rec.args[5].(string)), &before); err != nil {
+		t.Fatalf("old_values are not JSON: %v", err)
+	}
+	if err := json.Unmarshal([]byte(rec.args[6].(string)), &after); err != nil {
+		t.Fatalf("new_values are not JSON: %v", err)
+	}
+	if before["end_date"] != "2026-04-03" || after["end_date"] != "2026-04-10" {
+		t.Fatalf("old_values=%v new_values=%v", before, after)
+	}
+}
+
 func TestTenantActionWithoutHandleIsSafe(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())

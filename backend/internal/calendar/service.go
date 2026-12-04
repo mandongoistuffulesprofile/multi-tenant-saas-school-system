@@ -2,9 +2,12 @@ package calendar
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/audit"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -262,6 +265,183 @@ func (h *Handler) CreateExamWindow(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"window_id": windowID})
+}
+
+// UpdateAcademicYear corrects an existing year in place.
+//
+// Terms, and therefore marks, hang off the year, so a year is corrected rather
+// than deleted and recreated: a new row would orphan the terms beneath it. The
+// before/after values are written to audit_events.
+func (h *Handler) UpdateAcademicYear(c *gin.Context) {
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	yearID := c.Param("year_id")
+	if _, err := uuid.Parse(yearID); err != nil {
+		validation.NotFound(c, "Academic year not found")
+		return
+	}
+
+	var req UpdateYearRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if req.empty() {
+		validation.BadRequest(c, "No fields to update", nil)
+		return
+	}
+
+	var existing AcademicYear
+	err := tx.QueryRow(
+		`SELECT year_id, tenant_id, year_label, start_date::text, end_date::text, is_current
+		 FROM academic_years WHERE year_id = $1::uuid AND tenant_id = $2 FOR UPDATE`,
+		yearID, tenantID,
+	).Scan(&existing.YearID, &existing.TenantID, &existing.YearLabel,
+		&existing.StartDate, &existing.EndDate, &existing.IsCurrent)
+	if errors.Is(err, sql.ErrNoRows) {
+		validation.NotFound(c, "Academic year not found")
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	updated := mergeAcademicYear(existing, req)
+	if errs := validateAcademicYear(updated); len(errs) > 0 {
+		validation.BadRequest(c, "Check the year details", errs)
+		return
+	}
+
+	oldValues, newValues := changedYearFields(existing, updated)
+	if len(newValues) == 0 {
+		// Nothing differs; do not write a no-op audit row that implies a change.
+		c.JSON(http.StatusOK, updated)
+		return
+	}
+
+	if _, err := tx.Exec(
+		`UPDATE academic_years
+		 SET year_label = $3, start_date = $4::date, end_date = $5::date, is_current = $6
+		 WHERE year_id = $1::uuid AND tenant_id = $2`,
+		yearID, tenantID, updated.YearLabel, updated.StartDate, updated.EndDate, updated.IsCurrent,
+	); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	audit.TenantChange(tx, c, "ACADEMIC_YEAR_UPDATED", "academic_years", yearID, oldValues, newValues)
+
+	c.JSON(http.StatusOK, updated)
+}
+
+// UpdateTerm corrects a term in place.
+//
+// Marks, assessment events and report cards reference term_id. Recreating a
+// term would leave those records pointing at a deleted row, so the correction
+// keeps the identifier and records what changed in audit_events.
+func (h *Handler) UpdateTerm(c *gin.Context) {
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	termID := c.Param("term_id")
+	if _, err := uuid.Parse(termID); err != nil {
+		validation.NotFound(c, "Term not found")
+		return
+	}
+
+	var req UpdateTermRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if req.empty() {
+		validation.BadRequest(c, "No fields to update", nil)
+		return
+	}
+
+	var existing Term
+	var midtermStart, midtermEnd sql.NullString
+	err := tx.QueryRow(
+		`SELECT term_id, tenant_id, year_id, term_number, term_label, start_date::text,
+			end_date::text, midterm_start::text, midterm_end::text, is_current
+		 FROM terms WHERE term_id = $1::uuid AND tenant_id = $2 FOR UPDATE`,
+		termID, tenantID,
+	).Scan(&existing.TermID, &existing.TenantID, &existing.YearID, &existing.TermNumber,
+		&existing.TermLabel, &existing.StartDate, &existing.EndDate, &midtermStart, &midtermEnd,
+		&existing.IsCurrent)
+	if errors.Is(err, sql.ErrNoRows) {
+		validation.NotFound(c, "Term not found")
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	existing.MidtermStart = midtermStart.String
+	existing.MidtermEnd = midtermEnd.String
+
+	updated := mergeTerm(existing, req)
+	if errs := validateTerm(updated); len(errs) > 0 {
+		validation.BadRequest(c, "Check the term details", errs)
+		return
+	}
+
+	// Moving a term to another year is allowed, but only to a year this school
+	// actually owns. Without this the foreign key could accept another tenant's
+	// year id.
+	if updated.YearID != existing.YearID {
+		if _, err := uuid.Parse(updated.YearID); err != nil {
+			validation.BadRequest(c, "Check the term details", []validation.FieldError{
+				fieldError("year_id", "INVALID", "Select a valid academic year."),
+			})
+			return
+		}
+		var exists int
+		if err := tx.QueryRow(
+			`SELECT COUNT(*) FROM academic_years WHERE year_id = $1::uuid AND tenant_id = $2`,
+			updated.YearID, tenantID,
+		).Scan(&exists); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if exists == 0 {
+			validation.BadRequest(c, "Check the term details", []validation.FieldError{
+				fieldError("year_id", "NOT_FOUND", "That academic year does not belong to this school."),
+			})
+			return
+		}
+	}
+
+	oldValues, newValues := changedTermFields(existing, updated)
+	if len(newValues) == 0 {
+		c.JSON(http.StatusOK, updated)
+		return
+	}
+
+	if _, err := tx.Exec(
+		`UPDATE terms
+		 SET year_id = $3::uuid, term_number = $4, term_label = $5,
+		     start_date = $6::date, end_date = $7::date,
+		     midterm_start = NULLIF($8, '')::date, midterm_end = NULLIF($9, '')::date,
+		     is_current = $10
+		 WHERE term_id = $1::uuid AND tenant_id = $2`,
+		termID, tenantID, updated.YearID, updated.TermNumber, updated.TermLabel,
+		updated.StartDate, updated.EndDate, updated.MidtermStart, updated.MidtermEnd,
+		updated.IsCurrent,
+	); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	audit.TenantChange(tx, c, "TERM_UPDATED", "terms", termID, oldValues, newValues)
+
+	c.JSON(http.StatusOK, updated)
 }
 
 var _ = http.StatusOK
