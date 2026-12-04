@@ -47,11 +47,14 @@ interface SchoolTenant {
 
 
 
-// Plan pricing must match the platform control plane (server.js PLATFORM_PLANS).
-const PLAN_FEE: Record<string, number> = { BASIC: 0, STANDARD: 9900, ENTERPRISE: 24900 };
+// Fallback only. The live figures come from GET /platform/plans, which reads the
+// `plans` table and is the single source of truth. These mirror
+// migrations/0029_seed_plans.sql so an offline read still shows the right order
+// of magnitude. The previous 9,900 / 24,900 matched no plan in the database.
+const PLAN_FEE: Record<string, number> = { BASIC: 0, STANDARD: 15000, ENTERPRISE: 45000 };
 
 /** The platform registry row, as the desk renders it. */
-function toSchoolTenant(r: any): SchoolTenant {
+function toSchoolTenant(r: any, feeByTenant?: Map<string, number>): SchoolTenant {
   return {
     id: r.tenant_id,
     name: r.school_name || r.subdomain,
@@ -65,7 +68,7 @@ function toSchoolTenant(r: any): SchoolTenant {
         : 'PRIVATE_ACADEMY',
     learner_count: Number(r.learners ?? r.student_count ?? 0),
     license_status: (r.status || (r.active ? 'ACTIVE' : 'SUSPENDED')) as SchoolTenant['license_status'],
-    term_subscription_fee: PLAN_FEE[r.plan_code] ?? 0,
+    term_subscription_fee: feeByTenant?.get(r.tenant_id) ?? PLAN_FEE[r.plan_code] ?? 0,
     contact_headteacher: '',
     phone_headteacher: '',
     staff_count: Number(r.staff_count ?? 0),
@@ -129,9 +132,25 @@ export const SaaSAdminDesk: React.FC = () => {
   // The registry is read in four places — first paint, the poll, after a create
   // and after a status change — so there is one loader and one row mapping.
   const loadTenants = useCallback(async () => {
-    const res = await api.get("/platform/tenants");
-    const rows = Array.isArray(res.data) ? res.data : [];
-    setTenants(rows.map(toSchoolTenant));
+    const [tRes, sRes, pRes] = await Promise.all([
+      api.get("/platform/tenants"),
+      // Pricing is best-effort: the registry is still usable without it.
+      api.get("/platform/subscriptions").catch(() => ({ data: [] })),
+      api.get("/platform/plans").catch(() => ({ data: [] })),
+    ]);
+    const rows = Array.isArray(tRes.data) ? tRes.data : [];
+    const subs = Array.isArray(sRes.data) ? sRes.data : [];
+    const plans = Array.isArray(pRes.data) ? pRes.data : [];
+    const priceByPlan = new Map<string, number>(
+      plans.map((p: any): [string, number] => [p.plan_id, Number(p.price_monthly) || 0]),
+    );
+    // A tenant row carries no plan, so its fee comes from its subscription. The
+    // desk previously keyed on r.plan_code, which the registry does not return,
+    // so projected revenue was always KES 0.
+    const feeByTenant = new Map<string, number>(
+      subs.map((s: any): [string, number] => [s.tenant_id, priceByPlan.get(s.plan_id) ?? 0]),
+    );
+    setTenants(rows.map((r: any) => toSchoolTenant(r, feeByTenant)));
     setLastLoadedAt(Date.now());
   }, []);
 
