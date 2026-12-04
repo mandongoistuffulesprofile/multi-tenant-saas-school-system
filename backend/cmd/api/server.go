@@ -516,6 +516,7 @@ func Run() error {
 		schoolGroup.PATCH("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.UpdateSchool)
 		schoolGroup.GET("/integrations/channels", schoolHandler.ListPaymentChannels)
 		schoolGroup.POST("/integrations/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.CreatePaymentChannel)
+		schoolGroup.POST("/integrations/channels/:id/rotate-token", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.RotateChannelToken)
 		schoolGroup.GET("/finance-settings", schoolHandler.GetFinanceSettings)
 		schoolGroup.PUT("/finance-settings", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.UpdateFinanceSettings)
 	}

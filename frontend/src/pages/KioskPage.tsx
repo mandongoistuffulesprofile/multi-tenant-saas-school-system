@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
 import { useToast } from "../components/toast/ToastProvider";
-import { SharpScanQR, SharpLock } from "../components/icons";
+import { SharpScanQR } from "../components/icons";
 
 export default function KioskPage() {
   const { t } = useTranslation();
@@ -37,13 +37,6 @@ export default function KioskPage() {
     } finally {
       setScanning(false);
     }
-  };
-
-  const handleNfc = () => {
-    toast(t("gate.nfc_initiated", { defaultValue: "NFC scan initiated" }), {
-      type: "success",
-    });
-    setVerified(true);
   };
 
   const handleLogout = () => {
@@ -136,13 +129,6 @@ export default function KioskPage() {
                     className="flex-1 bg-green-500 text-black font-bold py-3 rounded-xl hover:bg-green-400 disabled:opacity-50 transition"
                   >
                     {scanning ? t("gate.scanning", { defaultValue: "Scanning…" }) : t("gate.verify", { defaultValue: "Verify" })}
-                  </button>
-                  <button
-                    onClick={handleNfc}
-                    className="w-14 border border-gray-600 hover:bg-white/10 px-4 py-3 rounded-xl transition text-center"
-                    title="NFC"
-                  >
-                    <SharpLock className="w-5 h-5" />
                   </button>
                 </div>
               </div>

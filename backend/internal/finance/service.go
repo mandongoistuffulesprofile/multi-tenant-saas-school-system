@@ -467,6 +467,26 @@ func (s *Service) ListInvoices(ctx context.Context, tenantID string, limit, offs
 	return invoices, nil
 }
 
+// canonicalInvoiceStatuses is the set of statuses that may be persisted on an
+// invoice. It mirrors the state constants in invoice_fsm.go so the two cannot
+// drift apart silently.
+var canonicalInvoiceStatuses = map[string]struct{}{
+	string(InvoiceDraft):         {},
+	string(InvoiceIssued):        {},
+	string(InvoicePartiallyPaid): {},
+	string(InvoiceFullyPaid):     {},
+	string(InvoiceCancelled):     {},
+	string(InvoiceWaived):        {},
+	string(InvoiceSuspended):     {},
+}
+
+// isCanonicalInvoiceStatus reports whether s is a status that may be stored on
+// an invoice.
+func isCanonicalInvoiceStatus(s string) bool {
+	_, ok := canonicalInvoiceStatuses[s]
+	return ok
+}
+
 func (s *Service) CreateInvoice(ctx context.Context, tenantID string, inv Invoice) (*Invoice, error) {
 	q := middleware.TxFromContext(ctx)
 
@@ -496,12 +516,16 @@ func (s *Service) CreateInvoice(ctx context.Context, tenantID string, inv Invoic
 		}
 		inv.AcademicYearID = yearID
 	}
-	if strings.TrimSpace(inv.Status) == "" {
-		inv.Status = "OUTSTANDING"
+
+	// A manually created invoice is always issued unpaid. Client-supplied
+	// amount_paid and status are never trusted; a non-canonical status is
+	// rejected before anything is written.
+	if inv.Status != "" && !isCanonicalInvoiceStatus(inv.Status) {
+		return nil, fmt.Errorf("invoice status %q is not a valid invoice status", inv.Status)
 	}
-	if inv.AmountOutstanding.IsZero() && inv.TotalAmount.IsPositive() && inv.AmountPaid.IsZero() {
-		inv.AmountOutstanding = inv.TotalAmount
-	}
+	inv.Status = "ISSUED"
+	inv.AmountPaid = money.Zero()
+	inv.AmountOutstanding = inv.TotalAmount
 
 	err := q.QueryRow(
 		`INSERT INTO invoices (tenant_id, invoice_number, learner_id, academic_year_id,

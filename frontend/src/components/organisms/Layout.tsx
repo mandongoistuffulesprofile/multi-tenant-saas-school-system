@@ -66,6 +66,7 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/grades-streams", label: "grades_streams" },
       { path: "/teaching-allocation", label: "teaching_allocation" },
       { path: "/staff", label: "staff" },
+      { path: "/imports/learners", label: "admissions_import" },
     ],
   },
   {
@@ -113,7 +114,6 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/integrations", label: "integrations" },
       { path: "/gate/admin", label: "gate_admin" },
       { path: "/gate", label: "gate_terminal" },
-      { path: "/platform", label: "platform" },
     ],
   },
 ];
@@ -151,7 +151,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/integrations": SCHOOL_ADMIN_ROLES,
   "/gate/admin": SCHOOL_ADMIN_ROLES,
   "/gate": ACADEMIC_ROLES,
-  "/platform": SCHOOL_ADMIN_ROLES,
+  "/imports/learners": SCHOOL_ADMIN_ROLES,
 };
 
 function sectionForPath(path: string): string | null {
@@ -163,7 +163,8 @@ const LABEL_KEYS = new Set([
   "fee_categories", "fee_structures", "mpesa_ledger", "reconciliation",
   "calendar", "curriculum", "assessment", "reports", "attendance", "comms", "compliance",
   "breach_register", "consent_notices", "dsr_requests", "retention_policies", "dpia",
-  "knec", "school", "integrations", "platform", "gate_admin", "gate_terminal", "dashboard", "profile",
+  "knec", "school", "integrations", "gate_admin", "gate_terminal", "dashboard", "profile",
+  "admissions_import",
 ]);
 
 function isKey(label: string) {
@@ -218,6 +219,7 @@ const NAV_PAGES: { keys: string; path: string }[] = [
   { keys: "gate admin devices tags policy pairing rfid", path: "/gate/admin" },
   { keys: "school profile settings", path: "/school" },
   { keys: "integrations daraja webhooks api", path: "/integrations" },
+  { keys: "imports admissions learners csv bulk", path: "/imports/learners" },
 ];
 
 

@@ -40,20 +40,6 @@ interface GateEvent {
   verified: boolean;
 }
 
-interface GatePolicy {
-  arrears_denial_enabled: boolean;
-  require_photo_consent: boolean;
-  offline_grace_minutes: number;
-  notify_guardians: boolean;
-}
-
-const DEFAULT_POLICY: GatePolicy = {
-  arrears_denial_enabled: false,
-  require_photo_consent: false,
-  offline_grace_minutes: 1440,
-  notify_guardians: false,
-};
-
 const HOLDER_TYPES = ["LEARNER", "STAFF", "GUARDIAN"] as const;
 
 // A person a tag can belong to, already labelled for the picker.
@@ -96,8 +82,6 @@ export default function GateAdminPage() {
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [devices, setDevices] = useState<GateDevice[]>([]);
   const [tags, setTags] = useState<RFIDTag[]>([]);
-  const [policy, setPolicy] = useState<GatePolicy>(DEFAULT_POLICY);
-  const [savingPolicy, setSavingPolicy] = useState(false);
 
   const [deviceForm, setDeviceForm] = useState({ device_name: "", device_type: "KIOSK", location: "" });
   const [pairingCode, setPairingCode] = useState<string | null>(null);
@@ -118,14 +102,12 @@ export default function GateAdminPage() {
       // The API pages these lists (50 by default, 200 max). One page of the
       // largest allowed size keeps the whole setup visible on this screen.
       const page = { params: { limit: 200 } };
-      const [deviceRes, tagRes, policyRes] = await Promise.all([
+      const [deviceRes, tagRes] = await Promise.all([
         api.get<GateDevice[] | null>("/gate/devices", page),
         api.get<RFIDTag[] | null>("/gate/tags", page),
-        api.get<GatePolicy>("/gate/policy"),
       ]);
       setDevices(Array.isArray(deviceRes.data) ? deviceRes.data : []);
       setTags(Array.isArray(tagRes.data) ? tagRes.data : []);
-      if (policyRes.data) setPolicy({ ...DEFAULT_POLICY, ...policyRes.data });
       setState("content");
     } catch {
       setState("error");
@@ -266,19 +248,6 @@ export default function GateAdminPage() {
       await load();
     } catch (err) {
       toast(errorMessage(err, "Could not deactivate the tag."), { type: "error" });
-    }
-  };
-
-  const savePolicy = async () => {
-    setSavingPolicy(true);
-    try {
-      const res = await api.put<GatePolicy>("/gate/policy", policy);
-      if (res.data) setPolicy({ ...DEFAULT_POLICY, ...res.data });
-      toast("Gate policy saved.", { type: "success" });
-    } catch (err) {
-      toast(errorMessage(err, "Could not save the gate policy."), { type: "error" });
-    } finally {
-      setSavingPolicy(false);
     }
   };
 
@@ -605,54 +574,44 @@ export default function GateAdminPage() {
         <p className="text-caption text-muted mb-3">
           What the gate does when a tag is scanned.
         </p>
-        <div className="space-y-3">
-          {[
-            {
-              key: "arrears_denial_enabled" as const,
-              label: "Block entry on fee arrears",
-              hint: "Deny entry when the learner's balance is overdue.",
-            },
-            {
-              key: "require_photo_consent" as const,
-              label: "Require photo consent",
-              hint: "Skip gate photos for learners whose guardian has not consented.",
-            },
-            {
-              key: "notify_guardians" as const,
-              label: "Notify guardians",
-              hint: "Send arrival and departure messages when a child taps in or out.",
-            },
-          ].map((row) => (
-            <label key={row.key} className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-1 h-4 w-4"
-                checked={policy[row.key]}
-                onChange={(e) => setPolicy((p) => ({ ...p, [row.key]: e.target.checked }))}
-              />
+        <div className="space-y-3 text-sm text-gray-500">
+          <p><strong>Note:</strong> Policy enforcement is not yet implemented. The controls below are shown for reference only and do not affect gate behaviour.</p>
+          <div className="space-y-2">
+            <label className="flex items-start gap-3 cursor-not-allowed opacity-60">
+              <input type="checkbox" disabled />
               <span>
-                <span className="block text-sm font-medium text-gray-900">{row.label}</span>
-                <span className="block text-xs text-gray-500">{row.hint}</span>
+                <span className="block">Block entry on fee arrears</span>
+                <span className="block text-xs">Deny entry when the learner's balance is overdue. <em>(Not enforced)</em></span>
               </span>
             </label>
-          ))}
-          <div className="max-w-xs">
-            <label className="label block mb-1" htmlFor="offline-grace">Offline grace (minutes)</label>
-            <input
-              id="offline-grace"
-              type="number"
-              min={0}
-              className="input-field w-full"
-              value={policy.offline_grace_minutes}
-              onChange={(e) => setPolicy((p) => ({ ...p, offline_grace_minutes: Number(e.target.value) || 0 }))}
-            />
-            <p className="text-caption text-muted mt-1">
-              How long a terminal may keep scanning without reaching the server.
-            </p>
+            <label className="flex items-start gap-3 cursor-not-allowed opacity-60">
+              <input type="checkbox" disabled />
+              <span>
+                <span className="block">Require photo consent</span>
+                <span className="block text-xs">Skip gate photos for learners whose guardian has not consented. <em>(Not enforced)</em></span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 cursor-not-allowed opacity-60">
+              <input type="checkbox" disabled />
+              <span>
+                <span className="block">Notify guardians</span>
+                <span className="block text-xs">Send arrival and departure messages when a child taps in or out. <em>(Not enforced)</em></span>
+              </span>
+            </label>
+            <div className="max-w-xs opacity-60">
+              <label className="label block mb-1" htmlFor="offline-grace">Offline grace (minutes)</label>
+              <input
+                id="offline-grace"
+                type="number"
+                min={0}
+                className="input-field w-full"
+                disabled
+              />
+              <p className="text-caption text-muted mt-1">
+                How long a terminal may keep scanning without reaching the server. <em>(Not enforced)</em>
+              </p>
+            </div>
           </div>
-          <Button variant="primary" onClick={savePolicy} disabled={savingPolicy}>
-            {savingPolicy ? "Saving…" : "Save policy"}
-          </Button>
         </div>
       </Card>
     </div>
