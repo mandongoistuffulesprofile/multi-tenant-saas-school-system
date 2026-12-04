@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#16283A" />
+    <meta name="robots" content="noindex" />
+    <title>Offline · Shule Yetu</title>
+    <!--
+      Served by the service worker when a navigation fails and no app shell has
+      been cached yet. Deliberately self-contained: no stylesheet, font, script
+      or image request, because the reason this page is showing is that the
+      device cannot fetch anything. The retry is a plain link, so a strict
+      Content-Security-Policy cannot disable it.
+    -->
+    <style>
+      :root {
+        --ink: #16283a;
+        --text: #0f172a;
+        --muted: #475569;
+        --line: #e2e8f0;
+        --bg: #f8fafc;
+        --accent: #2e6b57;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        width: 100%;
+        max-width: 30rem;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 1.75rem;
+      }
+      .wordmark {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink);
+        margin-bottom: 1.25rem;
+      }
+      .wordmark svg {
+        display: block;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.375rem;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+      }
+      p {
+        margin: 0 0 0.75rem;
+        color: var(--muted);
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 1rem;
+        padding: 0.25rem 0.6rem;
+        border: 1px solid #f3d9a4;
+        border-radius: 999px;
+        background: #fdf6e7;
+        color: #6b4a10;
+        font-size: 0.8125rem;
+        font-weight: 600;
+      }
+      .dot {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 999px;
+        background: #a66a1f;
+      }
+      .actions {
+        margin-top: 1.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      a.button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 1.1rem;
+        border-radius: 10px;
+        background: var(--ink);
+        color: #fff;
+        font-weight: 600;
+        font-size: 0.9375rem;
+        text-decoration: none;
+      }
+      a.button:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+      a.secondary {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .keep {
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+        font-size: 0.875rem;
+      }
+      .keep strong {
+        color: var(--accent);
+      }
+      .sw {
+        margin-top: 0.75rem;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+      @media (prefers-color-scheme: dark) {
+        /* Deliberately not themed: this page must look correct on a phone whose
+           colour scheme the app has never seen. */
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="wordmark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 10.5 12 4l9 6.5" stroke="#16283A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M5.5 10.5V20h13v-9.5" stroke="#16283A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M10 20v-5.5h4V20" stroke="#16283A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        Shule Yetu
+      </div>
+
+      <span class="status"><span class="dot" aria-hidden="true"></span> No connection</span>
+
+      <h1>Shule Yetu could not start</h1>
+      <p>
+        This device has no internet connection, and this copy of the app has not finished saving
+        itself yet. Nothing was changed or lost.
+      </p>
+      <p>
+        Once you have a signal, open the app again and it will finish saving for next time. After
+        that, it starts from the device even with no network.
+      </p>
+
+      <div class="actions">
+        <a class="button" href="/">Try again</a>
+      </div>
+
+      <p class="keep">
+        <strong>Work already saved on this device is safe.</strong> Changes waiting to upload stay
+        here and are sent when the connection returns.
+      </p>
+
+      <p class="sw" lang="sw">
+        Hakuna mtandao. Baada ya kupata mtandao, fungua programu tena ili ihifadhiwe kwenye kifaa
+        hiki.
+      </p>
+    </main>
+  </body>
+</html>

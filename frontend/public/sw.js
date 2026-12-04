@@ -14,18 +14,29 @@
  * server; offline API reads fail closed with 503. Queued writes remain in the
  * IndexedDB outbox owned by src/lib/sync.ts.
  *
+ * A navigation that cannot be served from the network or the cached shell falls
+ * back to /offline.html, a self-contained page that explains the situation.
+ * Before this, a cold start with no connection and no cached shell showed the
+ * browser's bare 503 body.
+ *
  * Updates are explicit: install does not skipWaiting. The page offers a
  * controlled reload, so a deployment cannot swap chunks under an open form.
  */
 
 const BUILD_REVISION = '__BUILD_REVISION__';
-const BUILD_REVISION_LOCAL = BUILD_REVISION === '__BUILD_REVISION__' ? 'dev-local' : BUILD_REVISION;
+// The post-build step rewrites every occurrence of the revision token, so
+// comparing against the literal would become "hash === hash" in the deployed
+// file and keep the development path forever. The sentinel is assembled at
+// runtime, so the injected file no longer contains it as a literal.
+const IS_UNBUILT = BUILD_REVISION === ['__BUILD', 'REVISION__'].join('_');
+const BUILD_REVISION_LOCAL = IS_UNBUILT ? 'dev-local' : BUILD_REVISION;
 // A bare identifier that only exists after the build rewrites this file would
 // throw a ReferenceError in dev and leave the worker unregistered, so the
-// reference is guarded.
+// reference is guarded. Exactly one occurrence of the token may exist: the
+// post-build step replaces the whole expression with the hashed bundle list.
 const PRECACHE_ASSETS = (() => {
   try {
-    return typeof __PRECACHE_ASSETS__ !== 'undefined' ? __PRECACHE_ASSETS__ : [];
+    return __PRECACHE_ASSETS__;
   } catch {
     return [];
   }
@@ -38,6 +49,9 @@ const CACHE_PREFIXES = ['shule-shell-', 'shule-assets-', 'shuleyetu-'];
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  // The last-resort navigation fallback. Precached with the shell so it is
+  // available even when nothing else is.
+  '/offline.html',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/icon-192.png',
@@ -152,6 +166,23 @@ function isPrivateApi(pathname) {
   );
 }
 
+// What a navigation gets when neither the network nor the cached shell exists.
+// The page explains the situation; only if that is missing too does the worker
+// send a one-line HTML body, because a blank response tells the user nothing.
+async function offlineNavigationResponse(cache) {
+  const page = (await cache.match('/offline.html')) || (await caches.match('/offline.html'));
+  if (page) return page;
+  return new Response(
+    '<!doctype html><meta charset="utf-8"><title>Offline · Shule Yetu</title>' +
+      '<p>Shule Yetu cannot load without a connection, and this device has no saved copy yet. ' +
+      'Reconnect and open the app again.</p>',
+    {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    }
+  );
+}
+
 async function networkFirstNavigation(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
@@ -165,7 +196,7 @@ async function networkFirstNavigation(request) {
       (await cache.match(request)) ||
       (await cache.match('/index.html')) ||
       (await cache.match('/')) ||
-      new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+      (await offlineNavigationResponse(cache))
     );
   }
 }
@@ -189,11 +220,16 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // During local dev, precache placeholders are not replaced, so treat the
+  // During local dev the precache placeholders are not replaced, so treat the
   // asset cache as best-effort and allow the app shell to fail open if needed.
-  if (self.__TEST__ || BUILD_REVISION === '__BUILD_REVISION__') {
+  if (self.__TEST__ || IS_UNBUILT) {
     if (request.mode === 'navigate') {
-      event.respondWith(fetch(request).catch(() => caches.match('/index.html')));
+      event.respondWith(
+        fetch(request).catch(async () => {
+          const shell = await caches.open(SHELL_CACHE);
+          return (await caches.match('/index.html')) || (await offlineNavigationResponse(shell));
+        })
+      );
       return;
     }
   }
