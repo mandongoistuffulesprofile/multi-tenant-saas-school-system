@@ -269,3 +269,54 @@ shipping uncompiled backend SQL would be a guess.
 5. Onboarding hardcodes the plan catalogue instead of reading `/platform/plans`.
 6. `GettingStartedChecklist` accepts a `storageKey` it ignores.
 7. Dead code: `canSeeItem`'s duplicate clause, the `"ADMIN"` phantom role, the `/platform` icon key.
+
+## 9. Addendum — third pass (billing, dead code, onboarding errors)
+
+### Billing was a facade; it is now a workflow
+
+Verified before changing anything: `platform_invoices` has **no writer** in the backend (only a test
+inserts rows), `PAST_DUE` is **never set** anywhere, and no job expires a subscription at `ends_at`.
+So "invoices" and "arrears" could never contain real data. Separately, `GET /platform/subscriptions`
+returns neither school name nor plan name, so the billing table showed two UUID columns per row.
+
+| Commit | Change |
+| --- | --- |
+| `bc08ae1` | Billing is a per-school table: school, plan name, price, learners vs plan limit, billing status, end date with days-left. Adds a form for `POST /platform/subscriptions` — the only billing write endpoint, previously with no UI — to change plan, status and auto-renew. States plainly that invoices/payments are not tracked and labels the total "plan value", not revenue. Tenant registry gains Plan and Billing columns and a retry on failure instead of an empty list. |
+| `78d0933` | The platform desk computed each school's fee from `tenant.plan_code`, which the registry does not return, so "projected revenue" was always KES 0; its fallback constants (9,900 / 24,900) matched no seeded plan. Fees now come from the tenant's subscription joined to `/platform/plans`, fallback corrected to 15,000 / 45,000. |
+| `287f5af` | Fixture update only: the licence-conflict test counted every GET as a registry read. Assertions unchanged. |
+
+### Other verified fixes
+
+| Commit | Change |
+| --- | --- |
+| `a6d6dbb` | Deleted `src/offline/db.ts` + `syncEngine.ts` (572 lines) — two files that imported each other and were imported by nothing; the live queue is `lib/offline.ts` + `lib/sync.ts`. Removed a tautological role check, the undefined `ADMIN` role, a `/platform` icon key that is not a route, and the ignored `storageKey` prop. |
+| `4df2ad6` | Onboarding now shows the API's per-field errors instead of a single "Invalid request", uses the app's standard error panel, and requires the county to come from the county list (it is stored unvalidated and feeds the learner register). |
+
+### Claims corrected during this pass
+
+- I earlier said `AttendanceRegisterPage` persisted drafts in `localStorage`. It uses IndexedDB via
+  `cacheReference`. Corrected.
+- I earlier proposed adding `SCHOOL_ADMIN` to the staff role dropdown. The backend allowlists exactly
+  `HEAD, DEPUTY, BURSAR, CLERK, TEACHER` (`internal/staff` CreateHandler), so that one-line change
+  would have produced a 400. It is a product decision plus a backend change, not a UI tweak.
+- There is **no export UI** in the frontend at all, so the dead `/platform/exports` queue is
+  unreachable rather than clickable. Nothing to hide.
+
+### What cannot be verified here, and is therefore not claimed
+
+No Go toolchain, Postgres, Redis or browser exists in this environment. Every commit above is
+verified by `tsc --noEmit`, `vitest` 91/91 and `vite build`. None of it was seen running. The
+remaining known defects are all backend and are listed with their file and line in section 8:
+the export queue has no worker, the rate limiter fails closed on a Redis outage (`redis.go:94`),
+`PAST_DUE` is never computed, and `platform_invoices` is never written.
+
+### Deferred after this pass
+
+1. Invoice generation and payment recording for platform billing (needs a backend writer; the table
+   and columns already exist).
+2. Rate limiter: fail open for authenticated traffic; per-user limit under a high tenant ceiling;
+   stop hardcoding `X-RateLimit-Remaining: 0`.
+3. Staff: another admin cannot be created (backend allowlist); deactivate uses native `confirm()`.
+4. `MyClassesPage`: needs `membership_id` on `/me/memberships` to show a teacher's own classes.
+5. Bulk report-card printing (per-card PDF exists; no class/term batch).
+6. Arrears bucketed by amount, not by `oldest_due_date`, which is already fetched.
