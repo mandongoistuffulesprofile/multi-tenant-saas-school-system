@@ -193,6 +193,18 @@ func Run() error {
 	outboxWorker := newOutboxWorker(database.DB.DB, smsSvc, slog.Default())
 	go outboxWorker.Run(allocCtx)
 
+	// Export worker: turns queued exports into CSV files on disk. Without it
+	// every export stayed PENDING forever and the queue grew without bound.
+	// EXPORT_DIR should point at a mounted volume if files must outlive the host.
+	exportWorker := platform.NewExportWorker(database.DB.DB, os.Getenv("EXPORT_DIR"), slog.Default())
+	go exportWorker.Run(allocCtx)
+
+	// Platform invoices: one invoice per active paid subscription per month,
+	// issued at start-up and then daily. The invoice number is deterministic, so
+	// repeated runs do not duplicate a school's bill.
+	invoiceWorker := platform.NewInvoiceWorker(database.DB.DB, slog.Default())
+	go invoiceWorker.Run(allocCtx)
+
 	// STK pusher: dispatches pending M-Pesa STK pushes outside any transaction
 	// (no HTTP-in-tx). Picks up requests with status PENDING and no
 	// checkout_request_id, calls Daraja, then updates the row in a separate
@@ -320,16 +332,31 @@ func Run() error {
 		})
 	})
 
-	// Broad per-tenant (or per-IP for anonymous) safety valve. Expensive route
-	// groups may add stricter limits later; this prevents one tenant or client
-	// from exhausting the API.
-	tenantLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:tenant", 600, time.Minute)
-	tenantLimit := middleware.RedisRateLimitMiddleware(tenantLimiter, func(c *gin.Context) string {
-		if tenant := c.GetString(middleware.ContextTenantID); tenant != "" {
-			return tenant
-		}
-		return "ip:" + c.ClientIP()
-	})
+	// Broad safety valve. Authenticated traffic is counted per user, under a
+	// per-tenant ceiling above it; anonymous traffic is counted per IP.
+	//
+	// The authenticated limiters fail OPEN. Every request they see has already
+	// been authorised by its JWT, so a Redis outage should cost protection, not
+	// lock every school out mid-term. Anonymous traffic keeps the fail-closed
+	// limiter, because there an outage would otherwise be an auth bypass.
+	//
+	// 180 requests/minute per user leaves room for end-of-term marks entry (a
+	// register save plus lookups); 1,800/minute per school is the ceiling that
+	// stops one account from consuming the whole school's budget. Before this,
+	// one 600/minute budget was shared by the entire school.
+	authenticatedLimiters := middleware.RedisRateLimitsMiddleware(
+		middleware.Limit{Name: "user", Limiter: middleware.NewFailOpenRateLimiter(redisClient.Client, "rl:user", 180, time.Minute), Key: func(c *gin.Context) string {
+			return c.GetString(middleware.ContextTenantID) + ":" + c.GetString(middleware.ContextUserID)
+		}},
+		middleware.Limit{Name: "tenant", Limiter: middleware.NewFailOpenRateLimiter(redisClient.Client, "rl:tenant", 1800, time.Minute), Key: func(c *gin.Context) string {
+			return c.GetString(middleware.ContextTenantID)
+		}},
+	)
+	anonymousLimiters := middleware.RedisRateLimitsMiddleware(
+		middleware.Limit{Name: "ip", Limiter: middleware.NewRedisRateLimiter(redisClient.Client, "rl:anon:ip", 600, time.Minute), Key: func(c *gin.Context) string {
+			return c.ClientIP()
+		}},
+	)
 	router.Use(func(c *gin.Context) {
 		// Probes and provider callbacks must not depend on Redis. The webhook
 		// has its own token check, and a Redis outage must not make the service
@@ -339,7 +366,13 @@ func Run() error {
 			c.Next()
 			return
 		}
-		tenantLimit(c)
+		// The tenant and user are set by TenantMiddleware from the bearer token or
+		// session cookie, which runs earlier in the chain.
+		if c.GetString(middleware.ContextTenantID) != "" && c.GetString(middleware.ContextUserID) != "" {
+			authenticatedLimiters(c)
+			return
+		}
+		anonymousLimiters(c)
 	})
 
 	// Public Safaricom callbacks. Authentication is the shared webhook token/IP,
