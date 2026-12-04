@@ -40,7 +40,7 @@ export function KPIStatCard({
           </div>
           {trend && (
             <p className={`text-xs font-medium mt-1 ${
-              trend.positive ? "text-kenyan-green" : "text-kenyan-red"
+              trend.positive ? "text-kenyan-green" : "text-danger"
             }`}>
               {trend.label} {trend.value > 0 ? "+" : ""}{trend.value}
             </p>

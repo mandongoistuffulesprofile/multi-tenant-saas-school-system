@@ -20,12 +20,17 @@ export default function Button({
   const base =
     "inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
   const variants: Record<string, string> = {
+    // brand-800 is the same navy `kenyan-red` resolved to, but naming it
+    // directly stops the alias lying. The old hover was Tailwind's *actual*
+    // red-700, so every primary button flashed red under the pointer.
     primary:
-      "bg-kenyan-red text-white hover:bg-red-700 focus:ring-kenyan-red",
+      "bg-brand-800 text-white hover:bg-brand-700 focus:ring-brand-800",
     secondary:
       "bg-white text-gray-900 border border-gray-300 hover:bg-gray-50 focus:ring-gray-300",
+    // Destructive actions are red; everything else is navy. This was navy,
+    // identical to primary, so "Delete" looked like "Save".
     danger:
-      "bg-slate-900 text-white hover:bg-slate-900 focus:ring-red-600",
+      "bg-danger text-white hover:opacity-95 focus:ring-danger",
     ghost:
       "text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus:ring-gray-300",
   };
