@@ -76,7 +76,7 @@ export default function FinanceMoneyInPage() {
         api.get("/finance/invoices", { params: { limit: 200, offset: 0 } }).catch(() => ({ data: [] })),
         api.get("/learners").catch(() => ({ data: [] })),
       ]);
-      const allEvents: MpesaEvent[] = Array.isArray(eRes.data) ? eRes.data : [];
+      const allEvents: MpesaEvent[] = Array.isArray(eRes.data?.events) ? eRes.data.events : [];
       // Unmatched = no invoice link yet
       setEvents(allEvents.filter((e) => !e.invoice_id));
       const allPayments: Payment[] = Array.isArray(pRes.data) ? pRes.data : [];
