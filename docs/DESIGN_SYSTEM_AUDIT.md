@@ -41,6 +41,13 @@ Consequences:
 
 ## 2. Defects found and fixed in this pass
 
+> **Correction, recorded deliberately.** My first pass reported that
+> `text-display` / `text-heading` / `text-body` / `text-caption` were
+> "defined nowhere" because I grepped two stylesheets and missed
+> `src/styles/index.css`. They exist; the real defect is narrower and in
+> section 3. The same grep error found a genuine one: `src/index.css` is
+> imported by nothing, so the `.financial-data` rule in it never applied.
+
 | Defect | Evidence | Fix |
 | --- | --- | --- |
 | Primary button hovered to **bright red** | `Button.tsx`: `bg-kenyan-red` (= `#16283A` navy) with `hover:bg-red-700` (= `#B91C1C`) | `bg-brand-800 hover:bg-brand-700` |
@@ -108,6 +115,26 @@ nearly every screen and needs eyes on it, so it is decision D1, not a silent pas
 Already answered by the code, no decision needed: class ranking is **off by
 default** (`reports/pdf.go`), offline depth is **resilient online with an
 outbox**, and terms/streams/fee heads are already configurable.
+
+## 6a. What shipped after the gate
+
+- **D1** — 160 `kenyan-red` / `kenyan-green` call sites renamed to `brand-800` /
+  `success` (identical hex, so no visual change). After the rename, a search
+  for semantic misuse found only **one** remaining site (a required-field
+  asterisk), so the aliases were mostly brand decoration, not hidden error
+  colour. `warning` darkened, `text-muted` moved to gray-500, `text-slate-400`
+  replaced, required asterisk moved to `danger`.
+- **D2** — Inter bundled as a self-hosted variable font; the Google Fonts link
+  is gone; `display` and `sans` are the same family.
+- **D3** — Density tokens in `src/styles/index.css`; captions 14px by default
+  and 12px inside `.density-compact`, which the shell applies to `/finance`.
+  `.financial-data` (tabular numerals) moved out of the dead stylesheet.
+- **D4** — `MorningBriefing` component on the school dashboard: collected vs
+  billed, arrears age, unmatched receipt value, real action links, an honest
+  empty state, and nothing rendered when a finance panel failed to load.
+
+Still open, by design: bulk STK push has no endpoint (section 7); emoji status
+marks, the 10 native `confirm()` dialogs and dark mode remain deferred.
 
 ## 7. The pasted "Director Cockpit": what can ship, what cannot
 
