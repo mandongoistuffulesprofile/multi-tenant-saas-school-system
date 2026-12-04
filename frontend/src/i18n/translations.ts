@@ -348,6 +348,9 @@ export const translations = {
       otp_school_code_hint: "Only needed when your number is used at several schools.",
       otp_phone_required: "Enter your phone number.",
       otp_code_required: "Enter the 6-digit code from the SMS.",
+      staff_name: "Staff Name / Phone",
+      staff_name_placeholder: "e.g. John Otieno or 0712345678",
+      contact_platform_admin: "Contact Platform Admin",
     },
     gate: {
       title: "Gate Access",
@@ -1219,6 +1222,9 @@ export const translations = {
         "Inahitajika tu ikiwa namba yako inatumika katika shule kadhaa.",
       otp_phone_required: "Weka namba yako ya simu.",
       otp_code_required: "Weka msimbo wa tarakimu 6 kutoka kwenye SMS.",
+      staff_name: "Jina la Mfanyakazi / Simu",
+      staff_name_placeholder: "m.e. John Otieno au 0712345678",
+      contact_platform_admin: "Wasilishani mwenyekiti wa kituo",
     },
     gate: {
       title: "Ufikiaji wa Lango",
