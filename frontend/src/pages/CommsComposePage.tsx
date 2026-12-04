@@ -38,7 +38,7 @@ export default function CommsComposePage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { roles } = useAuthStore();
-  const canBroadcast = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r));
+  const canBroadcast = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as (typeof SCHOOL_ADMIN_ROLES)[number]));
   const [reloadKey, setReloadKey] = useState(0);
 
   // Load templates and grades once on mount (never during render).
