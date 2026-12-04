@@ -691,9 +691,14 @@ func Run() error {
 	{
 		calGroup.GET("/years", middleware.RequireRole(middleware.RoleAdministrationStaff...), calendarHandler.ListAcademicYears)
 		calGroup.POST("/years", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.CreateAcademicYear)
+		// A term entered with the wrong dates is corrected in place: marks and
+		// report cards reference term_id, so deleting and recreating would
+		// orphan them.
+		calGroup.PATCH("/years/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.UpdateAcademicYear)
 		calGroup.PATCH("/years/:id/current", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.SetCurrentAcademicYear)
 		calGroup.GET("/terms", middleware.RequireRole(middleware.RoleAdministrationStaff...), calendarHandler.ListTerms)
 		calGroup.POST("/terms", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.CreateTerm)
+		calGroup.PATCH("/terms/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.UpdateTerm)
 		calGroup.PATCH("/terms/:id/current", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.SetCurrentTerm)
 		calGroup.GET("/exam-windows", middleware.RequireRole(middleware.RoleAcademicStaff...), calendarHandler.ListExamWindows)
 		calGroup.POST("/exam-windows", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.CreateExamWindow)
