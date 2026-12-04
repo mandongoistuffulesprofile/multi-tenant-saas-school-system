@@ -459,7 +459,7 @@ export default function ReportsPage() {
                   required
                   value={templateForm.template_name}
                   onChange={(e) => setTemplateForm({ ...templateForm, template_name: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", marginBottom: "0.75rem" }}>
@@ -469,7 +469,7 @@ export default function ReportsPage() {
                     required
                     value={templateForm.template_type}
                     onChange={(e) => setTemplateForm({ ...templateForm, template_type: e.target.value })}
-                    style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                    style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                   >
                     <option value="CBC">CBC</option>
                     <option value="KPSEA">KPSEA</option>
@@ -483,7 +483,7 @@ export default function ReportsPage() {
                     required
                     value={templateForm.grade_band}
                     onChange={(e) => setTemplateForm({ ...templateForm, grade_band: e.target.value })}
-                    style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                    style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                   >
                     <option value="PRE_PRIMARY">Pre-Primary (PP1-PP2)</option>
                     <option value="LOWER_PRIMARY">Lower Primary (G1-G3)</option>
@@ -515,7 +515,7 @@ export default function ReportsPage() {
                     }
                   }}
                   rows={6}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.8rem" }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6, fontFamily: "monospace", fontSize: "0.8rem" }}
                   placeholder='{"sections": [{"name": "Academic", "areas": ["Mathematics", "English", "Kiswahili"]}]}'
                 />
               </label>

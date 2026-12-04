@@ -248,7 +248,7 @@ export default function IntegrationsPage() {
                           required
                           value={channelForm.channel_type}
                           onChange={(e) => setChannelForm({ ...channelForm, channel_type: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         >
                           <option value="PAYBILL">Paybill</option>
                           <option value="TILL">Till Number</option>
@@ -263,7 +263,7 @@ export default function IntegrationsPage() {
                           placeholder="e.g. 522522"
                           value={channelForm.shortcode_or_account}
                           onChange={(e) => setChannelForm({ ...channelForm, shortcode_or_account: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -274,7 +274,7 @@ export default function IntegrationsPage() {
                           placeholder="e.g. Main School Paybill"
                           value={channelForm.label}
                           onChange={(e) => setChannelForm({ ...channelForm, label: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -283,7 +283,7 @@ export default function IntegrationsPage() {
                           required
                           value={channelForm.environment}
                           onChange={(e) => setChannelForm({ ...channelForm, environment: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         >
                           <option value="SANDBOX">Sandbox</option>
                           <option value="PRODUCTION">Production</option>
@@ -296,7 +296,7 @@ export default function IntegrationsPage() {
                           value={channelForm.reference_format}
                           onChange={(e) => setChannelForm({ ...channelForm, reference_format: e.target.value })}
                           placeholder="{INVOICE}-{LEARNER}-{DATE}"
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -305,7 +305,7 @@ export default function IntegrationsPage() {
                           required
                           value={channelForm.status}
                           onChange={(e) => setChannelForm({ ...channelForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         >
                           <option value="ACTIVE">Active</option>
                           <option value="INACTIVE">Inactive</option>

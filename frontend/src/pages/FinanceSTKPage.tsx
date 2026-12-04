@@ -150,7 +150,7 @@ export default function FinanceSTKPage() {
                   required
                   value={stkForm.channel_id}
                   onChange={(e) => setStkForm({ ...stkForm, channel_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select channel…</option>
                   {channels.map((c) => (
@@ -167,7 +167,7 @@ export default function FinanceSTKPage() {
                   value={stkForm.phone_number}
                   onChange={(e) => setStkForm({ ...stkForm, phone_number: e.target.value })}
                   placeholder="2547XXXXXXXX"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -179,7 +179,7 @@ export default function FinanceSTKPage() {
                   required
                   value={stkForm.amount}
                   onChange={(e) => setStkForm({ ...stkForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -190,7 +190,7 @@ export default function FinanceSTKPage() {
                   onChange={(e) => setStkForm({ ...stkForm, account_reference: e.target.value })}
                   placeholder="e.g. INV-2024-001"
                   maxLength={12}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -201,7 +201,7 @@ export default function FinanceSTKPage() {
                   onChange={(e) => setStkForm({ ...stkForm, transaction_desc: e.target.value })}
                   placeholder="e.g. Term 1 Fees"
                   maxLength={13}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

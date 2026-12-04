@@ -114,7 +114,7 @@ export default function FinanceCapitationPage() {
                   value={receiptForm.receipt_number}
                   onChange={(e) => setReceiptForm({ ...receiptForm, receipt_number: e.target.value })}
                   placeholder="e.g. CAP-2024-001"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -125,7 +125,7 @@ export default function FinanceCapitationPage() {
                   value={receiptForm.capitation_period}
                   onChange={(e) => setReceiptForm({ ...receiptForm, capitation_period: e.target.value })}
                   placeholder="e.g. 2024-Term1"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -136,7 +136,7 @@ export default function FinanceCapitationPage() {
                   required
                   value={receiptForm.learner_count}
                   onChange={(e) => setReceiptForm({ ...receiptForm, learner_count: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -148,7 +148,7 @@ export default function FinanceCapitationPage() {
                   required
                   value={receiptForm.amount_per_learner}
                   onChange={(e) => setReceiptForm({ ...receiptForm, amount_per_learner: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -157,7 +157,7 @@ export default function FinanceCapitationPage() {
                   type="date"
                   value={receiptForm.received_at}
                   onChange={(e) => setReceiptForm({ ...receiptForm, received_at: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -167,7 +167,7 @@ export default function FinanceCapitationPage() {
                   value={receiptForm.reference}
                   onChange={(e) => setReceiptForm({ ...receiptForm, reference: e.target.value })}
                   placeholder="e.g. bank slip number"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

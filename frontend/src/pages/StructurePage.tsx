@@ -464,7 +464,7 @@ export default function StructurePage() {
                   required
                   value={streamForm.stream_name}
                   onChange={(e) => setStreamForm({ ...streamForm, stream_name: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
@@ -485,7 +485,7 @@ export default function StructurePage() {
                       required
                       value={cgForm.year_id}
                       onChange={(e) => setCgForm({ ...cgForm, year_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">Select year…</option>
                       {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
@@ -497,7 +497,7 @@ export default function StructurePage() {
                       required
                       value={cgForm.grade_id}
                       onChange={(e) => setCgForm({ ...cgForm, grade_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">Select grade…</option>
                       {grades.map(g => <option key={g.grade_id} value={g.grade_id}>{g.grade_label}</option>)}
@@ -509,7 +509,7 @@ export default function StructurePage() {
                       required
                       value={cgForm.stream_id}
                       onChange={(e) => setCgForm({ ...cgForm, stream_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">Select stream…</option>
                       {streams.map(s => <option key={s.stream_id} value={s.stream_id}>{s.stream_name}</option>)}
@@ -522,7 +522,7 @@ export default function StructurePage() {
                 <select
                   value={cgForm.class_teacher_id}
                   onChange={(e) => setCgForm({ ...cgForm, class_teacher_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">No teacher assigned</option>
                   {staff.filter(s => s.role === "TEACHER" || s.role === "HEAD" || s.role === "DEPUTY").map(s => (
@@ -546,7 +546,7 @@ export default function StructurePage() {
                   required
                   value={taForm.staff_membership_id}
                   onChange={(e) => setTaForm({ ...taForm, staff_membership_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select teacher…</option>
                   {staff.filter(s => s.role === "TEACHER" || s.role === "HEAD" || s.role === "DEPUTY").map(s => (
@@ -560,7 +560,7 @@ export default function StructurePage() {
                   required
                   value={taForm.class_group_id}
                   onChange={(e) => setTaForm({ ...taForm, class_group_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select class…</option>
                   {classGroups.map(cg => <option key={cg.class_group_id} value={cg.class_group_id}>{cg.year_label} — {cg.grade_label} {cg.stream_name}</option>)}
@@ -572,7 +572,7 @@ export default function StructurePage() {
                   required
                   value={taForm.subject_id}
                   onChange={(e) => setTaForm({ ...taForm, subject_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select subject…</option>
                   {subjects.map(s => <option key={s.area_id} value={s.area_id}>{s.name} ({s.code})</option>)}
@@ -584,7 +584,7 @@ export default function StructurePage() {
                   required
                   value={taForm.academic_year_id}
                   onChange={(e) => setTaForm({ ...taForm, academic_year_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select year…</option>
                   {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}

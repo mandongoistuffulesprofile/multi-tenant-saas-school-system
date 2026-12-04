@@ -133,7 +133,7 @@ export default function DPIAPage() {
                       placeholder="e.g. Automated learner profiling for admissions"
                       value={dpiaForm.processing_activity}
                       onChange={(e) => setDPIAForm({ ...dpiaForm, processing_activity: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -144,7 +144,7 @@ export default function DPIAPage() {
                       placeholder="Describe the processing activity, data involved, and purpose..."
                       value={dpiaForm.description}
                       onChange={(e) => setDPIAForm({ ...dpiaForm, description: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -153,7 +153,7 @@ export default function DPIAPage() {
                       required
                       value={dpiaForm.risk_level}
                       onChange={(e) => setDPIAForm({ ...dpiaForm, risk_level: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       {RISK_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
@@ -165,7 +165,7 @@ export default function DPIAPage() {
                       placeholder="Technical and organizational measures to reduce risk..."
                       value={dpiaForm.mitigation_measures}
                       onChange={(e) => setDPIAForm({ ...dpiaForm, mitigation_measures: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -174,7 +174,7 @@ export default function DPIAPage() {
                       type="date"
                       value={dpiaForm.review_date}
                       onChange={(e) => setDPIAForm({ ...dpiaForm, review_date: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>

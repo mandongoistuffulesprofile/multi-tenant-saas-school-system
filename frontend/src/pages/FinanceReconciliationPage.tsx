@@ -190,7 +190,7 @@ export default function FinanceReconciliationPage() {
                     value={refundReason}
                     onChange={(e) => setRefundReason(e.target.value)}
                     placeholder={t("reconciliation_page.reason_placeholder")}
-                    style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                    style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                   />
                 </label>
                 <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

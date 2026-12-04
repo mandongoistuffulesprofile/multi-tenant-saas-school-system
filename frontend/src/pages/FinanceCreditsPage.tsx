@@ -107,7 +107,7 @@ export default function FinanceCreditsPage() {
                   required
                   value={creditForm.learner_id}
                   onChange={(e) => setCreditForm({ ...creditForm, learner_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select learner…</option>
                   {learners.map((l) => (
@@ -124,7 +124,7 @@ export default function FinanceCreditsPage() {
                   required
                   value={creditForm.amount}
                   onChange={(e) => setCreditForm({ ...creditForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -135,7 +135,7 @@ export default function FinanceCreditsPage() {
                   value={creditForm.reason}
                   onChange={(e) => setCreditForm({ ...creditForm, reason: e.target.value })}
                   placeholder="e.g. Overpayment refund, sibling discount"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -143,7 +143,7 @@ export default function FinanceCreditsPage() {
                 <select
                   value={creditForm.source_payment_id}
                   onChange={(e) => setCreditForm({ ...creditForm, source_payment_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">None</option>
                   {payments.map((p) => (
@@ -157,7 +157,7 @@ export default function FinanceCreditsPage() {
                   type="date"
                   value={creditForm.expires_at}
                   onChange={(e) => setCreditForm({ ...creditForm, expires_at: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

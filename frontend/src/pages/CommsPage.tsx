@@ -494,7 +494,7 @@ export default function CommsPage() {
                       placeholder="e.g. Fee Reminder SMS"
                       value={templateForm.template_name}
                       onChange={(e) => setTemplateForm({ ...templateForm, template_name: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -503,7 +503,7 @@ export default function CommsPage() {
                       required
                       value={templateForm.channel}
                       onChange={(e) => setTemplateForm({ ...templateForm, channel: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -515,7 +515,7 @@ export default function CommsPage() {
                       placeholder="Email subject line"
                       value={templateForm.subject}
                       onChange={(e) => setTemplateForm({ ...templateForm, subject: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -526,7 +526,7 @@ export default function CommsPage() {
                       placeholder="Message body with {{placeholders}}..."
                       value={templateForm.body_text}
                       onChange={(e) => setTemplateForm({ ...templateForm, body_text: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -654,7 +654,7 @@ export default function CommsPage() {
                       placeholder="User UUID"
                       value={optOutForm.user_id}
                       onChange={(e) => setOptOutForm({ ...optOutForm, user_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -663,7 +663,7 @@ export default function CommsPage() {
                       required
                       value={optOutForm.channel}
                       onChange={(e) => setOptOutForm({ ...optOutForm, channel: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -675,7 +675,7 @@ export default function CommsPage() {
                       placeholder="Reason for opt-out..."
                       value={optOutForm.reason}
                       onChange={(e) => setOptOutForm({ ...optOutForm, reason: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>

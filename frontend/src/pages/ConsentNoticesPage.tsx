@@ -169,7 +169,7 @@ export default function ConsentNoticesPage() {
                         placeholder="e.g. PRIVACY_POLICY_V1"
                         value={noticeForm.notice_code}
                         onChange={(e) => setNoticeForm({ ...noticeForm, notice_code: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       />
                     </label>
                   )}
@@ -181,7 +181,7 @@ export default function ConsentNoticesPage() {
                       placeholder="e.g. Privacy Policy"
                       value={noticeForm.title}
                       onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -192,7 +192,7 @@ export default function ConsentNoticesPage() {
                       placeholder="Full text of the consent notice..."
                       value={noticeForm.content_text}
                       onChange={(e) => setNoticeForm({ ...noticeForm, content_text: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
                     />
                   </label>
                   {!editingNotice && (
@@ -205,7 +205,7 @@ export default function ConsentNoticesPage() {
                           min="1"
                           value={noticeForm.version}
                           onChange={(e) => setNoticeForm({ ...noticeForm, version: parseInt(e.target.value) || 1 })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
@@ -225,7 +225,7 @@ export default function ConsentNoticesPage() {
                             value={noticeForm.renewal_period_days}
                             onChange={(e) => setNoticeForm({ ...noticeForm, renewal_period_days: e.target.value })}
                             placeholder="e.g. 365"
-                            style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                            style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                           />
                         </label>
                       </div>

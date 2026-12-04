@@ -187,7 +187,7 @@ export default function DsrRequestsPage() {
                         placeholder="User UUID"
                         value={requestForm.user_id}
                         onChange={(e) => setRequestForm({ ...requestForm, user_id: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       />
                     </label>
                   )}
@@ -198,7 +198,7 @@ export default function DsrRequestsPage() {
                         required
                         value={requestForm.request_type}
                         onChange={(e) => setRequestForm({ ...requestForm, request_type: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       >
                         {TYPE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                       </select>
@@ -212,7 +212,7 @@ export default function DsrRequestsPage() {
                         placeholder="Details of the request..."
                         value={requestForm.description}
                         onChange={(e) => setRequestForm({ ...requestForm, description: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       />
                     </label>
                   )}
@@ -223,7 +223,7 @@ export default function DsrRequestsPage() {
                         type="date"
                         value={requestForm.due_date}
                         onChange={(e) => setRequestForm({ ...requestForm, due_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       />
                     </label>
                   )}
@@ -235,7 +235,7 @@ export default function DsrRequestsPage() {
                           required
                           value={requestForm.status}
                           onChange={(e) => setRequestForm({ ...requestForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         >
                           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
@@ -247,7 +247,7 @@ export default function DsrRequestsPage() {
                           placeholder='{"key": "value"}'
                           value={requestForm.response_data}
                           onChange={(e) => setRequestForm({ ...requestForm, response_data: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
                         />
                       </label>
                     </>

@@ -105,7 +105,7 @@ export default function FinanceRefundsPage() {
                   required
                   value={refundForm.payment_id}
                   onChange={(e) => setRefundForm({ ...refundForm, payment_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select payment…</option>
                   {payments.map((p) => (
@@ -124,7 +124,7 @@ export default function FinanceRefundsPage() {
                   required
                   value={refundForm.amount}
                   onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -135,7 +135,7 @@ export default function FinanceRefundsPage() {
                   value={refundForm.reason}
                   onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
                   placeholder="e.g. Duplicate payment, service not rendered"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

@@ -177,7 +177,7 @@ export default function FinanceInvoicesPage() {
                   required
                   value={invoiceForm.learner_id}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, learner_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select learner…</option>
                   {learners.map((l) => (
@@ -194,7 +194,7 @@ export default function FinanceInvoicesPage() {
                   required
                   value={invoiceForm.amount}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -203,7 +203,7 @@ export default function FinanceInvoicesPage() {
                   type="date"
                   value={invoiceForm.due_date}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, due_date: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
@@ -236,15 +236,15 @@ export default function FinanceInvoicesPage() {
                 <h4 className="text-sm font-semibold mb-3">Add Line</h4>
                 <form onSubmit={handleAddLine}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.5rem", marginBottom: "0.75rem" }}>
-                    <select name="category_id" required style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}>
+                    <select name="category_id" required style={{ padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}>
                       <option value="">Category…</option>
                       {categories.map((c) => (
                         <option key={c.category_id} value={c.category_id}>{c.code} — {c.name}</option>
                       ))}
                     </select>
-                    <input name="description" required placeholder="Description" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
-                    <input name="quantity" type="number" min="1" required value="1" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
-                    <input name="unit_amount" type="number" step="0.01" min="0.01" required placeholder="Unit Amount" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                    <input name="description" required placeholder="Description" style={{ padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }} />
+                    <input name="quantity" type="number" min="1" required value="1" style={{ padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }} />
+                    <input name="unit_amount" type="number" step="0.01" min="0.01" required placeholder="Unit Amount" style={{ padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }} />
                   </div>
                   <div className="flex justify-end">
                     <button type="submit" className="btn-primary" disabled={addingLine}>

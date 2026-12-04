@@ -164,7 +164,7 @@ export default function AssessmentPage() {
                       required
                       value={eventForm.term_id}
                       onChange={(e) => setEventForm({ ...eventForm, term_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">Select term…</option>
                       {terms.map((t) => <option key={t.term_id} value={t.term_id}>{t.term_label} ({t.start_date} to {t.end_date})</option>)}
@@ -176,7 +176,7 @@ export default function AssessmentPage() {
                       required
                       value={eventForm.grade_id}
                       onChange={(e) => setEventForm({ ...eventForm, grade_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">Select grade…</option>
                       {grades.map((g) => <option key={g.grade_id} value={g.grade_id}>{g.grade_label}</option>)}
@@ -188,7 +188,7 @@ export default function AssessmentPage() {
                       required
                       value={eventForm.learning_area_id}
                       onChange={(e) => setEventForm({ ...eventForm, learning_area_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">Select area…</option>
                       {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -201,7 +201,7 @@ export default function AssessmentPage() {
                         required
                         value={eventForm.assessment_type}
                         onChange={(e) => setEventForm({ ...eventForm, assessment_type: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       >
                         <option value="FORMATIVE">Formative</option>
                         <option value="SUMMATIVE">Summative</option>
@@ -213,7 +213,7 @@ export default function AssessmentPage() {
                         required
                         value={eventForm.scoring_mode}
                         onChange={(e) => setEventForm({ ...eventForm, scoring_mode: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       >
                         <option value="RUBRIC">Rubric</option>
                         <option value="NUMERIC">Numeric</option>
@@ -227,7 +227,7 @@ export default function AssessmentPage() {
                       required
                       value={eventForm.assessment_window}
                       onChange={(e) => setEventForm({ ...eventForm, assessment_window: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -237,7 +237,7 @@ export default function AssessmentPage() {
                       value={eventForm.weighting_profile_id}
                       onChange={(e) => setEventForm({ ...eventForm, weighting_profile_id: e.target.value })}
                       placeholder="Weighting profile UUID"
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -248,7 +248,7 @@ export default function AssessmentPage() {
                       min="0"
                       value={eventForm.max_score}
                       onChange={(e) => setEventForm({ ...eventForm, max_score: parseFloat(e.target.value) || 0 })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>

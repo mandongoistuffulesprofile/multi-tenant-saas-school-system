@@ -244,7 +244,7 @@ export default function AttendancePage() {
                   required
                   value={registerForm.class_group_id}
                   onChange={(e) => setRegisterForm({ ...registerForm, class_group_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select class group…</option>
                   {classGroups.map(cg => <option key={cg.class_group_id} value={cg.class_group_id}>{classGroupLabel(cg)}</option>)}
@@ -256,7 +256,7 @@ export default function AttendancePage() {
                   required
                   value={registerForm.academic_year_id}
                   onChange={(e) => setRegisterForm({ ...registerForm, academic_year_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select year…</option>
                   {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
@@ -268,7 +268,7 @@ export default function AttendancePage() {
                   required
                   value={registerForm.term_id}
                   onChange={(e) => setRegisterForm({ ...registerForm, term_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select term…</option>
                   {terms.map(t => <option key={t.term_id} value={t.term_id}>{t.term_label} ({t.start_date} to {t.end_date})</option>)}
@@ -281,7 +281,7 @@ export default function AttendancePage() {
                   required
                   value={registerForm.register_date}
                   onChange={(e) => setRegisterForm({ ...registerForm, register_date: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -289,7 +289,7 @@ export default function AttendancePage() {
                 <select
                   value={registerForm.session_type}
                   onChange={(e) => setRegisterForm({ ...registerForm, session_type: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="MORNING">Morning</option>
                   <option value="AFTERNOON">Afternoon</option>

@@ -135,7 +135,7 @@ export default function RetentionPoliciesPage() {
                         placeholder="e.g. LEARNER_RECORDS, CONSENT_RECORDS, ATTENDANCE_LOGS"
                         value={policyForm.resource_type}
                         onChange={(e) => setPolicyForm({ ...policyForm, resource_type: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                        style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                       />
                     </label>
                   )}
@@ -147,7 +147,7 @@ export default function RetentionPoliciesPage() {
                       min="1"
                       value={policyForm.retention_days}
                       onChange={(e) => setPolicyForm({ ...policyForm, retention_days: parseInt(e.target.value) || 365 })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -156,7 +156,7 @@ export default function RetentionPoliciesPage() {
                       required
                       value={policyForm.action_after_retention}
                       onChange={(e) => setPolicyForm({ ...policyForm, action_after_retention: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       {ACTION_OPTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
                     </select>

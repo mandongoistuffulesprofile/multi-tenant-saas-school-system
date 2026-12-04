@@ -120,7 +120,7 @@ export default function FinanceReceiptSequencesPage() {
                   maxLength={10}
                   value={form.prefix}
                   onChange={(e) => setForm({ ...form, prefix: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -131,7 +131,7 @@ export default function FinanceReceiptSequencesPage() {
                   required
                   value={form.last_number}
                   onChange={(e) => setForm({ ...form, last_number: parseInt(e.target.value, 10) || 0 })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -139,7 +139,7 @@ export default function FinanceReceiptSequencesPage() {
                 <select
                   value={form.reset_frequency}
                   onChange={(e) => setForm({ ...form, reset_frequency: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="YEARLY">Yearly</option>
                   <option value="MONTHLY">Monthly</option>
@@ -155,7 +155,7 @@ export default function FinanceReceiptSequencesPage() {
                   value={form.current_period}
                   onChange={(e) => setForm({ ...form, current_period: e.target.value })}
                   placeholder="e.g. 2024"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

@@ -193,7 +193,7 @@ export default function BreachRegisterPage() {
                           placeholder="e.g. Unauthorized access to learner records"
                           value={breachForm.breach_title}
                           onChange={(e) => setBreachForm({ ...breachForm, breach_title: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -204,7 +204,7 @@ export default function BreachRegisterPage() {
                           placeholder="Details of the breach..."
                           value={breachForm.description}
                           onChange={(e) => setBreachForm({ ...breachForm, description: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -214,7 +214,7 @@ export default function BreachRegisterPage() {
                           required
                           value={breachForm.discovered_at}
                           onChange={(e) => setBreachForm({ ...breachForm, discovered_at: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
@@ -224,7 +224,7 @@ export default function BreachRegisterPage() {
                             required
                             value={breachForm.severity}
                             onChange={(e) => setBreachForm({ ...breachForm, severity: e.target.value })}
-                            style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                            style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                           >
                             {SEVERITY_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                           </select>
@@ -236,7 +236,7 @@ export default function BreachRegisterPage() {
                             min="0"
                             value={breachForm.affected_count}
                             onChange={(e) => setBreachForm({ ...breachForm, affected_count: parseInt(e.target.value) || 0 })}
-                            style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                            style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                           />
                         </label>
                       </div>
@@ -250,7 +250,7 @@ export default function BreachRegisterPage() {
                           required
                           value={breachForm.status}
                           onChange={(e) => setBreachForm({ ...breachForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         >
                           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
@@ -261,7 +261,7 @@ export default function BreachRegisterPage() {
                           required
                           value={breachForm.severity}
                           onChange={(e) => setBreachForm({ ...breachForm, severity: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         >
                           {SEVERITY_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
@@ -273,7 +273,7 @@ export default function BreachRegisterPage() {
                           placeholder="Resolution details..."
                           value={breachForm.resolution_notes}
                           onChange={(e) => setBreachForm({ ...breachForm, resolution_notes: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                          style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                         />
                       </label>
                       <label style={{ display: "block", marginBottom: "0.75rem" }}>
