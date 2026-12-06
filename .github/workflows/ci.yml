@@ -324,11 +324,20 @@ jobs:
           BOOTSTRAP_TENANT=platform-ops
           EOF
           COMPOSE=(docker compose -p skulapp-ci -f docker-compose.prod.yml -f docker-compose.ci.yml --env-file "$ENV_FILE")
+          # Say what the runner actually has, so an early failure is self-explaining.
+          docker version --format 'docker {{.Server.Version}}'
+          "${COMPOSE[@]}" version
+          "${COMPOSE[@]}" config -q
           "${COMPOSE[@]}" down -v --remove-orphans || true
-          "${COMPOSE[@]}" build --pull
-          "${COMPOSE[@]}" up -d --wait postgres redis
+          # No --pull: a fresh runner already pulls every base image, and forcing
+          # a re-check only adds a way to fail (Docker Hub rate limits, transient
+          # EOF) before anything has been built. One retry covers the rest.
+          "${COMPOSE[@]}" build || { echo "compose build failed; retrying once" >&2; sleep 10; "${COMPOSE[@]}" build; }
+          "${COMPOSE[@]}" up -d --wait postgres redis \
+            || { "${COMPOSE[@]}" logs --no-color --tail=100 postgres redis; exit 1; }
           # Run twice: the production migrate service must be idempotent.
-          "${COMPOSE[@]}" run --rm migrate
+          "${COMPOSE[@]}" run --rm migrate \
+            || { "${COMPOSE[@]}" logs --no-color --tail=100 migrate; exit 1; }
           "${COMPOSE[@]}" run --rm migrate
           "${COMPOSE[@]}" up -d --wait --no-deps --wait-timeout 120 api
           ok=0
@@ -377,44 +386,36 @@ jobs:
   # manager, dev toolchain left in the builder stage) and the web image is nginx
   # plus the Vite output. Failures here are vulnerabilities that would otherwise
   # reach a school.
+  # The scanner used docker/* actions until 2026-12: the job never got past
+  # "Set up job" (under a second, no steps created, no logs without repo-admin),
+  # so the third-party action wrappers are gone. Plain `docker build` (the
+  # runner's own Docker, no buildx setup) and the Trivy CLI do the same work with
+  # nothing to resolve at job start.
   image-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+            | sh -s -- -b "$RUNNER_TEMP/bin" v0.58.1
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/trivy" --version
       - name: Build the API image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: ./backend
-          load: true
-          tags: skulapp-api:sha-${{ github.sha }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
+        run: docker build -t "skulapp-api:sha-$GITHUB_SHA" ./backend
       - name: Build the web image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: ./frontend
-          load: true
-          tags: skulapp-web:sha-${{ github.sha }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+        run: docker build -t "skulapp-web:sha-$GITHUB_SHA" ./frontend
       - name: Scan the API image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
-        with:
-          image-ref: skulapp-api:sha-${{ github.sha }}
-          format: table
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL,HIGH \
+            --ignore-unfixed --exit-code 1 "skulapp-api:sha-$GITHUB_SHA"
       - name: Scan the web image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
-        with:
-          image-ref: skulapp-web:sha-${{ github.sha }}
-          format: table
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
+        run: |
+          trivy image --format table --severity CRITICAL,HIGH \
+            --ignore-unfixed --exit-code 1 "skulapp-web:sha-$GITHUB_SHA"
 
   # Names the stage that broke, so a red build does not need a click-through.
   # Slack being down must not turn a green run red, hence the trailing `|| exit 0`.
