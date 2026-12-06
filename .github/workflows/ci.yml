@@ -421,12 +421,33 @@ jobs:
         run: docker build -t "skulapp-web:sha-$GITHUB_SHA" ./frontend
       - name: Scan the API image
         run: |
+          set -euo pipefail
           trivy image --format table --severity CRITICAL,HIGH \
-            --ignore-unfixed --exit-code 1 "skulapp-api:sha-$GITHUB_SHA"
+            --ignore-unfixed --exit-code 1 "skulapp-api:sha-$GITHUB_SHA" \
+            2>&1 | tee "$RUNNER_TEMP/api-scan.txt"
       - name: Scan the web image
         run: |
+          set -euo pipefail
           trivy image --format table --severity CRITICAL,HIGH \
-            --ignore-unfixed --exit-code 1 "skulapp-web:sha-$GITHUB_SHA"
+            --ignore-unfixed --exit-code 1 "skulapp-web:sha-$GITHUB_SHA" \
+            2>&1 | tee "$RUNNER_TEMP/web-scan.txt"
+      # A finding here is a vulnerability a school would ship. The job summary
+      # carries the list, so the reason is readable without the log (which needs
+      # repository admin).
+      - name: Publish scan findings
+        if: failure()
+        run: |
+          set -uo pipefail
+          for name in api web; do
+            file="$RUNNER_TEMP/$name-scan.txt"
+            [ -f "$file" ] || continue
+            {
+              echo "### $name image"
+              echo '```'
+              head -60 "$file"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
 
   # Names the stage that broke, so a red build does not need a click-through.
   # Slack being down must not turn a green run red, hence the trailing `|| exit 0`.
