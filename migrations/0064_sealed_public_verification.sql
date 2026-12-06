@@ -13,8 +13,9 @@
 --   - REVOKED documents return a 410-style row so the backend can respond 410 Gone.
 --   - APPROVED_UNRENDERED documents are not publicly verifiable yet.
 --   - Unknown tokens return no row.
-
-BEGIN;
+--
+-- No explicit BEGIN/COMMIT: cmd/migrate wraps every file in one transaction,
+-- and a statement-level COMMIT here leaves the runner's transaction idle.
 
 -- Security-definer lookup used by the public verification route.
 -- It must not reveal signatory PNG keys, sealed PDF keys, or learner PII.
@@ -55,5 +56,3 @@ $$;
 -- public route should rely on the function boundary rather than ad-hoc table access.
 REVOKE ALL ON FUNCTION public.verify_public_document(character varying) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.verify_public_document(character varying) TO PUBLIC;
-
-COMMIT;

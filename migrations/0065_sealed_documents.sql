@@ -26,8 +26,9 @@
 --   idempotency keys where client/retries can replay
 --   append-only audit_events-pattern status transitions
 --   BEFORE UPDATE OR DELETE immutability guard on issued_documents for non-administration roles
-
-BEGIN;
+--
+-- No explicit BEGIN/COMMIT: cmd/migrate wraps every file in one transaction,
+-- and a statement-level COMMIT here leaves the runner's transaction idle.
 
 -- 1. Sealed issued documents
 CREATE TABLE IF NOT EXISTS public.issued_documents (
@@ -167,9 +168,11 @@ CREATE POLICY sealed_document_requests_isolation ON public.sealed_document_reque
     USING (tenant_id = public.current_tenant_id())
     WITH CHECK (tenant_id = public.current_tenant_id());
 
-DROP POLICY IF EXISTS v_public_document_verification_unrestricted ON public.v_public_document_verification;
-CREATE POLICY v_public_document_verification_unrestricted ON public.v_public_document_verification
-    FOR SELECT USING (true);
+-- A view cannot carry a policy (policies are table-only), and the base table's
+-- forced RLS would filter an anonymous read of this view down to nothing anyway.
+-- The public path is the SECURITY DEFINER function in 0064, so the view is left
+-- without a policy and without a grant to PUBLIC.
+REVOKE ALL ON public.v_public_document_verification FROM PUBLIC;
 
 -- 7. Indexes
 CREATE INDEX IF NOT EXISTS idx_issued_documents_tenant_status ON public.issued_documents (tenant_id, status);
@@ -257,5 +260,3 @@ DROP TRIGGER IF EXISTS update_signatory_assets_updated_at ON public.signatory_as
 CREATE TRIGGER update_signatory_assets_updated_at
     BEFORE UPDATE ON public.signatory_assets
     FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
-
-COMMIT;
