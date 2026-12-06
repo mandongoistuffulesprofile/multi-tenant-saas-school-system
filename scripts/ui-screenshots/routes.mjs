@@ -127,6 +127,9 @@ export const routes = [
   },
 
   // ---------- deliberately not photographed ----------
+  { path: "/auth/otp", skip: { reason: "two-step verification prompt; needs a live sign-in challenge" } },
+  { path: "/invite/accept", skip: { reason: "invite landing page; needs an unexpired invite token" } },
+  { path: "/v/:token", skip: { reason: "public document verification; needs a sealed document token" } },
   { path: "/", skip: { reason: "redirects to /dashboard" } },
   { path: "/fees", skip: { reason: "redirect alias for /finance/invoices" } },
   { path: "/students", skip: { reason: "redirect alias for /learners" } },
