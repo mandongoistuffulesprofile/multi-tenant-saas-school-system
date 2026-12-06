@@ -88,9 +88,11 @@ func TestCreateInvoiceIgnoresClientAmountPaidAndStatus(t *testing.T) {
 
 	var status string
 	var amountPaid, amountOutstanding money.Decimal
-	if err := database.DB.QueryRowContext(ctx,
-		`SELECT status, amount_paid, amount_outstanding FROM invoices WHERE invoice_id=$1`,
-		invoiceID).Scan(&status, &amountPaid, &amountOutstanding); err != nil {
+	if err := database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
+		return tx.QueryRow(
+			`SELECT status, amount_paid, amount_outstanding FROM invoices WHERE invoice_id=$1`,
+			invoiceID).Scan(&status, &amountPaid, &amountOutstanding)
+	}); err != nil {
 		t.Fatalf("read invoice: %v", err)
 	}
 	if status != "ISSUED" {
