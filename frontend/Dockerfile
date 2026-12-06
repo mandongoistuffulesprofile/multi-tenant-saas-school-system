@@ -19,7 +19,12 @@ RUN npm run build
 # nginx-mod-http-brotli serves the precompressed .br/.gz variants Vite emits,
 # skipping per-request CPU on every response.
 FROM nginx:1.27-alpine
-RUN apk --no-cache add nginx-mod-http-brotli
+# The published tags freeze Alpine's package snapshot, and the image scan found
+# 80 fixable advisories (3 critical) in it: curl, busybox, c-ares, brotli. Take
+# the repository's patched builds at build time instead of shipping the snapshot.
+# The nginx version stays 1.27 so the brotli module keeps matching its ABI.
+RUN apk --no-cache upgrade \
+ && apk --no-cache add nginx-mod-http-brotli
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

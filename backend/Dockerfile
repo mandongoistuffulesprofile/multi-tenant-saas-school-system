@@ -7,7 +7,7 @@
 #   docker buildx build --build-cache .
 # Without BuildKit the module download layer still caches on go.mod changes;
 # only the per-source recompile penalty is lost (acceptable in CI).
-ARG GOLANG_VERSION=1.26
+ARG GOLANG_VERSION=1.26.10
 FROM golang:${GOLANG_VERSION}-alpine AS builder
 WORKDIR /app
 
