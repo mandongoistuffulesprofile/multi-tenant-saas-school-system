@@ -1,19 +1,18 @@
-FROM node:22.23.4-alpine AS build
+# glibc, not musl: the lockfile's optional native binaries (rollup/esbuild) are
+# the linux-x64-gnu builds, which is exactly what the CI frontend job installs
+# and builds with. Building this stage on Alpine needed a hand-installed musl
+# rollup binary, and that step is what failed every image build until
+# 2026-12-06. Only the final image is Alpine; the builder's base size is
+# irrelevant to what ships.
+FROM node:22.23.4-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
-# npm/cli#4828: the checked-in lockfile was generated on a glibc host and may
-# only carry the linux-x64-gnu optional binaries, so a musl image ships without
-# the native rollup module. Install exactly once, then re-add the missing
-# musl binary at the resolved rollup version.
 # Registry fetch retries: CI/staging networks are flaky and a single timeout
 # should not fail an image build.
 RUN npm config set fetch-retries 5 \
  && npm config set fetch-retry-mintimeout 20000 \
  && npm config set fetch-retry-maxtimeout 120000 \
- && (npm ci --include=optional --no-audit --no-fund \
-  || (rm -f package-lock.json && npm install --include=optional --no-audit --no-fund)) \
- && ROLLUP_V="$(node -e "console.log(require('rollup/package.json').version)")" \
- && npm install --no-save --no-audit --no-fund "@rollup/rollup-linux-x64-musl@$ROLLUP_V"
+ && (npm ci --no-audit --no-fund || (rm -f package-lock.json && npm install --no-audit --no-fund))
 COPY . .
 RUN npm run build
 
