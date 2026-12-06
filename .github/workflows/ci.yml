@@ -41,8 +41,13 @@ jobs:
           --health-retries 20
 
     env:
-      DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_ci?sslmode=disable
-      TEST_DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_ci?sslmode=disable
+      # The service container's bootstrap role is a superuser, and a superuser
+      # bypasses RLS whatever FORCE says. Migrations and tests therefore run as
+      # skulapp_test, a plain login role that owns the schema: it can create and
+      # drop tables, and the tenant policies still apply to it.
+      DATABASE_URL: postgres://skulapp_test:test_password@localhost:5432/skulapp_ci?sslmode=disable
+      TEST_DATABASE_URL: postgres://skulapp_test:test_password@localhost:5432/skulapp_ci?sslmode=disable
+      ADMIN_DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_ci?sslmode=disable
       REDIS_URL: redis://localhost:6379/0
 
     steps:
@@ -61,13 +66,20 @@ jobs:
         working-directory: backend
         run: go vet ./...
 
+      - name: Create the unprivileged role that owns the test schema
+        run: |
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE skulapp_test LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'test_password'" \
+            -c "ALTER DATABASE skulapp_ci OWNER TO skulapp_test" \
+            -c "GRANT ALL ON SCHEMA public TO skulapp_test"
+
       - name: Apply migrations to a fresh database
         working-directory: backend
         run: go run ./cmd/migrate -dir ../migrations
 
       - name: Create a non-superuser role for the isolation check
         run: |
-          PGPASSWORD=test_password psql "postgres://skulapp_app@localhost:5432/skulapp_ci?sslmode=disable" -v ON_ERROR_STOP=1 \
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE skulapp_isolated LOGIN PASSWORD 'isolated_password'" \
             -c "GRANT USAGE ON SCHEMA public TO skulapp_isolated" \
             -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO skulapp_isolated" \
