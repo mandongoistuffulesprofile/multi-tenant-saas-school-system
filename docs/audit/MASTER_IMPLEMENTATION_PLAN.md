@@ -45,7 +45,7 @@ The plan is organized as:
 
 **PROMPT1 is unrecovered** (empty plan file). Market/competitor findings are excluded from this technical plan; a placeholder task is created in Section 4 to re-run PROMPT1 if product context is needed.
 
-**Duplicate migration number:** `0031` exists twice (`0031_auth_lookup_function.sql` and `0031_mpesa_ledger_hardening.sql`). Both confirmed applied. No action required beyond documentation in Section 7.
+**Duplicate migration number (resolved):** `0031` previously held two files. The M-Pesa hardening migration was renamed to `0031b_mpesa_ledger_hardening.sql`, so the two 0031-family files now have distinct sorted names: `0031_auth_lookup_function.sql` and `0031b_mpesa_ledger_hardening.sql`. Migration order is therefore unambiguous. Both confirmed applied.
 
 ---
 
@@ -309,14 +309,14 @@ Format: `<MODULE>-<SESSION-ID>-<NN>`. Severity: P0 (Critical, blocks release), P
 
 | Migration | Constraint | Status |
 |---|---|---|
-| `0031_mpesa_ledger_hardening.sql` | `uq_mpesa_inbox_trans (tenant_id, trans_id)`, `uq_payment_ledger_receipt (tenant_id, receipt_number)`, RLS, outbox lease columns | CONFIRMED APPLIED |
+| `0031b_mpesa_ledger_hardening.sql` | `uq_mpesa_inbox_trans (tenant_id, trans_id)`, `uq_payment_ledger_receipt (tenant_id, receipt_number)`, RLS, outbox lease columns | CONFIRMED APPLIED |
 | `0031_auth_lookup_function.sql` | (duplicate number) auth lookup function | CONFIRMED APPLIED |
 | `0032_append_only_ledger_enforcement.sql` | `payment_ledger.amount <> 0`, `prevent_ledger_mutation()` trigger | CONFIRMED APPLIED |
 | `0038_payment_allocation_unique.sql` | `uq_payment_allocations_payment_invoice (payment_id, invoice_id)` | CONFIRMED APPLIED |
 | `0040_learner_admission_unique.sql` | `uq_learners_tenant_admission (tenant_id, admission_number)` | CONFIRMED APPLIED |
 | `0035_tenant_customization.sql` | Tenant customization tables | referenced, verify applied |
 
-**Migration number duplication note:** `0031` is used twice. Documented for awareness; no remediation needed (both already applied, no conflict in execution order since they're independent tables).
+**Migration number duplication note (resolved):** `0031` no longer has a duplicate number. The former duplicate was `0031_mpesa_ledger_hardening.sql`, renamed to `0031b_mpesa_ledger_hardening.sql`. The runner sorts migrations lexically, so `0031_auth_lookup_function.sql` and `0031b_mpesa_ledger_hardening.sql` now occupy distinct sorted positions and are applied in that order.
 
 **Backfill:** None required — all data constraints are additive (unique indexes, triggers) and won't invalidate existing data.
 
@@ -348,7 +348,7 @@ Format: `<MODULE>-<SESSION-ID>-<NN>`. Severity: P0 (Critical, blocks release), P
 ## 9. DECISION-NEEDED List
 
 1. **PROMPT1 market findings unrecovered** — Plan file `.kilo/plans/1794637446432-market-product-map.md` is empty. Decide whether to re-run PROMPT1 or mark product context as out of scope for this technical plan. (Task `PRODUCT-ses_e2745c2dfffe3ROVWjMBWrT9pz-01`)
-2. **Migration 0031 duplication** — `0031_auth_lookup_function.sql` and `0031_mpesa_ledger_hardening.sql` share a number. Confirm no renumbering needed (both applied, independent).
+2. **Migration 0031 duplication (resolved):** `0031_auth_lookup_function.sql` keeps the `0031` number; `0031_mpesa_ledger_hardening.sql` was renamed to `0031b_mpesa_ledger_hardening.sql`. The two files now have distinct names and a deterministic sorted order, so no number collision remains.
 3. **Outbox invariant FAIL** — Documented as FAIL in Security & Architecture Audit, but worker already uses `FOR UPDATE SKIP LOCKED`. Confirm whether additional outbox work is needed or if the invariant status should be updated to PARTIAL/PASS.
 4. **`ses_e361b17dfffeR5lYo1n0yMZMAk` / `ses_e38534b8fffeeG5U0VS2BsU4mK`** — Production-readiness audit referenced but not recovered. Decide whether to attempt recovery or exclude.
 5. **HttpOnly cookie migration** — localStorage tokens → HttpOnly cookies requires backend cookie-setting changes in auth login/refresh. Confirm desired approach.

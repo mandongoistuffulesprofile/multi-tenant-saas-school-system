@@ -243,11 +243,11 @@ SELECT 'd3000000-0000-4000-8000-000000000001', 'demo-school', 'PAY-DEMO-0001',
 ON CONFLICT (payment_id) DO NOTHING;
 
 INSERT INTO payment_allocations (allocation_id, tenant_id, payment_id, invoice_id,
-                                 allocated_amount, allocated_at)
+                                 allocated_amount, allocated_at, allocated_by)
 VALUES ('d4000000-0000-4000-8000-000000000001', 'demo-school',
         'd3000000-0000-4000-8000-000000000001',
         'd1000000-0000-4000-8000-000000000001', 5000,
-        TIMESTAMPTZ '2026-10-05 10:16:00+03')
+        TIMESTAMPTZ '2026-10-05 10:16:00+03', 'd3000000-0000-4000-8000-000000000001')
 ON CONFLICT (payment_id, invoice_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------

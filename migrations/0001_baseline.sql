@@ -439,6 +439,28 @@ ALTER TABLE consent_records ALTER COLUMN granted SET NOT NULL;
 ALTER TABLE consent_records ADD CONSTRAINT chk_consent_records_tenant_not_null CHECK (tenant_id IS NOT NULL) NOT VALID;
 ALTER TABLE consent_records VALIDATE CONSTRAINT chk_consent_records_tenant_not_null;
 
+-- users (also in legacy slice0/001_foundation.sql, archive/slice0/001_foundation.sql, archive/002_complete_system.sql)
+-- Core SaaS platform user account.
+CREATE TABLE IF NOT EXISTS public.users (
+    user_id uuid DEFAULT gen_random_uuid(),
+    tenant_id character varying(50) NOT NULL,
+    email character varying(255) NOT NULL,
+    password_hash text NOT NULL,
+    full_name character varying(200) NOT NULL,
+    role character varying(20) NOT NULL DEFAULT 'PLATFORM_USER'::character varying,
+    is_active boolean DEFAULT true,
+    last_login_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE users ADD CONSTRAINT pk_users PRIMARY KEY (user_id);
+ALTER TABLE users ALTER COLUMN tenant_id SET NOT NULL;
+ALTER TABLE users ALTER COLUMN email SET NOT NULL;
+ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;
+ALTER TABLE users ALTER COLUMN full_name SET NOT NULL;
+ALTER TABLE users ALTER COLUMN role SET NOT NULL;
+ALTER TABLE users ADD CONSTRAINT uq_users_email UNIQUE (tenant_id, email);
+
 -- credits
 CREATE TABLE IF NOT EXISTS public.credits (
     credit_id uuid DEFAULT gen_random_uuid(),
