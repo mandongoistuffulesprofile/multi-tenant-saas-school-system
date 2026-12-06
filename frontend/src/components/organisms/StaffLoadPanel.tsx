@@ -5,9 +5,24 @@ import Badge from "../atoms/Badge";
 import Button from "../atoms/Button";
 import Dialog from "../dialog/Dialog";
 import { useToast } from "../toast/ToastProvider";
-import type { AbsencePlan, StaffLoadRow, SubstitutionRow } from "../../lib/types";
+import type { AbsencePlan, StaffLoadRow, SubstitutionRow, TimetableSlot } from "../../lib/types";
 
 const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const TEACHING_ROLES = ["TEACHER", "HEAD", "DEPUTY", "SCHOOL_ADMIN"];
+
+interface ClassGroupRow {
+  class_group_id: string;
+  year_id: string;
+  year_label: string;
+  grade_label: string;
+  stream_name: string;
+}
+
+interface SubjectArea {
+  area_id: string;
+  code: string;
+  name: string;
+}
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -15,6 +30,11 @@ function today(): string {
 
 function displayName(row: StaffLoadRow): string {
   return row.name?.trim() || "Unnamed teacher";
+}
+
+function classLabel(group: ClassGroupRow): string {
+  const label = `${group.grade_label || ""} ${group.stream_name || ""}`.trim();
+  return label || group.class_group_id;
 }
 
 /** Percent of the weekly lesson cap used, for the load bar. */
@@ -34,6 +54,22 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
   const [date, setDate] = useState(today());
   const [register, setRegister] = useState<SubstitutionRow[]>([]);
 
+  // Timetable: lessons are what the cap is counted from, so the register owns
+  // the form that creates them rather than hiding it behind POST /staff/timetable.
+  const [slots, setSlots] = useState<TimetableSlot[]>([]);
+  const [classGroups, setClassGroups] = useState<ClassGroupRow[]>([]);
+  const [subjects, setSubjects] = useState<SubjectArea[]>([]);
+  const [lesson, setLesson] = useState({
+    staff_membership_id: "",
+    class_group_id: "",
+    subject_id: "",
+    day_of_week: 1,
+    period_number: 1,
+    room: "",
+  });
+  const [conflict, setConflict] = useState<string | null>(null);
+  const [savingLesson, setSavingLesson] = useState(false);
+
   const [absenceOpen, setAbsenceOpen] = useState(false);
   const [absence, setAbsence] = useState({ staff_membership_id: "", absence_date: today(), reason: "" });
   const [plan, setPlan] = useState<AbsencePlan | null>(null);
@@ -49,14 +85,30 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
     setRows(Array.isArray(res.data) ? res.data : []);
   }, []);
 
+  const loadSlots = useCallback(async () => {
+    const res = await api.get<TimetableSlot[]>("/staff/timetable");
+    setSlots(Array.isArray(res.data) ? res.data : []);
+  }, []);
+
   useEffect(() => {
-    Promise.all([loadLoad(), loadRegister(date)])
+    const calls: Promise<unknown>[] = [loadLoad(), loadRegister(date), loadSlots()];
+    if (canManage) {
+      calls.push(
+        api.get<ClassGroupRow[]>("/structure/class-groups").then((res) =>
+          setClassGroups(Array.isArray(res.data) ? res.data : []),
+        ),
+        api.get<SubjectArea[]>("/curriculum/areas").then((res) =>
+          setSubjects(Array.isArray(res.data) ? res.data : []),
+        ),
+      );
+    }
+    Promise.all(calls)
       .then(() => setLoading(false))
       .catch(() => {
         setFailed(true);
         setLoading(false);
       });
-  }, [loadLoad, loadRegister, date]);
+  }, [loadLoad, loadRegister, loadSlots, date, canManage]);
 
   const editFor = (row: StaffLoadRow) =>
     edits[row.membership_id] ?? { status: row.employment_status, cap: String(row.lesson_cap) };
@@ -128,6 +180,117 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
   };
 
   const overloaded = rows.filter((r) => r.overloaded);
+
+  const teachers = rows.filter((row) => TEACHING_ROLES.includes((row.role || "").toUpperCase()));
+  const teacherName = (membershipId: string) => {
+    const row = rows.find((item) => item.membership_id === membershipId);
+    return row ? displayName(row) : membershipId;
+  };
+  const subjectLabel = (subjectId: string) => {
+    const area = subjects.find((item) => item.area_id === subjectId);
+    return area ? `${area.name}${area.code ? ` (${area.code})` : ""}` : subjectId;
+  };
+
+  const selectedClass = classGroups.find((group) => group.class_group_id === lesson.class_group_id) || null;
+  const selectedTeacher = rows.find((row) => row.membership_id === lesson.staff_membership_id) || null;
+  const teacherLessons = selectedTeacher?.lessons_per_week ?? 0;
+  const teacherCap = selectedTeacher?.lesson_cap ?? 0;
+
+  /**
+   * Mirrors the two unique constraints on timetable_slots so the clash is named
+   * before the request: one class in two places at once, and one teacher in two
+   * places at once. The server still enforces both; this only explains it sooner.
+   */
+  const clashFor = (): string | null => {
+    if (!lesson.staff_membership_id || !lesson.class_group_id || !lesson.subject_id) return null;
+    const sameTeacher = slots.find(
+      (slot) =>
+        slot.staff_membership_id === lesson.staff_membership_id &&
+        slot.day_of_week === lesson.day_of_week &&
+        slot.period_number === lesson.period_number,
+    );
+    if (sameTeacher) {
+      return `${teacherName(lesson.staff_membership_id)} already teaches ${sameTeacher.class_label} in period ${lesson.period_number} on ${DAY_NAMES[lesson.day_of_week]}. A teacher can only be in one lesson per period.`;
+    }
+    const sameClass = slots.find(
+      (slot) =>
+        slot.class_group_id === lesson.class_group_id &&
+        slot.day_of_week === lesson.day_of_week &&
+        slot.period_number === lesson.period_number,
+    );
+    if (sameClass) {
+      return `${selectedClass ? classLabel(selectedClass) : "That class"} already has ${sameClass.subject_id} with ${sameClass.teacher_name} in period ${lesson.period_number} on ${DAY_NAMES[lesson.day_of_week]}. A class can only have one lesson per period.`;
+    }
+    return null;
+  };
+
+  const addLesson = async () => {
+    if (!lesson.staff_membership_id || !lesson.class_group_id || !lesson.subject_id) {
+      setConflict("Choose the teacher, the class and the subject before adding the lesson.");
+      return;
+    }
+    if (!selectedClass) {
+      setConflict("Choose the class this lesson belongs to.");
+      return;
+    }
+    const clash = clashFor();
+    if (clash) {
+      setConflict(clash);
+      return;
+    }
+    setSavingLesson(true);
+    try {
+      const res = await api.post<{ lessons_per_week: number; lesson_cap: number; overloaded: boolean }>(
+        "/staff/timetable",
+        {
+          staff_membership_id: lesson.staff_membership_id,
+          class_group_id: lesson.class_group_id,
+          subject_id: lesson.subject_id,
+          academic_year_id: selectedClass.year_id,
+          day_of_week: lesson.day_of_week,
+          period_number: lesson.period_number,
+          room: lesson.room.trim(),
+        },
+      );
+      const result = res.data;
+      setConflict(null);
+      toast(
+        result.overloaded
+          ? `Lesson added. ${teacherName(lesson.staff_membership_id)} is now over the cap at ${result.lessons_per_week}/${result.lesson_cap}.`
+          : `Lesson added. ${teacherName(lesson.staff_membership_id)} now carries ${result.lessons_per_week}/${result.lesson_cap}.`,
+        { type: result.overloaded ? "error" : "success" },
+      );
+      setLesson({ ...lesson, room: "" });
+      await Promise.all([loadSlots(), loadLoad()]);
+    } catch (err: any) {
+      const message: string | undefined = err?.response?.data?.message;
+      if (err?.response?.status === 409) {
+        setConflict(
+          `${message || "That class or that teacher already has a lesson in this period."} Check the timetable below: a class and a teacher can each only be in one lesson per period. Change the day or the period, or remove the lesson already there.`,
+        );
+      } else {
+        setConflict(message || "Could not add the lesson. Please try again.");
+      }
+    } finally {
+      setSavingLesson(false);
+    }
+  };
+
+  const removeLesson = async (slot: TimetableSlot) => {
+    const label = `${slot.subject_id} with ${slot.teacher_name} on ${DAY_NAMES[slot.day_of_week]} period ${slot.period_number}`;
+    if (!confirm(`Remove ${label}? The teacher's lesson count will drop by one.`)) return;
+    try {
+      await api.delete(`/staff/timetable/${slot.slot_id}`);
+      toast("Lesson removed", { type: "success" });
+      await Promise.all([loadSlots(), loadLoad()]);
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not remove the lesson", { type: "error" });
+    }
+  };
+
+  const orderedSlots = [...slots].sort(
+    (a, b) => a.day_of_week - b.day_of_week || a.period_number - b.period_number,
+  );
 
   return (
     <div className="space-y-6">
@@ -232,6 +395,211 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Timetable</h2>
+            <p className="text-sm text-slate-600">
+              Lessons added here are what the load register counts. A class and a teacher can each
+              only be in one lesson per period.
+            </p>
+          </div>
+          {slots.length > 0 && (
+            <Badge variant="default">
+              {slots.length} lesson{slots.length === 1 ? "" : "s"} on the timetable
+            </Badge>
+          )}
+        </div>
+
+        {canManage && (
+          <div className="mb-5 rounded-lg border border-slate-200 p-4">
+            <p className="mb-3 text-sm font-medium">Add a lesson</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label htmlFor="lesson-teacher" className="label">
+                  Teacher
+                </label>
+                <select
+                  id="lesson-teacher"
+                  className="input-field"
+                  value={lesson.staff_membership_id}
+                  onChange={(e) => {
+                    setConflict(null);
+                    setLesson({ ...lesson, staff_membership_id: e.target.value });
+                  }}
+                >
+                  <option value="">Choose a teacher</option>
+                  {teachers.map((row) => (
+                    <option key={row.membership_id} value={row.membership_id}>
+                      {displayName(row)} · {row.role}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="lesson-class" className="label">
+                  Class
+                </label>
+                <select
+                  id="lesson-class"
+                  className="input-field"
+                  value={lesson.class_group_id}
+                  onChange={(e) => {
+                    setConflict(null);
+                    setLesson({ ...lesson, class_group_id: e.target.value });
+                  }}
+                >
+                  <option value="">Choose a class</option>
+                  {classGroups.map((group) => (
+                    <option key={group.class_group_id} value={group.class_group_id}>
+                      {group.year_label ? `${group.year_label} — ` : ""}
+                      {classLabel(group)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="lesson-subject" className="label">
+                  Subject
+                </label>
+                <select
+                  id="lesson-subject"
+                  className="input-field"
+                  value={lesson.subject_id}
+                  onChange={(e) => {
+                    setConflict(null);
+                    setLesson({ ...lesson, subject_id: e.target.value });
+                  }}
+                >
+                  <option value="">Choose a subject</option>
+                  {subjects.map((area) => (
+                    <option key={area.area_id} value={area.area_id}>
+                      {area.name}
+                      {area.code ? ` (${area.code})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="lesson-day" className="label">
+                  Day
+                </label>
+                <select
+                  id="lesson-day"
+                  className="input-field"
+                  value={lesson.day_of_week}
+                  onChange={(e) => {
+                    setConflict(null);
+                    setLesson({ ...lesson, day_of_week: Number(e.target.value) });
+                  }}
+                >
+                  {DAY_NAMES.slice(1).map((day, index) => (
+                    <option key={day} value={index + 1}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="lesson-period" className="label">
+                  Period
+                </label>
+                <input
+                  id="lesson-period"
+                  type="number"
+                  min={1}
+                  max={12}
+                  className="input-field"
+                  value={lesson.period_number}
+                  onChange={(e) => {
+                    setConflict(null);
+                    setLesson({ ...lesson, period_number: Number(e.target.value) });
+                  }}
+                />
+              </div>
+              <div>
+                <label htmlFor="lesson-room" className="label">
+                  Room (optional)
+                </label>
+                <input
+                  id="lesson-room"
+                  type="text"
+                  className="input-field"
+                  placeholder="Room 4"
+                  value={lesson.room}
+                  onChange={(e) => setLesson({ ...lesson, room: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {selectedTeacher && (
+              <p className="mt-3 text-sm text-slate-600">
+                {displayName(selectedTeacher)} currently carries {teacherLessons}/{teacherCap} lessons
+                {teacherLessons + 1 > teacherCap ? " — this lesson takes them over the cap." : "."}
+              </p>
+            )}
+
+            {conflict && (
+              <div role="alert" className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+                <p className="font-medium">Lesson not added</p>
+                <p>{conflict}</p>
+              </div>
+            )}
+
+            <div className="mt-3 flex justify-end">
+              <Button variant="primary" loading={savingLesson} onClick={addLesson}>
+                Add lesson
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {orderedSlots.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            No lessons on the timetable yet, so every teacher shows zero lessons. Add the first lesson above.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="py-2 pr-3">Day</th>
+                  <th className="py-2 pr-3">Period</th>
+                  <th className="py-2 pr-3">Class</th>
+                  <th className="py-2 pr-3">Subject</th>
+                  <th className="py-2 pr-3">Teacher</th>
+                  <th className="py-2 pr-3">Room</th>
+                  {canManage && <th className="py-2">Remove</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {orderedSlots.map((slot) => (
+                  <tr key={slot.slot_id} className="border-b border-slate-100">
+                    <td className="py-2 pr-3">{DAY_NAMES[slot.day_of_week] || `Day ${slot.day_of_week}`}</td>
+                    <td className="py-2 pr-3">{slot.period_number}</td>
+                    <td className="py-2 pr-3">{slot.class_label || "—"}</td>
+                    <td className="py-2 pr-3">{subjectLabel(slot.subject_id)}</td>
+                    <td className="py-2 pr-3 font-medium">{slot.teacher_name || "—"}</td>
+                    <td className="py-2 pr-3">{slot.room || "—"}</td>
+                    {canManage && (
+                      <td className="py-2">
+                        <button
+                          type="button"
+                          className="text-sm text-red-600 hover:underline"
+                          onClick={() => removeLesson(slot)}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
