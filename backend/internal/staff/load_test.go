@@ -232,6 +232,21 @@ func TestStaffLoadRegisterAndSubstitution(t *testing.T) {
 		t.Fatalf("Wambui row = %+v, want BOM with cap 28", got)
 	}
 
+	// 1b. The unfiltered timetable is what the load panel requests. It used to bind
+	// an empty filter into `$2::uuid`, which Postgres rejects, so the page got a
+	// 500 and captured no timetable.
+	code, body = call(t, database, f.tenantID, http.MethodGet, "/staff/timetable", nil, h.ListTimetable, nil)
+	if code != http.StatusOK {
+		t.Fatalf("unfiltered timetable status = %d body=%s", code, body)
+	}
+	var slots []timetableSlot
+	if err := json.Unmarshal(body, &slots); err != nil {
+		t.Fatalf("decode timetable: %v (body %s)", err, body)
+	}
+	if len(slots) != 2 {
+		t.Fatalf("unfiltered timetable returned %d slots, want 2", len(slots))
+	}
+
 	// 2. A second lesson for Kiptoo (cap 1) makes the register flag him.
 	code, body = call(t, database, f.tenantID, http.MethodPost, "/staff/timetable", map[string]any{
 		"staff_membership_id": f.busyID,

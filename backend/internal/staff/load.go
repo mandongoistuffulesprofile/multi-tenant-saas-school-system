@@ -259,6 +259,17 @@ func (h *Handler) ListTimetable(c *gin.Context) {
 		}
 	}
 
+	// Bind NULL, not "", for an absent filter: casting '' to uuid raises
+	// "invalid input syntax for type uuid", so an unfiltered timetable (the
+	// panel's default request) used to fail with a 500.
+	var membershipArg, classArg any
+	if membershipID != "" {
+		membershipArg = membershipID
+	}
+	if classGroupID != "" {
+		classArg = classGroupID
+	}
+
 	rows, err := tx.Query(
 		`SELECT ts.slot_id, ts.staff_membership_id,
 		        COALESCE(NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), COALESCE(u.email::text, '')),
@@ -271,10 +282,10 @@ func (h *Handler) ListTimetable(c *gin.Context) {
 		   LEFT JOIN class_groups cg ON cg.class_group_id = ts.class_group_id
 		   LEFT JOIN streams s ON s.stream_id = cg.stream_id
 		  WHERE ts.tenant_id = $1
-		    AND ($2 = ''::uuid OR ts.staff_membership_id = $2::uuid)
-		    AND ($3 = ''::uuid OR ts.class_group_id = $3::uuid)
+		    AND ($2::uuid IS NULL OR ts.staff_membership_id = $2::uuid)
+		    AND ($3::uuid IS NULL OR ts.class_group_id = $3::uuid)
 		  ORDER BY ts.day_of_week, ts.period_number`,
-		tenantID, membershipID, classGroupID,
+		tenantID, membershipArg, classArg,
 	)
 	if err != nil {
 		validation.DBError(c, err)
