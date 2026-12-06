@@ -52,3 +52,4 @@ docs/ui-design/screenshots.previous/
 # scripts/rollback.sh. Never committed: it describes one machine, not the repo.
 infrastructure/docker/.deployed_version
 infrastructure/docker/.deployed_version.prev
+tmp/
