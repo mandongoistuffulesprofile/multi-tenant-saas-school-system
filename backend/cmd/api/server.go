@@ -591,6 +591,17 @@ func Run() error {
 		staffGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.CreateStaff)
 		staffGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.UpdateStaff)
 		staffGroup.DELETE("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.DeleteStaff)
+
+		// Staff load register: TSC vs BOM, the weekly lesson cap, the timetable it
+		// is counted from, and the one-tap cover decision when a teacher is absent.
+		staffGroup.GET("/load", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListStaffLoad)
+		staffGroup.PUT("/:id/employment", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.UpdateStaffEmployment)
+		staffGroup.GET("/timetable", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListTimetable)
+		staffGroup.POST("/timetable", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.CreateTimetableSlot)
+		staffGroup.DELETE("/timetable/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.DeleteTimetableSlot)
+		staffGroup.POST("/absences", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.RecordAbsence)
+		staffGroup.GET("/substitutions", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListSubstitutions)
+		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.AssignSubstitution)
 	}
 
 	// Guardian directory: the gate tag form picks a person by name, the learner

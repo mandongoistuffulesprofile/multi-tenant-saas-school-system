@@ -1,0 +1,407 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../../lib/api";
+import Card from "../atoms/Card";
+import Badge from "../atoms/Badge";
+import Button from "../atoms/Button";
+import Dialog from "../dialog/Dialog";
+import { useToast } from "../toast/ToastProvider";
+import type { AbsencePlan, StaffLoadRow, SubstitutionRow } from "../../lib/types";
+
+const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function displayName(row: StaffLoadRow): string {
+  return row.name?.trim() || "Unnamed teacher";
+}
+
+/** Percent of the weekly lesson cap used, for the load bar. */
+function loadPercent(row: StaffLoadRow): number {
+  if (!row.lesson_cap) return 0;
+  return Math.min(100, Math.round((row.lessons_per_week / row.lesson_cap) * 100));
+}
+
+export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
+  const { toast } = useToast();
+  const [rows, setRows] = useState<StaffLoadRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [edits, setEdits] = useState<Record<string, { status: string; cap: string }>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const [date, setDate] = useState(today());
+  const [register, setRegister] = useState<SubstitutionRow[]>([]);
+
+  const [absenceOpen, setAbsenceOpen] = useState(false);
+  const [absence, setAbsence] = useState({ staff_membership_id: "", absence_date: today(), reason: "" });
+  const [plan, setPlan] = useState<AbsencePlan | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadRegister = useCallback(async (day: string) => {
+    const res = await api.get<{ substitutions: SubstitutionRow[] }>("/staff/substitutions", { params: { date: day } });
+    setRegister(res.data?.substitutions || []);
+  }, []);
+
+  const loadLoad = useCallback(async () => {
+    const res = await api.get<StaffLoadRow[]>("/staff/load");
+    setRows(Array.isArray(res.data) ? res.data : []);
+  }, []);
+
+  useEffect(() => {
+    Promise.all([loadLoad(), loadRegister(date)])
+      .then(() => setLoading(false))
+      .catch(() => {
+        setFailed(true);
+        setLoading(false);
+      });
+  }, [loadLoad, loadRegister, date]);
+
+  const editFor = (row: StaffLoadRow) =>
+    edits[row.membership_id] ?? { status: row.employment_status, cap: String(row.lesson_cap) };
+
+  const saveEmployment = async (row: StaffLoadRow) => {
+    const edit = editFor(row);
+    const cap = Number(edit.cap);
+    if (!Number.isFinite(cap) || cap < 0) {
+      toast("Lesson cap must be a number of 0 or more", { type: "error" });
+      return;
+    }
+    setSavingId(row.membership_id);
+    try {
+      await api.put(`/staff/${row.membership_id}/employment`, {
+        employment_status: edit.status,
+        weekly_lesson_cap: cap,
+      });
+      await loadLoad();
+      toast(`Saved ${displayName(row)}`, { type: "success" });
+    } catch {
+      toast("Could not save the employment details", { type: "error" });
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const recordAbsence = async () => {
+    if (!absence.staff_membership_id) {
+      toast("Choose the teacher who is away", { type: "error" });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api.post<AbsencePlan>("/staff/absences", absence);
+      setPlan(res.data);
+      setAbsenceOpen(false);
+      const count = res.data?.lessons_that_day ?? 0;
+      toast(count === 0 ? "Recorded. No lessons that day." : `Recorded. ${count} lesson(s) need cover.`, {
+        type: "success",
+      });
+    } catch {
+      toast("Could not record the absence", { type: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const assign = async (absenceId: string, slotId: string, candidateId: string) => {
+    setBusy(true);
+    try {
+      const res = await api.post<{ sms_sent: boolean }>("/staff/substitutions", {
+        absence_id: absenceId,
+        slot_id: slotId,
+        covering_membership_id: candidateId,
+      });
+      toast(res.data?.sms_sent ? "Cover assigned and SMS sent" : "Cover assigned (no SMS could be sent)", {
+        type: "success",
+      });
+      setPlan((current) =>
+        current ? { ...current, cover_suggestions: current.cover_suggestions.filter((s) => s.slot.slot_id !== slotId) } : null,
+      );
+      await Promise.all([loadRegister(absence.absence_date), loadLoad()]);
+      setDate(absence.absence_date);
+    } catch {
+      toast("Could not assign the substitution", { type: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const overloaded = rows.filter((r) => r.overloaded);
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Staff load register</h2>
+            <p className="text-sm text-slate-600">
+              TSC and BOM teachers with their weekly lessons against the {rows[0]?.lesson_cap ?? 30}-lesson guide.
+            </p>
+          </div>
+          {overloaded.length > 0 && (
+            <Badge variant="danger">{overloaded.length} teacher(s) over the cap</Badge>
+          )}
+        </div>
+
+        {loading && <p className="text-sm text-slate-500">Loading the register…</p>}
+        {failed && <p className="text-sm text-red-600">Could not load the staff load register.</p>}
+        {!loading && !failed && rows.length === 0 && (
+          <p className="text-sm text-slate-500">No teachers yet. Add staff first.</p>
+        )}
+
+        {!loading && !failed && rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="py-2 pr-3">Teacher</th>
+                  <th className="py-2 pr-3">Employment</th>
+                  <th className="py-2 pr-3">Subjects</th>
+                  <th className="py-2 pr-3">Lessons / cap</th>
+                  <th className="py-2 pr-3">Status</th>
+                  {canManage && <th className="py-2">Adjust</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const edit = editFor(row);
+                  return (
+                    <tr key={row.membership_id} className="border-b border-slate-100 align-middle">
+                      <td className="py-2 pr-3 font-medium">{displayName(row)}</td>
+                      <td className="py-2 pr-3">
+                        <Badge variant={row.employment_status === "TSC" ? "success" : "default"}>
+                          {row.employment_status}
+                        </Badge>
+                      </td>
+                      <td className="py-2 pr-3 text-slate-600">{(row.subjects || []).join(", ") || "—"}</td>
+                      <td className="py-2 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span className={row.overloaded ? "font-semibold text-red-600" : ""}>
+                            {row.lessons_per_week} / {row.lesson_cap}
+                          </span>
+                          <span className="h-2 w-20 overflow-hidden rounded bg-slate-200" aria-hidden>
+                            <span
+                              className={`block h-full ${row.overloaded ? "bg-red-500" : "bg-emerald-500"}`}
+                              style={{ width: `${loadPercent(row)}%` }}
+                            />
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-2 pr-3">
+                        {row.overloaded ? (
+                          <Badge variant="danger">Overloaded</Badge>
+                        ) : (
+                          <span className="text-slate-500">{row.spare_lessons} spare</span>
+                        )}
+                      </td>
+                      {canManage && (
+                        <td className="py-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              aria-label={`Employment status for ${displayName(row)}`}
+                              className="input-field w-24 py-1"
+                              value={edit.status}
+                              onChange={(e) =>
+                                setEdits({ ...edits, [row.membership_id]: { ...edit, status: e.target.value } })
+                              }
+                            >
+                              <option value="TSC">TSC</option>
+                              <option value="BOM">BOM</option>
+                            </select>
+                            <input
+                              aria-label={`Weekly lesson cap for ${displayName(row)}`}
+                              type="number"
+                              min={0}
+                              className="input-field w-20 py-1"
+                              value={edit.cap}
+                              onChange={(e) =>
+                                setEdits({ ...edits, [row.membership_id]: { ...edit, cap: e.target.value } })
+                              }
+                            />
+                            <Button
+                              variant="secondary"
+                              loading={savingId === row.membership_id}
+                              onClick={() => saveEmployment(row)}
+                            >
+                              Save
+                            </Button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Substitutions</h2>
+            <p className="text-sm text-slate-600">
+              Record an absence to get cover suggestions, then assign with one tap and notify by SMS.
+            </p>
+          </div>
+          {canManage && (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAbsence({ staff_membership_id: "", absence_date: today(), reason: "" });
+                setAbsenceOpen(true);
+              }}
+            >
+              Record absence
+            </Button>
+          )}
+        </div>
+
+        {plan && (
+          <div className="mb-5 rounded-lg border border-slate-200 p-4">
+            <p className="mb-3 text-sm font-medium">
+              Cover needed for {plan.teacher_name} on {plan.absence_date} ({DAY_NAMES[plan.day_of_week] || "day"}):{" "}
+              {plan.lessons_that_day} lesson(s)
+            </p>
+            {plan.cover_suggestions.length === 0 && (
+              <p className="text-sm text-emerald-700">Every lesson now has cover.</p>
+            )}
+            <div className="space-y-4">
+              {plan.cover_suggestions.map((suggestion) => (
+                <div key={suggestion.slot.slot_id} className="rounded border border-slate-100 p-3">
+                  <p className="text-sm">
+                    Period {suggestion.slot.period_number} · {suggestion.slot.subject_id} ·{" "}
+                    {suggestion.slot.class_label}
+                    {suggestion.slot.room ? ` · ${suggestion.slot.room}` : ""}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {suggestion.candidates.length === 0 && (
+                      <span className="text-sm text-amber-700">No candidate found — assign manually.</span>
+                    )}
+                    {suggestion.candidates.slice(0, 4).map((candidate) => (
+                      <button
+                        key={candidate.membership_id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => assign(plan.absence_id, suggestion.slot.slot_id, candidate.membership_id)}
+                        className={`rounded border px-3 py-1 text-sm hover:border-kenyan-red disabled:opacity-50 ${
+                          candidate.free && candidate.qualified ? "border-emerald-300" : "border-slate-200"
+                        }`}
+                      >
+                        {candidate.name} · {candidate.employment_status} · {candidate.lessons_per_week} lessons
+                        {candidate.qualified ? " · teaches it" : ""}
+                        {candidate.free ? "" : " · busy then"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="mb-3 flex items-center gap-2">
+          <label htmlFor="substitution-date" className="text-sm text-slate-600">
+            Cover register for
+          </label>
+          <input
+            id="substitution-date"
+            type="date"
+            className="input-field w-44 py-1"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </div>
+
+        {register.length === 0 ? (
+          <p className="text-sm text-slate-500">No substitutions recorded for {date}.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th className="py-2 pr-3">Period</th>
+                <th className="py-2 pr-3">Subject</th>
+                <th className="py-2 pr-3">Absent</th>
+                <th className="py-2 pr-3">Covering</th>
+                <th className="py-2 pr-3">Room</th>
+                <th className="py-2">SMS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {register.map((row) => (
+                <tr key={row.substitution_id} className="border-b border-slate-100">
+                  <td className="py-2 pr-3">{row.period_number}</td>
+                  <td className="py-2 pr-3">{row.subject_id}</td>
+                  <td className="py-2 pr-3">{row.absent_name || "—"}</td>
+                  <td className="py-2 pr-3 font-medium">{row.covering_name || "—"}</td>
+                  <td className="py-2 pr-3">{row.room || "—"}</td>
+                  <td className="py-2">
+                    <Badge variant={row.sms_sent ? "success" : "default"}>{row.sms_sent ? "Sent" : "Not sent"}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      <Dialog open={absenceOpen} onClose={() => setAbsenceOpen(false)} title="Record an absence" className="max-w-lg">
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="absent-teacher" className="label">
+              Teacher
+            </label>
+            <select
+              id="absent-teacher"
+              className="input-field"
+              value={absence.staff_membership_id}
+              onChange={(e) => setAbsence({ ...absence, staff_membership_id: e.target.value })}
+            >
+              <option value="">Choose a teacher</option>
+              {rows.map((row) => (
+                <option key={row.membership_id} value={row.membership_id}>
+                  {displayName(row)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="absence-date" className="label">
+              Date
+            </label>
+            <input
+              id="absence-date"
+              type="date"
+              className="input-field"
+              value={absence.absence_date}
+              onChange={(e) => setAbsence({ ...absence, absence_date: e.target.value })}
+            />
+          </div>
+          <div>
+            <label htmlFor="absence-reason" className="label">
+              Reason (optional)
+            </label>
+            <input
+              id="absence-reason"
+              type="text"
+              className="input-field"
+              placeholder="Sick leave, workshop, funeral…"
+              value={absence.reason}
+              onChange={(e) => setAbsence({ ...absence, reason: e.target.value })}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setAbsenceOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={busy} onClick={recordAbsence}>
+              Record and suggest cover
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

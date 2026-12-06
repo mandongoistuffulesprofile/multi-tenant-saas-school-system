@@ -234,6 +234,76 @@ export interface StaffRow {
   employment_date?: string | null;
 }
 
+/* ============ Staff load & substitution register ============ */
+
+export interface StaffLoadRow {
+  membership_id: ID;
+  name: string;
+  role: string;
+  employment_status: "TSC" | "BOM";
+  tsc_number?: string | null;
+  subjects: string[];
+  lessons_per_week: number;
+  lesson_cap: number;
+  overloaded: boolean;
+  spare_lessons: number;
+}
+
+export interface TimetableSlot {
+  slot_id: ID;
+  staff_membership_id: ID;
+  teacher_name: string;
+  class_group_id: ID;
+  class_label: string;
+  subject_id: string;
+  day_of_week: number; // 1 = Monday … 5 = Friday
+  period_number: number;
+  room?: string | null;
+}
+
+export interface CoverCandidate {
+  membership_id: ID;
+  name: string;
+  role: string;
+  employment_status: "TSC" | "BOM";
+  subjects: string[];
+  lessons_per_week: number;
+  qualified: boolean;
+  free: boolean;
+}
+
+export interface CoverSuggestion {
+  slot: TimetableSlot;
+  candidates: CoverCandidate[];
+}
+
+export interface AbsencePlan {
+  absence_id: ID;
+  staff_membership_id: ID;
+  teacher_name: string;
+  absence_date: string;
+  reason: string;
+  day_of_week: number;
+  lessons_that_day: number;
+  cover_suggestions: CoverSuggestion[];
+}
+
+export interface SubstitutionRow {
+  substitution_id: ID;
+  absence_id: ID;
+  slot_id: ID;
+  absent_membership_id: ID;
+  absent_name: string;
+  covering_membership_id: ID;
+  covering_name: string;
+  day_of_week: number;
+  period_number: number;
+  subject_id: string;
+  room?: string | null;
+  status: string;
+  sms_sent: boolean;
+}
+
 export interface StaffCreateRequest {
   email: string;
   phone_number: string;

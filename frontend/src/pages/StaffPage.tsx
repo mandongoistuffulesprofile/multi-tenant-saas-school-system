@@ -11,6 +11,7 @@ import Dialog from "../components/dialog/Dialog";
 import { StaffRow, StaffCreateRequest } from "../lib/types";
 import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import { useToast } from "../components/toast/ToastProvider";
+import StaffLoadPanel from "../components/organisms/StaffLoadPanel";
 
 const roles = ["HEAD", "DEPUTY", "BURSAR", "CLERK", "TEACHER"];
 
@@ -166,6 +167,8 @@ export default function StaffPage() {
           emptyMessage={t("no_staff")}
         />
       </Card>
+
+      <StaffLoadPanel canManage={canManageStaff} />
 
       <Dialog open={open} onClose={() => { setOpen(false); setEditingStaff(null); }} title={editingStaff ? "Edit Staff" : t("add_staff")} className="max-w-lg">
         <form onSubmit={handleSubmit} className="space-y-4">
