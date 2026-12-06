@@ -77,6 +77,7 @@ const FinanceCreditsPage = lazy(() => import("./pages/FinanceCreditsPage"));
 const FinanceAdjustmentsPage = lazy(() => import("./pages/FinanceAdjustmentsPage"));
 const FinanceRefundsPage = lazy(() => import("./pages/FinanceRefundsPage"));
 const FinanceCapitationPage = lazy(() => import("./pages/FinanceCapitationPage"));
+const KitchenBurnDownPage = lazy(() => import("./pages/KitchenBurnDownPage"));
 const FinanceReceiptSequencesPage = lazy(() => import("./pages/FinanceReceiptSequencesPage"));
 const FinanceSTKPage = lazy(() => import("./pages/FinanceSTKPage"));
 const FinanceLearnerStatementPage = lazy(() => import("./pages/FinanceLearnerStatementPage"));
@@ -226,6 +227,7 @@ export default function App() {
             <Route path="/finance/adjustments" element={guard(FINANCE_ROLES, page(FinanceAdjustmentsPage))} />
             <Route path="/finance/refunds" element={guard(FINANCE_ROLES, page(FinanceRefundsPage))} />
             <Route path="/finance/capitation" element={guard(FINANCE_ROLES, page(FinanceCapitationPage))} />
+            <Route path="/kitchen/burn-down" element={guard(FINANCE_ROLES, page(KitchenBurnDownPage))} />
             <Route path="/finance/receipt-sequences" element={guard(FINANCE_ROLES, page(FinanceReceiptSequencesPage))} />
             <Route path="/finance/stk" element={guard(FINANCE_ROLES, page(FinanceSTKPage))} />
             <Route path="/finance/statement" element={guard(FINANCE_ROLES, page(FinanceLearnerStatementPage))} />

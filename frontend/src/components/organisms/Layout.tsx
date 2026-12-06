@@ -78,6 +78,7 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/finance/fee-categories", label: "fee_categories" },
       { path: "/finance/fee-structures", label: "fee_structures" },
       { path: "/finance/reconciliation", label: "reconciliation" },
+      { path: "/kitchen/burn-down", label: "Kitchen burn-down" },
     ],
   },
   {
@@ -134,6 +135,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/finance/fee-categories": FINANCE_ROLES,
   "/finance/fee-structures": FINANCE_ROLES,
   "/finance/reconciliation": FINANCE_ROLES,
+  "/kitchen/burn-down": FINANCE_ROLES,
   "/calendar": [...ADMIN_ROLES, "TEACHER"],
   "/curriculum": [...ACADEMIC_ROLES, "TEACHER"],
   "/assessment": [...ACADEMIC_ROLES, "TEACHER"],

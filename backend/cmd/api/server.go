@@ -524,7 +524,10 @@ func Run() error {
 
 	kitchenGroup := apiV1.Group("/kitchen")
 	kitchenGroup.Use(middleware.RequireAuthGin(jwtManager))
-	kitchenGroup.GET("/recipes", kitchenHandler.ListRecipes)
+			kitchenGroup.GET("/recipes", kitchenHandler.ListRecipes)
+		// Stock runway per food item, with the arithmetic, for the kitchen and
+		// the bursar's office.
+		kitchenGroup.GET("/burn-down", middleware.RequireRole(middleware.RoleAdministrationStaff...), kitchenHandler.GetBurnDown)
 	kitchenGroup.POST("/recipes", middleware.RequireRole(middleware.RoleSchoolAdministrators...), kitchenHandler.CreateRecipe)
 	kitchenGroup.POST("/requisitions", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.CreateRequisition)
 	kitchenGroup.POST("/requisitions/:id/process", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.ProcessRequisition)

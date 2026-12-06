@@ -51,6 +51,14 @@ export const routes = [
   { path: "/finance/fee-structures", file: "22-admin-fee-structures.png", persona: "admin" },
   { path: "/finance/mpesa", file: "23-admin-mpesa-ledger.png", persona: "admin" },
   { path: "/finance/reconciliation", file: "26-admin-reconciliation.png", persona: "admin" },
+  // The burn-down needs inventory items, lots and issue slips seeded to show a
+  // runway at all; the demo seed has none, so it is described but not shot.
+  {
+    path: "/kitchen/burn-down",
+    file: "30-admin-kitchen-burn-down.png",
+    persona: "admin",
+    skip: { reason: "needs kitchen stock and issue slips in the seed; empty state only" },
+  },
   { path: "/finance/adjustments", file: "27-admin-finance-adjustments.png", persona: "admin" },
   { path: "/finance/credits", file: "28-admin-finance-credits.png", persona: "admin" },
   { path: "/finance/refunds", file: "29-admin-finance-refunds.png", persona: "admin" },
