@@ -2011,7 +2011,9 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 		return
 	}
 	// Build the canonical receipt from the authoritative payment identity and
-	// the issued-by user, then hash it for storage and verification.
+	// the issued-by user, then hash it for storage and verification. The period
+	// is the calendar year, matching the RCP-<year>-<6 digits> format the
+	// sequence endpoint documents.
 	receiptNumber, err := issueReceiptNumber(tx, tenantID, time.Now().Format("2006"))
 	if err != nil {
 		validation.DBError(c, err)
