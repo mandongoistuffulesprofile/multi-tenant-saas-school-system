@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
@@ -460,8 +461,10 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		ctx := context.Background()
 		suffix := time.Now().UnixNano()
 		tenantID := fmt.Sprintf("rcpt-%d", suffix)
-		paymentID := fmt.Sprintf("pay-%d", suffix)
-		learnerID := fmt.Sprintf("L-%d", suffix)
+		// payments.payment_id and payments.learner_id are uuid columns, so the
+		// fixture has to carry real uuids for the row to exist at all.
+		paymentID := uuid.NewString()
+		learnerID := uuid.NewString()
 		if err := database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
 			_, err := tx.Exec(
 				`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
@@ -503,16 +506,27 @@ func TestReceiptNumberAndHash(t *testing.T) {
 			t.Fatalf("commit fixture: %v", err)
 		}
 
+		// The fixture transaction is committed above, so the request needs a live
+		// transaction of its own; passing the finished one ends every query with
+		// "transaction has already been committed or rolled back".
+		tx1, err := database.BeginTxx(ctx, nil)
+		if err != nil {
+			t.Fatalf("begin request tx: %v", err)
+		}
+		defer tx1.Rollback()
+		if _, err := tx1.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+			t.Fatalf("tenant context: %v", err)
+		}
+
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/finance/receipts/"+paymentID, bytes.NewReader([]byte(`{}`)))
 		c.Request.Header.Set("Content-Type", "application/json")
-		c.Request = c.Request.WithContext(middleware.WithTx(c.Request.Context(), tx))
+		c.Request = c.Request.WithContext(middleware.WithTx(c.Request.Context(), tx1))
 		c.Params = gin.Params{{Key: "payment_id", Value: paymentID}}
 		c.Set("tenant_id", tenantID)
-		c.Set("tx", tx)
+		c.Set("tx", tx1)
 		c.Set("user_id", "user-abc")
-		_ = tx.Rollback()
 
 		handler.RecordReceipt(c)
 		if w.Code != http.StatusCreated {
@@ -523,8 +537,8 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		if !ok || receiptNumber == "" {
 			t.Fatalf("receipt_number missing or empty: %v", body)
 		}
-		if !strings.HasPrefix(receiptNumber, "RCP-2027-") {
-			t.Fatalf("receipt_number = %q, expected RCP-2027-...", receiptNumber)
+		if wantPrefix := "RCP-" + time.Now().Format("2006") + "-"; !strings.HasPrefix(receiptNumber, wantPrefix) {
+			t.Fatalf("receipt_number = %q, expected %s...", receiptNumber, wantPrefix)
 		}
 		hash, ok := body["receipt_hash"].(string)
 		if !ok || hash == "" || len(hash) != 64 {
@@ -536,7 +550,9 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		if body["learner_id"] != learnerID {
 			t.Fatalf("learner_id mismatch: got %v", body["learner_id"])
 		}
-		if body["amount"] != float64(1500.00) {
+		// The endpoint returns money as the exact numeric text Postgres read, not
+		// as a float, so the desk can print it without rounding.
+		if body["amount"] != "1500.00" {
 			t.Fatalf("amount mismatch: got %v", body["amount"])
 		}
 		if body["currency"] != "KES" {
@@ -553,9 +569,12 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		}
 
 		// A second request for the same payment must be rejected as a duplicate
-		// receipt.
-		// The first attempt used tx; the duplicate attempt needs its own
+		// receipt. The first request's row has to be committed for the unique
+		// constraint to see it, and the duplicate attempt needs its own
 		// transaction, taken from the pool rather than begun on a finished tx.
+		if err := tx1.Commit(); err != nil {
+			t.Fatalf("commit first receipt: %v", err)
+		}
 		tx2, err := database.BeginTxx(ctx, nil)
 		if err != nil {
 			t.Fatalf("begin tx: %v", err)
@@ -573,7 +592,6 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		c2.Set("tenant_id", tenantID)
 		c2.Set("tx", tx2)
 		c2.Set("user_id", "user-abc")
-		_ = tx.Rollback()
 		handler.RecordReceipt(c2)
 		if w2.Code != http.StatusConflict {
 			t.Fatalf("duplicate status = %d, want 409, body = %s", w2.Code, w2.Body.String())
@@ -629,7 +647,7 @@ func TestReceiptNumberAndHash(t *testing.T) {
 		c.Set("tenant_id", tenantID)
 		c.Set("tx", tx)
 		c.Set("user_id", "user-abc")
-		_ = tx.Rollback()
+		defer tx.Rollback()
 
 		handler.RecordReceipt(c)
 		if w.Code != http.StatusNotFound {

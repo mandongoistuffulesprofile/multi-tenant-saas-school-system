@@ -7,13 +7,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	dbpkg "github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	_ "github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
@@ -200,7 +203,19 @@ func TestMpesaRawPayloadStoredBeforeParsing(t *testing.T) {
 	).Scan(&storedRaw); err != nil {
 		t.Fatalf("raw payload lookup: %v", err)
 	}
-	if !storedRaw.Valid || storedRaw.String != rawBody {
+	// raw_payload is jsonb, so Postgres normalises key order and whitespace:
+	// compare the decoded document rather than the byte string that was sent.
+	var sent, stored map[string]any
+	if err := json.Unmarshal([]byte(rawBody), &sent); err != nil {
+		t.Fatalf("decode sent payload: %v", err)
+	}
+	if !storedRaw.Valid {
+		t.Fatal("raw payload is null")
+	}
+	if err := json.Unmarshal([]byte(storedRaw.String), &stored); err != nil {
+		t.Fatalf("decode stored payload: %v", err)
+	}
+	if !reflect.DeepEqual(sent, stored) {
 		t.Fatalf("stored raw payload mismatch: got %q", storedRaw.String)
 	}
 }
@@ -244,7 +259,11 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 
 	handler := NewMpesaHandler(db2)
 
-	rawBody := `{"TransactionType":"Paybill CustomerPayBillOnline","TransID":"REPLAY-001","TransTime":"20261202101010","TransAmount":"2000.00","BusinessShortCode":"123456","BillRefNumber":"ADM-1001","MSISDN":"0712345678","FirstName":"MMU"}`
+	// Unique per run: the payment (tenant_id, mpesa_trans_id) key is unique, so a
+	// fixed id would make a second run against the same database look like a
+	// replay instead of a first resolution.
+	transID := "REPLAY-" + uuid.NewString()
+	rawBody := fmt.Sprintf(`{"TransactionType":"Paybill CustomerPayBillOnline","TransID":%q,"TransTime":"20261202101010","TransAmount":"2000.00","BusinessShortCode":"123456","BillRefNumber":"ADM-1001","MSISDN":"0712345678","FirstName":"MMU"}`, transID)
 
 	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(rawBody))
 	req.Header.Set("Content-Type", "application/json")
@@ -262,14 +281,14 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 	var eventID string
 	if err := db2.QueryRowContext(ctx,
 		`SELECT id FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
-		testTenantID(), "REPLAY-001",
+		testTenantID(), transID,
 	).Scan(&eventID); err != nil {
 		t.Fatalf("event lookup: %v", err)
 	}
 
 	// The resolver is a Service method now, so the test needs the wrapper the
 	// application uses rather than the raw *sql.DB it opened for fixtures.
-	database, err := dbpkg.Connect(os.Getenv("DATABASE_URL"))
+	database, err := dbpkg.Connect(durabilityDSN(t))
 	if err != nil {
 		t.Fatalf("connect service db: %v", err)
 	}
@@ -284,8 +303,20 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 		t.Fatalf("learner lookup: %v", err)
 	}
 
+	// ResolveMPESAEvent reads its tenant transaction from the context and the
+	// tables are RLS-forced, so both calls run inside one tenant transaction.
+	tx1, err := database.BeginTxx(ctx, nil)
+	if err != nil {
+		t.Fatalf("begin resolve tx: %v", err)
+	}
+	defer tx1.Rollback()
+	if _, err := tx1.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, testTenantID()); err != nil {
+		t.Fatalf("tenant context: %v", err)
+	}
+	txctx := middleware.WithTx(ctx, tx1)
+
 	// First resolution.
-	res1, err := svc.ResolveMPESAEvent(ctx, testTenantID(), eventID, learnerID, testUserID())
+	res1, err := svc.ResolveMPESAEvent(txctx, testTenantID(), eventID, learnerID, testUserID())
 	if err != nil {
 		t.Fatalf("first resolve: %v", err)
 	}
@@ -294,7 +325,7 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 	}
 
 	// Second resolution of the same inbox row should be a safe replay.
-	res2, err := svc.ResolveMPESAEvent(ctx, testTenantID(), eventID, learnerID, testUserID())
+	res2, err := svc.ResolveMPESAEvent(txctx, testTenantID(), eventID, learnerID, testUserID())
 	if err != nil {
 		t.Fatalf("second resolve: %v", err)
 	}
@@ -314,7 +345,12 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 	db, teardown := mustPrepareDB(t)
 	defer teardown()
 
+	// Unique per run, as in TestMpesaReplayStoredRawPayload: a fixed trans_id
+	// would collide with the payment a previous run already posted.
+	transID := "UNMATCHED-" + uuid.NewString()
+
 	EnableMpesaUnmatched()
+	defer DisableMpesaUnmatched()
 
 	tx, err := db.BeginTx(context.Background(), nil)
 	if err != nil {
@@ -336,7 +372,7 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 		`INSERT INTO mpesa_inbox (tenant_id, trans_id, trans_time, trans_amount,
 		         business_short_code, bill_ref_number, msisdn, first_name, raw_payload, status)
 		 VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8, $9, 'PENDING')`,
-		testTenantID(), "UNMATCHED-001", "20261202101010", 1500.00,
+		testTenantID(), transID, "20261202101010", 1500.00,
 		"123456", "TYPO-ADM-999", "0712345678", "MMU", "{}")
 
 	if err := tx.Commit(); err != nil {
@@ -346,7 +382,7 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 	db2 := mustPingDB(t)
 	defer db2.Close()
 
-	database, err := dbpkg.Connect(os.Getenv("DATABASE_URL"))
+	database, err := dbpkg.Connect(durabilityDSN(t))
 	if err != nil {
 		t.Fatalf("connect service db: %v", err)
 	}
@@ -357,7 +393,7 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 	var eventID string
 	if err := db2.QueryRowContext(ctx,
 		`SELECT id FROM mpesa_inbox WHERE tenant_id = $1 AND trans_id = $2`,
-		testTenantID(), "UNMATCHED-001",
+		testTenantID(), transID,
 	).Scan(&eventID); err != nil {
 		t.Fatalf("event lookup: %v", err)
 	}
@@ -371,13 +407,23 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 		return id
 	}()
 
+	tx1, err := database.BeginTxx(ctx, nil)
+	if err != nil {
+		t.Fatalf("begin unmatched tx: %v", err)
+	}
+	defer tx1.Rollback()
+	if _, err := tx1.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, testTenantID()); err != nil {
+		t.Fatalf("tenant context: %v", err)
+	}
+	txctx := middleware.WithTx(ctx, tx1)
+
 	// Move to UNMATCHED.
-	if err := svc.MarkMpesaInboxUnmatched(ctx, testTenantID(), eventID, testUserID()); err != nil {
+	if err := svc.MarkMpesaInboxUnmatched(txctx, testTenantID(), eventID, testUserID()); err != nil {
 		t.Fatalf("mark unmatched: %v", err)
 	}
 
 	// Resolve the unmatched row to the matched learner.
-	res, err := svc.ResolveMpesaUnmatched(ctx, testTenantID(), eventID, learnerID, testUserID())
+	res, err := svc.ResolveMpesaUnmatched(txctx, testTenantID(), eventID, learnerID, testUserID())
 	if err != nil {
 		t.Fatalf("resolve unmatched: %v", err)
 	}
@@ -386,6 +432,12 @@ func TestMpesaUnmatchedResolution(t *testing.T) {
 	}
 	if res["resolved_as_unmatched"] != true {
 		t.Fatalf("expected resolved_as_unmatched, got %v", res)
+	}
+
+	// The resolution ran inside tx1, so commit before reading the row through
+	// the fixture connection.
+	if err := tx1.Commit(); err != nil {
+		t.Fatalf("commit unmatched resolution: %v", err)
 	}
 
 	var status string
@@ -429,7 +481,7 @@ func TestMpesaUnmatchedDisabledByDefault(t *testing.T) {
 		t.Fatalf("commit setup: %v", err)
 	}
 
-	database, err := dbpkg.Connect(os.Getenv("DATABASE_URL"))
+	database, err := dbpkg.Connect(durabilityDSN(t))
 	if err != nil {
 		t.Fatalf("connect service db: %v", err)
 	}
@@ -472,12 +524,30 @@ func mustExec(t *testing.T, tx *sql.Tx, query string, args ...any) {
 	}
 }
 
-func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
+// durabilitySchema holds this package's fixture tables. They deliberately do
+// not match the migrated tables of the same name (no RLS, fewer NOT NULL
+// columns), so they live in their own schema instead of replacing the real
+// tables that other packages' tests read.
+const durabilitySchema = "mpesa_durability"
+
+// durabilityDSN points every connection at the fixture schema first, so
+// unqualified names inside the handler under test resolve to the fixtures and
+// real tables stay available through public.
+func durabilityDSN(t *testing.T) string {
+	t.Helper()
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		t.Fatal("DATABASE_URL required for M-Pesa durability tests")
 	}
-	db, err := sql.Open("postgres", dsn)
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		sep = "&"
+	}
+	return dsn + sep + "options=" + url.QueryEscape("-c search_path="+durabilitySchema+",public")
+}
+
+func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
+	db, err := sql.Open("postgres", durabilityDSN(t))
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
@@ -485,9 +555,17 @@ func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
 		t.Fatalf("ping db: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if _, err := db.ExecContext(context.Background(), "DROP TABLE IF EXISTS mpesa_inbox CASCADE"); err != nil {
-		t.Fatalf("cleanup mpesa_inbox: %v", err)
+	// Start from an empty schema so a previous run's rows and tables cannot leak
+	// into this one.
+	if _, err := db.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+durabilitySchema+" CASCADE"); err != nil {
+		t.Fatalf("drop fixture schema: %v", err)
 	}
+	if _, err := db.ExecContext(context.Background(), "CREATE SCHEMA "+durabilitySchema); err != nil {
+		t.Fatalf("create fixture schema: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+durabilitySchema+" CASCADE")
+	})
 	if _, err := db.ExecContext(context.Background(), `
 		CREATE TABLE mpesa_inbox (
 			id uuid DEFAULT gen_random_uuid(),
@@ -540,7 +618,11 @@ func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
 			status character varying(20) DEFAULT 'ISSUED' NOT NULL,
 			total_amount numeric(12,2) DEFAULT 0 NOT NULL,
 			amount_paid numeric(12,2) DEFAULT 0 NOT NULL,
-			amount_outstanding numeric(12,2) DEFAULT 0 NOT NULL
+			amount_outstanding numeric(12,2) DEFAULT 0 NOT NULL,
+			-- The resolver allocates to the oldest unpaid invoice ordered by
+			-- due_date NULLS LAST, issue_date.
+			due_date timestamp with time zone,
+			issue_date timestamp with time zone
 		)`); err != nil {
 		t.Fatalf("create invoices: %v", err)
 	}
@@ -561,11 +643,7 @@ func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
 }
 
 func mustPingDB(t *testing.T) *sql.DB {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		t.Fatal("DATABASE_URL required for M-Pesa durability tests")
-	}
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open("postgres", durabilityDSN(t))
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}

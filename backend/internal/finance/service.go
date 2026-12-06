@@ -1980,6 +1980,13 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 		})
 		return
 	}
+	// payment_id is a uuid column: an id from a stale link or a hand-typed URL
+	// would otherwise reach Postgres and surface as a 500 instead of a missing
+	// record.
+	if _, err := uuid.Parse(paymentID); err != nil {
+		validation.NotFound(c, "Payment not found")
+		return
+	}
 
 	// Confirm the payment exists in this school and the caller may touch it.
 	var status, learnerID, amount, currency, receivedAt sql.NullString
@@ -2005,7 +2012,7 @@ func (h *Handler) RecordReceipt(c *gin.Context) {
 	}
 	// Build the canonical receipt from the authoritative payment identity and
 	// the issued-by user, then hash it for storage and verification.
-	receiptNumber, err := issueReceiptNumber(tx, tenantID, "PAYMENT")
+	receiptNumber, err := issueReceiptNumber(tx, tenantID, time.Now().Format("2006"))
 	if err != nil {
 		validation.DBError(c, err)
 		return

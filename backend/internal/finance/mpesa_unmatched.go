@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
@@ -31,6 +32,28 @@ func IsMpesaUnmatchedEnabled() bool {
 	return mpesaUnmatchedEnabled
 }
 
+// DisableMpesaUnmatched restores the default. Tests that opt in must defer it
+// so the next test in the package still sees the shipped default.
+func DisableMpesaUnmatched() {
+	mpesaUnmatchedEnabled = false
+}
+
+// tenantQueryer is the slice of *sqlx.DB and *sqlx.Tx these paths use. Both
+// unmatched functions must run inside the caller's tenant transaction: the
+// tables are RLS-forced, so a write on the bare pool has no tenant context and
+// is rejected by the policy.
+type tenantQueryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func serviceQuery(ctx context.Context, database tenantQueryer) tenantQueryer {
+	if tx := middleware.TxFromContext(ctx); tx != nil {
+		return tx
+	}
+	return database
+}
+
 // MarkMpesaInboxUnmatched moves a PENDING inbox row into UNMATCHED for manual
 // bursar review. It is intentionally guarded so the production path is off
 // until the unmatched flow is finished.
@@ -38,10 +61,10 @@ func (s *Service) MarkMpesaInboxUnmatched(ctx context.Context, tenantID, eventID
 	if !mpesaUnmatchedEnabled {
 		return errors.New("mpesa_unmatched: unmatched payments are not enabled")
 	}
-	q := s.database
-	if q == nil {
+	if s.database == nil {
 		return errors.New("no database available")
 	}
+	q := serviceQuery(ctx, s.database)
 
 	var currentStatus string
 	err := q.QueryRowContext(ctx,
@@ -86,10 +109,10 @@ func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, 
 	if !mpesaUnmatchedEnabled {
 		return nil, errors.New("mpesa_unmatched: unmatched payments are not enabled")
 	}
-	q := s.database
-	if q == nil {
+	if s.database == nil {
 		return nil, errors.New("no database available")
 	}
+	q := serviceQuery(ctx, s.database)
 
 	var transID, amountStr, status string
 	err := q.QueryRowContext(ctx,
