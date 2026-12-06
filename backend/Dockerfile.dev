@@ -1,0 +1,19 @@
+# Backend dev image with hot-reload via air
+# Build: docker build -f Dockerfile.dev -t school-api-dev ../../backend
+# Run:   docker compose -f docker-compose.dev.yml up
+ARG GOLANG_VERSION=1.26.10
+FROM golang:${GOLANG_VERSION}-alpine
+
+WORKDIR /app
+
+# Install air for hot-reload
+RUN go install github.com/air-verse/air@latest
+
+# Cache go modules
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Default command runs air (hot-reload)
+# Config is in .air.toml at repo root
+EXPOSE 8080
+CMD ["air", "-c", "/app/.air.toml"]
