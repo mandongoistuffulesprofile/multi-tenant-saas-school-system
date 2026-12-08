@@ -36,6 +36,7 @@ export default function FinanceInvoicesPage() {
   const [invoiceForm, setInvoiceForm] = useState<{ learner_id: string; term_id: string; amount: string; due_date: string }>(invoiceFormInit);
   const [creating, setCreating] = useState(false);
   const [addingLine, setAddingLine] = useState(false);
+  const [lineQuantity, setLineQuantity] = useState("1");
 
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,6 +111,7 @@ export default function FinanceInvoicesPage() {
       toast("Line added", { type: "success" });
       const linesRes = await api.get(`/finance/invoices/${selectedInvoice.invoice_id}/lines`);
       setInvoiceLines(Array.isArray(linesRes.data) ? linesRes.data : []);
+      setLineQuantity("1");
       (e.target as HTMLFormElement).reset();
     } catch (err: any) {
       toast(err.response?.data?.message || "Failed to add line", { type: "error" });
@@ -236,15 +238,27 @@ export default function FinanceInvoicesPage() {
                 <h4 className="text-sm font-semibold mb-3">Add Line</h4>
                 <form onSubmit={handleAddLine}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.5rem", marginBottom: "0.75rem" }}>
-                    <select name="category_id" required style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}>
-                      <option value="">Category…</option>
-                      {categories.map((c) => (
-                        <option key={c.category_id} value={c.category_id}>{c.code} — {c.name}</option>
-                      ))}
-                    </select>
-                    <input name="description" required placeholder="Description" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
-                    <input name="quantity" type="number" min="1" required value="1" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
-                    <input name="unit_amount" type="number" step="0.01" min="0.01" required placeholder="Unit Amount" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                    <label style={{ display: "block", fontSize: "0.8rem" }}>
+                      <span style={{ display: "block", marginBottom: "0.25rem" }}>Category</span>
+                      <select name="category_id" required style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}>
+                        <option value="">Select…</option>
+                        {categories.map((c) => (
+                          <option key={c.category_id} value={c.category_id}>{c.code} — {c.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ display: "block", fontSize: "0.8rem" }}>
+                      <span style={{ display: "block", marginBottom: "0.25rem" }}>Description</span>
+                      <input name="description" required placeholder="e.g. Exercise book" style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                    </label>
+                    <label style={{ display: "block", fontSize: "0.8rem" }}>
+                      <span style={{ display: "block", marginBottom: "0.25rem" }}>Quantity</span>
+                      <input name="quantity" type="number" min="1" required value={lineQuantity} onChange={(e) => setLineQuantity(e.target.value)} style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                    </label>
+                    <label style={{ display: "block", fontSize: "0.8rem" }}>
+                      <span style={{ display: "block", marginBottom: "0.25rem" }}>Unit amount (KES)</span>
+                      <input name="unit_amount" type="number" step="0.01" min="0.01" required placeholder="0.00" style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                    </label>
                   </div>
                   <div className="flex justify-end">
                     <button type="submit" className="btn-primary" disabled={addingLine}>
