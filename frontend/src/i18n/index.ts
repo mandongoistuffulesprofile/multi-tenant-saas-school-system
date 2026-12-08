@@ -60,6 +60,15 @@ function initialLanguage(): string {
   return "en";
 }
 
+// The page language must follow the active language: `index.html` ships
+// `lang="en"`, so without this a Kiswahili user is still declared English to
+// screen readers and to translation tools.
+export function applyLanguage(language: string): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = language === "sw" ? "sw" : "en";
+  }
+}
+
 i18n.use(initReactI18next).init({
   resources: {
     en: { translation: mergeLocale(translations.en as unknown as Locale) },
@@ -78,5 +87,10 @@ i18n.use(initReactI18next).init({
       }
     : {}),
 });
+
+// Apply the stored language once at startup (before the first render) and again
+// on every change, so the page declaration cannot drift from the translations.
+applyLanguage(i18n.language);
+i18n.on("languageChanged", applyLanguage);
 
 export default i18n;
