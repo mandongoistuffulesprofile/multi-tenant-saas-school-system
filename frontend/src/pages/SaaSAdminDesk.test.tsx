@@ -778,6 +778,19 @@ describe("platform admin desk", () => {
     expect(container.textContent || "").toContain("Setup wizard for new-school-1");
   });
 
+  it("gives the registry search box an accessible name", async () => {
+    await render();
+
+    // The box is inside the desktop header. A placeholder alone leaves screen
+    // readers with no name, so the label element must name it.
+    const search = container.querySelector("input") as HTMLInputElement;
+    expect(search).toBeTruthy();
+    const label = document.querySelector("label[for='saas-desk-search']");
+    expect(label).toBeTruthy();
+    expect((label?.textContent || "").trim().length).toBeGreaterThan(0);
+    expect(search.getAttribute("aria-label")).toBeNull();
+  });
+
   it("does not pretend a failed registry read is an empty one", async () => {
     harness.get.mockRejectedValue(new Error("Network Error"));
 

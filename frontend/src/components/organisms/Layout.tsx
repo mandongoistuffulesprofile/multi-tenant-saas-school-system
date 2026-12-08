@@ -364,7 +364,11 @@ export default function Layout({ children }: LayoutProps) {
       {palette.open && (
         <div className="fixed inset-0 z-[60] bg-black/40 flex items-start justify-center pt-24" onClick={() => setPalette({ open: false, query: "" })}>
           <div className="w-full max-w-xl enterprise-card overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <label htmlFor="command-k-input" className="sr-only">
+              Search pages, learners and receipts
+            </label>
             <input
+              id="command-k-input"
               autoFocus
               value={palette.query}
               onChange={(e) => setPalette((p) => ({ ...p, query: e.target.value }))}

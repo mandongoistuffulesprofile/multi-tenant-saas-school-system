@@ -443,7 +443,16 @@ export const SaaSAdminDesk: React.FC = () => {
             {t('saas_desk.registry_title')}
           </span>
           <div className="flex items-center gap-2">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('saas_desk.search_placeholder')} className="px-2 py-1 border border-slate-300 rounded-lg text-xs" />
+            <label htmlFor="saas-desk-search" className="sr-only">
+              {t('saas_desk.search_placeholder')}
+            </label>
+            <input
+              id="saas-desk-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('saas_desk.search_placeholder')}
+              className="px-2 py-1 border border-slate-300 rounded-lg text-xs"
+            />
             <span className="text-slate-500">{t('saas_desk.showing', { count: filteredTenants.length })}</span>
             {lastLoadedAt !== null && (
               <span
