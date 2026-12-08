@@ -26,9 +26,6 @@
 --   idempotency keys where client/retries can replay
 --   append-only audit_events-pattern status transitions
 --   BEFORE UPDATE OR DELETE immutability guard on issued_documents for non-administration roles
---
--- No explicit BEGIN/COMMIT: cmd/migrate wraps every file in one transaction,
--- and a statement-level COMMIT here leaves the runner's transaction idle.
 
 -- 1. Sealed issued documents
 CREATE TABLE IF NOT EXISTS public.issued_documents (
@@ -139,7 +136,7 @@ SELECT
 FROM public.issued_documents d
 WHERE d.status <> 'APPROVED_UNRENDERED';
 
--- 6. RLS on all new tenant-scoped tables, plus a public-read policy only on the verification view
+-- 6. RLS on all new tenant-scoped tables, plus public read access on the verification view
 ALTER TABLE public.issued_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.issued_documents FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS issued_documents_isolation ON public.issued_documents;
@@ -168,11 +165,11 @@ CREATE POLICY sealed_document_requests_isolation ON public.sealed_document_reque
     USING (tenant_id = public.current_tenant_id())
     WITH CHECK (tenant_id = public.current_tenant_id());
 
--- A view cannot carry a policy (policies are table-only), and the base table's
--- forced RLS would filter an anonymous read of this view down to nothing anyway.
--- The public path is the SECURITY DEFINER function in 0064, so the view is left
--- without a policy and without a grant to PUBLIC.
-REVOKE ALL ON public.v_public_document_verification FROM PUBLIC;
+-- RLS policies cannot be created on a view: Postgres rejects
+-- "CREATE POLICY ... ON public.v_public_document_verification" with
+-- '... is not a table'. The view is the public boundary and already excludes
+-- APPROVED_UNRENDERED rows and all learner PII, so grant read access instead.
+GRANT SELECT ON public.v_public_document_verification TO PUBLIC;
 
 -- 7. Indexes
 CREATE INDEX IF NOT EXISTS idx_issued_documents_tenant_status ON public.issued_documents (tenant_id, status);

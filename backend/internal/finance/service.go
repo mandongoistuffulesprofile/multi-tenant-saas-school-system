@@ -467,6 +467,26 @@ func (s *Service) ListInvoices(ctx context.Context, tenantID string, limit, offs
 	return invoices, nil
 }
 
+// canonicalInvoiceStatuses is the set of statuses that may be persisted on an
+// invoice. It mirrors the state constants in invoice_fsm.go so the two cannot
+// drift apart silently.
+var canonicalInvoiceStatuses = map[string]struct{}{
+	string(InvoiceDraft):         {},
+	string(InvoiceIssued):        {},
+	string(InvoicePartiallyPaid): {},
+	string(InvoiceFullyPaid):     {},
+	string(InvoiceCancelled):     {},
+	string(InvoiceWaived):        {},
+	string(InvoiceSuspended):     {},
+}
+
+// isCanonicalInvoiceStatus reports whether s is a status that may be stored on
+// an invoice.
+func isCanonicalInvoiceStatus(s string) bool {
+	_, ok := canonicalInvoiceStatuses[s]
+	return ok
+}
+
 func (s *Service) CreateInvoice(ctx context.Context, tenantID string, inv Invoice) (*Invoice, error) {
 	q := middleware.TxFromContext(ctx)
 
@@ -496,12 +516,16 @@ func (s *Service) CreateInvoice(ctx context.Context, tenantID string, inv Invoic
 		}
 		inv.AcademicYearID = yearID
 	}
-	if strings.TrimSpace(inv.Status) == "" {
-		inv.Status = "OUTSTANDING"
+
+	// A manually created invoice is always issued unpaid. Client-supplied
+	// amount_paid and status are never trusted; a non-canonical status is
+	// rejected before anything is written.
+	if inv.Status != "" && !isCanonicalInvoiceStatus(inv.Status) {
+		return nil, fmt.Errorf("invoice status %q is not a valid invoice status", inv.Status)
 	}
-	if inv.AmountOutstanding.IsZero() && inv.TotalAmount.IsPositive() && inv.AmountPaid.IsZero() {
-		inv.AmountOutstanding = inv.TotalAmount
-	}
+	inv.Status = "ISSUED"
+	inv.AmountPaid = money.Zero()
+	inv.AmountOutstanding = inv.TotalAmount
 
 	err := q.QueryRow(
 		`INSERT INTO invoices (tenant_id, invoice_number, learner_id, academic_year_id,
@@ -589,21 +613,21 @@ func (s *Service) CreateInvoiceLine(ctx context.Context, tenantID string, l Invo
 // ============ Payments (tenant-scoped) ============
 
 type Payment struct {
-	PaymentID        string  `json:"payment_id"`
-	TenantID         string  `json:"tenant_id"`
-	PaymentReference string  `json:"payment_reference"`
-	LearnerID        string  `json:"learner_id"`
-	Source           string  `json:"source"`
-	ChannelID        string  `json:"channel_id,omitempty"`
-	Amount           float64 `json:"amount"`
-	Currency         string  `json:"currency"`
-	Status           string  `json:"status"`
-	MPESATransID     string  `json:"mpesa_trans_id,omitempty"`
-	ReceivedAt       string  `json:"received_at"`
-	RecordedBy       string  `json:"recorded_by,omitempty"`
-	IdempotencyKey   string  `json:"idempotency_key,omitempty"`
-	CreatedAt        string  `json:"created_at"`
-	UpdatedAt        string  `json:"updated_at"`
+	PaymentID        string         `json:"payment_id"`
+	TenantID         string         `json:"tenant_id"`
+	PaymentReference string         `json:"payment_reference"`
+	LearnerID        string         `json:"learner_id"`
+	Source           string         `json:"source"`
+	ChannelID        string         `json:"channel_id,omitempty"`
+	Amount           money.Decimal  `json:"amount"`
+	Currency         string         `json:"currency"`
+	Status           string         `json:"status"`
+	MPESATransID     string         `json:"mpesa_trans_id,omitempty"`
+	ReceivedAt       string         `json:"received_at"`
+	RecordedBy       string         `json:"recorded_by,omitempty"`
+	IdempotencyKey   string         `json:"idempotency_key,omitempty"`
+	CreatedAt        string         `json:"created_at"`
+	UpdatedAt        string         `json:"updated_at"`
 }
 
 func (s *Service) ListPayments(ctx context.Context, tenantID string, limit, offset int) ([]Payment, error) {
@@ -775,14 +799,14 @@ func (s *Service) ParentPayments(ctx context.Context, tenantID, userID string, l
 // ============ Payment Allocations (tenant-scoped) ============
 
 type PaymentAllocation struct {
-	AllocationID    string  `json:"allocation_id"`
-	TenantID        string  `json:"tenant_id"`
-	PaymentID       string  `json:"payment_id"`
-	InvoiceID       string  `json:"invoice_id"`
-	AllocatedAmount float64 `json:"allocated_amount"`
-	AllocatedAt     string  `json:"allocated_at"`
-	AllocatedBy     string  `json:"allocated_by,omitempty"`
-	CreatedAt       string  `json:"created_at"`
+	AllocationID    string         `json:"allocation_id"`
+	TenantID        string         `json:"tenant_id"`
+	PaymentID       string         `json:"payment_id"`
+	InvoiceID       string         `json:"invoice_id"`
+	AllocatedAmount money.Decimal  `json:"allocated_amount"`
+	AllocatedAt     string         `json:"allocated_at"`
+	AllocatedBy     string         `json:"allocated_by,omitempty"`
+	CreatedAt       string         `json:"created_at"`
 }
 
 func (s *Service) AllocatePayment(ctx context.Context, tenantID string, alloc PaymentAllocation) (*PaymentAllocation, error) {
@@ -790,7 +814,7 @@ func (s *Service) AllocatePayment(ctx context.Context, tenantID string, alloc Pa
 	if tx == nil {
 		return nil, errors.New("no tenant transaction")
 	}
-	if alloc.AllocatedAmount <= 0 {
+	if !alloc.AllocatedAmount.IsPositive() {
 		return nil, errors.New("allocated amount must be positive")
 	}
 
@@ -1066,17 +1090,17 @@ func logInvoiceTransition(tx *sqlx.Tx, tenantID, invoiceID, fromState, toState, 
 // ============ Credits (tenant-scoped) ============
 
 type Credit struct {
-	CreditID        string  `json:"credit_id"`
-	TenantID        string  `json:"tenant_id"`
-	LearnerID       string  `json:"learner_id"`
-	Amount          float64 `json:"amount"`
-	Currency        string  `json:"currency"`
-	Reason          string  `json:"reason"`
-	SourcePaymentID string  `json:"source_payment_id,omitempty"`
-	ExpiresAt       string  `json:"expires_at,omitempty"`
-	CreatedBy       string  `json:"created_by,omitempty"`
-	CreatedAt       string  `json:"created_at"`
-	UpdatedAt       string  `json:"updated_at"`
+	CreditID        string         `json:"credit_id"`
+	TenantID        string         `json:"tenant_id"`
+	LearnerID       string         `json:"learner_id"`
+	Amount          money.Decimal  `json:"amount"`
+	Currency        string         `json:"currency"`
+	Reason          string         `json:"reason"`
+	SourcePaymentID string         `json:"source_payment_id,omitempty"`
+	ExpiresAt       string         `json:"expires_at,omitempty"`
+	CreatedBy       string         `json:"created_by,omitempty"`
+	CreatedAt       string         `json:"created_at"`
+	UpdatedAt       string         `json:"updated_at"`
 }
 
 // ListCredits returns the tenant's credit notes, newest first.
@@ -1138,15 +1162,15 @@ func (s *Service) CreateCredit(ctx context.Context, tenantID string, c Credit) (
 // ============ Adjustments (tenant-scoped) ============
 
 type Adjustment struct {
-	AdjustmentID   string  `json:"adjustment_id"`
-	TenantID       string  `json:"tenant_id"`
-	InvoiceID      string  `json:"invoice_id"`
-	AdjustmentType string  `json:"adjustment_type"` // DISCOUNT, SURCHARGE, WAIVER, CORRECTION
-	Amount         float64 `json:"amount"`
-	Reason         string  `json:"reason"`
-	CreatedBy      string  `json:"created_by,omitempty"`
-	CreatedAt      string  `json:"created_at"`
-	UpdatedAt      string  `json:"updated_at"`
+	AdjustmentID   string         `json:"adjustment_id"`
+	TenantID       string         `json:"tenant_id"`
+	InvoiceID      string         `json:"invoice_id"`
+	AdjustmentType string         `json:"adjustment_type"` // DISCOUNT, SURCHARGE, WAIVER, CORRECTION
+	Amount         money.Decimal  `json:"amount"`
+	Reason         string         `json:"reason"`
+	CreatedBy      string         `json:"created_by,omitempty"`
+	CreatedAt      string         `json:"created_at"`
+	UpdatedAt      string         `json:"updated_at"`
 }
 
 // ListAdjustments returns the tenant's invoice adjustments, newest first.
@@ -1204,19 +1228,19 @@ func (s *Service) CreateAdjustment(ctx context.Context, tenantID string, a Adjus
 // ============ Refunds (tenant-scoped) ============
 
 type Refund struct {
-	RefundID          string  `json:"refund_id"`
-	TenantID          string  `json:"tenant_id"`
-	PaymentID         string  `json:"payment_id"`
-	Amount            float64 `json:"amount"`
-	Currency          string  `json:"currency"`
-	Reason            string  `json:"reason"`
-	Status            string  `json:"status"`
-	MPESAB2CRequestID string  `json:"mpesa_b2c_request_id,omitempty"`
-	ProcessedAt       string  `json:"processed_at,omitempty"`
-	ProcessedBy       string  `json:"processed_by,omitempty"`
-	CreatedBy         string  `json:"created_by,omitempty"`
-	CreatedAt         string  `json:"created_at"`
-	UpdatedAt         string  `json:"updated_at"`
+	RefundID          string         `json:"refund_id"`
+	TenantID          string         `json:"tenant_id"`
+	PaymentID         string         `json:"payment_id"`
+	Amount            money.Decimal  `json:"amount"`
+	Currency          string         `json:"currency"`
+	Reason            string         `json:"reason"`
+	Status            string         `json:"status"`
+	MPESAB2CRequestID string         `json:"mpesa_b2c_request_id,omitempty"`
+	ProcessedAt       string         `json:"processed_at,omitempty"`
+	ProcessedBy       string         `json:"processed_by,omitempty"`
+	CreatedBy         string         `json:"created_by,omitempty"`
+	CreatedAt         string         `json:"created_at"`
+	UpdatedAt         string         `json:"updated_at"`
 }
 
 // ListRefunds returns the tenant's refunds, newest first.
@@ -1278,21 +1302,21 @@ func (s *Service) CreateRefund(ctx context.Context, tenantID string, r Refund) (
 // ============ M-Pesa Transactions (tenant-scoped) ============
 
 type MPESATransaction struct {
-	TransID         string  `json:"trans_id"`
-	TenantID        string  `json:"tenant_id"`
-	ChannelID       string  `json:"channel_id"`
-	ExternalTransID string  `json:"external_trans_id"`
-	Shortcode       string  `json:"shortcode"`
-	ChannelType     string  `json:"channel_type"`
-	BillRef         string  `json:"bill_ref,omitempty"`
-	MSISDNMasked    string  `json:"msisdn_masked,omitempty"`
-	Amount          float64 `json:"amount"`
-	Currency        string  `json:"currency"`
-	Status          string  `json:"status"`
-	TransactionDate string  `json:"transaction_date,omitempty"`
-	TenantResolved  bool    `json:"tenant_resolved"`
-	CreatedAt       string  `json:"created_at"`
-	UpdatedAt       string  `json:"updated_at"`
+	TransID         string         `json:"trans_id"`
+	TenantID        string         `json:"tenant_id"`
+	ChannelID       string         `json:"channel_id"`
+	ExternalTransID string         `json:"external_trans_id"`
+	Shortcode       string         `json:"shortcode"`
+	ChannelType     string         `json:"channel_type"`
+	BillRef         string         `json:"bill_ref,omitempty"`
+	MSISDNMasked    string         `json:"msisdn_masked,omitempty"`
+	Amount          money.Decimal  `json:"amount"`
+	Currency        string         `json:"currency"`
+	Status          string         `json:"status"`
+	TransactionDate string         `json:"transaction_date,omitempty"`
+	TenantResolved  bool           `json:"tenant_resolved"`
+	CreatedAt       string         `json:"created_at"`
+	UpdatedAt       string         `json:"updated_at"`
 }
 
 func (s *Service) ListMPESATransactions(ctx context.Context, tenantID string, limit, offset int) ([]MPESATransaction, error) {
@@ -1353,22 +1377,22 @@ func (s *Service) CreateMPESATransaction(ctx context.Context, tenantID string, t
 // ============ M-Pesa STK Requests (tenant-scoped) ============
 
 type MPESASTKRequest struct {
-	STKID              string  `json:"stk_id"`
-	TenantID           string  `json:"tenant_id"`
-	ChannelID          string  `json:"channel_id"`
-	CheckoutRequestID  string  `json:"checkout_request_id"`
-	MerchantRequestID  string  `json:"merchant_request_id"`
-	PhoneNumber        string  `json:"phone_number"`
-	Amount             float64 `json:"amount"`
-	Currency           string  `json:"currency"`
-	AccountReference   string  `json:"account_reference,omitempty"`
-	TransactionDesc    string  `json:"transaction_desc,omitempty"`
-	Status             string  `json:"status"`
-	CallbackReceivedAt string  `json:"callback_received_at,omitempty"`
-	MPESATransID       string  `json:"mpesa_trans_id,omitempty"`
-	ExpiresAt          string  `json:"expires_at,omitempty"`
-	CreatedAt          string  `json:"created_at"`
-	UpdatedAt          string  `json:"updated_at"`
+	STKID              string         `json:"stk_id"`
+	TenantID           string         `json:"tenant_id"`
+	ChannelID          string         `json:"channel_id"`
+	CheckoutRequestID  string         `json:"checkout_request_id"`
+	MerchantRequestID  string         `json:"merchant_request_id"`
+	PhoneNumber        string         `json:"phone_number"`
+	Amount             money.Decimal  `json:"amount"`
+	Currency           string         `json:"currency"`
+	AccountReference   string         `json:"account_reference,omitempty"`
+	TransactionDesc    string         `json:"transaction_desc,omitempty"`
+	Status             string         `json:"status"`
+	CallbackReceivedAt string         `json:"callback_received_at,omitempty"`
+	MPESATransID       string         `json:"mpesa_trans_id,omitempty"`
+	ExpiresAt          string         `json:"expires_at,omitempty"`
+	CreatedAt          string         `json:"created_at"`
+	UpdatedAt          string         `json:"updated_at"`
 }
 
 func (s *Service) CreateMPESASTKRequest(ctx context.Context, tenantID string, r MPESASTKRequest) (*MPESASTKRequest, error) {
@@ -1760,21 +1784,21 @@ func (s *Service) ListCapitationReceipts(ctx context.Context, tenantID string) (
 // ============ Reconciliation Runs (tenant-scoped) ============
 
 type ReconciliationRun struct {
-	RunID                 string  `json:"run_id"`
-	TenantID              string  `json:"tenant_id"`
-	RunDate               string  `json:"run_date"`
-	PeriodStart           string  `json:"period_start"`
-	PeriodEnd             string  `json:"period_end"`
-	TotalExpected         float64 `json:"total_expected"`
-	TotalReceived         float64 `json:"total_received"`
-	TotalOutstanding      float64 `json:"total_outstanding"`
-	UnmatchedTransactions int     `json:"unmatched_transactions"`
-	Status                string  `json:"status"`
-	ExceptionCount        int     `json:"exception_count"`
-	CreatedBy             string  `json:"created_by,omitempty"`
-	CompletedAt           string  `json:"completed_at,omitempty"`
-	CreatedAt             string  `json:"created_at"`
-	UpdatedAt             string  `json:"updated_at"`
+	RunID                 string         `json:"run_id"`
+	TenantID              string         `json:"tenant_id"`
+	RunDate               string         `json:"run_date"`
+	PeriodStart           string         `json:"period_start"`
+	PeriodEnd             string         `json:"period_end"`
+	TotalExpected         money.Decimal  `json:"total_expected"`
+	TotalReceived         money.Decimal  `json:"total_received"`
+	TotalOutstanding      money.Decimal  `json:"total_outstanding"`
+	UnmatchedTransactions int            `json:"unmatched_transactions"`
+	Status                string         `json:"status"`
+	ExceptionCount        int            `json:"exception_count"`
+	CreatedBy             string         `json:"created_by,omitempty"`
+	CompletedAt           string         `json:"completed_at,omitempty"`
+	CreatedAt             string         `json:"created_at"`
+	UpdatedAt             string         `json:"updated_at"`
 }
 
 func (s *Service) ListReconciliationRuns(ctx context.Context, tenantID string) ([]ReconciliationRun, error) {
@@ -2583,9 +2607,9 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 	userID := c.GetString("user_id")
 
 	var req struct {
-		InvoiceID   string  `json:"invoice_id" binding:"required"`
-		PhoneNumber string  `json:"phone_number" binding:"required"`
-		Amount      float64 `json:"amount"`
+		InvoiceID   string         `json:"invoice_id" binding:"required"`
+		PhoneNumber string         `json:"phone_number" binding:"required"`
+		Amount      money.Decimal  `json:"amount"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -2613,10 +2637,10 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 	// The invoice must belong to a learner linked to this guardian user, and the
 	// link has to allow fee visibility: a guardian who may not see balances must
 	// not be able to pay against an invoice they cannot see.
-	var outstanding float64
+	var outstandingStr string
 	var admissionNo string
 	err := tx.QueryRow(
-		`SELECT i.amount_outstanding, l.admission_number
+		`SELECT i.amount_outstanding::text, l.admission_number
 		 FROM invoices i
 		 JOIN learners l ON l.learner_id = i.learner_id
 		 JOIN learner_guardians lg ON lg.learner_id = l.learner_id AND lg.can_view_fees
@@ -2624,7 +2648,7 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 		 WHERE i.invoice_id = $1 AND i.tenant_id = $2 AND gd.user_id = $3
 		 LIMIT 1`,
 		req.InvoiceID, tenantID, userID,
-	).Scan(&outstanding, &admissionNo)
+	).Scan(&outstandingStr, &admissionNo)
 	if errors.Is(err, sql.ErrNoRows) {
 		validation.NotFound(c, "Invoice not found among your linked learners' invoices")
 		return
@@ -2634,17 +2658,18 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 		return
 	}
 
+	outstanding := money.New(outstandingStr)
 	amount := req.Amount
-	if amount <= 0 {
+	if amount.IsZero() || amount.IsNegative() {
 		amount = outstanding
 	}
-	if amount <= 0 {
+	if !amount.IsPositive() {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "amount", Code: "INVALID_VALUE", Message: "amount must be greater than zero"},
 		})
 		return
 	}
-	if amount > outstanding+0.001 {
+	if amount.GreaterThan(outstanding) {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "amount", Code: "INVALID_VALUE", Message: "amount exceeds the outstanding balance"},
 		})

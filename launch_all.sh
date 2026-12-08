@@ -416,9 +416,9 @@ else
   if [ "$REDIS_STARTED" -eq 1 ]; then
     ok "Redis started."
   else
-    warn "Redis is not running; continuing without it (rate limiting degrades, nothing fails)."
-    warn "  fix: sudo systemctl start redis-server"
-    warn "       or grant docker access: sudo usermod -aG docker \$USER && re-login"
+    die "Redis is required by the API and could not be started. Start Redis, then re-run:" 7
+    die "  sudo systemctl start redis-server"
+    die "  or: docker compose up -d redis   (grant docker access first if needed)"
   fi
 fi
 

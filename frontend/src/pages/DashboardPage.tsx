@@ -135,7 +135,8 @@ export default function DashboardPage() {
   const canGenerateReports = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as any));
 
   const [loading, setLoading] = useState(true);
-  const [degraded, setDegraded] = useState(false);
+  // Track per-source failure state: source -> failed boolean
+  const [failedSources, setFailedSources] = useState<Record<string, boolean>>({});
   const [finance, setFinance] = useState<FinanceSummary>(EMPTY_FINANCE);
   const [arrears, setArrears] = useState<ArrearsLearner[]>([]);
   const [events, setEvents] = useState<MpesaEvent[]>([]);
@@ -187,11 +188,19 @@ export default function DashboardPage() {
     const assessments = Array.isArray(byIndex(3)) ? byIndex(3) : [];
 
     setCounts({
-      learners: learners.length,
-      staff: staff.length,
-      registers: registers.length,
-      assessments: assessments.filter((e: any) => String(e.status || "").toUpperCase() === "OPEN").length,
+      learners: results[0].ok ? learners.length : 0,
+      staff: results[1].ok ? staff.length : 0,
+      registers: results[2].ok ? registers.length : 0,
+      assessments: results[3].ok ? assessments.filter((e: any) => String(e.status || "").toUpperCase() === "OPEN").length : 0,
     });
+
+    // Track per-source failures
+    const newFailedSources: Record<string, boolean> = {
+      learners: !results[0].ok,
+      staff: !results[1].ok,
+      registers: !results[2].ok,
+      assessments: !results[3].ok,
+    };
 
     let offset = 4;
     if (canFinance) {
@@ -206,15 +215,21 @@ export default function DashboardPage() {
         suspense: Number(ev?.stats?.suspense || 0),
         sync_percent: Number(ev?.stats?.sync_percent || 0),
       });
+      newFailedSources.finance = !results[offset].ok;
+      newFailedSources.arrears = !results[offset + 1].ok;
+      newFailedSources.mpesa = !results[offset + 2].ok;
       offset += 3;
     }
     if (canAcademic) {
       setRuns(Array.isArray(byIndex(offset)) ? byIndex(offset) : []);
       setCards(Array.isArray(byIndex(offset + 1)) ? byIndex(offset + 1) : []);
       setTemplates(Array.isArray(byIndex(offset + 2)) ? byIndex(offset + 2) : []);
+      newFailedSources.reports = !results[offset].ok;
+      newFailedSources.cards = !results[offset + 1].ok;
+      newFailedSources.templates = !results[offset + 2].ok;
     }
 
-    setDegraded(results.some((r) => !r.ok));
+    setFailedSources(newFailedSources);
     setLoading(false);
     setRefreshing(false);
   };
@@ -407,7 +422,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {degraded && (
+      {Object.values(failedSources).some((v) => v) && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
@@ -428,64 +443,70 @@ export default function DashboardPage() {
           <>
         <Metric
           label="Fees collected"
-          value={formatKES(finance.collected)}
-          hint="Total amount paid against invoices in this school. The collection rate compares collected against collected plus outstanding."
+          value={failedSources.finance ? "—" : formatKES(finance.collected)}
+          hint={failedSources.finance ? "Failed to load finance summary. Click Refresh to retry." : "Total amount paid against invoices in this school. The collection rate compares collected against collected plus outstanding."}
           icon={<Wallet className="h-4 w-4" />}
-          footnote={`${Math.round(finance.collection_rate)}% collection rate`}
+          footnote={failedSources.finance ? "Unavailable" : `${Math.round(finance.collection_rate)}% collection rate`}
+          tone={failedSources.finance ? "warning" : "default"}
         />
         <Metric
           label="Outstanding fees"
-          value={formatKES(finance.outstanding)}
-          hint="Sum of amount_outstanding across all invoices. Arrears below are grouped by the server's balance bands."
+          value={failedSources.finance ? "—" : formatKES(finance.outstanding)}
+          hint={failedSources.finance ? "Failed to load finance summary. Click Refresh to retry." : "Sum of amount_outstanding across all invoices. Arrears below are grouped by the server's balance bands."}
           icon={<TriangleAlert className="h-4 w-4" />}
-          tone="warning"
-          footnote={`${arrears.length} learner${arrears.length === 1 ? "" : "s"} in arrears`}
+          tone={failedSources.finance ? "warning" : "warning"}
+          footnote={failedSources.finance ? "Unavailable" : `${arrears.length} learner${arrears.length === 1 ? "" : "s"} in arrears`}
         />
         <Metric
           label="Unmatched receipts"
-          value={String(finance.unmatched_count || 0)}
-          hint="M-Pesa transactions recorded by the school that are not yet matched to an invoice. Match them from Reconciliation."
+          value={failedSources.mpesa ? "—" : String(finance.unmatched_count || 0)}
+          hint={failedSources.mpesa ? "Failed to load M-Pesa events. Click Refresh to retry." : "M-Pesa transactions recorded by the school that are not yet matched to an invoice. Match them from Reconciliation."}
           icon={<Smartphone className="h-4 w-4" />}
-          tone={finance.unmatched_count > 0 ? "warning" : "default"}
-          footnote={`${events.filter((e) => e.status === "SUSPENSE").length} inbox receipt(s) awaiting review`}
+          tone={failedSources.mpesa ? "warning" : (finance.unmatched_count > 0 ? "warning" : "default")}
+          footnote={failedSources.mpesa ? "Unavailable" : `${events.filter((e) => e.status === "SUSPENSE").length} inbox receipt(s) awaiting review`}
         />
         <Metric
           label="Report cards published"
-          value={`${publishedCards}/${cards.length}`}
-          hint="Published report cards are visible to linked guardians. Draft cards remain internal until a run is published."
+          value={failedSources.cards ? "—" : `${publishedCards}/${cards.length}`}
+          hint={failedSources.cards ? "Failed to load report cards. Click Refresh to retry." : "Published report cards are visible to linked guardians. Draft cards remain internal until a run is published."}
           icon={<ClipboardList className="h-4 w-4" />}
-          footnote={cards.length ? `${reportPercent}% of generated cards published` : "No cards generated yet"}
+          footnote={failedSources.cards ? "Unavailable" : (cards.length ? `${reportPercent}% of generated cards published` : "No cards generated yet")}
+          tone={failedSources.cards ? "warning" : "default"}
         />
           </>
         ) : (
           <>
             <Metric
               label="Learners"
-              value={String(counts.learners)}
-              hint="Active learners visible to this school account."
+              value={failedSources.learners ? "—" : String(counts.learners)}
+              hint={failedSources.learners ? "Failed to load learners. Click Refresh to retry." : "Active learners visible to this school account."}
               icon={<Users className="h-4 w-4" />}
-              footnote="Enrolled learner records"
+              footnote={failedSources.learners ? "Unavailable" : "Enrolled learner records"}
+              tone={failedSources.learners ? "warning" : "default"}
             />
             <Metric
               label="Staff"
-              value={String(counts.staff)}
-              hint="Staff profiles recorded for this school."
+              value={failedSources.staff ? "—" : String(counts.staff)}
+              hint={failedSources.staff ? "Failed to load staff. Click Refresh to retry." : "Staff profiles recorded for this school."}
               icon={<Users className="h-4 w-4" />}
-              footnote="Staff on record"
+              footnote={failedSources.staff ? "Unavailable" : "Staff on record"}
+              tone={failedSources.staff ? "warning" : "default"}
             />
             <Metric
               label="Open assessments"
-              value={String(counts.assessments)}
-              hint="Assessment events currently open for evidence capture."
+              value={failedSources.assessments ? "—" : String(counts.assessments)}
+              hint={failedSources.assessments ? "Failed to load assessments. Click Refresh to retry." : "Assessment events currently open for evidence capture."}
               icon={<ClipboardList className="h-4 w-4" />}
-              footnote="Events accepting results"
+              footnote={failedSources.assessments ? "Unavailable" : "Events accepting results"}
+              tone={failedSources.assessments ? "warning" : "default"}
             />
             <Metric
               label="Report cards published"
-              value={`${publishedCards}/${cards.length}`}
-              hint="Published report cards are visible to linked guardians."
+              value={failedSources.cards ? "—" : `${publishedCards}/${cards.length}`}
+              hint={failedSources.cards ? "Failed to load report cards. Click Refresh to retry." : "Published report cards are visible to linked guardians."}
               icon={<FileText className="h-4 w-4" />}
-              footnote={cards.length ? `${reportPercent}% of generated cards published` : "No cards generated yet"}
+              footnote={failedSources.cards ? "Unavailable" : (cards.length ? `${reportPercent}% of generated cards published` : "No cards generated yet")}
+              tone={failedSources.cards ? "warning" : "default"}
             />
           </>
         )}

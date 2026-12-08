@@ -43,9 +43,9 @@ export default function SchoolProfilePage() {
     next.school_motto = data?.school_motto ?? "";
     next.hosts_junior = data?.hosts_junior ? "true" : "false";
     setForm(next);
-    setLogoPreview(data?.logo_url ?? null);
-    setStampPreview(data?.stamp_url ?? null);
-    setHeadSigPreview(data?.head_signature_url ?? null);
+    setLogoPreview(data?.logo_ref ?? null);
+    setStampPreview(data?.stamp_ref ?? null);
+    setHeadSigPreview(data?.head_signature_ref ?? null);
   };
 
   useEffect(() => {

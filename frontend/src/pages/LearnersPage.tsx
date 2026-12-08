@@ -646,21 +646,21 @@ export default function LearnersPage() {
           <button
             type="button"
             className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "ACTIVE" : "ACTIVE")}
+            onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "" : "ACTIVE")}
           >
             Active
           </button>
           <button
             type="button"
             className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-amber-500 bg-amber-50 text-amber-700 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter(activeStatusFilter === "INACTIVE" ? "INACTIVE" : "INACTIVE")}
+            onClick={() => setActiveStatusFilter(activeStatusFilter === "INACTIVE" ? "" : "INACTIVE")}
           >
             Inactive
           </button>
           <button
             type="button"
             className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-kenyan-red bg-red-50 text-kenyan-red font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "terminated" : "terminated")}
+            onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "" : "terminated")}
           >
             Terminated / departed
           </button>

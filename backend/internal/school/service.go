@@ -10,6 +10,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/lib/pq"
+
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -251,19 +254,19 @@ func (s *Service) UpdateSchool(ctx context.Context, tenantID string, updates map
 
 // PaymentChannel represents a M-Pesa/payment channel for a school
 type PaymentChannel struct {
-	ChannelID           string   `json:"channel_id"`
-	TenantID            string   `json:"tenant_id"`
-	ChannelType         string   `json:"channel_type"` // PAYBILL, TILL, BANK
-	ShortcodeOrAccount  string   `json:"shortcode_or_account"`
-	Label               string   `json:"label"`
-	Environment         string   `json:"environment"`
-	IsDefault           bool     `json:"is_default"`
-	Status              string   `json:"status"`
-	ReferenceFormat     string   `json:"reference_format"`
-	RoutedFeeCategories []string `json:"routed_fee_categories"`
-	ChannelToken        string   `json:"channel_token"`
-	C2BRegistered       bool     `json:"c2b_registered"`
-	CreatedAt           string   `json:"created_at"`
+	ChannelID            string   `json:"channel_id"`
+	TenantID             string   `json:"tenant_id"`
+	ChannelType          string   `json:"channel_type"` // PAYBILL, TILL, BANK
+	ShortcodeOrAccount   string   `json:"shortcode_or_account"`
+	Label                string   `json:"label"`
+	Environment          string   `json:"environment"`
+	IsDefault            bool     `json:"is_default"`
+	Status               string   `json:"status"`
+	ReferenceFormat      string   `json:"reference_format"`
+	RoutedFeeCategories  []string `json:"routed_fee_categories"`
+	ChannelTokenConfigured bool    `json:"channel_token_configured"`
+	C2BRegistered        bool     `json:"c2b_registered"`
+	CreatedAt            string   `json:"created_at"`
 }
 
 func (s *Service) ListPaymentChannels(ctx context.Context, tenantID string) ([]PaymentChannel, error) {
@@ -283,15 +286,17 @@ func (s *Service) ListPaymentChannels(ctx context.Context, tenantID string) ([]P
 	var channels []PaymentChannel
 	for rows.Next() {
 		var c PaymentChannel
-		var cats []byte
+		var cats pq.StringArray
+		var token sql.NullString
 		if err := rows.Scan(
 			&c.ChannelID, &c.TenantID, &c.ChannelType, &c.ShortcodeOrAccount,
 			&c.Label, &c.Environment, &c.IsDefault, &c.Status, &c.ReferenceFormat,
-			&cats, &c.ChannelToken, &c.C2BRegistered, &c.CreatedAt,
+			&cats, &token, &c.C2BRegistered, &c.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
-		json.Unmarshal(cats, &c.RoutedFeeCategories)
+		c.RoutedFeeCategories = cats
+		c.ChannelTokenConfigured = token.Valid && token.String != ""
 		channels = append(channels, c)
 	}
 	return channels, nil
@@ -299,19 +304,45 @@ func (s *Service) ListPaymentChannels(ctx context.Context, tenantID string) ([]P
 
 func (s *Service) CreatePaymentChannel(ctx context.Context, tenantID string, ch PaymentChannel) (*PaymentChannel, error) {
 	q := s.q(ctx)
-	err := q.QueryRow(
+
+	// Generate token server-side; never trust client-supplied token
+	token := uuid.NewString()
+
+	// Marshal RoutedFeeCategories to JSON for DB storage
+	catsJSON, err := json.Marshal(ch.RoutedFeeCategories)
+	if err != nil {
+		return nil, err
+	}
+
+	err = q.QueryRow(
 		`INSERT INTO school_payment_channels (tenant_id, channel_type, shortcode_or_account, label,
 			environment, is_default, status, reference_format, routed_fee_categories, channel_token)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		 RETURNING channel_id, channel_token`,
+		 RETURNING channel_id`,
 		tenantID, ch.ChannelType, ch.ShortcodeOrAccount, ch.Label, ch.Environment,
-		ch.IsDefault, ch.Status, ch.ReferenceFormat, ch.RoutedFeeCategories, ch.ChannelToken,
-	).Scan(&ch.ChannelID, &ch.ChannelToken)
+		ch.IsDefault, ch.Status, ch.ReferenceFormat, catsJSON, token,
+	).Scan(&ch.ChannelID)
 	if err != nil {
 		return nil, err
 	}
 	ch.TenantID = tenantID
+	ch.ChannelTokenConfigured = true
 	return &ch, nil
+}
+
+// RotateChannelToken generates a new channel token and invalidates the old one.
+func (s *Service) RotateChannelToken(ctx context.Context, tenantID, channelID string) (string, error) {
+	q := s.q(ctx)
+	newToken := uuid.NewString()
+	_, err := q.Exec(
+		`UPDATE school_payment_channels SET channel_token = $1, updated_at = now()
+		 WHERE tenant_id = $2 AND channel_id = $3`,
+		newToken, tenantID, channelID,
+	)
+	if err != nil {
+		return "", err
+	}
+	return newToken, nil
 }
 
 // FinanceSettings represents school finance configuration
@@ -444,6 +475,17 @@ func (h *Handler) CreatePaymentChannel(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, created)
+}
+
+func (h *Handler) RotateChannelToken(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	channelID := c.Param("id")
+	newToken, err := h.service.RotateChannelToken(c.Request.Context(), tenantID, channelID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"channel_token": newToken, "message": "Token rotated; old token invalidated"})
 }
 
 func (h *Handler) GetFinanceSettings(c *gin.Context) {

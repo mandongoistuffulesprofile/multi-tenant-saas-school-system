@@ -9,6 +9,7 @@ import (
 
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
 // Needs TEST_DATABASE_URL and is skipped otherwise, like the other RLS tests.
@@ -100,13 +101,15 @@ func TestComputeReadsTheTenantLedger(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compute: %v", err)
 	}
-	if metrics.OutstandingFees != 2500 {
-		t.Fatalf("outstanding fees %.2f, want 2500", metrics.OutstandingFees)
+	expectedOutstanding := money.New("2500")
+	if !metrics.OutstandingFees.Equal(expectedOutstanding) {
+		t.Fatalf("outstanding fees %s, want 2500", metrics.OutstandingFees.String())
 	}
 	if metrics.StudentCount != 1 {
 		t.Fatalf("student count %d, want 1", metrics.StudentCount)
 	}
-	if metrics.TotalRevenue != 0 || metrics.TotalExpenses != 0 || metrics.NetPosition != 0 {
-		t.Fatalf("empty ledger reported revenue %.2f expenses %.2f", metrics.TotalRevenue, metrics.TotalExpenses)
+	zero := money.Zero()
+	if !metrics.TotalRevenue.Equal(zero) || !metrics.TotalExpenses.Equal(zero) || !metrics.NetPosition.Equal(zero) {
+		t.Fatalf("empty ledger reported revenue %s expenses %s", metrics.TotalRevenue.String(), metrics.TotalExpenses.String())
 	}
 }
