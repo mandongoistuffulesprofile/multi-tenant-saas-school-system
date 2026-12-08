@@ -1,7 +1,0 @@
-.env
-.env.*
-*.sh
-third_party
-tmp
-*.log
-coverage.out

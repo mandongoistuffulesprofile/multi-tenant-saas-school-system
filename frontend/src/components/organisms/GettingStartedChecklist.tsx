@@ -1,21 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, Circle, PartyPopper } from "lucide-react";
-
-/**
- * Getting-started checklist for a newly onboarded school.
- *
- * This is deliberately *not* the setup wizard: `TenantSetupPage` already owns
- * first-run configuration as a six-step stepper with per-step saves. A school
- * leaves that wizard configured but empty, and the work that makes the system
- * useful — learners, fee structures, staff, M-Pesa — happens afterwards, in the
- * dashboard. One stepper and one checklist, in that order, is the onboarding.
- *
- * Progress is complete-by-action: marking a step done records that the operator
- * did it, and the box is the affordance, not a claim about server state. The
- * list lives in localStorage per tenant, so it is per-browser, not per-account
- * (there is no server endpoint for onboarding progress yet — see the notes).
- */
+import { ArrowRight, Check, ChevronDown, ChevronUp, Circle, PartyPopper } from "lucide-react";
 
 export interface ChecklistItem {
   id: string;
@@ -63,12 +48,13 @@ export const DEFAULT_ONBOARDING_ITEMS: ChecklistItem[] = [
   },
 ];
 
-interface SettingStartedProps {
+interface GettingStartedProps {
   items?: ChecklistItem[];
-  /** Namespace the saved progress, usually per tenant. */
   storageKey: string;
   title?: string;
   className?: string;
+  /** IDs confirmed complete by real server counts rather than manual clicks. */
+  autoCompletedIds?: string[];
 }
 
 function readDone(storageKey: string): string[] {
@@ -86,19 +72,24 @@ export default function GettingStartedChecklist({
   storageKey,
   title = "Getting started",
   className = "",
-}: SettingStartedProps) {
-  const [done, setDone] = useState<string[]>(() => readDone(storageKey));
+  autoCompletedIds = [],
+}: GettingStartedProps) {
+  const [manualDone, setManualDone] = useState<string[]>(() => readDone(storageKey));
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`${storageKey}:collapsed`) === "1";
+    } catch {
+      return false;
+    }
+  });
 
-  // Re-read when the tenant changes: one school's ticks must not follow you into
-  // another school's console.
   useEffect(() => {
-    setDone(readDone(storageKey));
+    setManualDone(readDone(storageKey));
   }, [storageKey]);
 
-  // Two tabs open on the same console stay in agreement.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === storageKey) setDone(readDone(storageKey));
+      if (e.key === storageKey) setManualDone(readDone(storageKey));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -106,11 +97,11 @@ export default function GettingStartedChecklist({
 
   const persist = useCallback(
     (next: string[]) => {
-      setDone(next);
+      setManualDone(next);
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
       } catch {
-        /* private mode: the card still works for this session */
+        /* ignore */
       }
     },
     [storageKey],
@@ -118,21 +109,34 @@ export default function GettingStartedChecklist({
 
   const toggle = useCallback(
     (id: string) => {
-      persist(done.includes(id) ? done.filter((x) => x !== id) : [...done, id]);
+      persist(manualDone.includes(id) ? manualDone.filter((x) => x !== id) : [...manualDone, id]);
     },
-    [done, persist],
+    [manualDone, persist],
+  );
+
+  const toggleCollapse = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(`${storageKey}:collapsed`, next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const doneSet = useMemo(
+    () => new Set([...manualDone, ...autoCompletedIds]),
+    [manualDone, autoCompletedIds],
   );
 
   const total = items.length;
   const completed = useMemo(
-    () => items.filter((item) => done.includes(item.id)).length,
-    [items, done],
+    () => items.filter((item) => doneSet.has(item.id)).length,
+    [items, doneSet],
   );
   const percent = total ? Math.round((completed / total) * 100) : 0;
   const allDone = total > 0 && completed === total;
 
-  // Focus moves into the card the first time everything is ticked, so the
-  // celebration is announced rather than silently appearing below the fold.
   const celebrationRef = useRef<HTMLParagraphElement>(null);
   const wasAllDone = useRef(allDone);
   useEffect(() => {
@@ -144,37 +148,53 @@ export default function GettingStartedChecklist({
 
   return (
     <section aria-labelledby="getting-started-heading" className={`card p-5 ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="getting-started-heading" className="text-heading">
             {title}
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-600">
             {allDone
-              ? "Every step is done. The school is ready for a full term."
-              : "Five things that turn a configured school into a working one."}
+              ? "Every setup milestone is complete. The school is ready for full term operations."
+              : "Five milestones that turn a configured school into a live campus."}
           </p>
         </div>
-        <div className="text-right" aria-live="polite" aria-atomic="true">
+        <div className="flex items-center gap-3" aria-live="polite" aria-atomic="true">
           {allDone ? (
             <p
               ref={celebrationRef}
               tabIndex={-1}
-              className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-medium text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
             >
               <PartyPopper aria-hidden="true" className="h-3.5 w-3.5" />
-              All set — nothing left to do
+              All set ({completed}/{total})
             </p>
           ) : (
-            <p className="text-xs font-medium text-slate-500 tabular-nums">
+            <p className="text-xs font-medium text-slate-600 tabular-nums">
               {completed} of {total} done
             </p>
           )}
+          <button
+            type="button"
+            onClick={toggleCollapse}
+            aria-expanded={!collapsed}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+          >
+            {collapsed ? (
+              <>
+                Show <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                Hide <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </>
+            )}
+          </button>
         </div>
       </div>
 
       <div
-        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+        className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
         role="progressbar"
         aria-label="Onboarding progress"
         aria-valuemin={0}
@@ -183,61 +203,73 @@ export default function GettingStartedChecklist({
         aria-valuetext={`${completed} of ${total} steps done`}
       >
         <div
-          className="h-full rounded-full bg-success transition-[width] duration-500 ease-out motion-reduce:transition-none"
+          className="h-full rounded-full bg-emerald-600 transition-[width] duration-300 ease-out motion-reduce:transition-none"
           style={{ width: `${percent}%` }}
         />
       </div>
 
-      <ul className="mt-4 divide-y divide-slate-100">
-        {items.map((item) => {
-          const isDone = done.includes(item.id);
-          return (
-            <li key={item.id} className="flex items-start gap-3 py-3">
-              <button
-                type="button"
-                onClick={() => toggle(item.id)}
-                aria-pressed={isDone}
-                aria-label={isDone ? `Mark "${item.label}" as not done` : `Mark "${item.label}" as done`}
-                className="mt-0.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 focus-visible:ring-offset-2"
-              >
-                {isDone ? (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-success text-white">
-                    <Check aria-hidden="true" className="h-3 w-3 stroke-[3]" />
-                  </span>
-                ) : (
-                  <Circle aria-hidden="true" className="h-5 w-5 text-slate-300" />
-                )}
-              </button>
-
-              <div className="min-w-0 flex-1">
+      {!collapsed && (
+        <ul className="mt-4 divide-y divide-slate-100">
+          {items.map((item) => {
+            const isAuto = autoCompletedIds.includes(item.id);
+            const isDone = doneSet.has(item.id);
+            return (
+              <li key={item.id} className="flex items-start gap-3 py-3">
                 <button
                   type="button"
-                  onClick={() => toggle(item.id)}
-                  className="block text-left text-sm font-medium text-slate-900 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+                  onClick={() => !isAuto && toggle(item.id)}
+                  disabled={isAuto}
+                  aria-pressed={isDone}
+                  aria-label={
+                    isAuto
+                      ? `${item.label} verified from live records`
+                      : isDone
+                        ? `Mark "${item.label}" as not done`
+                        : `Mark "${item.label}" as done`
+                  }
+                  className="mt-0.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 focus-visible:ring-offset-2 disabled:cursor-default"
                 >
-                  <span className={isDone ? "line-through decoration-slate-400 text-slate-500" : ""}>
-                    {item.label}
-                  </span>
+                  {isDone ? (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-700 text-white">
+                      <Check aria-hidden="true" className="h-3 w-3 stroke-[3]" />
+                    </span>
+                  ) : (
+                    <Circle aria-hidden="true" className="h-5 w-5 text-slate-500" />
+                  )}
                 </button>
-                {item.description && !isDone && (
-                  <p className="mt-0.5 text-xs text-slate-500">{item.description}</p>
-                )}
-              </div>
 
-              {!isDone && (
-                <Link
-                  to={item.href}
-                  onClick={() => toggle(item.id)}
-                  className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded text-xs font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
-                >
-                  {item.actionLabel ?? "Open"}
-                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                </Link>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-sm font-medium ${
+                        isDone ? "line-through decoration-slate-400 text-slate-500" : "text-slate-900"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                    {isAuto && (
+                      <span className="text-xs text-emerald-700 font-medium">Verified</span>
+                    )}
+                  </div>
+                  {item.description && !isDone && (
+                    <p className="mt-0.5 text-xs text-slate-600">{item.description}</p>
+                  )}
+                </div>
+
+                {!isDone && (
+                  <Link
+                    to={item.href}
+                    className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-brand-800 hover:bg-brand-800/5 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+                  >
+                    {item.actionLabel ?? "Open"}
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

@@ -594,7 +594,7 @@ export default function LearnersPage() {
           <p className="text-body">{t("learner_registry")}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link to="/imports/learners" className="text-sm font-medium text-kenyan-red hover:underline">
+          <Link to="/imports/learners" className="text-sm font-medium text-brand-800 hover:underline">
             Import CSV
           </Link>
           <Button
@@ -604,7 +604,7 @@ export default function LearnersPage() {
           >
             {t("terminate_learner")} • {selected.size > 0 ? `${selected.size} selected` : "select learner(s)"}
           </Button>
-          <Button variant="primary" onClick={() => setOpen(true)}>
+          <Button variant="primary" onClick={openCreate}>
             {t("add_learner")}
           </Button>
         </div>
@@ -645,22 +645,22 @@ export default function LearnersPage() {
           <span className="text-sm text-slate-600">Show:</span>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "ACTIVE" : "ACTIVE")}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-emerald-600 bg-emerald-50 text-emerald-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            onClick={() => setActiveStatusFilter("ACTIVE")}
           >
             Active
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-amber-500 bg-amber-50 text-amber-700 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter(activeStatusFilter === "INACTIVE" ? "INACTIVE" : "INACTIVE")}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-amber-500 bg-amber-50 text-amber-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            onClick={() => setActiveStatusFilter("INACTIVE")}
           >
             Inactive
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-kenyan-red bg-red-50 text-kenyan-red font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "terminated" : "terminated")}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-red-600 bg-red-50 text-red-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            onClick={() => setActiveStatusFilter("terminated")}
           >
             Terminated / departed
           </button>
@@ -709,8 +709,8 @@ export default function LearnersPage() {
             )},
             { key: "actions", header: "Actions", sortable: false, className: "w-10", render: (row) => canManageLearners ? (
               <div className="flex gap-2">
-                <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEdit(row)}>Edit</button>
-                {row.status === "ACTIVE" && <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeactivate(row.learner_id)}>Deactivate</button>}
+                <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => openEdit(row)}>Edit</button>
+                {row.status === "ACTIVE" && <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => handleDeactivate(row.learner_id)}>Deactivate</button>}
               </div>
             ) : (
               "—"
@@ -953,14 +953,14 @@ export default function LearnersPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "search" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${guardianMode === "search" ? "border-brand-800 bg-brand-800/10 text-brand-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
                     onClick={() => setGuardianMode("search")}
                   >
                     Find existing guardian
                   </button>
                   <button
                     type="button"
-                    className={`rounded-lg border px-3 py-1 text-sm transition-colors ${guardianMode === "new" ? "border-kenyan-green bg-green-50 text-kenyan-green font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${guardianMode === "new" ? "border-brand-800 bg-brand-800/10 text-brand-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
                     onClick={() => setGuardianMode("new")}
                   >
                     Add a new guardian

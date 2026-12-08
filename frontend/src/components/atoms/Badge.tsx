@@ -11,18 +11,18 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const LEVEL_COLORS: Record<LevelCode, string> = {
-  EE: "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20",
-  ME: "bg-blue-100 text-blue-700 border-blue-200",
-  AE: "bg-amber-100 text-amber-700 border-amber-200",
-  BE: "bg-red-100 text-red-700 border-red-200",
+  EE: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  ME: "bg-blue-50 text-blue-800 border-blue-200",
+  AE: "bg-amber-50 text-amber-900 border-amber-200",
+  BE: "bg-red-50 text-red-800 border-red-200",
 };
 
 const VARIANTS: Record<string, string> = {
-  default: "bg-gray-100 text-gray-700 border-gray-200",
-  success: "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20",
-  info: "bg-blue-100 text-blue-700 border-blue-200",
-  warning: "bg-amber-100 text-amber-700 border-amber-200",
-  danger: "bg-red-100 text-red-700 border-red-200",
+  default: "bg-slate-100 text-slate-700 border-slate-200",
+  success: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  info: "bg-blue-50 text-blue-800 border-blue-200",
+  warning: "bg-amber-50 text-amber-900 border-amber-200",
+  danger: "bg-red-50 text-red-800 border-red-200",
   level: "",
 };
 
@@ -36,7 +36,7 @@ export default function Badge({
   const color = level ? LEVEL_COLORS[level] : VARIANTS[variant];
   return (
     <span
-      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold border ${color} ${className}`}
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${color} ${className}`}
       {...props}
     >
       {children}
@@ -52,7 +52,9 @@ export function LevelBadge({ level, className }: { level: LevelCode; className?:
     AE: t("level_approaching"),
     BE: t("level_below"),
   };
-  return <Badge variant="level" level={level} className={className}>
-    {level} {labels[level]}
-  </Badge>;
+  return (
+    <Badge variant="level" level={level} className={className}>
+      {level} {labels[level]}
+    </Badge>
+  );
 }

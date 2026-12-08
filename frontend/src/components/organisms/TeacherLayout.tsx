@@ -1,51 +1,147 @@
-import React, { ReactNode, useState } from "react";
-import { useLocation } from "react-router-dom";
+import React, { ReactNode, useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import {
+  ClipboardList,
+  Clock,
+  Camera,
+  GraduationCap,
+  LogOut,
+  Menu,
+  MessageSquareQuote,
+  RefreshCw,
+  TrendingUp,
+  User,
+  X,
+} from "lucide-react";
+import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
-import Badge from "../atoms/Badge";
-import { GraduationCap, ClipboardList, Clock, RefreshCw, User } from "lucide-react";
 import TabBar, { type Tab } from "../organisms/TabBar";
 
-/** A Tab with an optional role gate — filtered before reaching the shared TabBar. */
 interface RoleTab extends Tab {
   roles: string[];
 }
 
 const TABS: RoleTab[] = [
-  { path: "/teacher/classes", labelKey: "teacher.my_classes", icon: GraduationCap, roles: ["TEACHER", "SCHOOL_ADMIN", "HEAD", "DEPUTY"] },
-  { path: "/teacher/grading", labelKey: "teacher.grading", icon: ClipboardList, roles: ["TEACHER", "SCHOOL_ADMIN"] },
-  { path: "/teacher/attendance", labelKey: "teacher.attendance", icon: Clock, roles: ["TEACHER", "SCHOOL_ADMIN"] },
-  { path: "/teacher/sync", labelKey: "teacher.sync_centre", icon: RefreshCw, roles: ["TEACHER", "SCHOOL_ADMIN"] },
-  { path: "/teacher/profile", labelKey: "teacher.profile", icon: User, roles: ["TEACHER", "SCHOOL_ADMIN", "HEAD", "DEPUTY"] },
-] as const;
+  { path: "/teacher/classes", labelKey: "teacher.my_classes", defaultLabel: "Classes", icon: GraduationCap, roles: ["TEACHER", "SCHOOL_ADMIN", "ADMIN", "HEAD", "DEPUTY"] },
+  { path: "/teacher/grading", labelKey: "teacher.grading", defaultLabel: "Grading", icon: ClipboardList, roles: ["TEACHER", "SCHOOL_ADMIN", "ADMIN", "HEAD", "DEPUTY"] },
+  { path: "/teacher/attendance", labelKey: "teacher.attendance", defaultLabel: "Roll Call", icon: Clock, roles: ["TEACHER", "SCHOOL_ADMIN", "ADMIN", "HEAD", "DEPUTY"] },
+  { path: "/teacher/sync", labelKey: "teacher.sync_centre", defaultLabel: "Sync", icon: RefreshCw, roles: ["TEACHER", "SCHOOL_ADMIN", "ADMIN", "HEAD", "DEPUTY"] },
+  { path: "/teacher/profile", labelKey: "teacher.profile", defaultLabel: "Profile", icon: User, roles: ["TEACHER", "SCHOOL_ADMIN", "ADMIN", "HEAD", "DEPUTY"] },
+];
+
+const DRAWER_LINKS = [
+  { path: "/teacher/classes", label: "My Classes", icon: GraduationCap },
+  { path: "/teacher/grading", label: "CBC Grading Grid", icon: ClipboardList },
+  { path: "/teacher/attendance", label: "Attendance Register", icon: Clock },
+  { path: "/teacher/progress", label: "Class Progress", icon: TrendingUp },
+  { path: "/teacher/evidence", label: "Learning Evidence", icon: Camera },
+  { path: "/teacher/remarks", label: "Term Remarks", icon: MessageSquareQuote },
+  { path: "/teacher/sync", label: "Offline Sync Centre", icon: RefreshCw },
+  { path: "/teacher/profile", label: "My Profile & Recovery", icon: User },
+];
 
 interface TeacherLayoutProps {
   children?: ReactNode;
 }
 
 export default function TeacherLayout({ children }: TeacherLayoutProps) {
-  const { t } = useTranslation();
-  const { roles } = useAuthStore();
+  const { t, i18n } = useTranslation();
+  const { roles, clearAuth } = useAuthStore();
   const location = useLocation();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem("app_lang") || i18n.language || "en";
+    } catch {
+      return "en";
+    }
+  });
 
   const visibleTabs = TABS.filter((tab) => tab.roles.some((r) => roles.includes(r)));
-  const activeTab = visibleTabs.find((tab) => location.pathname === tab.path) || visibleTabs[0];
+  const activeTab = visibleTabs.find((tab) => location.pathname === tab.path);
+  const activeDrawer = DRAWER_LINKS.find((item) => location.pathname === item.path);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [menuOpen]);
+
+  const toggleLang = () => {
+    const next = lang === "en" ? "sw" : "en";
+    setLang(next);
+    try {
+      localStorage.setItem("app_lang", next);
+    } catch {
+      /* ignore */
+    }
+    i18n.changeLanguage(next);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      /* ignore */
+    }
+    clearAuth();
+    navigate("/login", { replace: true });
+  };
+
+  const title = activeTab
+    ? t(activeTab.labelKey, { defaultValue: activeTab.defaultLabel })
+    : activeDrawer?.label ?? "Shule Yetu";
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
-        <button
-          type="button"
-          className="p-2 rounded-full text-gray-600 hover:bg-gray-100"
-          aria-label="Menu"
-          onClick={() => setMenuOpen((m) => !m)}
-        >
-          ≡
-        </button>
-        <h1 className="font-display font-bold text-kenyan-red text-lg">{activeTab ? t(activeTab.labelKey) : t("teacher.my_classes")}</h1>
-        <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
-          <Badge variant="default" className="text-xs">{t("online", { defaultValue: "Online" })}</Badge>
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+            aria-label={menuOpen ? "Close teacher menu" : "Open teacher menu"}
+            aria-expanded={menuOpen}
+            aria-controls="teacher-drawer"
+            onClick={() => setMenuOpen((m) => !m)}
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <span className="font-display font-bold text-brand-800 text-base sm:text-lg truncate">
+            {title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+            aria-label="Switch language"
+          >
+            {lang === "en" ? "EN / SW" : "SW / EN"}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+            aria-label={t("sign_out", { defaultValue: "Sign Out" })}
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("sign_out", { defaultValue: "Sign Out" })}</span>
+          </button>
         </div>
       </header>
 
@@ -54,7 +150,60 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
       <TabBar tabs={visibleTabs} currentPath={location.pathname} onNavigate={() => setMenuOpen(false)} />
 
       {menuOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs"
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+          />
+          <aside
+            id="teacher-drawer"
+            aria-label="Teacher workspace navigation"
+            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-slate-200 bg-white shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5">
+              <span className="font-display text-base font-bold text-brand-800">Shule Yetu</span>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close teacher menu"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+              {DRAWER_LINKS.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                      isActive
+                        ? "bg-brand-800/10 text-brand-800"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                    }`
+                  }
+                >
+                  <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="border-t border-slate-200 p-3">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn-secondary w-full justify-start text-slate-700"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                {t("sign_out", { defaultValue: "Sign Out" })}
+              </button>
+            </div>
+          </aside>
+        </>
       )}
     </div>
   );

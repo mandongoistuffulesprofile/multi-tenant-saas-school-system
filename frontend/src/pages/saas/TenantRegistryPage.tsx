@@ -79,7 +79,7 @@ export default function TenantRegistryPage() {
                   <button
                     type="button"
                     onClick={() => navigate(`/platform/tenants/${row.tenant_id}/setup`)}
-                    className="px-2.5 py-1 text-xs border rounded-lg font-medium text-kenyan-red hover:bg-kenyan-red/5 transition"
+                    className="px-2.5 py-1 text-xs border rounded-lg font-medium text-brand-800 hover:bg-brand-50 transition"
                   >
                     Setup
                   </button>
@@ -139,7 +139,7 @@ export default function TenantRegistryPage() {
 
 function BadgeVariant({ status }: { status: string }) {
   const colors: Record<string, string> = {
-    ACTIVE: "bg-kenyan-green/20 text-kenyan-green",
+    ACTIVE: "bg-emerald-100 text-emerald-800 border-emerald-200",
     PAST_DUE: "bg-amber-100 text-amber-700",
     SUSPENDED: "bg-red-100 text-red-700",
     CANCELLED: "bg-gray-100 text-gray-700",

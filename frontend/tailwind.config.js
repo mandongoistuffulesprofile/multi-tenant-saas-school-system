@@ -7,9 +7,6 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Institutional palette. The legacy `kenyan` names are retained so
-        // existing surfaces keep working, but they now resolve to the formal
-        // brand tokens rather than the national flag colours.
         brand: {
           50: "#F4F6F9",
           100: "#E7ECF2",
@@ -25,11 +22,11 @@ export default {
           700: "#7A5A3A",
         },
         success: "#2E6B57",
-        // Bright variant for green-on-navy surfaces (events log, live indicators).
-        // #2E6B57 is only 3.1:1 on brand-900; this is 9.4:1 and still the same hue.
+        // High-contrast emerald variant for dark brand-900 surfaces (9.4:1 contrast).
         "status-live": "#4FD1A5",
         warning: "#A66A1F",
-        danger: "#A33A3A",
+        danger: "#B91C1C",
+        // Legacy keys retained for backwards compatibility during incremental cleanup
         kenyan: {
           red: "#16283A",
           green: "#2E6B57",
@@ -38,12 +35,14 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        display: ["Poppins", "system-ui", "sans-serif"],
+        sans: ['"DM Sans"', "system-ui", "sans-serif"],
+        display: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
+        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
       borderRadius: {
-        xl: "0.875rem",
-        "2xl": "1.125rem",
+        lg: "0.5rem",
+        xl: "0.75rem",
+        "2xl": "1rem",
       },
       boxShadow: {
         card: "0 1px 2px rgba(15, 31, 46, 0.04), 0 1px 3px rgba(15, 31, 46, 0.06)",
@@ -51,4 +50,4 @@ export default {
     },
   },
   plugins: [],
-}
+};

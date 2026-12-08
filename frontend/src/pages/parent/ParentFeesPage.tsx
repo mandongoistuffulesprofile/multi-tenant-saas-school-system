@@ -10,6 +10,7 @@ import DataTable from "../../components/organisms/DataTable";
 import { useToast } from "../../components/toast/ToastProvider";
 import { normalizeKenyanPhone } from "../../utils/phone";
 import { formatKES } from "../../utils/currency";
+import { CheckCircle2, Clock } from "lucide-react";
 
 interface Invoice {
   invoice_id: string;
@@ -160,7 +161,7 @@ export default function ParentFeesPage() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-heading">{'Total Outstanding'}</h2>
-            <div className="text-3xl font-bold text-kenyan-red">{formatKES(totalOutstanding)}</div>
+            <div className="text-3xl font-bold tabular-nums text-brand-800">{formatKES(totalOutstanding)}</div>
           </div>
         </div>
         <DataTable
@@ -215,15 +216,19 @@ export default function ParentFeesPage() {
             {processing ? 'Sending STK PIN…' : 'Initiate M-Pesa Payment'}
           </Button>
           {lastStatus === "pending" && (
-            <div className="text-sm text-amber-600 flex items-center gap-2">
-              ⏳ {'STK PIN sent to your phone. Enter it to complete — your receipt will appear under Receipts.'}
+            <div className="text-sm text-amber-800 flex items-center gap-2" role="status">
+              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>STK PIN sent to your phone. Enter it to complete — your receipt will appear under Receipts.</span>
               {pollSecondsRemaining > 0 && (
-                <span className="font-mono font-semibold ml-2">({pollSecondsRemaining}s remaining)</span>
+                <span className="font-mono font-semibold ml-1 tabular-nums">({pollSecondsRemaining}s remaining)</span>
               )}
             </div>
           )}
           {lastStatus === "confirmed" && (
-            <div className="text-sm text-green-700">✓ {'Payment confirmed by Safaricom. Find the receipt under Receipts.'}</div>
+            <div className="text-sm text-emerald-700 flex items-center gap-2" role="status">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Payment confirmed by Safaricom. Find the receipt under Receipts.</span>
+            </div>
           )}
           {lastStatus === "rejected" && (
             <div className="text-sm text-amber-600">{'M-Pesa STK is not enabled for this school yet.'}</div>

@@ -85,7 +85,7 @@ export default function FinanceReceiptSequencesPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
+      <div className="space-y-6">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Receipt Sequences</h2>
@@ -104,7 +104,7 @@ export default function FinanceReceiptSequencesPage() {
                 { key: "current_period", header: "Current Period" },
                 { key: "actions", header: "Actions", render: (r) => (
                   <div className="flex gap-2">
-                    <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEdit(r)}>Edit</button>
+                    <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEdit(r)}>Edit</button>
                   </div>
                 )},
               ]}

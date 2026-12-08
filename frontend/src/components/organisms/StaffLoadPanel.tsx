@@ -74,6 +74,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
   const [absence, setAbsence] = useState({ staff_membership_id: "", absence_date: today(), reason: "" });
   const [plan, setPlan] = useState<AbsencePlan | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmSlot, setConfirmSlot] = useState<TimetableSlot | null>(null);
 
   const loadRegister = useCallback(async (day: string) => {
     const res = await api.get<{ substitutions: SubstitutionRow[] }>("/staff/substitutions", { params: { date: day } });
@@ -277,14 +278,16 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
   };
 
   const removeLesson = async (slot: TimetableSlot) => {
-    const label = `${slot.subject_id} with ${slot.teacher_name} on ${DAY_NAMES[slot.day_of_week]} period ${slot.period_number}`;
-    if (!confirm(`Remove ${label}? The teacher's lesson count will drop by one.`)) return;
+    setBusy(true);
     try {
       await api.delete(`/staff/timetable/${slot.slot_id}`);
       toast("Lesson removed", { type: "success" });
+      setConfirmSlot(null);
       await Promise.all([loadSlots(), loadLoad()]);
     } catch (err: any) {
       toast(err?.response?.data?.message || "Could not remove the lesson", { type: "error" });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -591,8 +594,8 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
                       <td className="py-2">
                         <button
                           type="button"
-                          className="text-sm text-red-600 hover:underline"
-                          onClick={() => removeLesson(slot)}
+                          className="text-sm text-red-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 rounded"
+                          onClick={() => setConfirmSlot(slot)}
                         >
                           Remove
                         </button>
@@ -654,7 +657,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
                         type="button"
                         disabled={busy}
                         onClick={() => assign(plan.absence_id, suggestion.slot.slot_id, candidate.membership_id)}
-                        className={`rounded border px-3 py-1 text-sm hover:border-kenyan-red disabled:opacity-50 ${
+                        className={`rounded border px-3 py-1 text-sm hover:border-brand-800 disabled:opacity-50 ${
                           candidate.free && candidate.qualified ? "border-emerald-300" : "border-slate-200"
                         }`}
                       >
@@ -769,6 +772,31 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
             </Button>
           </div>
         </div>
+      </Dialog>
+      <Dialog
+        open={confirmSlot !== null}
+        onClose={() => setConfirmSlot(null)}
+        title="Remove timetable lesson?"
+        className="max-w-md"
+      >
+        {confirmSlot && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700">
+              Remove <strong>{subjectLabel(confirmSlot.subject_id)}</strong> with{" "}
+              <strong>{confirmSlot.teacher_name || "assigned teacher"}</strong> on{" "}
+              {DAY_NAMES[confirmSlot.day_of_week] || `Day ${confirmSlot.day_of_week}`} (Period{" "}
+              {confirmSlot.period_number})? The teacher&apos;s weekly lesson count will drop by one.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={() => setConfirmSlot(null)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button variant="danger" loading={busy} onClick={() => void removeLesson(confirmSlot)}>
+                Remove lesson
+              </Button>
+            </div>
+          </div>
+        )}
       </Dialog>
     </div>
   );

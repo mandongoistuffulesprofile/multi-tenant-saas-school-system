@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
 
 type Grade = { grade_id: string; grade_label: string; level_band: string; lessons_per_week: number };
 type Term = { term_id: string; year_id: string; term_number: number; term_label: string; start_date: string; end_date: string; is_current: boolean };
@@ -57,7 +59,6 @@ export default function AssessmentPage() {
   const [results, setResults] = useState<any[]>([]);
   const [learners, setLearners] = useState<{ id: string; label: string }[]>([]);
   const [loading, setLoading] = useState(true);
-  const { t } = useTranslation();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -115,14 +116,14 @@ export default function AssessmentPage() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Assessment</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setEventModal(true)}>
+            <Button onClick={() => setEventModal(true)}>
               New Assessment Event
-            </button>
+            </Button>
           </div>
           <div className="mb-4 -mt-3">
-            <a href="/teacher/grading" className="text-sm font-medium text-kenyan-red hover:underline">
+            <Link to="/teacher/grading" className="text-sm font-medium text-brand-800 hover:underline">
               Enter marks in the rubric grid →
-            </a>
+            </Link>
           </div>
           {loading ? (
             <Skeleton rows={5} columns={6} />
@@ -153,114 +154,119 @@ export default function AssessmentPage() {
               />
             </div>
           )}
-          {eventModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setEventModal(false)}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "28rem", maxWidth: "90vw" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>New Assessment Event</h3>
-                <form onSubmit={handleCreateEvent}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Term *</span>
-                    <select
-                      required
-                      value={eventForm.term_id}
-                      onChange={(e) => setEventForm({ ...eventForm, term_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">Select term…</option>
-                      {terms.map((t) => <option key={t.term_id} value={t.term_id}>{t.term_label} ({t.start_date} to {t.end_date})</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Grade *</span>
-                    <select
-                      required
-                      value={eventForm.grade_id}
-                      onChange={(e) => setEventForm({ ...eventForm, grade_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">Select grade…</option>
-                      {grades.map((g) => <option key={g.grade_id} value={g.grade_id}>{g.grade_label}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Learning Area *</span>
-                    <select
-                      required
-                      value={eventForm.learning_area_id}
-                      onChange={(e) => setEventForm({ ...eventForm, learning_area_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">Select area…</option>
-                      {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                    </select>
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <label style={{ display: "block" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Type *</span>
-                      <select
-                        required
-                        value={eventForm.assessment_type}
-                        onChange={(e) => setEventForm({ ...eventForm, assessment_type: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      >
-                        <option value="FORMATIVE">Formative</option>
-                        <option value="SUMMATIVE">Summative</option>
-                      </select>
-                    </label>
-                    <label style={{ display: "block" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Mode *</span>
-                      <select
-                        required
-                        value={eventForm.scoring_mode}
-                        onChange={(e) => setEventForm({ ...eventForm, scoring_mode: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      >
-                        <option value="RUBRIC">Rubric</option>
-                        <option value="NUMERIC">Numeric</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label style={{ display: "block", margin: "0.75rem 0" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Assessment Window *</span>
-                    <input
-                      type="date"
-                      required
-                      value={eventForm.assessment_window}
-                      onChange={(e) => setEventForm({ ...eventForm, assessment_window: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Weighting Profile (optional)</span>
-                    <input
-                      type="text"
-                      value={eventForm.weighting_profile_id}
-                      onChange={(e) => setEventForm({ ...eventForm, weighting_profile_id: e.target.value })}
-                      placeholder="Weighting profile UUID"
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Max Score (optional)</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={eventForm.max_score}
-                      onChange={(e) => setEventForm({ ...eventForm, max_score: parseFloat(e.target.value) || 0 })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>
-                    <button type="button" onClick={() => setEventModal(false)} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={creating}>
-                      {creating ? "Creating…" : "Create Event"}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={eventModal} onClose={() => setEventModal(false)} title="New Assessment Event" className="max-w-md">
+            <form onSubmit={handleCreateEvent} className="space-y-4">
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-700">Term *</span>
+                <select
+                  required
+                  className="input-field"
+                  value={eventForm.term_id}
+                  onChange={(e) => setEventForm({ ...eventForm, term_id: e.target.value })}
+                >
+                  <option value="">Select term…</option>
+                  {terms.map((t) => (
+                    <option key={t.term_id} value={t.term_id}>
+                      {t.term_label} ({t.start_date} to {t.end_date})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-700">Grade *</span>
+                <select
+                  required
+                  className="input-field"
+                  value={eventForm.grade_id}
+                  onChange={(e) => setEventForm({ ...eventForm, grade_id: e.target.value })}
+                >
+                  <option value="">Select grade…</option>
+                  {grades.map((g) => (
+                    <option key={g.grade_id} value={g.grade_id}>{g.grade_label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-700">Learning Area *</span>
+                <select
+                  required
+                  className="input-field"
+                  value={eventForm.learning_area_id}
+                  onChange={(e) => setEventForm({ ...eventForm, learning_area_id: e.target.value })}
+                >
+                  <option value="">Select area…</option>
+                  {areas.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Type *</span>
+                  <select
+                    required
+                    className="input-field"
+                    value={eventForm.assessment_type}
+                    onChange={(e) => setEventForm({ ...eventForm, assessment_type: e.target.value })}
+                  >
+                    <option value="FORMATIVE">Formative</option>
+                    <option value="SUMMATIVE">Summative</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Mode *</span>
+                  <select
+                    required
+                    className="input-field"
+                    value={eventForm.scoring_mode}
+                    onChange={(e) => setEventForm({ ...eventForm, scoring_mode: e.target.value })}
+                  >
+                    <option value="RUBRIC">Rubric</option>
+                    <option value="NUMERIC">Numeric</option>
+                  </select>
+                </label>
               </div>
-            </div>
-          )}
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-700">Assessment Window *</span>
+                <input
+                  type="date"
+                  required
+                  className="input-field"
+                  value={eventForm.assessment_window}
+                  onChange={(e) => setEventForm({ ...eventForm, assessment_window: e.target.value })}
+                />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Weighting Profile (optional)</span>
+                  <input
+                    type="text"
+                    className="input-field font-mono text-xs"
+                    value={eventForm.weighting_profile_id}
+                    onChange={(e) => setEventForm({ ...eventForm, weighting_profile_id: e.target.value })}
+                    placeholder="Weighting profile UUID"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Max Score (optional)</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    className="input-field"
+                    value={eventForm.max_score}
+                    onChange={(e) => setEventForm({ ...eventForm, max_score: parseFloat(e.target.value) || 0 })}
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button type="button" variant="secondary" onClick={() => setEventModal(false)}>Cancel</Button>
+                <Button type="submit" loading={creating}>
+                  {creating ? "Creating…" : "Create Event"}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
         </div>
       </div>
     </ErrorBoundary>

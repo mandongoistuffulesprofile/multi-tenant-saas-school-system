@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import ComplianceTabs from "../components/organisms/ComplianceTabs";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
+import { Plus } from "lucide-react";
 
 type ConsentNotice = {
   notice_id: string;
@@ -26,7 +29,6 @@ export default function ConsentNoticesPage() {
   const [noticeModal, setNoticeModal] = useState(false);
   const [editingNotice, setEditingNotice] = useState<ConsentNotice | null>(null);
   const [saving, setSaving] = useState(false);
-  const { t } = useTranslation();
   const { toast } = useToast();
 
   const [noticeForm, setNoticeForm] = useState({
@@ -40,21 +42,29 @@ export default function ConsentNoticesPage() {
   });
 
   const resetForm = () => {
-    setNoticeForm({ notice_code: "", title: "", content_text: "", version: 1, requires_renewal: false, renewal_period_days: "", is_active: true });
+    setNoticeForm({
+      notice_code: "",
+      title: "",
+      content_text: "",
+      version: 1,
+      requires_renewal: false,
+      renewal_period_days: "",
+      is_active: true,
+    });
     setEditingNotice(null);
   };
 
-  useEffect(() => {
-    api.get<ConsentNotice[]>("/compliance/consent-notices")
+  const loadNotices = () => {
+    api
+      .get<ConsentNotice[]>("/compliance/consent-notices")
       .then((res) => setNotices(res.data || []))
       .catch(() => setNotices([]))
       .finally(() => setLoading(false));
-  }, []);
-
-  const loadNotices = () => {
-    api.get<ConsentNotice[]>("/compliance/consent-notices")
-      .then((res) => setNotices(res.data || []));
   };
+
+  useEffect(() => {
+    loadNotices();
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,139 +129,183 @@ export default function ConsentNoticesPage() {
     setNoticeModal(true);
   };
 
-  const statusBadge = (isActive: boolean) => {
-    return isActive
-      ? <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">Active</span>
-      : <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Inactive</span>;
-  };
+  const statusBadge = (isActive: boolean) =>
+    isActive ? (
+      <span className="inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+        Active
+      </span>
+    ) : (
+      <span className="inline-flex rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+        Inactive
+      </span>
+    );
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-heading">Consent Notices</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
-              Add Consent Notice
-            </button>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-display">Consent Notices</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Manage guardian privacy policies, biometric consent forms, and annual renewal rules.
+            </p>
           </div>
-          {loading ? (
-            <Skeleton rows={5} columns={5} />
-          ) : (
-            <DataTable
-              data={notices}
-              columns={[
-                { key: "notice_code", header: "Code", render: (r) => r.notice_code },
-                { key: "title", header: "Title" },
-                { key: "version", header: "Version", render: (r) => String(r.version) },
-                { key: "requires_renewal", header: "Renewal Required", render: (r) => r.requires_renewal ? "Yes" : "No" },
-                { key: "renewal_period_days", header: "Renewal Period (days)", render: (r) => r.renewal_period_days?.toString() || "—" },
-                { key: "is_active", header: "Status", render: (r) => statusBadge(r.is_active) },
-                { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
-                )},
-              ]}
-            />
-          )}
-
-          {/* Create/Edit Notice Modal */}
-          {noticeModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setNoticeModal(false); resetForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "50rem", maxWidth: "90vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{editingNotice ? "Edit Consent Notice" : "Add Consent Notice"}</h3>
-                <form onSubmit={editingNotice ? handleUpdate : handleCreate}>
-                  {!editingNotice && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Notice Code *</span>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. PRIVACY_POLICY_V1"
-                        value={noticeForm.notice_code}
-                        onChange={(e) => setNoticeForm({ ...noticeForm, notice_code: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  )}
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Title *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Privacy Policy"
-                      value={noticeForm.title}
-                      onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Content Text *</span>
-                    <textarea
-                      required
-                      rows={6}
-                      placeholder="Full text of the consent notice..."
-                      value={noticeForm.content_text}
-                      onChange={(e) => setNoticeForm({ ...noticeForm, content_text: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
-                    />
-                  </label>
-                  {!editingNotice && (
-                    <>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Version *</span>
-                        <input
-                          type="number"
-                          required
-                          min="1"
-                          value={noticeForm.version}
-                          onChange={(e) => setNoticeForm({ ...noticeForm, version: parseInt(e.target.value) || 1 })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                        <label style={{ display: "block" }}>
-                          <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Requires Renewal</span>
-                          <input
-                            type="checkbox"
-                            checked={noticeForm.requires_renewal}
-                            onChange={(e) => setNoticeForm({ ...noticeForm, requires_renewal: e.target.checked })}
-                          />
-                        </label>
-                        <label style={{ display: "block" }}>
-                          <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Renewal Period (days)</span>
-                          <input
-                            type="number"
-                            min="1"
-                            value={noticeForm.renewal_period_days}
-                            onChange={(e) => setNoticeForm({ ...noticeForm, renewal_period_days: e.target.value })}
-                            placeholder="e.g. 365"
-                            style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                          />
-                        </label>
-                      </div>
-                    </>
-                  )}
-                  {editingNotice && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <input
-                        type="checkbox"
-                        checked={noticeForm.is_active}
-                        onChange={(e) => setNoticeForm({ ...noticeForm, is_active: e.target.checked })}
-                      />
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Active</span>
-                    </label>
-                  )}
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setNoticeModal(false); resetForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={saving}>
-                      {saving ? "Saving…" : (editingNotice ? "Update" : "Create")}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Consent Notice
+          </Button>
         </div>
+
+        <ComplianceTabs />
+
+        {loading ? (
+          <Skeleton rows={5} columns={5} />
+        ) : (
+          <DataTable
+            data={notices}
+            searchable
+            searchPlaceholder="Search consent notices…"
+            emptyMessage="No consent notices configured"
+            columns={[
+              {
+                key: "notice_code",
+                header: "Code",
+                render: (r) => <span className="font-mono text-xs text-slate-700">{r.notice_code}</span>,
+              },
+              { key: "title", header: "Title" },
+              { key: "version", header: "Version", render: (r) => `v${r.version}` },
+              { key: "requires_renewal", header: "Renewal Required", render: (r) => (r.requires_renewal ? "Yes" : "No") },
+              {
+                key: "renewal_period_days",
+                header: "Renewal Period (days)",
+                render: (r) => r.renewal_period_days?.toString() || "—",
+              },
+              { key: "is_active", header: "Status", render: (r) => statusBadge(r.is_active) },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (r) => (
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                    onClick={() => openEditModal(r)}
+                  >
+                    Edit
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        <Dialog
+          open={noticeModal}
+          onClose={() => {
+            setNoticeModal(false);
+            resetForm();
+          }}
+          title={editingNotice ? "Edit Consent Notice" : "Add Consent Notice"}
+          className="max-w-2xl"
+        >
+          <form onSubmit={editingNotice ? handleUpdate : handleCreate} className="space-y-4">
+            {!editingNotice && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-700">Notice Code *</span>
+                <input
+                  type="text"
+                  required
+                  className="input-field font-mono"
+                  placeholder="e.g. PRIVACY_POLICY_V1"
+                  value={noticeForm.notice_code}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, notice_code: e.target.value })}
+                />
+              </label>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-700">Title *</span>
+              <input
+                type="text"
+                required
+                className="input-field"
+                placeholder="e.g. Privacy Policy"
+                value={noticeForm.title}
+                onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-700">Content Text *</span>
+              <textarea
+                required
+                rows={6}
+                className="input-field font-mono text-xs"
+                placeholder="Full text of the consent notice..."
+                value={noticeForm.content_text}
+                onChange={(e) => setNoticeForm({ ...noticeForm, content_text: e.target.value })}
+              />
+            </label>
+            {!editingNotice && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Version *</span>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    className="input-field"
+                    value={noticeForm.version}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, version: parseInt(e.target.value) || 1 })}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Renewal Period (days)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    className="input-field"
+                    placeholder="e.g. 365"
+                    value={noticeForm.renewal_period_days}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, renewal_period_days: e.target.value })}
+                  />
+                </label>
+                <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                    checked={noticeForm.requires_renewal}
+                    onChange={(e) => setNoticeForm({ ...noticeForm, requires_renewal: e.target.checked })}
+                  />
+                  <span>Requires Renewal</span>
+                </label>
+              </div>
+            )}
+            {editingNotice && (
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                  checked={noticeForm.is_active}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, is_active: e.target.checked })}
+                />
+                <span>Active</span>
+              </label>
+            )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setNoticeModal(false);
+                  resetForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" loading={saving}>
+                {saving ? "Saving…" : editingNotice ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       </div>
     </ErrorBoundary>
   );

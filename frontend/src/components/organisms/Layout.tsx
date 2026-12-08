@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
 import Button from "../atoms/Button";
-import Badge from "../atoms/Badge";
 import {
   Layout as LayoutIcon,
   School,
@@ -16,9 +15,7 @@ import {
   Receipt,
   CreditCard,
   Smartphone,
-  ArrowLeftRight,
   Scale,
-  Landmark,
   Layers,
   UserCheck,
   Shield,
@@ -27,17 +24,19 @@ import {
   BarChart3,
   Mail,
   ShieldCheck,
+  ShieldAlert,
+  FileCheck2,
+  Archive,
+  FileSearch,
   Clock,
-  Settings,
-  Settings2,
   User2,
   User,
-  Home,
-  Megaphone,
-  Signature,
-  RefreshCw,
-  Building2,
-  UserRoundCog,
+  QrCode,
+  Utensils,
+  Search,
+  Menu,
+  X,
+  ChevronRight,
 } from "lucide-react";
 import {
   SCHOOL_ADMIN_ROLES,
@@ -54,7 +53,6 @@ interface LayoutProps {
   children?: ReactNode;
 }
 
-// Grouped IA: same-context pages live in one section to prevent sidebar clutter.
 type SideItem = { path: string; label: string };
 
 const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
@@ -98,11 +96,6 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
     items: [
       { path: "/comms", label: "comms" },
       { path: "/compliance", label: "compliance" },
-      { path: "/compliance/breach-register", label: "breach_register" },
-      { path: "/compliance/consent-notices", label: "consent_notices" },
-      { path: "/compliance/dsr-requests", label: "dsr_requests" },
-      { path: "/compliance/retention-policies", label: "retention_policies" },
-      { path: "/compliance/dpia", label: "dpia" },
       { path: "/knec", label: "knec" },
     ],
   },
@@ -114,7 +107,6 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/integrations", label: "integrations" },
       { path: "/gate/admin", label: "gate_admin" },
       { path: "/gate", label: "gate_terminal" },
-      { path: "/platform", label: "platform" },
     ],
   },
 ];
@@ -123,7 +115,7 @@ const TOP_ITEM: SideItem = { path: "/dashboard", label: "dashboard" };
 const BOTTOM_ITEM: SideItem = { path: "/profile", label: "profile" };
 
 const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
-  "/dashboard": [...ADMIN_ROLES, "TEACHER", "PARENT", "GUARDIAN"],
+  "/dashboard": ADMIN_ROLES,
   "/profile": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "GUARDIAN", "ADMIN"],
   "/learners": [...ADMIN_ROLES, "TEACHER"],
   "/grades-streams": SCHOOL_ADMIN_ROLES,
@@ -143,20 +135,15 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/attendance": [...ADMIN_ROLES, "TEACHER"],
   "/comms": ADMIN_ROLES,
   "/compliance": SCHOOL_ADMIN_ROLES,
-  "/compliance/breach-register": SCHOOL_ADMIN_ROLES,
-  "/compliance/consent-notices": SCHOOL_ADMIN_ROLES,
-  "/compliance/dsr-requests": SCHOOL_ADMIN_ROLES,
-  "/compliance/retention-policies": SCHOOL_ADMIN_ROLES,
-  "/compliance/dpia": SCHOOL_ADMIN_ROLES,
   "/knec": SCHOOL_ADMIN_ROLES,
   "/school": SCHOOL_ADMIN_ROLES,
   "/integrations": SCHOOL_ADMIN_ROLES,
   "/gate/admin": SCHOOL_ADMIN_ROLES,
   "/gate": ACADEMIC_ROLES,
-  "/platform": SCHOOL_ADMIN_ROLES,
 };
 
 function sectionForPath(path: string): string | null {
+  if (path.startsWith("/compliance")) return "outreach";
   return SECTION_GROUPS.find((g) => g.items.some((i) => i.path === path))?.id ?? null;
 }
 
@@ -164,8 +151,7 @@ const LABEL_KEYS = new Set([
   "learners", "grades_streams", "teaching_allocation", "staff", "invoices", "payments",
   "fee_categories", "fee_structures", "mpesa_ledger", "reconciliation",
   "calendar", "curriculum", "assessment", "reports", "attendance", "comms", "compliance",
-  "breach_register", "consent_notices", "dsr_requests", "retention_policies", "dpia",
-  "knec", "school", "integrations", "platform", "gate_admin", "gate_terminal", "dashboard", "profile",
+  "knec", "school", "integrations", "gate_admin", "gate_terminal", "dashboard", "profile",
 ]);
 
 function isKey(label: string) {
@@ -188,54 +174,59 @@ const SECTION_LABELS_SW: Record<string, string> = {
   system: "Mfumo",
 };
 
-/* Command-K palette state (native, no dependency) */
-interface PaletteState { open: boolean; query: string }
+interface PaletteState {
+  open: boolean;
+  query: string;
+}
 
-const NAV_PAGES: { keys: string; path: string }[] = [
-  { keys: "dashboard overview kpi", path: "/dashboard" },
-  { keys: "learners learners directory students", path: "/learners" },
-  { keys: "grades streams placement", path: "/grades-streams" },
-  { keys: "teaching allocation subjects teachers", path: "/teaching-allocation" },
-  { keys: "staff faculty", path: "/staff" },
-  { keys: "invoices billing invoicing", path: "/finance/invoices" },
-  { keys: "payments settlements receiving cash", path: "/finance/payments" },
-  { keys: "mpesa mobile money receipts suspense reconcile", path: "/finance/mpesa" },
-  { keys: "fee categories classification", path: "/finance/fee-categories" },
-  { keys: "fee structures matrix", path: "/finance/fee-structures" },
-  { keys: "reconciliation matching", path: "/finance/reconciliation" },
-  { keys: "calendar terms year", path: "/calendar" },
-  { keys: "curriculum cbc areas", path: "/curriculum" },
-  { keys: "assessment exams events", path: "/assessment" },
-  { keys: "reports report cards", path: "/reports" },
-  { keys: "attendance register", path: "/attendance" },
-  { keys: "comms messages broadcast communications", path: "/comms" },
-  { keys: "compliance odpc gdpr audit trail", path: "/compliance" },
-  { keys: "breach register incident log", path: "/compliance/breach-register" },
-  { keys: "consent notices privacy gdpr", path: "/compliance/consent-notices" },
-  { keys: "dsr requests data subject access", path: "/compliance/dsr-requests" },
-  { keys: "retention policies data lifecycle", path: "/compliance/retention-policies" },
-  { keys: "dpia impact assessment privacy", path: "/compliance/dpia" },
-  { keys: "knec ministry submissions", path: "/knec" },
-  { keys: "gate terminal kiosk scanning badges rfid", path: "/gate" },
-  { keys: "gate admin devices tags policy pairing rfid", path: "/gate/admin" },
-  { keys: "school profile settings", path: "/school" },
-  { keys: "integrations daraja webhooks api", path: "/integrations" },
+const NAV_PAGES: { keys: string; label: string; path: string }[] = [
+  { keys: "dashboard overview kpi", label: "Dashboard", path: "/dashboard" },
+  { keys: "learners directory students", label: "Learners", path: "/learners" },
+  { keys: "grades streams placement", label: "Grades & Streams", path: "/grades-streams" },
+  { keys: "teaching allocation subjects teachers", label: "Teaching Allocation", path: "/teaching-allocation" },
+  { keys: "staff faculty", label: "Staff", path: "/staff" },
+  { keys: "invoices billing invoicing", label: "Invoices", path: "/finance/invoices" },
+  { keys: "payments settlements receiving cash", label: "Payments", path: "/finance/payments" },
+  { keys: "mpesa mobile money receipts suspense reconcile", label: "M-Pesa Ledger", path: "/finance/mpesa" },
+  { keys: "fee categories classification", label: "Fee Categories", path: "/finance/fee-categories" },
+  { keys: "fee structures matrix", label: "Fee Structures", path: "/finance/fee-structures" },
+  { keys: "reconciliation matching", label: "Reconciliation", path: "/finance/reconciliation" },
+  { keys: "kitchen burn down food", label: "Kitchen burn-down", path: "/kitchen/burn-down" },
+  { keys: "calendar terms year", label: "Academic Calendar", path: "/calendar" },
+  { keys: "curriculum cbc areas", label: "Curriculum", path: "/curriculum" },
+  { keys: "assessment exams events", label: "Assessment", path: "/assessment" },
+  { keys: "reports report cards", label: "Reports", path: "/reports" },
+  { keys: "attendance register", label: "Attendance", path: "/attendance" },
+  { keys: "comms messages broadcast communications", label: "Communications", path: "/comms" },
+  { keys: "compliance odpc gdpr audit trail", label: "Compliance (ODPC)", path: "/compliance" },
+  { keys: "breach register incident log", label: "Breach Register", path: "/compliance/breach-register" },
+  { keys: "consent notices privacy gdpr", label: "Consent Notices", path: "/compliance/consent-notices" },
+  { keys: "dsr requests data subject access", label: "DSR Requests", path: "/compliance/dsr-requests" },
+  { keys: "retention policies data lifecycle", label: "Retention Policies", path: "/compliance/retention-policies" },
+  { keys: "dpia impact assessment privacy", label: "DPIA", path: "/compliance/dpia" },
+  { keys: "knec ministry submissions", label: "KNEC", path: "/knec" },
+  { keys: "gate terminal kiosk scanning badges rfid", label: "Gate Terminal", path: "/gate" },
+  { keys: "gate admin devices tags policy pairing rfid", label: "Gate Admin", path: "/gate/admin" },
+  { keys: "school profile settings", label: "School Profile", path: "/school" },
+  { keys: "integrations daraja webhooks api", label: "Integrations", path: "/integrations" },
 ];
-
 
 export default function Layout({ children }: LayoutProps) {
   const { t, i18n } = useTranslation();
   const { roles, tenantId, clearAuth } = useAuthStore();
-  // On phones the navigation is an overlay, so it starts closed. Desktop keeps
-  // the persistent sidebar; crossing the breakpoint resets it either way.
   const [collapsed, setCollapsed] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 1024 : false,
   );
   const location = useLocation();
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("app_lang") || "en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem("app_lang") || i18n.language || "en";
+    } catch {
+      return "en";
+    }
+  });
   const [palette, setPalette] = useState<PaletteState>({ open: false, query: "" });
   const [badges, setBadges] = useState<Record<string, number | string | null>>({});
-
   const [showRecoveryHint, setShowRecoveryHint] = useState(false);
 
   useEffect(() => {
@@ -245,16 +236,12 @@ export default function Layout({ children }: LayoutProps) {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Navigating from the mobile drawer should reveal the page, not leave the
-  // overlay covering it.
   useEffect(() => {
     if (window.innerWidth < 1024) setCollapsed(true);
     setPalette((p) => (p.open ? { ...p, open: false } : p));
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // The drawer is the only way to navigate on a phone, so Escape must close it
-  // and the page behind it must not scroll while it is open.
   useEffect(() => {
     const isDrawerOpen = !collapsed && window.innerWidth < 1024;
     if (!isDrawerOpen) return;
@@ -269,17 +256,17 @@ export default function Layout({ children }: LayoutProps) {
     };
   }, [collapsed]);
 
-  /* EN/SW toggle: persists and switches every translated surface. */
   const toggleLang = () => {
     const next = lang === "en" ? "sw" : "en";
     setLang(next);
-    try { localStorage.setItem("app_lang", next); } catch { /* private mode */ }
+    try {
+      localStorage.setItem("app_lang", next);
+    } catch {
+      /* private mode */
+    }
     i18n.changeLanguage(next);
   };
 
-  /* Command-K: parametric search. receipt:CODE jumps straight into a
-   * forensic webhook; learner:<adm|name> opens the directory filtered;
-   * bare text matches page names. */
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -292,15 +279,21 @@ export default function Layout({ children }: LayoutProps) {
     return () => document.removeEventListener("keydown", down);
   }, []);
 
-  /* Live sidebar badges: one light fetch, best-effort, admin-finance only. */
   useEffect(() => {
     const numericRoles = ["ADMIN", "SCHOOL_ADMIN", "HEAD", "DEPUTY"];
     if (!roles.some((r) => numericRoles.includes(r))) return;
     let alive = true;
     (async () => {
-      const safe = async (p: string): Promise<any> => { try { return (await api.get(p)).data; } catch { return null; } };
+      const safe = async (p: string): Promise<any> => {
+        try {
+          return (await api.get(p)).data;
+        } catch {
+          return null;
+        }
+      };
       const [learners, invoices] = await Promise.all([
-        safe("/learners"), safe("/finance/invoices"),
+        safe("/learners"),
+        safe("/finance/invoices"),
       ]);
       if (!alive) return;
       setBadges({
@@ -308,32 +301,42 @@ export default function Layout({ children }: LayoutProps) {
         "/finance/invoices": Array.isArray(invoices) ? invoices.length : null,
       });
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [roles]);
 
   const isSaasAdmin = roles.includes("SAAS_ADMIN");
   const navigate = useNavigate();
   const navTo = (p: string) => navigate(p);
 
-  /* Trigger: nudge users who have no recovery questions to set them up, so a
-   * forgotten password never has to wait for platform support. Dismissible for
-   * the session; fetched once per layout mount. */
   useEffect(() => {
     try {
       if (sessionStorage.getItem("recovery_hint_dismissed") === "1") return;
-    } catch { /* private mode */ }
+    } catch {
+      /* private mode */
+    }
     let alive = true;
-    api.get("/me/security-questions")
+    api
+      .get("/me/security-questions")
       .then((r) => {
         if (alive && r.data && r.data.configured === false) setShowRecoveryHint(true);
       })
-      .catch(() => { /* offline or unauthenticated; skip the hint */ });
-    return () => { alive = false; };
+      .catch(() => {
+        /* offline or unauthenticated; skip the hint */
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const dismissRecoveryHint = () => {
     setShowRecoveryHint(false);
-    try { sessionStorage.setItem("recovery_hint_dismissed", "1"); } catch { /* private mode */ }
+    try {
+      sessionStorage.setItem("recovery_hint_dismissed", "1");
+    } catch {
+      /* private mode */
+    }
   };
 
   const utilityItems: SideItem[] = [
@@ -341,8 +344,7 @@ export default function Layout({ children }: LayoutProps) {
   ];
 
   const allowed = (path: string) => (ALL_ITEM_ROLES[path] || []).some((r) => roles.includes(r));
-
-  const canSeeItem = (item: SideItem) => allowed(item.path) || allowed(item.path + "");
+  const canSeeItem = (item: SideItem) => allowed(item.path);
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const cur = sectionForPath(location.pathname);
@@ -353,51 +355,98 @@ export default function Layout({ children }: LayoutProps) {
     if (cur) setOpenSections((o) => (o[cur] ? o : { ...o, [cur]: true }));
   }, [location.pathname]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      /* ignore */
+    }
     clearAuth();
-    window.location.href = "/login";
+    navigate("/login", { replace: true });
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Command-K parametric palette */}
+    <div className="min-h-screen bg-slate-50">
       {palette.open && (
-        <div className="fixed inset-0 z-[60] bg-black/40 flex items-start justify-center pt-24" onClick={() => setPalette({ open: false, query: "" })}>
-          <div className="w-full max-w-xl enterprise-card overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <label htmlFor="command-k-input" className="sr-only">
-              Search pages, learners and receipts
-            </label>
-            <input
-              id="command-k-input"
-              autoFocus
-              value={palette.query}
-              onChange={(e) => setPalette((p) => ({ ...p, query: e.target.value }))}
-              placeholder="Search… receipt:QHK8921JK · learner:ADM-103 · or page name"
-              className="w-full px-4 py-3 text-sm outline-none border-b border-slate-200 font-mono"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  const q = palette.query.trim();
-                  const lr = q.match(/^learner:\s*(\S+)/i);
-                  let dest = NAV_PAGES.find((n) => n.keys.toLowerCase().includes(q.toLowerCase()) || n.keys.split(" ").some((k) => k.startsWith(q.toLowerCase())))?.path;
-                  if (lr) dest = `/learners`;
-                  if (dest) { setPalette({ open: false, query: "" }); navTo(dest); }
-                }
-              }}
-            />
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-24 px-4"
+          onClick={() => setPalette({ open: false, query: "" })}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Quick navigation"
+            className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-slate-200 px-4">
+              <Search className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
+              <input
+                autoFocus
+                value={palette.query}
+                onChange={(e) => setPalette((p) => ({ ...p, query: e.target.value }))}
+                placeholder="Jump to page, receipt:QHK8921JK, or learner:ADM-103"
+                className="w-full py-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    const q = palette.query.trim();
+                    const lr = q.match(/^learner:\s*(\S+)/i);
+                    const rc = q.match(/^receipt:\s*(\S+)/i);
+                    let dest = NAV_PAGES.find(
+                      (n) =>
+                        n.keys.toLowerCase().includes(q.toLowerCase()) ||
+                        n.label.toLowerCase().includes(q.toLowerCase()),
+                    )?.path;
+                    if (lr) dest = `/learners`;
+                    if (rc) dest = `/finance/mpesa?focus=${encodeURIComponent(rc[1])}`;
+                    if (dest) {
+                      setPalette({ open: false, query: "" });
+                      navTo(dest);
+                    }
+                  }
+                }}
+              />
+            </div>
             <div className="max-h-72 overflow-y-auto text-sm">
               {(() => {
                 const q = palette.query.trim().toLowerCase();
-                const hits = NAV_PAGES.filter((n) => !q || n.keys.includes(q) || q.startsWith("/") && n.path.startsWith(q));
-                if (q.startsWith("receipt:")) return <div className="px-4 py-3 text-xs text-gray-500">Press Enter to open the forensic view for <b className="font-mono">{palette.query.split(":")[1]}</b></div>;
-                if (q.startsWith("learner:")) return <div className="px-4 py-3 text-xs text-gray-500">Press Enter to open the Learner Directory</div>;
-                if (!hits.length) return <div className="px-4 py-3 text-xs text-gray-500">No matches</div>;
+                const hits = NAV_PAGES.filter(
+                  (n) =>
+                    !q ||
+                    n.keys.includes(q) ||
+                    n.label.toLowerCase().includes(q) ||
+                    (q.startsWith("/") && n.path.startsWith(q)),
+                );
+                if (q.startsWith("receipt:")) {
+                  return (
+                    <div className="px-4 py-3 text-xs text-slate-600">
+                      Press Enter to open the forensic ledger for{" "}
+                      <b className="font-mono text-slate-900">{palette.query.split(":")[1]}</b>
+                    </div>
+                  );
+                }
+                if (q.startsWith("learner:")) {
+                  return (
+                    <div className="px-4 py-3 text-xs text-slate-600">
+                      Press Enter to open the Learner Directory
+                    </div>
+                  );
+                }
+                if (!hits.length) {
+                  return <div className="px-4 py-3 text-xs text-slate-600">No matches</div>;
+                }
                 return hits.slice(0, 8).map((n) => (
                   <button
                     key={n.path}
-                    onClick={() => { setPalette({ open: false, query: "" }); navTo(n.path); }}
-                    className="w-full text-left px-4 py-2.5 hover:bg-slate-50 border-b border-slate-50 flex justify-between"
+                    type="button"
+                    onClick={() => {
+                      setPalette({ open: false, query: "" });
+                      navTo(n.path);
+                    }}
+                    className="w-full text-left px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
                   >
-                    <span className="font-medium">{t(n.keys.split(" ")[0]) !== n.keys.split(" ")[0] ? t(n.keys.split(" ")[0]) : n.keys.split(" ")[0].replace(/\b\w/g, (c) => c.toUpperCase())}</span>
+                    <span className="font-medium text-slate-900">{n.label}</span>
+                    <span className="text-xs font-mono text-slate-500">{n.path}</span>
                   </button>
                 ));
               })()}
@@ -412,40 +461,55 @@ export default function Layout({ children }: LayoutProps) {
           <>
             <button
               type="button"
-              className="lg:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100"
+              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
               aria-label={collapsed ? "Open navigation" : "Close navigation"}
               aria-expanded={!collapsed}
               aria-controls="primary-navigation"
               onClick={() => setCollapsed((c) => !c)}
             >
-              ≡
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <span className="font-display font-semibold tracking-tight text-kenyan-red text-lg">Shule Yetu</span>
+            <span className="font-display font-bold tracking-tight text-brand-800 text-lg whitespace-nowrap">
+              Shule Yetu
+            </span>
           </>
         }
         center={
-            <span className="text-sm text-gray-600">
-              {t("tenant_id")}:
-              <span className="font-medium text-gray-900 font-mono ml-1">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-slate-600 whitespace-nowrap">
+              {t("tenant_id")}:{" "}
+              <span className="font-medium text-slate-900 font-mono">
                 {tenantId || (isSaasAdmin ? "Platform" : "School")}
               </span>
             </span>
-          }
+            <button
+              type="button"
+              onClick={() => setPalette({ open: true, query: "" })}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 hover:bg-white hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+            >
+              <Search className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <span>Quick jump…</span>
+              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-xs text-slate-600 border border-slate-200">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+        }
         right={
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:flex flex-col items-end">
-              <span className="text-sm font-medium text-gray-900">{t("role")}</span>
-              <span className="text-xs text-gray-500 capitalize">{formatRoles(roles)}</span>
+          <div className="flex items-center gap-2.5">
+            <div className="hidden xl:flex flex-col items-end">
+              <span className="text-xs font-medium text-slate-900">{t("role")}</span>
+              <span className="text-xs text-slate-600 capitalize">{formatRoles(roles)}</span>
             </div>
-            <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
+            <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
               <button
                 type="button"
                 onClick={toggleLang}
-                className="px-2.5 py-1.5 rounded-md border border-slate-200 text-xs font-bold text-slate-700 hover:border-slate-400 transition"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
                 title="Switch language English / Kiswahili"
                 aria-label="Switch language"
               >
-                {lang === "en" ? "EN 🇬🇧 → SW" : "SW 🇰🇪 → EN"}
+                {lang === "en" ? "EN / SW" : "SW / EN"}
               </button>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 {t("sign_out")}
@@ -460,27 +524,27 @@ export default function Layout({ children }: LayoutProps) {
       <div className="flex">
         {!collapsed && (
           <div
-            className="fixed inset-0 z-40 bg-black/40 lg:hidden print:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden print:hidden"
             onClick={() => setCollapsed(true)}
             aria-hidden="true"
           />
         )}
         <aside
           id="primary-navigation"
-          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out print:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-white border-r border-slate-200 transform transition-transform duration-200 ease-out print:hidden ${
             collapsed ? "-translate-x-full" : "translate-x-0"
           } lg:relative lg:translate-x-0`}
         >
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between px-4 pt-4 pb-1 lg:hidden">
-              <span className="text-sm font-bold text-slate-700">Menu</span>
+            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-slate-100 lg:hidden">
+              <span className="font-display text-sm font-bold text-brand-800">Shule Yetu</span>
               <button
                 type="button"
-                className="p-2 -mr-2 rounded-lg text-gray-500 hover:bg-gray-100"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
                 aria-label="Close navigation"
                 onClick={() => setCollapsed(true)}
               >
-                ×
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <nav aria-label="Primary navigation" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
@@ -489,101 +553,111 @@ export default function Layout({ children }: LayoutProps) {
                   key={TOP_ITEM.path}
                   to={TOP_ITEM.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
+                    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
                       isActive
-                        ? "bg-kenyan-red/10 text-kenyan-red font-medium"
-                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                        ? "bg-brand-800/10 text-brand-800"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                     }`
                   }
                   end
                 >
-                  <RenderIcon path={TOP_ITEM.path} className="w-5 h-5" />
+                  <RenderIcon path={TOP_ITEM.path} className="w-4 h-4 shrink-0" />
                   {t(TOP_ITEM.label)}
                 </NavLink>
               )}
-              {utilityItems.map((item) => (                <NavLink
+              {utilityItems.map((item) => (
+                <NavLink
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
+                    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
                       isActive
-                        ? "bg-kenyan-red/10 text-kenyan-red font-medium"
-                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                        ? "bg-brand-800/10 text-brand-800"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                     }`
                   }
                 >
-                  <RenderIcon path={item.path} className="w-5 h-5" />
+                  <RenderIcon path={item.path} className="w-4 h-4 shrink-0" />
                   {isKey(item.label) ? t(item.label) : item.label}
-                  {badges[item.path] != null && item.path === "/dashboard" ? null : (
-                    <span className={`ml-auto text-[10px] font-bold financial-data ${typeof badges[item.path] === "string" ? "text-emerald-700" : "text-gray-400"}`}>
-                      {String(badges[item.path])}
-                    </span>
-                  )}
                 </NavLink>
               ))}
               {SECTION_GROUPS.map((group) => {
                 const items = group.items.filter((item) =>
-                  (ALL_ITEM_ROLES[item.path] || []).some((r) => roles.includes(r))
+                  (ALL_ITEM_ROLES[item.path] || []).some((r) => roles.includes(r)),
                 );
                 if (!items.length) return null;
                 const isOpen = !!openSections[group.id];
                 return (
-                  <div key={group.id}>
+                  <div key={group.id} className="pt-2">
                     <button
                       type="button"
-                      className="w-full flex items-center justify-between px-3 py-2 mt-2 text-[11px] font-bold uppercase tracking-wider text-gray-400 hover:text-gray-600 transition"
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
                       onClick={() => setOpenSections((o) => ({ ...o, [group.id]: !o[group.id] }))}
                       aria-expanded={isOpen}
                     >
                       <span>{lang === "sw" ? SECTION_LABELS_SW[group.id] : SECTION_LABELS[group.id]}</span>
-                      <span className="flex items-center gap-1 text-gray-300 normal-case font-normal">
+                      <span className="flex items-center gap-1 text-slate-500 font-normal tabular-nums">
                         {items.length}
-                        <span className={`transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                          aria-hidden="true"
+                        />
                       </span>
                     </button>
                     {isOpen && (
-                      <div className="space-y-1 mt-1">
-                        {items.map((item) => (
-                          <NavLink
-                            key={item.path}
-                            to={item.path}
-                            className={({ isActive }) =>
-                              `flex items-center gap-3 pl-6 pr-3 py-2 rounded-xl text-sm transition ${
-                                isActive
-                                  ? "bg-kenyan-red/10 text-kenyan-red font-medium"
-                                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                              }`
-                            }
-                          >
-                            <RenderIcon path={item.path} className="w-4 h-4" />
-                            {isKey(item.label) ? t(item.label) : item.label}
-                          </NavLink>
-                        ))}
+                      <div className="space-y-0.5 mt-1">
+                        {items.map((item) => {
+                          const isComplianceGroup =
+                            item.path === "/compliance" && location.pathname.startsWith("/compliance");
+                          return (
+                            <NavLink
+                              key={item.path}
+                              to={item.path}
+                              className={({ isActive }) =>
+                                `flex items-center gap-3 pl-5 pr-3 py-2 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                                  isActive || isComplianceGroup
+                                    ? "bg-brand-800/10 text-brand-800 font-medium"
+                                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                                }`
+                              }
+                            >
+                              <RenderIcon path={item.path} className="w-4 h-4 shrink-0" />
+                              <span className="truncate">
+                                {isKey(item.label) ? t(item.label) : item.label}
+                              </span>
+                              {badges[item.path] != null && (
+                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-600">
+                                  {String(badges[item.path])}
+                                </span>
+                              )}
+                            </NavLink>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 );
               })}
               {canSeeItem(BOTTOM_ITEM) && (
-                <div className="pt-2 mt-2 border-t border-gray-100">
+                <div className="pt-2 mt-2 border-t border-slate-200">
                   <NavLink
                     key={BOTTOM_ITEM.path}
                     to={BOTTOM_ITEM.path}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${
+                      `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
                         isActive
-                          ? "bg-kenyan-red/10 text-kenyan-red font-medium"
-                          : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                          ? "bg-brand-800/10 text-brand-800"
+                          : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                       }`
                     }
                   >
-                    <RenderIcon path={BOTTOM_ITEM.path} className="w-5 h-5" />
+                    <RenderIcon path={BOTTOM_ITEM.path} className="w-4 h-4 shrink-0" />
                     {t(BOTTOM_ITEM.label)}
                   </NavLink>
                 </div>
               )}
             </nav>
-            <div className="p-3 border-t border-gray-100 lg:hidden">
+            <div className="p-3 border-t border-slate-200 lg:hidden">
               <Button variant="ghost" fullWidth onClick={handleLogout} size="sm">
                 {t("sign_out")}
               </Button>
@@ -591,12 +665,12 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 p-6 print:p-0">
+        <div className="flex-1 min-w-0 p-4 md:p-6 print:p-0">
           {showRecoveryHint && (
             <div
               role="status"
               aria-live="polite"
-              className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 print:hidden"
             >
               <div>
                 <strong>Protect your account.</strong> Add three security questions so you can
@@ -609,7 +683,7 @@ export default function Layout({ children }: LayoutProps) {
                 <button
                   type="button"
                   onClick={dismissRecoveryHint}
-                  className="text-xs text-amber-800 underline"
+                  className="text-xs font-medium text-amber-900 underline"
                 >
                   Dismiss
                 </button>
@@ -636,6 +710,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "/finance/payments": CreditCard,
   "/finance/mpesa": Smartphone,
   "/finance/reconciliation": Scale,
+  "/kitchen/burn-down": Utensils,
   "/grades-streams": Layers,
   "/teaching-allocation": UserCheck,
   "/curriculum": BookOpen,
@@ -643,9 +718,15 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "/reports": BarChart3,
   "/comms": Mail,
   "/compliance": ShieldCheck,
+  "/compliance/breach-register": ShieldAlert,
+  "/compliance/consent-notices": FileCheck2,
+  "/compliance/dsr-requests": UserCheck,
+  "/compliance/retention-policies": Archive,
+  "/compliance/dpia": FileSearch,
   "/attendance": Clock,
   "/knec": FileText,
-  "/platform": Settings,
+  "/gate/admin": Shield,
+  "/gate": QrCode,
   "/parent": User2,
   "/profile": User,
 };
@@ -656,5 +737,5 @@ function iconFor(path: string): React.ElementType {
 
 function RenderIcon({ path, className }: { path: string; className?: string }) {
   const Icon = iconFor(path);
-  return <Icon className={className ?? "w-5 h-5"} strokeWidth={1.5} />;
+  return <Icon className={className ?? "w-4 h-4"} strokeWidth={1.75} aria-hidden="true" />;
 }

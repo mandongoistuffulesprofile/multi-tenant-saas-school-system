@@ -71,6 +71,6 @@ export default function SubscriptionsPage() {
 }
 
 function BadgeVariant({ row }: { row: any }) {
-  const colors: Record<string, string> = { ACTIVE: "bg-kenyan-green/20 text-kenyan-green", PAST_DUE: "bg-amber-100 text-amber-700", SUSPENDED: "bg-red-100 text-red-700", CANCELLED: "bg-gray-100 text-gray-700" };
+  const colors: Record<string, string> = { ACTIVE: "bg-emerald-100 text-emerald-800 border-emerald-200", PAST_DUE: "bg-amber-100 text-amber-700", SUSPENDED: "bg-red-100 text-red-700", CANCELLED: "bg-gray-100 text-gray-700" };
   return <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[row.status] || "bg-gray-100 text-gray-700"}`}>{row.status}</span>;
 }

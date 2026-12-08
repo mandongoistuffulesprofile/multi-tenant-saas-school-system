@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import ComplianceTabs from "../components/organisms/ComplianceTabs";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
+import { Plus } from "lucide-react";
 
 type Breach = {
   breach_id: string;
@@ -41,25 +44,33 @@ export default function BreachRegisterPage() {
     resolution_notes: "",
     reported_to_authority: false,
   });
-  const { t } = useTranslation();
   const { toast } = useToast();
 
   const resetForm = () => {
-    setBreachForm({ breach_title: "", description: "", discovered_at: "", severity: "LOW", affected_count: 0, status: "OPEN", resolution_notes: "", reported_to_authority: false });
+    setBreachForm({
+      breach_title: "",
+      description: "",
+      discovered_at: "",
+      severity: "LOW",
+      affected_count: 0,
+      status: "OPEN",
+      resolution_notes: "",
+      reported_to_authority: false,
+    });
     setEditingBreach(null);
   };
 
-  useEffect(() => {
-    api.get<Breach[]>("/compliance/breach-register")
+  const loadBreaches = () => {
+    api
+      .get<Breach[]>("/compliance/breach-register")
       .then((res) => setBreaches(res.data || []))
       .catch(() => setBreaches([]))
       .finally(() => setLoading(false));
-  }, []);
-
-  const loadBreaches = () => {
-    api.get<Breach[]>("/compliance/breach-register")
-      .then((res) => setBreaches(res.data || []));
   };
+
+  useEffect(() => {
+    loadBreaches();
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,19 +137,27 @@ export default function BreachRegisterPage() {
   };
 
   const severityBadge = (severity: string) => {
-    const cls = severity === "CRITICAL" ? "bg-red-100 text-red-700"
-      : severity === "HIGH" ? "bg-orange-100 text-orange-700"
-      : severity === "MEDIUM" ? "bg-amber-100 text-amber-700"
-      : "bg-green-100 text-green-700";
-    return <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>{severity}</span>;
+    const cls =
+      severity === "CRITICAL"
+        ? "border-red-200 bg-red-50 text-red-800"
+        : severity === "HIGH"
+          ? "border-orange-200 bg-orange-50 text-orange-800"
+          : severity === "MEDIUM"
+            ? "border-amber-200 bg-amber-50 text-amber-800"
+            : "border-emerald-200 bg-emerald-50 text-emerald-800";
+    return <span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-medium ${cls}`}>{severity}</span>;
   };
 
   const statusBadge = (status: string) => {
-    const cls = status === "CLOSED" ? "bg-green-100 text-green-700"
-      : status === "CONTAINED" ? "bg-blue-100 text-blue-700"
-      : status === "INVESTIGATING" ? "bg-amber-100 text-amber-700"
-      : "bg-red-100 text-red-700";
-    return <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>{status}</span>;
+    const cls =
+      status === "CLOSED"
+        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+        : status === "CONTAINED"
+          ? "border-sky-200 bg-sky-50 text-sky-800"
+          : status === "INVESTIGATING"
+            ? "border-amber-200 bg-amber-50 text-amber-800"
+            : "border-red-200 bg-red-50 text-red-800";
+    return <span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-medium ${cls}`}>{status}</span>;
   };
 
   const fmtDate = (d: string) => {
@@ -149,154 +168,198 @@ export default function BreachRegisterPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-heading">Breach Register</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
-              Record Breach
-            </button>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-display">Breach Register</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Track security incidents, affected subjects, and ODPC 72-hour notifications.
+            </p>
           </div>
-          {loading ? (
-            <Skeleton rows={5} columns={5} />
-          ) : (
-            <DataTable
-              data={breaches}
-              columns={[
-                { key: "breach_id", header: "Breach ID", render: (r) => r.breach_id.slice(0, 8) + "…" },
-                { key: "breach_title", header: "Title" },
-                { key: "severity", header: "Severity", render: (r) => severityBadge(r.severity) },
-                { key: "status", header: "Status", render: (r) => statusBadge(r.status) },
-                { key: "discovered_at", header: "Discovered", render: (r) => fmtDate(r.discovered_at) },
-                { key: "affected_count", header: "Affected" },
-                { key: "reported_to_authority", header: "Reported", render: (r) => r.reported_to_authority ? "Yes" : "No" },
-                { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
-                )},
-              ]}
-            />
-          )}
-
-          {/* Create/Edit Breach Modal */}
-          {breachModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setBreachModal(false); resetForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "40rem", maxWidth: "90vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{editingBreach ? "Edit Breach" : "Record Breach"}</h3>
-                <form onSubmit={editingBreach ? handleUpdate : handleCreate}>
-                  {!editingBreach && (
-                    <>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Breach Title *</span>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Unauthorized access to learner records"
-                          value={breachForm.breach_title}
-                          onChange={(e) => setBreachForm({ ...breachForm, breach_title: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Description *</span>
-                        <textarea
-                          required
-                          rows={3}
-                          placeholder="Details of the breach..."
-                          value={breachForm.description}
-                          onChange={(e) => setBreachForm({ ...breachForm, description: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Discovered At *</span>
-                        <input
-                          type="date"
-                          required
-                          value={breachForm.discovered_at}
-                          onChange={(e) => setBreachForm({ ...breachForm, discovered_at: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                        <label style={{ display: "block" }}>
-                          <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Severity *</span>
-                          <select
-                            required
-                            value={breachForm.severity}
-                            onChange={(e) => setBreachForm({ ...breachForm, severity: e.target.value })}
-                            style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                          >
-                            {SEVERITY_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </label>
-                        <label style={{ display: "block" }}>
-                          <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Affected Data Subjects</span>
-                          <input
-                            type="number"
-                            min="0"
-                            value={breachForm.affected_count}
-                            onChange={(e) => setBreachForm({ ...breachForm, affected_count: parseInt(e.target.value) || 0 })}
-                            style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                          />
-                        </label>
-                      </div>
-                    </>
-                  )}
-                  {editingBreach && (
-                    <>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Status *</span>
-                        <select
-                          required
-                          value={breachForm.status}
-                          onChange={(e) => setBreachForm({ ...breachForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        >
-                          {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Severity *</span>
-                        <select
-                          required
-                          value={breachForm.severity}
-                          onChange={(e) => setBreachForm({ ...breachForm, severity: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        >
-                          {SEVERITY_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Resolution Notes</span>
-                        <textarea
-                          rows={3}
-                          placeholder="Resolution details..."
-                          value={breachForm.resolution_notes}
-                          onChange={(e) => setBreachForm({ ...breachForm, resolution_notes: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <input
-                          type="checkbox"
-                          checked={breachForm.reported_to_authority}
-                          onChange={(e) => setBreachForm({ ...breachForm, reported_to_authority: e.target.checked })}
-                        />
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reported to Authority</span>
-                      </label>
-                    </>
-                  )}
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setBreachModal(false); resetForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={saving}>
-                      {saving ? "Saving…" : (editingBreach ? "Update" : "Create")}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Record Breach
+          </Button>
         </div>
+
+        <ComplianceTabs />
+
+        {loading ? (
+          <Skeleton rows={5} columns={5} />
+        ) : (
+          <DataTable
+            data={breaches}
+            searchable
+            searchPlaceholder="Search incidents…"
+            emptyMessage="No breaches recorded"
+            columns={[
+              {
+                key: "breach_id",
+                header: "Breach ID",
+                render: (r) => <span className="font-mono text-xs text-slate-600">{r.breach_id.slice(0, 8)}…</span>,
+              },
+              { key: "breach_title", header: "Title" },
+              { key: "severity", header: "Severity", render: (r) => severityBadge(r.severity) },
+              { key: "status", header: "Status", render: (r) => statusBadge(r.status) },
+              { key: "discovered_at", header: "Discovered", render: (r) => fmtDate(r.discovered_at) },
+              { key: "affected_count", header: "Affected" },
+              { key: "reported_to_authority", header: "Reported", render: (r) => (r.reported_to_authority ? "Yes" : "No") },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (r) => (
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                    onClick={() => openEditModal(r)}
+                  >
+                    Edit
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        <Dialog
+          open={breachModal}
+          onClose={() => {
+            setBreachModal(false);
+            resetForm();
+          }}
+          title={editingBreach ? "Edit Breach" : "Record Breach"}
+          className="max-w-xl"
+        >
+          <form onSubmit={editingBreach ? handleUpdate : handleCreate} className="space-y-4">
+            {!editingBreach && (
+              <>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Breach Title *</span>
+                  <input
+                    type="text"
+                    required
+                    className="input-field"
+                    placeholder="e.g. Unauthorized access to learner records"
+                    value={breachForm.breach_title}
+                    onChange={(e) => setBreachForm({ ...breachForm, breach_title: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Description *</span>
+                  <textarea
+                    required
+                    rows={3}
+                    className="input-field"
+                    placeholder="Details of the breach..."
+                    value={breachForm.description}
+                    onChange={(e) => setBreachForm({ ...breachForm, description: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Discovered At *</span>
+                  <input
+                    type="date"
+                    required
+                    className="input-field"
+                    value={breachForm.discovered_at}
+                    onChange={(e) => setBreachForm({ ...breachForm, discovered_at: e.target.value })}
+                  />
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Severity *</span>
+                    <select
+                      required
+                      className="input-field"
+                      value={breachForm.severity}
+                      onChange={(e) => setBreachForm({ ...breachForm, severity: e.target.value })}
+                    >
+                      {SEVERITY_OPTIONS.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Affected Data Subjects</span>
+                    <input
+                      type="number"
+                      min="0"
+                      className="input-field"
+                      value={breachForm.affected_count}
+                      onChange={(e) => setBreachForm({ ...breachForm, affected_count: parseInt(e.target.value) || 0 })}
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+            {editingBreach && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Status *</span>
+                    <select
+                      required
+                      className="input-field"
+                      value={breachForm.status}
+                      onChange={(e) => setBreachForm({ ...breachForm, status: e.target.value })}
+                    >
+                      {STATUS_OPTIONS.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Severity *</span>
+                    <select
+                      required
+                      className="input-field"
+                      value={breachForm.severity}
+                      onChange={(e) => setBreachForm({ ...breachForm, severity: e.target.value })}
+                    >
+                      {SEVERITY_OPTIONS.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Resolution Notes</span>
+                  <textarea
+                    rows={3}
+                    className="input-field"
+                    placeholder="Resolution details..."
+                    value={breachForm.resolution_notes}
+                    onChange={(e) => setBreachForm({ ...breachForm, resolution_notes: e.target.value })}
+                  />
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                    checked={breachForm.reported_to_authority}
+                    onChange={(e) => setBreachForm({ ...breachForm, reported_to_authority: e.target.checked })}
+                  />
+                  <span>Reported to Authority (ODPC)</span>
+                </label>
+              </>
+            )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setBreachModal(false);
+                  resetForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" loading={saving}>
+                {saving ? "Saving…" : editingBreach ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       </div>
     </ErrorBoundary>
   );

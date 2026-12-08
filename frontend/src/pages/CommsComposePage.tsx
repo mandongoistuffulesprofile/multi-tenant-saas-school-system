@@ -130,14 +130,14 @@ export default function CommsComposePage() {
 
   if (loadState === "loading") {
     return (
-      <div className="min-h-screen bg-gray-50 p-4 flex items-center justify-center text-gray-500 text-sm">
+      <div className="p-8 flex items-center justify-center text-gray-500 text-sm">
         Loading templates…
       </div>
     );
   }
   if (loadState === "error") {
     return (
-      <div className="min-h-screen bg-gray-50 p-4 flex flex-col items-center justify-center gap-3">
+      <div className="p-8 flex flex-col items-center justify-center gap-3">
         <p className="text-sm text-gray-700">Could not load templates.</p>
         <button
           className="btn-secondary"
@@ -150,9 +150,9 @@ export default function CommsComposePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="space-y-6">
       <div className="max-w-3xl mx-auto">
-        <h2 className="text-xl font-bold text-gray-900 mb-6">Compose Broadcast</h2>
+        <h2 className="text-heading mb-6">Compose Broadcast</h2>
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-5">
           {composeError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{composeError}</div>
@@ -201,8 +201,8 @@ export default function CommsComposePage() {
                       onClick={() => toggleGrade(g.grade_id)}
                       className={`px-3 py-1.5 text-xs rounded-full border transition ${
                         gradeIds.includes(g.grade_id)
-                          ? "bg-kenyan-red text-white border-kenyan-red"
-                          : "bg-white text-gray-700 border-gray-300 hover:border-kenyan-red"
+                          ? "bg-brand-800 text-white border-brand-800"
+                          : "bg-white text-gray-700 border-gray-300 hover:border-brand-800"
                       }`}
                     >
                       {g.grade_label}

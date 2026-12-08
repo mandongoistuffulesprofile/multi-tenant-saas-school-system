@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
@@ -169,21 +171,21 @@ export default function AcademicCalendarPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
+      <div className="space-y-6">
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <h2 className="text-heading">{t("calendar_page.title")}</h2>
             {canManageCalendar && (
               <div className="flex flex-wrap gap-2">
-                <button className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium hover:bg-gray-50 transition" onClick={() => setYearModal(true)}>
+                <Button variant="secondary" onClick={() => setYearModal(true)}>
                   {t("calendar_page.add_year")}
-                </button>
-                <button className="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium hover:bg-gray-50 transition" onClick={() => setWindowModal(true)}>
+                </Button>
+                <Button variant="secondary" onClick={() => setWindowModal(true)}>
                   {t("calendar_page.add_exam_window")}
-                </button>
-                <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openTermModal}>
+                </Button>
+                <Button variant="primary" onClick={openTermModal}>
                   {t("calendar_page.add_term")}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -225,197 +227,193 @@ export default function AcademicCalendarPage() {
             </div>
           )}
 
-          {yearModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setYearModal(false)}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "24rem", maxWidth: "90vw" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{t("calendar_page.add_year")}</h3>
-                <form onSubmit={handleAddYear}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.year_label")}</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder={t("calendar_page.year_placeholder")}
-                      value={yearForm.year_label}
-                      onChange={(e) => setYearForm({ ...yearForm, year_label: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.start_date")}</span>
-                      <input
-                        type="date"
-                        required
-                        value={yearForm.start_date}
-                        onChange={(e) => setYearForm({ ...yearForm, start_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.end_date")}</span>
-                      <input
-                        type="date"
-                        required
-                        value={yearForm.end_date}
-                        onChange={(e) => setYearForm({ ...yearForm, end_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  </div>
-                  <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={yearForm.is_current}
-                      onChange={(e) => setYearForm({ ...yearForm, is_current: e.target.checked })}
-                    />
-                    <span style={{ fontSize: "0.85rem" }}>{t("calendar_page.make_current_year")}</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>
-                    <button type="button" onClick={() => setYearModal(false)} style={{ padding: "0.5rem 1rem" }}>{t("calendar_page.cancel")}</button>
-                    <button type="submit" className="btn-primary" disabled={saving === "year"}>
-                      {saving === "year" ? t("calendar_page.adding") : t("calendar_page.add_year_submit")}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={yearModal} onClose={() => setYearModal(false)} title={t("calendar_page.add_year")} className="max-w-md">
+            <form onSubmit={handleAddYear} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="cal-year-label">{t("calendar_page.year_label")}</label>
+                <input
+                  id="cal-year-label"
+                  type="text"
+                  required
+                  className="input-field"
+                  placeholder={t("calendar_page.year_placeholder")}
+                  value={yearForm.year_label}
+                  onChange={(e) => setYearForm({ ...yearForm, year_label: e.target.value })}
+                />
               </div>
-            </div>
-          )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor="cal-year-start">{t("calendar_page.start_date")}</label>
+                  <input
+                    id="cal-year-start"
+                    type="date"
+                    required
+                    className="input-field"
+                    value={yearForm.start_date}
+                    onChange={(e) => setYearForm({ ...yearForm, start_date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="cal-year-end">{t("calendar_page.end_date")}</label>
+                  <input
+                    id="cal-year-end"
+                    type="date"
+                    required
+                    className="input-field"
+                    value={yearForm.end_date}
+                    onChange={(e) => setYearForm({ ...yearForm, end_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={yearForm.is_current}
+                  onChange={(e) => setYearForm({ ...yearForm, is_current: e.target.checked })}
+                />
+                <span>{t("calendar_page.make_current_year")}</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => setYearModal(false)}>{t("calendar_page.cancel")}</Button>
+                <Button type="submit" variant="primary" disabled={saving === "year"}>
+                  {saving === "year" ? t("calendar_page.adding") : t("calendar_page.add_year_submit")}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
 
-          {termModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setTermModal(false)}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "24rem", maxWidth: "90vw" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{t("calendar_page.add_term")}</h3>
-                <form onSubmit={handleAddTerm}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.academic_year")}</span>
-                    <select
-                      required
-                      value={termForm.year_id}
-                      onChange={(e) => setTermForm({ ...termForm, year_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">{t("calendar_page.select_year")}</option>
-                      {years.map((y) => (
-                        <option key={y.year_id} value={y.year_id}>{y.year_label}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.term_name")}</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder={t("calendar_page.term_placeholder")}
-                      value={termForm.term_label}
-                      onChange={(e) => setTermForm({ ...termForm, term_label: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.start_date")}</span>
-                      <input
-                        type="date"
-                        required
-                        value={termForm.start_date}
-                        onChange={(e) => setTermForm({ ...termForm, start_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.end_date")}</span>
-                      <input
-                        type="date"
-                        required
-                        value={termForm.end_date}
-                        onChange={(e) => setTermForm({ ...termForm, end_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  </div>
-                  <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={termForm.is_current}
-                      onChange={(e) => setTermForm({ ...termForm, is_current: e.target.checked })}
-                    />
-                    <span style={{ fontSize: "0.85rem" }}>{t("calendar_page.make_current_term")}</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>
-                    <button type="button" onClick={() => setTermModal(false)} style={{ padding: "0.5rem 1rem" }}>{t("calendar_page.cancel")}</button>
-                    <button type="submit" className="btn-primary" disabled={saving === "term"}>
-                      {saving === "term" ? t("calendar_page.adding") : t("calendar_page.add_term_submit")}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={termModal} onClose={() => setTermModal(false)} title={t("calendar_page.add_term")} className="max-w-md">
+            <form onSubmit={handleAddTerm} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="cal-term-year">{t("calendar_page.academic_year")}</label>
+                <select
+                  id="cal-term-year"
+                  required
+                  className="input-field"
+                  value={termForm.year_id}
+                  onChange={(e) => setTermForm({ ...termForm, year_id: e.target.value })}
+                >
+                  <option value="">{t("calendar_page.select_year")}</option>
+                  {years.map((y) => (
+                    <option key={y.year_id} value={y.year_id}>{y.year_label}</option>
+                  ))}
+                </select>
               </div>
-            </div>
-          )}
+              <div>
+                <label className="label" htmlFor="cal-term-label">{t("calendar_page.term_name")}</label>
+                <input
+                  id="cal-term-label"
+                  type="text"
+                  required
+                  className="input-field"
+                  placeholder={t("calendar_page.term_placeholder")}
+                  value={termForm.term_label}
+                  onChange={(e) => setTermForm({ ...termForm, term_label: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor="cal-term-start">{t("calendar_page.start_date")}</label>
+                  <input
+                    id="cal-term-start"
+                    type="date"
+                    required
+                    className="input-field"
+                    value={termForm.start_date}
+                    onChange={(e) => setTermForm({ ...termForm, start_date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="cal-term-end">{t("calendar_page.end_date")}</label>
+                  <input
+                    id="cal-term-end"
+                    type="date"
+                    required
+                    className="input-field"
+                    value={termForm.end_date}
+                    onChange={(e) => setTermForm({ ...termForm, end_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={termForm.is_current}
+                  onChange={(e) => setTermForm({ ...termForm, is_current: e.target.checked })}
+                />
+                <span>{t("calendar_page.make_current_term")}</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => setTermModal(false)}>{t("calendar_page.cancel")}</Button>
+                <Button type="submit" variant="primary" disabled={saving === "term"}>
+                  {saving === "term" ? t("calendar_page.adding") : t("calendar_page.add_term_submit")}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
 
-          {windowModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setWindowModal(false)}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "24rem", maxWidth: "90vw" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{t("calendar_page.add_exam_window")}</h3>
-                <form onSubmit={handleAddWindow}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.exam_type")}</span>
-                    <select
-                      required
-                      value={windowForm.exam_type}
-                      onChange={(e) => setWindowForm({ ...windowForm, exam_type: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="END_TERM">{t("calendar_page.exam_end_term")}</option>
-                      <option value="MID_TERM">{t("calendar_page.exam_mid_term")}</option>
-                      <option value="KPSEA">KPSEA</option>
-                      <option value="KJSEA">KJSEA</option>
-                      <option value="MOCK">{t("calendar_page.exam_mock")}</option>
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.window_label")}</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder={t("calendar_page.window_placeholder")}
-                      value={windowForm.window_label}
-                      onChange={(e) => setWindowForm({ ...windowForm, window_label: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.start_date")}</span>
-                      <input
-                        type="date"
-                        required
-                        value={windowForm.start_date}
-                        onChange={(e) => setWindowForm({ ...windowForm, start_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("calendar_page.end_date")}</span>
-                      <input
-                        type="date"
-                        required
-                        value={windowForm.end_date}
-                        onChange={(e) => setWindowForm({ ...windowForm, end_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  </div>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "0.5rem" }}>
-                    <button type="button" onClick={() => setWindowModal(false)} style={{ padding: "0.5rem 1rem" }}>{t("calendar_page.cancel")}</button>
-                    <button type="submit" className="btn-primary" disabled={saving === "window"}>
-                      {saving === "window" ? t("calendar_page.adding") : t("calendar_page.add_window_submit")}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={windowModal} onClose={() => setWindowModal(false)} title={t("calendar_page.add_exam_window")} className="max-w-md">
+            <form onSubmit={handleAddWindow} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="cal-win-type">{t("calendar_page.exam_type")}</label>
+                <select
+                  id="cal-win-type"
+                  required
+                  className="input-field"
+                  value={windowForm.exam_type}
+                  onChange={(e) => setWindowForm({ ...windowForm, exam_type: e.target.value })}
+                >
+                  <option value="END_TERM">{t("calendar_page.exam_end_term")}</option>
+                  <option value="MID_TERM">{t("calendar_page.exam_mid_term")}</option>
+                  <option value="KPSEA">KPSEA</option>
+                  <option value="KJSEA">KJSEA</option>
+                  <option value="MOCK">{t("calendar_page.exam_mock")}</option>
+                </select>
               </div>
-            </div>
-          )}
+              <div>
+                <label className="label" htmlFor="cal-win-label">{t("calendar_page.window_label")}</label>
+                <input
+                  id="cal-win-label"
+                  type="text"
+                  required
+                  className="input-field"
+                  placeholder={t("calendar_page.window_placeholder")}
+                  value={windowForm.window_label}
+                  onChange={(e) => setWindowForm({ ...windowForm, window_label: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor="cal-win-start">{t("calendar_page.start_date")}</label>
+                  <input
+                    id="cal-win-start"
+                    type="date"
+                    required
+                    className="input-field"
+                    value={windowForm.start_date}
+                    onChange={(e) => setWindowForm({ ...windowForm, start_date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="cal-win-end">{t("calendar_page.end_date")}</label>
+                  <input
+                    id="cal-win-end"
+                    type="date"
+                    required
+                    className="input-field"
+                    value={windowForm.end_date}
+                    onChange={(e) => setWindowForm({ ...windowForm, end_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => setWindowModal(false)}>{t("calendar_page.cancel")}</Button>
+                <Button type="submit" variant="primary" disabled={saving === "window"}>
+                  {saving === "window" ? t("calendar_page.adding") : t("calendar_page.add_window_submit")}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
         </div>
       </div>
     </ErrorBoundary>

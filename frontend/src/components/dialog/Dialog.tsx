@@ -1,4 +1,5 @@
-import React, { ReactNode, useEffect } from "react";
+import React, { ReactNode, useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
 
 interface DialogProps {
   open: boolean;
@@ -10,6 +11,15 @@ interface DialogProps {
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export default function Dialog({
   open,
   onClose,
@@ -19,14 +29,21 @@ export default function Dialog({
   initialFocusRef,
   returnFocusRef,
 }: DialogProps) {
-  // Move focus into the dialog on open and hand it back on close, so keyboard
-  // users are not dropped at the top of the page behind the overlay.
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const focusTimer = window.setTimeout(() => {
-      initialFocusRef?.current?.focus();
+      if (initialFocusRef?.current) {
+        initialFocusRef.current.focus();
+      } else {
+        const firstFocusable = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        (firstFocusable ?? panelRef.current)?.focus();
+      }
     }, 0);
+
     return () => {
       window.clearTimeout(focusTimer);
       const target = returnFocusRef?.current ?? previouslyFocused;
@@ -37,7 +54,29 @@ export default function Dialog({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key === "Tab" && panelRef.current) {
+        const focusables = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -53,19 +92,22 @@ export default function Dialog({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
-        className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl focus:outline-none ${className ?? "max-w-md"}`}
+        ref={panelRef}
+        tabIndex={-1}
+        className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-2xl focus:outline-none ${className ?? "max-w-md"}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="dialog-title"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : "Dialog"}
       >
         <div className="mb-3 flex shrink-0 items-start justify-between gap-4">
           {title ? (
-            <h2 id="dialog-title" className="text-lg font-bold text-gray-900">
+            <h2 id={titleId} className="font-display text-lg font-semibold text-slate-900">
               {title}
             </h2>
           ) : (
@@ -75,9 +117,9 @@ export default function Dialog({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="-mr-2 -mt-1 rounded-lg p-2 text-xl leading-none text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            className="-mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
           >
-            ×
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">{children}</div>

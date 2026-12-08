@@ -108,11 +108,11 @@ export default function FinancePaymentsPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="space-y-6">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">{t("finance.payments.title", { defaultValue: "Payments" })}</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setPayModal(true)}>
+            <button className="btn-primary" onClick={() => setPayModal(true)}>
               {t("finance.payments.record", { defaultValue: "Record Payment" })}
             </button>
           </div>

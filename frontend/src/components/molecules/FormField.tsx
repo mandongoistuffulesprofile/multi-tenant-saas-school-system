@@ -11,7 +11,11 @@ export default function Label({ children, required = false, className = "", ...p
   return (
     <label className={`label ${className}`} {...props}>
       {children}
-      {required && <span className="text-kenyan-red ml-1" aria-label="required">*</span>}
+      {required && (
+        <span className="text-red-600 ml-1" aria-label="required">
+          *
+        </span>
+      )}
     </label>
   );
 }
@@ -38,11 +42,11 @@ export function FormField({
       {label && <Label required={required}>{label}</Label>}
       {children}
       {error && (
-        <p className="text-xs text-red-600" role="alert">
+        <p className="text-xs text-red-700" role="alert">
           {error}
         </p>
       )}
-      {helper && !error && <p className="text-xs text-gray-500">{helper}</p>}
+      {helper && !error && <p className="text-xs text-slate-600">{helper}</p>}
     </div>
   );
 }

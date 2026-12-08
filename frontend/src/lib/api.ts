@@ -85,6 +85,10 @@ api.interceptors.request.use((config) => {
   if (isPublicPath(config.url)) {
     return config;
   }
+  const bearer = useAuthStore.getState().token;
+  if (bearer && !config.headers["Authorization"]) {
+    config.headers["Authorization"] = `Bearer ${bearer}`;
+  }
   if (
     config.method &&
     !["get", "head", "options"].includes(config.method.toLowerCase())

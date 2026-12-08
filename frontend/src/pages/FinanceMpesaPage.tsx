@@ -147,13 +147,8 @@ export default function FinanceMpesaPage() {
           </div>
 
           <div className="mb-4">
-            <label htmlFor="mpesa-search" className="label">
-              {t("mpesa_page.search_placeholder")}
-            </label>
             <input
-              id="mpesa-search"
-              type="search"
-              className="input-field w-full sm:max-w-sm"
+              className="w-full sm:max-w-sm rounded-lg border border-gray-300 px-3 py-2 text-sm"
               placeholder={t("mpesa_page.search_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -237,7 +232,8 @@ export default function FinanceMpesaPage() {
                 {t("mpesa_page.cancel")}
               </button>
               <button
-                className="rounded-lg bg-kenyan-red px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                type="button"
+                className="rounded-lg bg-brand-800 hover:bg-brand-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 onClick={resolve}
                 disabled={!learnerID || resolving}
               >

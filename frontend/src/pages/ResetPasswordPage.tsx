@@ -62,8 +62,8 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-md p-6 space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200">
         <div className="text-center">
-          <h1 className="text-xl font-bold text-kenyan-red">{t("reset_password_page.title")}</h1>
-          <p className="text-gray-600 text-sm">{t("reset_password_page.subtitle")}</p>
+          <h1 className="font-display text-xl font-bold text-brand-800">{t("reset_password_page.title")}</h1>
+          <p className="text-slate-600 text-sm mt-1">{t("reset_password_page.subtitle")}</p>
         </div>
 
         {!token && (
@@ -77,7 +77,7 @@ export default function ResetPasswordPage() {
 
         {token && done && (
           <div className="text-center space-y-4" role="status" aria-live="polite">
-            <h2 className="text-kenyan-green font-semibold">{t("reset_password_page.updated_title")}</h2>
+            <h2 className="text-emerald-700 font-semibold">{t("reset_password_page.updated_title")}</h2>
             <p className="text-gray-600 text-sm">{t("reset_password_page.updated_body")}</p>
             <Link to="/login" className="btn-primary w-full block text-center">
               {t("reset_password_page.sign_in")}
@@ -134,7 +134,7 @@ export default function ResetPasswordPage() {
         )}
 
         <div className="text-center text-sm">
-          <Link to="/login" className="text-kenyan-red hover:underline">
+          <Link to="/login" className="font-medium text-brand-800 hover:underline">
             {t("reset_password_page.back_to_sign_in")}
           </Link>
         </div>

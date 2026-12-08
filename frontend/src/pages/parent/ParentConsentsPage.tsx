@@ -78,7 +78,7 @@ export default function ParentConsentsPage() {
                 type="button"
                 disabled={busyId === row.id}
                 onClick={() => toggleConsent(row.id)}
-                className="px-3 py-1 text-xs font-semibold rounded-full bg-kenyan-green/10 text-kenyan-green border border-kenyan-green/30 hover:bg-kenyan-green/20 disabled:opacity-50"
+                className="px-3 py-1.5 text-xs font-semibold rounded-md bg-brand-800/10 text-brand-800 border border-brand-800/20 hover:bg-brand-800/20 disabled:opacity-50"
               >
                 {busyId === row.id ? "…" : row.granted ? t("revoke") : t("grant")}
               </button>
@@ -95,8 +95,8 @@ export default function ParentConsentsPage() {
 function BadgeVariant({ row }: { row: any }) {
   const { t } = useTranslation();
   return (
-    <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${
-      row.granted ? "bg-kenyan-green/20 text-kenyan-green border-kenyan-green" : "bg-red-100 text-red-700 border-red-200"
+    <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
+      row.granted ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-red-50 text-red-800 border-red-200"
     }`}>
       {row.granted ? t("granted") : t("revoked")}
     </span>

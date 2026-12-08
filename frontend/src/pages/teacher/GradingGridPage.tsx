@@ -22,7 +22,7 @@ const EIGHT_LEVELS: LevelCode[] = ["EE1", "EE2", "ME1", "ME2", "AE1", "AE2", "BE
 
 const levelColor = (level: LevelCode) => {
   const band = level.slice(0, 2);
-  if (band === "EE") return "bg-kenyan-green/20 text-kenyan-green border-kenyan-green";
+  if (band === "EE") return "bg-emerald-100 text-emerald-800 border-emerald-300";
   if (band === "ME") return "bg-blue-100 text-blue-700 border-blue-200";
   if (band === "AE") return "bg-amber-100 text-amber-700 border-amber-200";
   return "bg-red-100 text-red-700 border-red-200";
@@ -323,7 +323,7 @@ export default function GradingGridPage() {
             type="button"
             onClick={handleInstantSync}
             disabled={syncing}
-            className="mt-1 px-3 py-1 text-xs font-semibold rounded-full bg-kenyan-green/10 text-kenyan-green border border-kenyan-green/30 hover:bg-kenyan-green/20 disabled:opacity-50"
+            className="mt-1 px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 disabled:opacity-50"
           >
             {syncing ? "Syncing…" : 'Sync now'}
           </button>

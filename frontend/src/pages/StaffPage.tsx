@@ -157,8 +157,8 @@ export default function StaffPage() {
             { key: "tsc_number", header: "TSC No.", sortable: true },
             { key: "actions", header: "Actions", sortable: false, render: (row) => canManageStaff ? (
               <div className="flex gap-2">
-                <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEdit(row)}>Edit</button>
-                {row.status === "ACTIVE" && <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDelete(row.membership_id)}>Deactivate</button>}
+                <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => openEdit(row)}>Edit</button>
+                {row.status === "ACTIVE" && <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => handleDelete(row.membership_id)}>Deactivate</button>}
               </div>
             ) : (
               "—"

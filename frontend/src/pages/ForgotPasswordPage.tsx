@@ -222,7 +222,7 @@ export default function ForgotPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-lg p-6 space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200">
         <div className="text-center">
-          <h1 className="text-xl font-bold text-kenyan-red">{t("forgot_password_page.title")}</h1>
+          <h1 className="text-xl font-bold font-display text-brand-800">{t("forgot_password_page.title")}</h1>
           <p className="text-gray-600 text-sm">
             {t("forgot_password_page.intro")}
           </p>
@@ -245,7 +245,7 @@ export default function ForgotPasswordPage() {
                 onClick={() => switchMode(key)}
                 className={`px-2 py-2 rounded-lg text-xs sm:text-sm border ${
                   mode === key
-                    ? "bg-kenyan-red text-white border-kenyan-red"
+                    ? "bg-brand-800 text-white border-brand-800"
                     : "bg-white text-gray-700 border-gray-300"
                 }`}
               >
@@ -394,7 +394,7 @@ export default function ForgotPasswordPage() {
 
         {step === "done" && (
           <div className="text-center py-6 space-y-4" role="status" aria-live="polite">
-            <h2 className="text-kenyan-green font-semibold">{t("forgot_password_page.done")}</h2>
+            <h2 className="text-emerald-700 font-semibold">{t("forgot_password_page.done")}</h2>
             <p className="text-gray-600 text-sm">{message}</p>
             {mode !== "email" && (
               <Link to="/login" className="btn-primary w-full block text-center">
@@ -427,7 +427,7 @@ export default function ForgotPasswordPage() {
               {assistanceSent ? t("forgot_password_page.request_sent") : t("forgot_password_page.ask_admin")}
             </button>
             {assistanceSent && message && (
-              <p className="text-xs text-kenyan-green" role="status">
+              <p className="text-xs text-emerald-700" role="status">
                 {message}
               </p>
             )}
@@ -435,7 +435,7 @@ export default function ForgotPasswordPage() {
         )}
 
         <div className="text-center text-sm">
-          <Link to="/login" className="text-kenyan-red hover:underline">
+          <Link to="/login" className="text-brand-800 hover:underline">
             {t("forgot_password_page.back_to_sign_in")}
           </Link>
         </div>

@@ -172,17 +172,17 @@ export default function AttendancePage() {
             <button className="btn-primary" onClick={openCreateRegister}>Open Register</button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-            <div className="card p-6">
+            <div className="card p-5">
               <h3 className="text-caption uppercase tracking-wide mb-2">Registers</h3>
-              <p className="text-3xl font-bold text-kenyan-red">{registers.length}</p>
+              <p className="text-3xl font-bold tabular-nums text-brand-800">{registers.length}</p>
             </div>
-            <div className="card p-6">
+            <div className="card p-5">
               <h3 className="text-caption uppercase tracking-wide mb-2">Present Marks</h3>
-              <p className="text-3xl font-bold text-kenyan-green">{presentCount}</p>
+              <p className="text-3xl font-bold tabular-nums text-emerald-700">{presentCount}</p>
             </div>
-            <div className="card p-6">
+            <div className="card p-5">
               <h3 className="text-caption uppercase tracking-wide mb-2">Absent Marks</h3>
-              <p className="text-3xl font-bold text-gray-900">{absentCount}</p>
+              <p className="text-3xl font-bold tabular-nums text-slate-900">{absentCount}</p>
             </div>
           </div>
           {loading ? <Skeleton rows={5} columns={5} /> : (
@@ -198,10 +198,10 @@ export default function AttendancePage() {
                 { key: "actions", header: "Actions", render: (r) => (
                   <div className="flex gap-2">
                     {r.status === "OPEN" && (
-                      <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => handleCloseRegister(r.register_id)}>Close</button>
+                      <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => handleCloseRegister(r.register_id)}>Close</button>
                     )}
-                    <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditRegister(r)}>Edit</button>
-                    <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteRegister(r.register_id)}>Delete</button>
+                    <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => openEditRegister(r)}>Edit</button>
+                    <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => handleDeleteRegister(r.register_id)}>Delete</button>
                   </div>
                 )},
               ]}

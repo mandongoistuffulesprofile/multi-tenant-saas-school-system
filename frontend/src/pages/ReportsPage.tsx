@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
@@ -236,7 +237,7 @@ export default function ReportsPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="space-y-6">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Reports</h2>
@@ -259,11 +260,11 @@ export default function ReportsPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Templates</h3>
-                  <p className="text-3xl font-bold text-kenyan-red">{templates.length}</p>
+                  <p className="text-3xl font-bold text-brand-800 tabular-nums">{templates.length}</p>
                 </div>
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Runs</h3>
-                  <p className="text-3xl font-bold text-kenyan-green">{runs.length}</p>
+                  <p className="text-3xl font-bold text-emerald-700 tabular-nums">{runs.length}</p>
                 </div>
                 <div className="card p-6">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Report Cards</h3>
@@ -346,7 +347,7 @@ export default function ReportsPage() {
                       { key: "is_default", header: "Default", render: (r) => r.is_default ? (
                         <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">Yes</span>
                       ) : (
-                        <button className="px-2 py-1 text-xs text-kenyan-red hover:underline" onClick={() => handleSetDefault(r.template_id)}>Set Default</button>
+                        <button className="px-2 py-1 text-xs text-brand-800 hover:underline" onClick={() => handleSetDefault(r.template_id)}>Set Default</button>
                       ) },
                       { key: "is_active", header: "Status", render: (r) => r.is_active ? (
                         <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">Active</span>
@@ -355,7 +356,7 @@ export default function ReportsPage() {
                       ) },
                       { key: "actions", header: "Actions", render: (r) => (
                         <div className="flex gap-2">
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditTemplate(r)}>Edit</button>
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditTemplate(r)}>Edit</button>
                           {r.is_active && <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteTemplate(r.template_id)}>Deactivate</button>}
                         </div>
                       )},
@@ -398,7 +399,7 @@ export default function ReportsPage() {
                           <td className="py-2 text-right">
                             {run.status === "PUBLISHED" ? (
                               <button
-                                className="px-3 py-1 rounded-lg border border-kenyan-red text-kenyan-red text-xs font-medium hover:bg-red-50 disabled:opacity-50"
+                                className="px-3 py-1 rounded-lg border border-brand-800 text-brand-800 text-xs font-medium hover:bg-brand-50 disabled:opacity-50"
                                 disabled={publishingRunId !== ""}
                                 onClick={() => publishRun(run)}
                                 title="Creates revision N+1 with the latest results and national bands"
@@ -407,7 +408,7 @@ export default function ReportsPage() {
                               </button>
                             ) : (
                               <button
-                                className="px-3 py-1 rounded-lg bg-kenyan-red text-white text-xs font-medium hover:opacity-90 transition disabled:opacity-50"
+                                className="px-3 py-1 rounded-lg bg-brand-800 text-white text-xs font-medium hover:bg-brand-700 transition disabled:opacity-50"
                                 disabled={publishingRunId !== ""}
                                 onClick={() => publishRun(run)}
                               >
@@ -433,7 +434,7 @@ export default function ReportsPage() {
                   { key: "status", header: "Status" },
                   { key: "percentage", header: "Percentage", render: (r) => r.percentage != null ? `${r.percentage}%` : "—" },
                   { key: "action", header: "Action", sortable: false, render: (r) => (
-                    r.card_id ? <a href={`/reports/cards/${r.card_id}/print`} className="text-kenyan-red underline text-sm">View / Print</a> : "—"
+                    r.card_id ? <Link to={`/reports/cards/${r.card_id}/print`} className="text-brand-800 underline text-sm">View / Print</Link> : "—"
                   ) },
                 ]}
               />

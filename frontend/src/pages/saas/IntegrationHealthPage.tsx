@@ -54,7 +54,7 @@ export default function IntegrationHealthPage() {
 
 function BadgeVariant({ row }: { row: any }) {
   const colors: Record<string, string> = {
-    healthy: "bg-kenyan-green/20 text-kenyan-green",
+    healthy: "bg-emerald-100 text-emerald-800 border-emerald-200",
     degraded: "bg-amber-100 text-amber-700",
     down: "bg-red-100 text-red-700",
     unconfigured: "bg-gray-100 text-gray-600",

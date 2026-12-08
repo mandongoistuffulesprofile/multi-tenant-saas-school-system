@@ -19,7 +19,7 @@ import { useToast } from "../../components/toast/ToastProvider";
 
 const MARKS = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
 const MARK_COLORS: Record<string, string> = {
-  PRESENT: "bg-kenyan-green/20 text-kenyan-green border-kenyan-green",
+  PRESENT: "bg-emerald-100 text-emerald-800 border-emerald-300",
   ABSENT: "bg-red-100 text-red-700 border-red-200",
   LATE: "bg-amber-100 text-amber-700 border-amber-200",
   EXCUSED: "bg-blue-100 text-blue-700 border-blue-200",

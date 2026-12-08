@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Card from "../../components/atoms/Card";
 import Input from "../../components/atoms/Input";
@@ -34,7 +34,7 @@ const PLANS = [
       "M-Pesa payment integration",
       "Email support",
     ],
-    color: "border-gray-300 hover:border-kenyan-green",
+    color: "border-gray-300 hover:border-emerald-600",
     badge: null,
   },
   {
@@ -52,7 +52,7 @@ const PLANS = [
       "Board Pack & audit logs",
       "Priority email & chat support",
     ],
-    color: "border-kenyan-green bg-green-50",
+    color: "border-emerald-600 bg-emerald-50",
     badge: "Recommended",
   },
   {
@@ -173,7 +173,7 @@ export default function TenantOnboardingPage() {
       <div className="p-4 space-y-4">
         <ViewState state="content" message={t("saas.tenant_created", { defaultValue: "Tenant created successfully!" })} />
         <Card className="p-6 max-w-lg mx-auto text-center space-y-3">
-          <p className="font-semibold text-lg text-kenyan-green">School Provisioned</p>
+          <p className="font-semibold text-lg text-emerald-700">School Provisioned</p>
           <p className="text-sm text-gray-600">Tenant: <code className="bg-gray-100 px-2 py-1 rounded">{createdTenant?.tenant_id || form.subdomain}</code></p>
           <p className="text-sm text-gray-600">Plan: <span className="font-medium">{createdTenant?.plan_code || form.plan}</span></p>
           <p className="text-sm text-gray-600">Admin: <span className="font-medium">{form.admin_email}</span></p>
@@ -198,7 +198,7 @@ export default function TenantOnboardingPage() {
   return (
     <div className="p-4 max-w-3xl mx-auto space-y-6">
       <nav className="flex items-center gap-2 text-sm text-gray-500" aria-label="Breadcrumb">
-        <a href="/platform/tenants" className="hover:text-kenyan-red transition">{t("saas.tenants", { defaultValue: "Tenants" })}</a>
+        <Link to="/platform/tenants" className="hover:text-brand-800 transition">{t("saas.tenants", { defaultValue: "Tenants" })}</Link>
         <span aria-hidden="true">/</span>
         <span className="text-gray-900 font-medium">{t("saas.onboard", { defaultValue: "New School" })}</span>
       </nav>
@@ -214,7 +214,7 @@ export default function TenantOnboardingPage() {
       <form onSubmit={handleSubmit} className="space-y-8">
         <Card className="p-6 space-y-6">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-kenyan-red/10 flex items-center justify-center text-kenyan-red font-semibold text-sm">1</span>
+            <span className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-sm">1</span>
             <h2 className="text-heading font-display">{t("saas.school_details", { defaultValue: "School Identity" })}</h2>
           </div>
           <div className="border-t border-gray-100 pt-6 space-y-4">
@@ -291,7 +291,7 @@ export default function TenantOnboardingPage() {
 
         <Card className="p-6 space-y-6">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-kenyan-red/10 flex items-center justify-center text-kenyan-red font-semibold text-sm">2</span>
+            <span className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-sm">2</span>
             <h2 className="text-heading font-display">{t("saas.admin_user", { defaultValue: "Primary School Admin" })}</h2>
           </div>
           <div className="border-t border-gray-100 pt-6 space-y-4">
@@ -349,7 +349,7 @@ export default function TenantOnboardingPage() {
 
         <Card className="p-6 space-y-6">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-kenyan-red/10 flex items-center justify-center text-kenyan-red font-semibold text-sm">3</span>
+            <span className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-sm">3</span>
             <h2 className="text-heading font-display">{t("saas.plan", { defaultValue: "Subscription Plan" })}</h2>
           </div>
           <div className="border-t border-gray-100 pt-6">
@@ -362,7 +362,7 @@ export default function TenantOnboardingPage() {
                   key={plan.code}
                   className={`relative cursor-pointer p-4 rounded-xl border-2 transition-all ${
                     form.plan === plan.code
-                      ? "border-kenyan-green bg-green-50 ring-2 ring-kenyan-green/20"
+                      ? "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600/20"
                       : plan.color
                   }`}
                 >
@@ -375,7 +375,7 @@ export default function TenantOnboardingPage() {
                     className="sr-only"
                   />
                   {plan.badge && (
-                    <span className="absolute -top-2 left-4 bg-kenyan-green text-white text-xs px-2 py-0.5 rounded-full font-medium">
+                    <span className="absolute -top-2 left-4 bg-emerald-700 text-white text-xs px-2 py-0.5 rounded-full font-medium">
                       {plan.badge}
                     </span>
                   )}
@@ -386,7 +386,7 @@ export default function TenantOnboardingPage() {
                     </div>
                     <p className="text-2xl font-bold text-gray-900">
                       {plan.priceMonthly === 0 ? (
-                        <span className="text-kenyan-green">Free</span>
+                        <span className="text-emerald-700">Free</span>
                       ) : (
                         <>
                           KES {plan.priceMonthly.toLocaleString()}
@@ -397,7 +397,7 @@ export default function TenantOnboardingPage() {
                     <ul className="space-y-2 text-sm text-gray-600">
                       {plan.features.map((feature, idx) => (
                         <li key={idx} className="flex items-start gap-2">
-                          <svg className="w-5 h-5 text-kenyan-green flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <svg className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                           </svg>
                           <span>{feature}</span>

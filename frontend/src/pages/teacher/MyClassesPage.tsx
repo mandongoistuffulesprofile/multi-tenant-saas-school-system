@@ -1,27 +1,40 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useAuthStore } from "../../lib/authStore";
+import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import Card from "../../components/atoms/Card";
-import Badge from "../../components/atoms/Badge";
+import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
 import { Learner } from "../../lib/types";
 
+function initialsOf(first?: string, last?: string) {
+  return `${(first || "").charAt(0)}${(last || "").charAt(0)}`.toUpperCase() || "L";
+}
+
 export default function MyClassesPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [learners, setLearners] = useState<Learner[]>([]);
 
-  useEffect(() => {
-    api.get<Learner[]>("/learners")
-      .then((r) => { setLearners(Array.isArray(r.data) ? r.data : []); setState("content"); })
+  const load = () => {
+    setState("loading");
+    api
+      .get<Learner[]>("/learners")
+      .then((r) => {
+        setLearners(Array.isArray(r.data) ? r.data : []);
+        setState("content");
+      })
       .catch(() => setState("error"));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
 
   if (state === "loading") return <ViewState state="loading" />;
-  if (state === "error") return <ViewState state="error" onRetry={() => setState("loading")} />;
+  if (state === "error") return <ViewState state="error" onRetry={load} />;
 
-  // Group learners by grade + stream
   const groups = new Map<string, Learner[]>();
   learners.forEach((l) => {
     const key = `${l.grade_label ?? "Ungraded"} — ${l.stream_name ?? "General"}`;
@@ -32,24 +45,45 @@ export default function MyClassesPage() {
   if (groups.size === 0) return <ViewState state="empty" message={t("teacher.no_classes")} />;
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-display">My Classes</h1>
+          <p className="text-body mt-0.5">Active learner rosters synced for offline grading and roll call.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => navigate("/teacher/attendance")}>
+            Take Roll Call
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => navigate("/teacher/grading")}>
+            Open Grading Grid
+          </Button>
+        </div>
+      </div>
+
       {Array.from(groups.entries()).map(([label, classLearners]) => (
-        <Card key={label} className="p-4">
-          <div className="flex items-center justify-between mb-3">
+        <Card key={label} className="p-5">
+          <div className="flex items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-heading font-display">{label}</h2>
-              <p className="text-caption text-muted">{classLearners.length} {t("learners", { defaultValue: "learners" })}</p>
+              <h2 className="text-heading">{label}</h2>
+              <p className="text-caption tabular-nums mt-0.5">
+                {classLearners.length} {t("learners", { defaultValue: "learners" })}
+              </p>
             </div>
-            <Badge variant="default">{t("teacher.online", { defaultValue: "Online" })}</Badge>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {classLearners.map((l) => (
-              <div key={l.learner_id} className="flex flex-col items-center gap-1 p-3 rounded-xl bg-gray-50 border border-gray-100">
-                <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center text-lg">{l.photo_ref ? "📷" : ""}</div>
-                <span className="text-xs font-medium text-gray-900 truncate w-full text-center">
+              <div
+                key={l.learner_id}
+                className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200"
+              >
+                <div className="w-11 h-11 rounded-full bg-brand-800/10 text-brand-800 flex items-center justify-center text-xs font-bold">
+                  {initialsOf(l.first_name, l.last_name)}
+                </div>
+                <span className="text-xs font-semibold text-slate-900 truncate w-full text-center">
                   {l.first_name} {l.last_name}
                 </span>
-                <span className="text-xs text-gray-500">{l.admission_number}</span>
+                <span className="text-xs font-mono text-slate-600">{l.admission_number}</span>
               </div>
             ))}
           </div>

@@ -18,21 +18,21 @@ export default function Button({
   ...props
 }: ButtonProps) {
   const base =
-    "inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
+    "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0";
   const variants: Record<string, string> = {
     primary:
-      "bg-brand-800 text-white hover:bg-brand-900 focus:ring-brand-700",
+      "bg-brand-800 text-white hover:bg-brand-900 focus-visible:ring-brand-700",
     secondary:
-      "bg-white text-gray-900 border border-gray-300 hover:bg-gray-50 focus:ring-gray-300",
+      "bg-white text-slate-900 border border-slate-300 hover:bg-slate-50 hover:border-slate-400 focus-visible:ring-brand-700",
     danger:
-      "bg-slate-900 text-white hover:bg-slate-900 focus:ring-red-600",
+      "bg-danger text-white hover:bg-red-800 focus-visible:ring-red-600",
     ghost:
-      "text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus:ring-gray-300",
+      "text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-brand-700",
   };
   const sizes: Record<string, string> = {
-    sm: "px-3 py-1.5 text-sm",
-    md: "px-6 py-3 text-base",
-    lg: "px-8 py-4 text-lg",
+    sm: "px-3 py-1.5 text-xs min-h-[32px]",
+    md: "px-4 py-2 text-sm min-h-[40px]",
+    lg: "px-6 py-3 text-base min-h-[44px]",
   };
 
   return (
@@ -46,10 +46,11 @@ export default function Button({
     >
       {loading && (
         <svg
-          className="animate-spin -ml-1 mr-2 h-4 w-4 text-current"
+          className="animate-spin -ml-0.5 h-4 w-4 text-current shrink-0"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path

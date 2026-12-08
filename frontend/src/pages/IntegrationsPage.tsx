@@ -4,6 +4,8 @@ import { api } from "../lib/api";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
 
 type FinanceSettings = {
   tenant_id: string;
@@ -121,9 +123,9 @@ export default function IntegrationsPage() {
               <div className="card p-6 mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-body font-semibold text-gray-900">Payment Channels</h3>
-                  <button className="px-3 py-1.5 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={() => setChannelModal(true)}>
+                  <Button size="sm" onClick={() => setChannelModal(true)}>
                     Add Channel
-                  </button>
+                  </Button>
                 </div>
                 {channels.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">No payment channels configured</div>
@@ -156,7 +158,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.tuition_invoicing}
                         onChange={(e) => saveFinanceSettings({ tuition_invoicing: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Tuition Invoicing</span>
                     </label>
@@ -166,7 +168,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.optional_services}
                         onChange={(e) => saveFinanceSettings({ optional_services: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Optional Services</span>
                     </label>
@@ -176,7 +178,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.capitation_tracking}
                         onChange={(e) => saveFinanceSettings({ capitation_tracking: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Capitation Tracking</span>
                     </label>
@@ -186,7 +188,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.arrears_reminders}
                         onChange={(e) => saveFinanceSettings({ arrears_reminders: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Arrears Reminders</span>
                     </label>
@@ -196,7 +198,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.report_withholding}
                         onChange={(e) => saveFinanceSettings({ report_withholding: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Report Withholding</span>
                     </label>
@@ -206,7 +208,7 @@ export default function IntegrationsPage() {
                         checked={financeSettings?.gate_arrears_denial}
                         onChange={(e) => saveFinanceSettings({ gate_arrears_denial: e.target.checked })}
                         disabled={savingFinance}
-                        className="w-4 h-4 rounded border-gray-300 text-kenyan-red focus:ring-kenyan-red"
+                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                       />
                       <span className="text-sm text-gray-700">Gate Arrears Denial</span>
                     </label>
@@ -236,100 +238,97 @@ export default function IntegrationsPage() {
                 </div>
               </div>
 
-              {/* Add Channel Modal */}
-              {channelModal && (
-                <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setChannelModal(false)}>
-                  <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "28rem", maxWidth: "90vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
-                    <h3 className="text-heading" style={{ marginBottom: "1rem" }}>Add Payment Channel</h3>
-                    <form onSubmit={createChannel}>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Channel Type *</span>
-                        <select
-                          required
-                          value={channelForm.channel_type}
-                          onChange={(e) => setChannelForm({ ...channelForm, channel_type: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        >
-                          <option value="PAYBILL">Paybill</option>
-                          <option value="TILL">Till Number</option>
-                          <option value="BANK">Bank</option>
-                        </select>
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Shortcode / Account *</span>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. 522522"
-                          value={channelForm.shortcode_or_account}
-                          onChange={(e) => setChannelForm({ ...channelForm, shortcode_or_account: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Label *</span>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Main School Paybill"
-                          value={channelForm.label}
-                          onChange={(e) => setChannelForm({ ...channelForm, label: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Environment *</span>
-                        <select
-                          required
-                          value={channelForm.environment}
-                          onChange={(e) => setChannelForm({ ...channelForm, environment: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        >
-                          <option value="SANDBOX">Sandbox</option>
-                          <option value="PRODUCTION">Production</option>
-                        </select>
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reference Format</span>
-                        <input
-                          type="text"
-                          value={channelForm.reference_format}
-                          onChange={(e) => setChannelForm({ ...channelForm, reference_format: e.target.value })}
-                          placeholder="{INVOICE}-{LEARNER}-{DATE}"
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        />
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Status *</span>
-                        <select
-                          required
-                          value={channelForm.status}
-                          onChange={(e) => setChannelForm({ ...channelForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        >
-                          <option value="ACTIVE">Active</option>
-                          <option value="INACTIVE">Inactive</option>
-                          <option value="UNCONFIGURED">Unconfigured</option>
-                        </select>
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <input
-                          type="checkbox"
-                          checked={channelForm.is_default}
-                          onChange={(e) => setChannelForm({ ...channelForm, is_default: e.target.checked })}
-                        />
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Set as Default</span>
-                      </label>
-                      <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                        <button type="button" onClick={() => setChannelModal(false)} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                        <button type="submit" className="btn-primary" disabled={savingChannel}>
-                          {savingChannel ? "Creating…" : "Create Channel"}
-                        </button>
-                      </div>
-                    </form>
+              <Dialog open={channelModal} onClose={() => setChannelModal(false)} title="Add Payment Channel" className="max-w-md">
+                <form onSubmit={createChannel} className="space-y-4">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Channel Type *</span>
+                    <select
+                      required
+                      className="input-field"
+                      value={channelForm.channel_type}
+                      onChange={(e) => setChannelForm({ ...channelForm, channel_type: e.target.value })}
+                    >
+                      <option value="PAYBILL">Paybill</option>
+                      <option value="TILL">Till Number</option>
+                      <option value="BANK">Bank</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Shortcode / Account *</span>
+                    <input
+                      type="text"
+                      required
+                      className="input-field font-mono"
+                      placeholder="e.g. 522522"
+                      value={channelForm.shortcode_or_account}
+                      onChange={(e) => setChannelForm({ ...channelForm, shortcode_or_account: e.target.value })}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Label *</span>
+                    <input
+                      type="text"
+                      required
+                      className="input-field"
+                      placeholder="e.g. Main School Paybill"
+                      value={channelForm.label}
+                      onChange={(e) => setChannelForm({ ...channelForm, label: e.target.value })}
+                    />
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-slate-700">Environment *</span>
+                      <select
+                        required
+                        className="input-field"
+                        value={channelForm.environment}
+                        onChange={(e) => setChannelForm({ ...channelForm, environment: e.target.value })}
+                      >
+                        <option value="SANDBOX">Sandbox</option>
+                        <option value="PRODUCTION">Production</option>
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-slate-700">Status *</span>
+                      <select
+                        required
+                        className="input-field"
+                        value={channelForm.status}
+                        onChange={(e) => setChannelForm({ ...channelForm, status: e.target.value })}
+                      >
+                        <option value="ACTIVE">Active</option>
+                        <option value="INACTIVE">Inactive</option>
+                        <option value="UNCONFIGURED">Unconfigured</option>
+                      </select>
+                    </label>
                   </div>
-                </div>
-              )}
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Reference Format</span>
+                    <input
+                      type="text"
+                      className="input-field font-mono text-xs"
+                      value={channelForm.reference_format}
+                      onChange={(e) => setChannelForm({ ...channelForm, reference_format: e.target.value })}
+                      placeholder="{INVOICE}-{LEARNER}-{DATE}"
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                      checked={channelForm.is_default}
+                      onChange={(e) => setChannelForm({ ...channelForm, is_default: e.target.checked })}
+                    />
+                    <span>Set as Default</span>
+                  </label>
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <Button type="button" variant="secondary" onClick={() => setChannelModal(false)}>Cancel</Button>
+                    <Button type="submit" loading={savingChannel}>
+                      {savingChannel ? "Creating…" : "Create Channel"}
+                    </Button>
+                  </div>
+                </form>
+              </Dialog>
             </>
           )}
         </div>

@@ -158,6 +158,23 @@ function page(Component: React.LazyExoticComponent<React.ComponentType<any>>) {
   );
 }
 
+function HomeRedirect() {
+  const roles = useAuthStore((state) => state.roles);
+  if (roles.includes("SAAS_ADMIN") || roles.includes("SUPER_ADMIN")) {
+    return <Navigate to="/platform/operations" replace />;
+  }
+  if (roles.includes(Role.Parent) || roles.includes(Role.Guardian)) {
+    return <Navigate to="/parent" replace />;
+  }
+  if (
+    roles.includes(Role.Teacher) &&
+    !roles.some((r) => (ADMIN_ROLES as readonly string[]).includes(r) || (FINANCE_ROLES as readonly string[]).includes(r))
+  ) {
+    return <Navigate to="/teacher/classes" replace />;
+  }
+  return <Navigate to="/dashboard" replace />;
+}
+
 const SAAS_ROLES = ["SAAS_ADMIN", "SUPER_ADMIN"];
 const PARENT_ROLES: string[] = [Role.Parent, Role.Guardian];
 
@@ -188,7 +205,7 @@ export default function App() {
           <Route path="/select-school" element={page(SchoolPickerPage)} />
 
           <Route element={<Layout />}>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<HomeRedirect />} />
             <Route path="/dashboard" element={page(DashboardPage)} />
             <Route path="/profile" element={page(ProfilePage)} />
             <Route path="/school" element={guard(SCHOOL_ADMIN_ROLES, page(SchoolProfilePage))} />
@@ -292,6 +309,7 @@ export default function App() {
             <Route path="/teacher/evidence" element={page(EvidenceCapturePage)} />
             <Route path="/teacher/remarks" element={page(LearnerRemarksPage)} />
             <Route path="/teacher/sync" element={page(SyncCentrePage)} />
+            <Route path="/teacher/profile" element={page(ProfilePage)} />
           </Route>
 
           {/* Platform owner console */}

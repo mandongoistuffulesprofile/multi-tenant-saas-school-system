@@ -135,7 +135,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="mt-4 text-kenyan-red hover:underline text-sm"
+                className="mt-4 font-medium text-brand-800 hover:underline text-sm"
               >
                 Sign Out
               </button>
@@ -151,10 +151,10 @@ export default function ProfilePage() {
           <div className="flex items-start justify-between gap-4 mb-2">
             <h2 className="text-xl font-bold text-gray-900">Account recovery</h2>
             <span
-              className={`text-xs font-semibold px-3 py-1 rounded-full border ${
+              className={`text-xs font-semibold px-3 py-1 rounded-md border ${
                 configured
-                  ? "bg-kenyan-green/10 text-kenyan-green border-kenyan-green/20"
-                  : "bg-amber-100 text-amber-700 border-amber-200"
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-amber-50 text-amber-800 border-amber-200"
               }`}
             >
               {configured ? "Set up" : "Not set up"}
@@ -226,7 +226,7 @@ export default function ProfilePage() {
               </p>
             )}
             {recoveryMessage && (
-              <p className="text-sm text-kenyan-green" role="status">
+              <p className="text-sm text-emerald-700" role="status">
                 {recoveryMessage}
               </p>
             )}

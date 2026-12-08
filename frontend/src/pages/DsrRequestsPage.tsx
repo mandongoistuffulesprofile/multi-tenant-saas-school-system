@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import ComplianceTabs from "../components/organisms/ComplianceTabs";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
+import { Plus } from "lucide-react";
 
 type DSRRequest = {
   request_id: string;
@@ -30,7 +33,6 @@ export default function DsrRequestsPage() {
   const [requestModal, setRequestModal] = useState(false);
   const [editingRequest, setEditingRequest] = useState<DSRRequest | null>(null);
   const [saving, setSaving] = useState(false);
-  const { t } = useTranslation();
   const { toast } = useToast();
 
   const [requestForm, setRequestForm] = useState({
@@ -43,21 +45,28 @@ export default function DsrRequestsPage() {
   });
 
   const resetForm = () => {
-    setRequestForm({ user_id: "", request_type: "ACCESS", description: "", due_date: "", status: "PENDING", response_data: "" });
+    setRequestForm({
+      user_id: "",
+      request_type: "ACCESS",
+      description: "",
+      due_date: "",
+      status: "PENDING",
+      response_data: "",
+    });
     setEditingRequest(null);
   };
 
-  useEffect(() => {
-    api.get<DSRRequest[]>("/compliance/dsr-requests")
+  const loadRequests = () => {
+    api
+      .get<DSRRequest[]>("/compliance/dsr-requests")
       .then((res) => setRequests(res.data || []))
       .catch(() => setRequests([]))
       .finally(() => setLoading(false));
-  }, []);
-
-  const loadRequests = () => {
-    api.get<DSRRequest[]>("/compliance/dsr-requests")
-      .then((res) => setRequests(res.data || []));
   };
+
+  useEffect(() => {
+    loadRequests();
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,11 +138,15 @@ export default function DsrRequestsPage() {
   };
 
   const statusBadge = (status: string) => {
-    const cls = status === "COMPLETED" ? "bg-green-100 text-green-700"
-      : status === "IN_PROGRESS" ? "bg-blue-100 text-blue-700"
-      : status === "REJECTED" ? "bg-red-100 text-red-700"
-      : "bg-amber-100 text-amber-700";
-    return <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>{status}</span>;
+    const cls =
+      status === "COMPLETED"
+        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+        : status === "IN_PROGRESS"
+          ? "border-sky-200 bg-sky-50 text-sky-800"
+          : status === "REJECTED"
+            ? "border-red-200 bg-red-50 text-red-800"
+            : "border-amber-200 bg-amber-50 text-amber-800";
+    return <span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-medium ${cls}`}>{status}</span>;
   };
 
   const fmtDate = (d: string | null) => {
@@ -144,125 +157,166 @@ export default function DsrRequestsPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-heading">Data Subject Requests</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
-              Add DSR Request
-            </button>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-display">Data Subject Requests</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Process access, rectification, and erasure requests within statutory deadlines.
+            </p>
           </div>
-          {loading ? (
-            <Skeleton rows={5} columns={5} />
-          ) : (
-            <DataTable
-              data={requests}
-              columns={[
-                { key: "request_id", header: "Request ID", render: (r) => r.request_id.slice(0, 8) + "…" },
-                { key: "user_id", header: "User ID", render: (r) => r.user_id.slice(0, 8) + "…" },
-                { key: "request_type", header: "Type" },
-                { key: "status", header: "Status", render: (r) => statusBadge(r.status) },
-                { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
-                { key: "due_date", header: "Due Date", render: (r) => fmtDate(r.due_date) },
-                { key: "responded_at", header: "Responded", render: (r) => fmtDate(r.responded_at) },
-                { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
-                )},
-              ]}
-            />
-          )}
-
-          {/* Create/Edit Request Modal */}
-          {requestModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setRequestModal(false); resetForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "40rem", maxWidth: "90vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{editingRequest ? "Edit DSR Request" : "Add DSR Request"}</h3>
-                <form onSubmit={editingRequest ? handleUpdate : handleCreate}>
-                  {!editingRequest && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>User ID *</span>
-                      <input
-                        type="text"
-                        required
-                        placeholder="User UUID"
-                        value={requestForm.user_id}
-                        onChange={(e) => setRequestForm({ ...requestForm, user_id: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  )}
-                  {!editingRequest && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Request Type *</span>
-                      <select
-                        required
-                        value={requestForm.request_type}
-                        onChange={(e) => setRequestForm({ ...requestForm, request_type: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      >
-                        {TYPE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </label>
-                  )}
-                  {!editingRequest && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Description</span>
-                      <textarea
-                        rows={3}
-                        placeholder="Details of the request..."
-                        value={requestForm.description}
-                        onChange={(e) => setRequestForm({ ...requestForm, description: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  )}
-                  {!editingRequest && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Due Date (optional)</span>
-                      <input
-                        type="date"
-                        value={requestForm.due_date}
-                        onChange={(e) => setRequestForm({ ...requestForm, due_date: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  )}
-                  {editingRequest && (
-                    <>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Status *</span>
-                        <select
-                          required
-                          value={requestForm.status}
-                          onChange={(e) => setRequestForm({ ...requestForm, status: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                        >
-                          {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </label>
-                      <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                        <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Response Data (JSON)</span>
-                        <textarea
-                          rows={6}
-                          placeholder='{"key": "value"}'
-                          value={requestForm.response_data}
-                          onChange={(e) => setRequestForm({ ...requestForm, response_data: e.target.value })}
-                          style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
-                        />
-                      </label>
-                    </>
-                  )}
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setRequestModal(false); resetForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={saving}>
-                      {saving ? "Saving…" : (editingRequest ? "Update" : "Create")}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add DSR Request
+          </Button>
         </div>
+
+        <ComplianceTabs />
+
+        {loading ? (
+          <Skeleton rows={5} columns={5} />
+        ) : (
+          <DataTable
+            data={requests}
+            searchable
+            searchPlaceholder="Search data subject requests…"
+            emptyMessage="No DSR requests recorded"
+            columns={[
+              {
+                key: "request_id",
+                header: "Request ID",
+                render: (r) => <span className="font-mono text-xs text-slate-600">{r.request_id.slice(0, 8)}…</span>,
+              },
+              {
+                key: "user_id",
+                header: "User ID",
+                render: (r) => <span className="font-mono text-xs text-slate-600">{r.user_id.slice(0, 8)}…</span>,
+              },
+              { key: "request_type", header: "Type" },
+              { key: "status", header: "Status", render: (r) => statusBadge(r.status) },
+              { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
+              { key: "due_date", header: "Due Date", render: (r) => fmtDate(r.due_date) },
+              { key: "responded_at", header: "Responded", render: (r) => fmtDate(r.responded_at) },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (r) => (
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                    onClick={() => openEditModal(r)}
+                  >
+                    Edit
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        <Dialog
+          open={requestModal}
+          onClose={() => {
+            setRequestModal(false);
+            resetForm();
+          }}
+          title={editingRequest ? "Edit DSR Request" : "Add DSR Request"}
+          className="max-w-xl"
+        >
+          <form onSubmit={editingRequest ? handleUpdate : handleCreate} className="space-y-4">
+            {!editingRequest && (
+              <>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">User ID *</span>
+                  <input
+                    type="text"
+                    required
+                    className="input-field font-mono"
+                    placeholder="User UUID"
+                    value={requestForm.user_id}
+                    onChange={(e) => setRequestForm({ ...requestForm, user_id: e.target.value })}
+                  />
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Request Type *</span>
+                    <select
+                      required
+                      className="input-field"
+                      value={requestForm.request_type}
+                      onChange={(e) => setRequestForm({ ...requestForm, request_type: e.target.value })}
+                    >
+                      {TYPE_OPTIONS.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700">Due Date (optional)</span>
+                    <input
+                      type="date"
+                      className="input-field"
+                      value={requestForm.due_date}
+                      onChange={(e) => setRequestForm({ ...requestForm, due_date: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Description</span>
+                  <textarea
+                    rows={3}
+                    className="input-field"
+                    placeholder="Details of the request..."
+                    value={requestForm.description}
+                    onChange={(e) => setRequestForm({ ...requestForm, description: e.target.value })}
+                  />
+                </label>
+              </>
+            )}
+            {editingRequest && (
+              <>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Status *</span>
+                  <select
+                    required
+                    className="input-field"
+                    value={requestForm.status}
+                    onChange={(e) => setRequestForm({ ...requestForm, status: e.target.value })}
+                  >
+                    {STATUS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-slate-700">Response Data (JSON)</span>
+                  <textarea
+                    rows={6}
+                    className="input-field font-mono text-xs"
+                    placeholder='{"key": "value"}'
+                    value={requestForm.response_data}
+                    onChange={(e) => setRequestForm({ ...requestForm, response_data: e.target.value })}
+                  />
+                </label>
+              </>
+            )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setRequestModal(false);
+                  resetForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" loading={saving}>
+                {saving ? "Saving…" : editingRequest ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       </div>
     </ErrorBoundary>
   );

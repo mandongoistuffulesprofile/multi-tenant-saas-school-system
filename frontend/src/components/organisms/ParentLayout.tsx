@@ -1,43 +1,202 @@
-import React, { ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import React, { ReactNode, useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import Badge from "../atoms/Badge";
-import { Home, BarChart3, CreditCard, Receipt, Clock, Megaphone, Signature, UserRound } from "lucide-react";
+import {
+  BarChart3,
+  Clock,
+  CreditCard,
+  Home,
+  LogOut,
+  Megaphone,
+  Menu,
+  Receipt,
+  Signature,
+  UserRound,
+  X,
+} from "lucide-react";
+import { api } from "../../lib/api";
+import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
 
-const TABS: Tab[] = [
-  { path: "/parent", labelKey: "parent.home", icon: Home },
-  { path: "/parent/progress", labelKey: "parent.progress", icon: BarChart3 },
-  { path: "/parent/fees", labelKey: "parent.fees_pay", icon: CreditCard },
-  { path: "/parent/receipts", labelKey: "parent.receipts", icon: Receipt },
-  { path: "/parent/attendance", labelKey: "parent.attendance", icon: Clock },
-  { path: "/parent/notices", labelKey: "parent.notices", icon: Megaphone },
-  { path: "/parent/consents", labelKey: "parent.consents", icon: Signature },
-  { path: "/parent/child", labelKey: "parent.child", icon: UserRound },
-] as const;
+// Cap bottom TabBar at 5 primary parent destinations per mobile UX standards.
+const PRIMARY_TABS: Tab[] = [
+  { path: "/parent", labelKey: "parent.home", defaultLabel: "Home", icon: Home },
+  { path: "/parent/progress", labelKey: "parent.progress", defaultLabel: "Progress", icon: BarChart3 },
+  { path: "/parent/fees", labelKey: "parent.fees_pay", defaultLabel: "Fees", icon: CreditCard },
+  { path: "/parent/receipts", labelKey: "parent.receipts", defaultLabel: "Receipts", icon: Receipt },
+  { path: "/parent/child", labelKey: "parent.child", defaultLabel: "Child", icon: UserRound },
+];
+
+const ALL_PARENT_LINKS = [
+  { path: "/parent", labelKey: "parent.home", defaultLabel: "Home", icon: Home, exact: true },
+  { path: "/parent/progress", labelKey: "parent.progress", defaultLabel: "Academic Progress", icon: BarChart3 },
+  { path: "/parent/fees", labelKey: "parent.fees_pay", defaultLabel: "Fees & M-Pesa Pay", icon: CreditCard },
+  { path: "/parent/receipts", labelKey: "parent.receipts", defaultLabel: "Payment Receipts", icon: Receipt },
+  { path: "/parent/attendance", labelKey: "parent.attendance", defaultLabel: "Attendance Log", icon: Clock },
+  { path: "/parent/notices", labelKey: "parent.notices", defaultLabel: "School Notices", icon: Megaphone },
+  { path: "/parent/consents", labelKey: "parent.consents", defaultLabel: "Data Consents", icon: Signature },
+  { path: "/parent/child", labelKey: "parent.child", defaultLabel: "Child Profile", icon: UserRound },
+];
 
 interface ParentLayoutProps {
   children?: ReactNode;
 }
 
 export default function ParentLayout({ children }: ParentLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem("app_lang") || i18n.language || "en";
+    } catch {
+      return "en";
+    }
+  });
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [menuOpen]);
+
+  const toggleLang = () => {
+    const next = lang === "en" ? "sw" : "en";
+    setLang(next);
+    try {
+      localStorage.setItem("app_lang", next);
+    } catch {
+      /* ignore */
+    }
+    i18n.changeLanguage(next);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      /* ignore */
+    }
+    clearAuth();
+    navigate("/login", { replace: true });
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="font-display font-bold text-kenyan-red text-lg">SkulApp</span>
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+            aria-label={menuOpen ? "Close parent menu" : "Open parent menu"}
+            aria-expanded={menuOpen}
+            aria-controls="parent-drawer"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <span className="font-display font-bold text-brand-800 text-lg whitespace-nowrap">
+            Shule Yetu
+          </span>
         </div>
-        <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
-          <Badge variant="default" className="text-xs">{t("online", { defaultValue: "Online" })}</Badge>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+            aria-label="Switch language"
+          >
+            {lang === "en" ? "EN / SW" : "SW / EN"}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+            aria-label={t("sign_out", { defaultValue: "Sign Out" })}
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("sign_out", { defaultValue: "Sign Out" })}</span>
+          </button>
         </div>
       </header>
 
       <main className="flex-1 overflow-y-auto pb-24">{children}</main>
 
-      <TabBar tabs={TABS} currentPath={location.pathname} prefixMatch={true} />
+      <TabBar tabs={PRIMARY_TABS} currentPath={location.pathname} prefixMatch={true} />
+
+      {menuOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs"
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+          />
+          <aside
+            id="parent-drawer"
+            aria-label="Parent portal navigation"
+            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-slate-200 bg-white shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5">
+              <span className="font-display text-base font-bold text-brand-800">Shule Yetu · Family</span>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close parent menu"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+              {ALL_PARENT_LINKS.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.exact}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                      isActive
+                        ? "bg-brand-800/10 text-brand-800"
+                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                    }`
+                  }
+                >
+                  <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {t(item.labelKey, { defaultValue: item.defaultLabel })}
+                  </span>
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="border-t border-slate-200 p-3">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn-secondary w-full justify-start text-slate-700"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                {t("sign_out", { defaultValue: "Sign Out" })}
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
     </div>
   );
 }

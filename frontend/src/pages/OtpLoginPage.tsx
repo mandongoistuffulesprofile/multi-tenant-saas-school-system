@@ -148,8 +148,8 @@ export default function OtpLoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-md p-6 space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-kenyan-red">{t("auth.otp_title")}</h1>
-          <p className="text-gray-600 text-sm">{t("auth.otp_subtitle")}</p>
+          <h1 className="font-display text-2xl font-bold text-brand-800">{t("auth.otp_title")}</h1>
+          <p className="text-slate-600 text-sm mt-1">{t("auth.otp_subtitle")}</p>
         </div>
 
         {error && (
@@ -253,7 +253,7 @@ export default function OtpLoginPage() {
                 type="button"
                 onClick={() => handleRequest()}
                 disabled={loading || cooldown > 0}
-                className="text-kenyan-red hover:underline disabled:text-gray-400 disabled:no-underline"
+                className="font-medium text-brand-800 hover:underline disabled:text-slate-500 disabled:no-underline"
               >
                 {cooldown > 0
                   ? `${t("auth.otp_resend")} (${cooldown}s)`
@@ -264,7 +264,7 @@ export default function OtpLoginPage() {
         )}
 
         <div className="text-center text-sm">
-          <Link to="/login" className="text-kenyan-red hover:underline">
+          <Link to="/login" className="font-medium text-brand-800 hover:underline">
             {t("auth.otp_use_password")}
           </Link>
         </div>

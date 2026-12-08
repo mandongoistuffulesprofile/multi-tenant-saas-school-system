@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
 import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
@@ -68,9 +68,9 @@ export default function ParentProgressPage() {
                       <div className="mt-2 text-sm text-gray-600">{card.comment}</div>
                     )}
                     <div className="mt-3 flex gap-2">
-                      <a href={`/reports/cards/${card.card_id}/print`} className="text-sm text-kenyan-red hover:underline font-medium">
+                      <Link to={`/reports/cards/${card.card_id}/print`} className="text-sm text-brand-800 hover:underline font-medium">
                         {t("view_print", { defaultValue: "View / Print" })}
-                      </a>
+                      </Link>
                     </div>
                   </Card>
                 ))}
@@ -80,13 +80,5 @@ export default function ParentProgressPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function ButtonLink({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="text-sm text-kenyan-red hover:underline font-medium">
-      {children}
-    </button>
   );
 }

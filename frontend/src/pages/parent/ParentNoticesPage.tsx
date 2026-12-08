@@ -61,8 +61,8 @@ export default function ParentNoticesPage() {
 function BadgeVariant({ row }: { row: any }) {
   const { t } = useTranslation();
   return (
-    <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${
-      row.read ? "bg-kenyan-green/20 text-kenyan-green border-kenyan-green" : "bg-amber-100 text-amber-700 border-amber-200"
+    <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
+      row.read ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"
     }`}>
       {row.read ? t("read") : t("unread")}
     </span>

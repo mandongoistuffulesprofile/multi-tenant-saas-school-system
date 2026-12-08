@@ -53,7 +53,7 @@ export const ReportCardPrint: React.FC = () => {
         <div className="max-w-xl mx-auto bg-white border border-gray-200 rounded-xl p-6">
           <h2 className="text-heading mb-2">{t("report_card_print.unavailable_title")}</h2>
           <p className="text-sm text-gray-600 mb-4">{error || t("report_card_print.not_found")}</p>
-          <Link to="/reports" className="text-kenyan-red underline">{t("report_card_print.back_to_reports")}</Link>
+          <Link to="/reports" className="text-brand-800 hover:underline font-medium">{t("report_card_print.back_to_reports")}</Link>
         </div>
       </div>
     );

@@ -5,7 +5,8 @@ export interface Toast {
   title?: string;
   message: string;
   type: ToastType;
-  duration?: number;
+  duration: number;
+  dismissed?: boolean;
 }
 
 export interface ToastOptions {
@@ -17,17 +18,22 @@ export interface ToastOptions {
 type Listener = (toast: Toast) => void;
 
 const listeners = new Set<Listener>();
-const dismissListeners = new Set<(id: string) => void>();
 let id = 0;
 
+const DEFAULT_DURATIONS: Record<ToastType, number> = {
+  success: 4500,
+  info: 4500,
+  warning: 6500,
+  error: 8500,
+};
+
 export function toast(message: string, options: ToastOptions = {}) {
+  const type = options.type ?? "info";
   const t: Toast = {
     id: String(++id),
     message,
-    type: options.type ?? "info",
-    // Errors carry steps, so they stay up until a person closes them.
-    // Only the caller can shorten that for a quick success or info note.
-    duration: options.duration ?? (options.type === "error" ? 0 : 4000),
+    type,
+    duration: options.duration ?? DEFAULT_DURATIONS[type],
     ...(options.title ? { title: options.title } : {}),
   };
   listeners.forEach((fn) => fn(t));
@@ -35,17 +41,14 @@ export function toast(message: string, options: ToastOptions = {}) {
 }
 
 export function dismiss(id: string) {
-  // Tell every subscriber that this id should disappear. This is a separate
-  // channel: a dismissal is not a toast, so it must not arrive as one.
-  dismissListeners.forEach((fn) => fn(id));
+  listeners.forEach((fn) =>
+    fn({ id, message: "", type: "info", duration: 0, dismissed: true }),
+  );
 }
 
 export function subscribe(fn: Listener) {
   listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
-export function subscribeDismiss(fn: (id: string) => void) {
-  dismissListeners.add(fn);
-  return () => dismissListeners.delete(fn);
+  return () => {
+    listeners.delete(fn);
+  };
 }

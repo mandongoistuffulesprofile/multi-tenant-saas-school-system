@@ -199,13 +199,13 @@ export default function OperationsCentrePage() {
         )}
 
         {issued && (
-          <div className="mb-4 rounded-xl border border-kenyan-green/40 bg-kenyan-green/5 p-4">
+          <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-semibold text-gray-900">
                   One-time reset code for {issued.identifier}
                 </p>
-                <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-kenyan-green">
+                <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-emerald-800">
                   {issued.code}
                 </p>
               </div>

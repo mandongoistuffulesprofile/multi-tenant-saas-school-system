@@ -140,12 +140,12 @@ export default function CurriculumPage() {
                               {bandLabel(area.grade_band)}
                             </span>
                           </span>
-                          <span className="text-xs text-gray-400">{expandedArea === area.area_id ? "−" : "+"}</span>
+                          <span className="text-xs font-semibold text-slate-600">{expandedArea === area.area_id ? "−" : "+"}</span>
                         </button>
                         {expandedArea === area.area_id && (
                           <div className="pl-20 pb-3">
                             {(strands[area.area_id] || []).length === 0 ? (
-                              <p className="text-xs text-gray-500 py-2">{t("curriculum_page.no_strands")}</p>
+                              <p className="text-xs text-slate-600 py-2">{t("curriculum_page.no_strands")}</p>
                             ) : (
                               <div className="space-y-1">
                                 {(strands[area.area_id] || []).map((strand: any) => (
@@ -153,20 +153,20 @@ export default function CurriculumPage() {
                                     <button
                                       type="button"
                                       onClick={() => toggleStrand(strand)}
-                                      className="flex items-center gap-2 text-sm text-gray-800 hover:text-kenyan-red py-1"
+                                      className="flex items-center gap-2 text-sm text-slate-800 hover:text-brand-800 py-1"
                                     >
-                                      <span className="text-xs font-mono text-gray-400">{strand.code}</span>
+                                      <span className="text-xs font-mono text-slate-500">{strand.code}</span>
                                       {strand.name}
-                                      <span className="text-xs text-gray-400">{expandedStrand === strand.strand_id ? "−" : "+"}</span>
+                                      <span className="text-xs font-semibold text-slate-600">{expandedStrand === strand.strand_id ? "−" : "+"}</span>
                                     </button>
                                     {expandedStrand === strand.strand_id && (
-                                      <ul className="ml-8 mb-2 border-l border-gray-200 pl-3 space-y-1">
+                                      <ul className="ml-8 mb-2 border-l border-slate-200 pl-3 space-y-1">
                                         {(subStrands[strand.strand_id] || []).length === 0 ? (
-                                          <li className="text-xs text-gray-500">{t("curriculum_page.no_substrands")}</li>
+                                          <li className="text-xs text-slate-600">{t("curriculum_page.no_substrands")}</li>
                                         ) : (
                                           (subStrands[strand.strand_id] || []).map((sub: any) => (
-                                            <li key={sub.sub_strand_id} className="text-xs text-gray-600">
-                                              <span className="font-mono text-gray-400 mr-2">{sub.code}</span>
+                                            <li key={sub.sub_strand_id} className="text-xs text-slate-700">
+                                              <span className="font-mono text-slate-500 mr-2">{sub.code}</span>
                                               {sub.name}
                                             </li>
                                           ))

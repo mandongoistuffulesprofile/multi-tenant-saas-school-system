@@ -46,19 +46,27 @@ export default function ViewState({
   const Icon = ICONS[state];
 
   return (
-    <div className={`card p-12 text-center ${className}`}>
-      <div className="text-4xl mb-3">
-        {Icon && <Icon className="w-8 h-8 stroke-[1.5]" />}
-      </div>
+    <div
+      role={state === "error" ? "alert" : "status"}
+      className={`card flex flex-col items-center justify-center p-10 text-center ${className}`}
+    >
+      {Icon && (
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+          <Icon
+            className={`h-6 w-6 stroke-[1.75] ${state === "loading" ? "animate-spin text-brand-800" : ""}`}
+            aria-hidden="true"
+          />
+        </div>
+      )}
       <h3 className="text-heading mb-1">{message ?? MESSAGES[state]}</h3>
       {state === "error" && onRetry && (
-        <Button variant="primary" onClick={onRetry} className="mt-4">
+        <Button variant="primary" size="sm" onClick={onRetry} className="mt-4">
           Retry
         </Button>
       )}
       {state === "offline" && (
-        <div className="mt-4 flex items-center justify-center gap-2">
-          <span className="text-caption text-muted">Last synced {message ?? "—"}</span>
+        <div className="mt-4 flex items-center justify-center gap-3">
+          <span className="text-caption">Last synced {message ?? "—"}</span>
           {onRetry && (
             <Button variant="secondary" size="sm" onClick={onRetry}>
               Sync

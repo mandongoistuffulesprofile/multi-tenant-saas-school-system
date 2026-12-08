@@ -1,10 +1,22 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { Download, X } from "lucide-react";
 import { onInstallPromptReady } from "../lib/installPrompt";
 
 type InstallState =
   | { kind: "ready"; prompt: unknown }
-  | { kind: "pending" }
   | { kind: "none" };
+
+const SUPPRESSED_PREFIXES = [
+  "/login",
+  "/forgot-password",
+  "/auth/",
+  "/parent/activate",
+  "/parent/forgot",
+  "/invite/accept",
+  "/v/",
+  "/gate",
+];
 
 export default function PWAInstallCard({
   canInstall,
@@ -13,20 +25,21 @@ export default function PWAInstallCard({
   canInstall: boolean | null;
   onInstallRequest: () => Promise<boolean>;
 }) {
-  const [state, setState] = useState<InstallState>({ kind: "pending" });
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  const location = useLocation();
+  const [state, setState] = useState<InstallState>({ kind: "none" });
+  const [dismissed, setDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("pwa_install_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     let mounted = true;
 
-    if (canInstall === null) {
-      setState({ kind: "pending" });
-      return;
-    }
-
-    if (canInstall === false) {
+    if (canInstall !== true) {
       setState({ kind: "none" });
-      mounted = false;
       return;
     }
 
@@ -39,47 +52,44 @@ export default function PWAInstallCard({
     return () => {
       mounted = false;
     };
-  }, [canInstall, onInstallRequest]);
+  }, [canInstall]);
 
-  if (state.kind === "none") {
+  const suppressed = SUPPRESSED_PREFIXES.some((prefix) =>
+    location.pathname.startsWith(prefix),
+  );
+
+  if (suppressed || dismissed || state.kind !== "ready") {
     return null;
   }
 
-  if (state.kind === "pending") {
-    return (
-      <div
-        ref={cardRef}
-        className="fixed bottom-4 right-4 z-50 pointer-events-none"
-      >
-        <div className="pointer-events-auto rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur shadow-md max-w-xs text-sm text-slate-700">
-          <p className="font-medium text-slate-900">Shule Yetu</p>
-          <p className="mt-1 text-slate-600 text-[13px]">
-            Add to Home Screen to get quick access to roll call, fees and reports.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div
-      ref={cardRef}
-      className="fixed bottom-4 right-4 z-50 pointer-events-none"
-    >
+    <div className="fixed bottom-20 md:bottom-4 right-4 z-40 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 p-1.5 backdrop-blur shadow-lg">
       <button
         type="button"
-        className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-4 py-2 backdrop-blur shadow-md text-sm font-medium text-slate-900 hover:bg-slate-50 disabled:opacity-40"
-        onClick={() => onInstallRequest().then((accepted) => {
-          if (accepted) {
-            // The browser takes over; the card can hide after install if
-            // the app handles the appinstalled event elsewhere.
-          }
-        })}
+        className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+        onClick={() =>
+          onInstallRequest().then((accepted) => {
+            if (accepted) setState({ kind: "none" });
+          })
+        }
       >
-        <svg className="w-5 h-5 text-kenyan-green" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-        </svg>
-        Add Shule Yetu
+        <Download className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+        Install Shule Yetu
+      </button>
+      <button
+        type="button"
+        aria-label="Dismiss install prompt"
+        onClick={() => {
+          setDismissed(true);
+          try {
+            sessionStorage.setItem("pwa_install_dismissed", "1");
+          } catch {
+            /* ignore */
+          }
+        }}
+        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   );

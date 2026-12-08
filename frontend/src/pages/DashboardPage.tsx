@@ -417,10 +417,18 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* First-run checklist: the wizard configured the school, this is the work
-          that makes it usable. Hidden for roles that cannot act on any of it. */}
+      {/* First-run checklist: derived from real server counts with manual collapse. */}
       {(canFinance || canAcademic) && (
-        <GettingStartedChecklist storageKey={`onboarding:${tenantId || schoolCode}:v1`} />
+        <GettingStartedChecklist
+          storageKey={`onboarding:${tenantId || schoolCode}:v1`}
+          autoCompletedIds={[
+            ...(counts.learners > 0 ? ["learners"] : []),
+            ...(finance.invoice_count > 0 ? ["fees"] : []),
+            ...(counts.staff > 1 ? ["staff"] : []),
+            ...(events.length > 0 ? ["mpesa"] : []),
+            ...(counts.registers > 0 ? ["attendance"] : []),
+          ]}
+        />
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -513,9 +521,9 @@ export default function DashboardPage() {
           <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
             {bandTotals.map((band) => (
               <div key={band.key} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{band.label}</div>
-                <div className="mt-1 text-lg font-semibold text-slate-900">{formatKES(band.amount)}</div>
-                <div className="text-xs text-slate-500">{band.count} learner{band.count === 1 ? "" : "s"}</div>
+                <div className="text-xs font-medium text-slate-600">{band.label}</div>
+                <div className="mt-1 text-lg font-semibold text-slate-900 tabular-nums">{formatKES(band.amount)}</div>
+                <div className="text-xs text-slate-600 tabular-nums">{band.count} learner{band.count === 1 ? "" : "s"}</div>
               </div>
             ))}
           </div>
@@ -686,25 +694,25 @@ export default function DashboardPage() {
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-lg border border-slate-200 p-4">
-              <div className="text-xs uppercase tracking-wide text-slate-500">Open assessments</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">{counts.assessments}</div>
+              <div className="text-xs font-medium text-slate-600">Open assessments</div>
+              <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{counts.assessments}</div>
               <Link to="/assessment" className="mt-2 inline-block text-xs font-medium text-brand-800 hover:underline">
                 Review assessment events
               </Link>
             </div>
             <div className="rounded-lg border border-slate-200 p-4">
-              <div className="text-xs uppercase tracking-wide text-slate-500">Attendance registers</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">{counts.registers}</div>
+              <div className="text-xs font-medium text-slate-600">Attendance registers</div>
+              <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{counts.registers}</div>
               <Link to="/attendance" className="mt-2 inline-block text-xs font-medium text-brand-800 hover:underline">
                 Open attendance
               </Link>
             </div>
             <div className="rounded-lg border border-slate-200 p-4">
-              <div className="text-xs uppercase tracking-wide text-slate-500">Latest report run</div>
+              <div className="text-xs font-medium text-slate-600">Latest report run</div>
               <div className="mt-1 flex items-center gap-2">
                 <span className="text-sm font-medium text-slate-900">{latestRun?.status || "No run"}</span>
                 {latestRun && (
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] ${statusBadge(latestRun.status)}`}>
+                  <span className={`rounded-md border px-2 py-0.5 text-xs font-medium tabular-nums ${statusBadge(latestRun.status)}`}>
                     {latestRun.generated_count}/{latestRun.learner_count} cards
                   </span>
                 )}
@@ -869,17 +877,17 @@ function Metric({
 }) {
   return (
     <div className="card p-4">
-      <div className="flex items-center justify-between text-slate-500">
-        <span className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide">
+      <div className="flex items-center justify-between text-slate-600">
+        <span className="flex items-center gap-1 text-xs font-medium">
           {label}
           <HelpTip text={hint} />
         </span>
-        <span className={tone === "warning" ? "text-amber-700" : "text-slate-400"}>{icon}</span>
+        <span className={tone === "warning" ? "text-amber-700" : "text-slate-600"}>{icon}</span>
       </div>
       <div className={`mt-2 break-words text-xl font-semibold tabular-nums ${tone === "warning" ? "text-amber-900" : "text-slate-900"}`}>
         {value}
       </div>
-      <p className="mt-1 text-xs text-slate-500">{footnote}</p>
+      <p className="mt-1 text-xs text-slate-600">{footnote}</p>
     </div>
   );
 }

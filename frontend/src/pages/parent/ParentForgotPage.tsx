@@ -83,7 +83,7 @@ export default function ParentForgotPage() {
           </Button>
         </form>
         <p className="text-center text-sm text-gray-600 mt-4">
-          <Link to="/login" className="text-kenyan-red hover:underline">{t("back", { defaultValue: "Back" })}</Link>
+          <Link to="/login" className="font-medium text-brand-800 hover:underline">{t("back", { defaultValue: "Back" })}</Link>
         </p>
       </Card>
     </div>

@@ -2,8 +2,10 @@ import { api } from "../../lib/api";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Card from "../../components/atoms/Card";
+import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
+import { Download } from "lucide-react";
 
 interface Receipt {
   receipt_id: string;
@@ -65,7 +67,24 @@ export default function ParentReceiptsPage() {
           keyField="receipt_id"
         />
         <div className="mt-4 flex gap-2">
-          <ButtonLink text={'Download All PDFs'} />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              const header = ["Receipt No.", "Amount (KES)", "Date", "Status", "Method"];
+              const lines = receipts.map((r) => [r.receipt_number, r.amount, r.date, r.status, r.method].join(","));
+              const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "fee-receipts.csv";
+              link.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download Statement (CSV)
+          </Button>
         </div>
       </Card>
     </div>
@@ -73,14 +92,14 @@ export default function ParentReceiptsPage() {
 }
 
 function BadgeVariant({ row }: { row: any }) {
-  const colors: Record<string, string> = { COMPLETED: "bg-kenyan-green/20 text-kenyan-green", PENDING: "bg-amber-100 text-amber-700", FAILED: "bg-red-100 text-red-700" };
-  return <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[row.status] || "bg-gray-100 text-gray-700"}`}>{row.status}</span>;
-}
-
-function ButtonLink({ text }: { text: string }) {
+  const colors: Record<string, string> = {
+    COMPLETED: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    PENDING: "bg-amber-50 text-amber-800 border-amber-200",
+    FAILED: "bg-red-50 text-red-800 border-red-200",
+  };
   return (
-    <button type="button" className="text-sm text-kenyan-red hover:underline font-medium">
-      {text}
-    </button>
+    <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${colors[row.status] || "bg-slate-100 text-slate-700 border-slate-200"}`}>
+      {row.status}
+    </span>
   );
 }

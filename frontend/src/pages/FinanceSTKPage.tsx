@@ -132,7 +132,8 @@ export default function FinanceSTKPage() {
                 { key: "created_at", header: "Created", render: (r) => r.created_at ? new Date(r.created_at).toLocaleString() : "—" },
                 { key: "actions", header: "Actions", render: (r) => (
                   <button
-                    className="px-3 py-1 text-sm text-kenyan-red hover:underline"
+                    type="button"
+                    className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline"
                     onClick={() => checkStatus(r.stk_id)}
                     disabled={checking === r.stk_id}
                   >

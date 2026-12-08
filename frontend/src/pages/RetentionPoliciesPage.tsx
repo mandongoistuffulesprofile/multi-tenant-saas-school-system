@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import ComplianceTabs from "../components/organisms/ComplianceTabs";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
+import { Plus } from "lucide-react";
 
 type RetentionPolicy = {
   policy_id: string;
@@ -23,7 +26,6 @@ export default function RetentionPoliciesPage() {
   const [policyModal, setPolicyModal] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<RetentionPolicy | null>(null);
   const [saving, setSaving] = useState(false);
-  const { t } = useTranslation();
   const { toast } = useToast();
 
   const [policyForm, setPolicyForm] = useState({
@@ -34,20 +36,26 @@ export default function RetentionPoliciesPage() {
   });
 
   const resetForm = () => {
-    setPolicyForm({ resource_type: "", retention_days: 365, action_after_retention: "ARCHIVE", is_active: true });
+    setPolicyForm({
+      resource_type: "",
+      retention_days: 365,
+      action_after_retention: "ARCHIVE",
+      is_active: true,
+    });
     setEditingPolicy(null);
+  };
+
+  const loadPolicies = () => {
+    api
+      .get<RetentionPolicy[]>("/compliance/retention-policies")
+      .then((res) => setPolicies(res.data || []))
+      .catch(() => setPolicies([]))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     loadPolicies();
   }, []);
-
-  const loadPolicies = () => {
-    api.get<RetentionPolicy[]>("/compliance/retention-policies")
-      .then((res) => setPolicies(res.data || []))
-      .catch(() => setPolicies([]))
-      .finally(() => setLoading(false));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,100 +94,142 @@ export default function RetentionPoliciesPage() {
     setPolicyModal(true);
   };
 
-  const statusBadge = (isActive: boolean) => {
-    return isActive
-      ? <span className="px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">Active</span>
-      : <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Inactive</span>;
-  };
+  const statusBadge = (isActive: boolean) =>
+    isActive ? (
+      <span className="inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+        Active
+      </span>
+    ) : (
+      <span className="inline-flex rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+        Inactive
+      </span>
+    );
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-heading">Retention Policies</h2>
-            <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateModal}>
-              Add Retention Policy
-            </button>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-display">Retention Policies</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Define data lifecycle windows and automated archival or anonymization rules.
+            </p>
           </div>
-          {loading ? (
-            <Skeleton rows={5} columns={4} />
-          ) : (
-            <DataTable
-              data={policies}
-              emptyMessage="No retention policies configured"
-              columns={[
-                { key: "resource_type", header: "Resource Type" },
-                { key: "retention_days", header: "Retention (days)" },
-                { key: "action_after_retention", header: "Action After Retention" },
-                { key: "is_active", header: "Status", render: (r) => statusBadge(r.is_active) },
-                { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditModal(r)}>Edit</button>
-                )},
-              ]}
-            />
-          )}
-
-          {/* Create/Edit Policy Modal */}
-          {policyModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setPolicyModal(false); resetForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "30rem", maxWidth: "90vw" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{editingPolicy ? "Edit Retention Policy" : "Add Retention Policy"}</h3>
-                <form onSubmit={handleSubmit}>
-                  {!editingPolicy && (
-                    <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                      <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Resource Type *</span>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. LEARNER_RECORDS, CONSENT_RECORDS, ATTENDANCE_LOGS"
-                        value={policyForm.resource_type}
-                        onChange={(e) => setPolicyForm({ ...policyForm, resource_type: e.target.value })}
-                        style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                      />
-                    </label>
-                  )}
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Retention Days *</span>
-                    <input
-                      type="number"
-                      required
-                      min="1"
-                      value={policyForm.retention_days}
-                      onChange={(e) => setPolicyForm({ ...policyForm, retention_days: parseInt(e.target.value) || 365 })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Action After Retention *</span>
-                    <select
-                      required
-                      value={policyForm.action_after_retention}
-                      onChange={(e) => setPolicyForm({ ...policyForm, action_after_retention: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      {ACTION_OPTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={policyForm.is_active}
-                      onChange={(e) => setPolicyForm({ ...policyForm, is_active: e.target.checked })}
-                    />
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Active</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setPolicyModal(false); resetForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={saving}>
-                      {saving ? "Saving…" : (editingPolicy ? "Update" : "Create")}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Retention Policy
+          </Button>
         </div>
+
+        <ComplianceTabs />
+
+        {loading ? (
+          <Skeleton rows={5} columns={4} />
+        ) : (
+          <DataTable
+            data={policies}
+            searchable
+            searchPlaceholder="Search retention policies…"
+            emptyMessage="No retention policies configured"
+            columns={[
+              {
+                key: "resource_type",
+                header: "Resource Type",
+                render: (r) => <span className="font-mono text-xs text-slate-800">{r.resource_type}</span>,
+              },
+              { key: "retention_days", header: "Retention (days)" },
+              { key: "action_after_retention", header: "Action After Retention" },
+              { key: "is_active", header: "Status", render: (r) => statusBadge(r.is_active) },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (r) => (
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                    onClick={() => openEditModal(r)}
+                  >
+                    Edit
+                  </button>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        <Dialog
+          open={policyModal}
+          onClose={() => {
+            setPolicyModal(false);
+            resetForm();
+          }}
+          title={editingPolicy ? "Edit Retention Policy" : "Add Retention Policy"}
+          className="max-w-md"
+        >
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!editingPolicy && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-slate-700">Resource Type *</span>
+                <input
+                  type="text"
+                  required
+                  className="input-field font-mono"
+                  placeholder="e.g. LEARNER_RECORDS, ATTENDANCE_LOGS"
+                  value={policyForm.resource_type}
+                  onChange={(e) => setPolicyForm({ ...policyForm, resource_type: e.target.value })}
+                />
+              </label>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-700">Retention Days *</span>
+              <input
+                type="number"
+                required
+                min="1"
+                className="input-field"
+                value={policyForm.retention_days}
+                onChange={(e) => setPolicyForm({ ...policyForm, retention_days: parseInt(e.target.value) || 365 })}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-slate-700">Action After Retention *</span>
+              <select
+                required
+                className="input-field"
+                value={policyForm.action_after_retention}
+                onChange={(e) => setPolicyForm({ ...policyForm, action_after_retention: e.target.value })}
+              >
+                {ACTION_OPTIONS.map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                checked={policyForm.is_active}
+                onChange={(e) => setPolicyForm({ ...policyForm, is_active: e.target.checked })}
+              />
+              <span>Active</span>
+            </label>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setPolicyModal(false);
+                  resetForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" loading={saving}>
+                {saving ? "Saving…" : editingPolicy ? "Update" : "Create"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
       </div>
     </ErrorBoundary>
   );

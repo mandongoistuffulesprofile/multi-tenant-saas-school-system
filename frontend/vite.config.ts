@@ -56,35 +56,10 @@ export default defineConfig(({ command }) => {
       },
     },
     server: {
-      port: 5173,
-      host: "127.0.0.1",
-      // Use the page's own origin for HMR. Pinning localhost:5173 breaks
-      // remote/cloud previews and leaves the client retrying a dead socket.
-      hmr: { protocol: "ws" },
-      proxy: {
-        "/api": {
-          target: "http://localhost:8080",
-          changeOrigin: true,
-          ws: true,
-          agent: keepAliveAgent,
-          // A backend blip must come back as a clean 502, never a raw socket
-          // reset that the axios interceptor surfaces as "Network Error".
-          configure: (proxy, _options) => {
-            proxy.on("error", (err, req, res) => {
-              console.error("[Vite Proxy]", err.message);
-              if (res && res.writeHead && !res.headersSent) {
-                res.writeHead(502, { "Content-Type": "application/json" });
-                res.end(
-                  JSON.stringify({
-                    success: false,
-                    message: "Backend temporarily unreachable (ECONNRESET handled).",
-                  }),
-                );
-              }
-            });
-          },
-        },
-      },
+      port: 3000,
+      host: "0.0.0.0",
+      allowedHosts: true,
+      hmr: false,
     },
     // The service worker only registers in a production build, so offline
     // testing needs `vite preview`. Preview does not inherit `server.proxy`;

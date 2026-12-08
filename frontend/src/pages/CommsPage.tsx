@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
+import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
@@ -97,6 +100,7 @@ export default function CommsPage() {
   const [activeTab, setActiveTab] = useState<"templates" | "messages" | "broadcasts" | "optouts">("messages");
   const { t } = useTranslation();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   // Template modal
   const [templateModal, setTemplateModal] = useState(false);
@@ -334,27 +338,27 @@ export default function CommsPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="space-y-6">
         <div className="max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <h2 className="text-heading">Communications</h2>
-            <div className="flex gap-2">
-              {activeTab === "templates" && <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateTemplate}>Add Template</button>}
-              {activeTab === "broadcasts" && <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateBroadcast}>Create Broadcast</button>}
-              {activeTab === "optouts" && <button className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium hover:opacity-90 transition" onClick={openCreateOptOut}>Add Opt-out</button>}
-              <a href="/comms/compose" className="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-medium hover:opacity-90 transition">
+            <div className="flex flex-wrap gap-2">
+              {activeTab === "templates" && <Button variant="primary" onClick={openCreateTemplate}>Add Template</Button>}
+              {activeTab === "broadcasts" && <Button variant="primary" onClick={openCreateBroadcast}>Create Broadcast</Button>}
+              {activeTab === "optouts" && <Button variant="primary" onClick={openCreateOptOut}>Add Opt-out</Button>}
+              <Link to="/comms/compose" className="btn-secondary inline-flex items-center">
                 Compose Message
-              </a>
+              </Link>
             </div>
           </div>
 
           {/* Tab Navigation */}
           <div className="border-b border-gray-200 mb-6">
             <nav className="flex gap-6" aria-label="Communications tabs">
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "templates" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("templates")}>Templates</button>
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "broadcasts" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("broadcasts")}>Broadcasts</button>
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "messages" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("messages")}>Messages</button>
-              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "optouts" ? "border-kenyan-red text-kenyan-red" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("optouts")}>Opt-outs</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "templates" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("templates")}>Templates</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "broadcasts" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("broadcasts")}>Broadcasts</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "messages" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("messages")}>Messages</button>
+              <button className={`py-3 px-1 border-b-2 font-medium text-sm ${activeTab === "optouts" ? "border-brand-800 text-brand-800" : "border-transparent text-gray-500 hover:text-gray-700"}`} onClick={() => setActiveTab("optouts")}>Opt-outs</button>
             </nav>
           </div>
 
@@ -376,7 +380,7 @@ export default function CommsPage() {
                       { key: "is_default", header: "Default", render: (r) => r.is_default ? "Yes" : "No" },
                       { key: "actions", header: "Actions", render: (r) => (
                         <div className="flex gap-2">
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => openEditTemplate(r)}>Edit</button>
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditTemplate(r)}>Edit</button>
                           <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => deleteTemplate(r.template_id)}>Delete</button>
                         </div>
                       )},
@@ -401,8 +405,8 @@ export default function CommsPage() {
                       { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
                       { key: "actions", header: "Actions", render: (r) => (
                         <div className="flex gap-2">
-                          {r.status === "DRAFT" && <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => sendBroadcast(r.broadcast_id)}>Send</button>}
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => window.open(`/comms/compose?broadcast=${r.broadcast_id}`, "_blank")}>View</button>
+                          {r.status === "DRAFT" && <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => sendBroadcast(r.broadcast_id)}>Send</button>}
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => navigate(`/comms/compose?broadcast=${r.broadcast_id}`)}>View</button>
                         </div>
                       )},
                     ]}
@@ -425,9 +429,9 @@ export default function CommsPage() {
                       { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
                       { key: "actions", header: "Actions", render: (r) => (
                         r.status === "FAILED" ? (
-                          <button className="px-3 py-1 text-sm text-kenyan-red hover:underline" onClick={() => retryMessage(r.message_id)}>Retry</button>
+                          <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => retryMessage(r.message_id)}>Retry</button>
                         ) : (
-                          <span className="text-gray-400">—</span>
+                          <span className="text-gray-500">—</span>
                         )
                       )},
                     ]}
@@ -465,222 +469,213 @@ export default function CommsPage() {
             </>
           )}
 
-          {/* Template Modal */}
-          {templateModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setTemplateModal(false); resetTemplateForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "50rem", maxWidth: "90vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>{editingTemplate ? "Edit Template" : "Add Template"}</h3>
-                <form onSubmit={handleTemplateSubmit}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Template Name *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Fee Reminder SMS"
-                      value={templateForm.template_name}
-                      onChange={(e) => setTemplateForm({ ...templateForm, template_name: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Channel *</span>
-                    <select
-                      required
-                      value={templateForm.channel}
-                      onChange={(e) => setTemplateForm({ ...templateForm, channel: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Subject (Email/WhatsApp)</span>
-                    <input
-                      type="text"
-                      placeholder="Email subject line"
-                      value={templateForm.subject}
-                      onChange={(e) => setTemplateForm({ ...templateForm, subject: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Body Text *</span>
-                    <textarea
-                      required
-                      rows={6}
-                      placeholder="Message body with {{placeholders}}..."
-                      value={templateForm.body_text}
-                      onChange={(e) => setTemplateForm({ ...templateForm, body_text: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6, fontFamily: "monospace", fontSize: "0.85rem" }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={templateForm.is_default}
-                      onChange={(e) => setTemplateForm({ ...templateForm, is_default: e.target.checked })}
-                    />
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Set as Default for Channel</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setTemplateModal(false); resetTemplateForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={savingTemplate}>
-                      {savingTemplate ? "Saving…" : (editingTemplate ? "Update" : "Create")}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={templateModal} onClose={() => { setTemplateModal(false); resetTemplateForm(); }} title={editingTemplate ? "Edit Template" : "Add Template"} className="max-w-2xl">
+            <form onSubmit={handleTemplateSubmit} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="tpl-name">Template Name *</label>
+                <input
+                  id="tpl-name"
+                  type="text"
+                  required
+                  className="input-field"
+                  placeholder="e.g. Fee Reminder SMS"
+                  value={templateForm.template_name}
+                  onChange={(e) => setTemplateForm({ ...templateForm, template_name: e.target.value })}
+                />
               </div>
-            </div>
-          )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label" htmlFor="tpl-channel">Channel *</label>
+                  <select
+                    id="tpl-channel"
+                    required
+                    className="input-field"
+                    value={templateForm.channel}
+                    onChange={(e) => setTemplateForm({ ...templateForm, channel: e.target.value })}
+                  >
+                    {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="tpl-subject">Subject (Email/WhatsApp)</label>
+                  <input
+                    id="tpl-subject"
+                    type="text"
+                    className="input-field"
+                    placeholder="Email subject line"
+                    value={templateForm.subject}
+                    onChange={(e) => setTemplateForm({ ...templateForm, subject: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="tpl-body">Body Text *</label>
+                <textarea
+                  id="tpl-body"
+                  required
+                  rows={6}
+                  className="input-field font-mono text-sm"
+                  placeholder="Message body with {{placeholders}}..."
+                  value={templateForm.body_text}
+                  onChange={(e) => setTemplateForm({ ...templateForm, body_text: e.target.value })}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={templateForm.is_default}
+                  onChange={(e) => setTemplateForm({ ...templateForm, is_default: e.target.checked })}
+                />
+                <span>Set as Default for Channel</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => { setTemplateModal(false); resetTemplateForm(); }}>Cancel</Button>
+                <Button type="submit" variant="primary" disabled={savingTemplate}>
+                  {savingTemplate ? "Saving…" : (editingTemplate ? "Update" : "Create")}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
 
-          {/* Broadcast Modal */}
-          {broadcastModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setBroadcastModal(false); resetBroadcastForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "50rem", maxWidth: "90vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>Create Broadcast</h3>
-                <form onSubmit={handleBroadcastSubmit}>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="label">Broadcast Name *</label>
-                      <input
-                        className="input-field"
-                        required
-                        value={broadcastForm.broadcast_name}
-                        onChange={(e) => setBroadcastForm({ ...broadcastForm, broadcast_name: e.target.value })}
-                        placeholder="e.g. Term 2 Fee Reminder"
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Channel *</label>
-                      <select className="input-field" value={broadcastForm.channel} onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}>
-                        {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="label">Template (optional)</label>
-                      <select className="input-field" value={broadcastForm.template_id} onChange={(e) => setBroadcastForm({ ...broadcastForm, template_id: e.target.value })}>
-                        <option value="">Free-form message</option>
-                        {templates.filter(t => t.channel === broadcastForm.channel).map((t) => (
-                          <option key={t.template_id} value={t.template_id}>{t.template_name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="label">Subject (Email/WhatsApp)</label>
-                      <input className="input-field" value={broadcastForm.subject} onChange={(e) => setBroadcastForm({ ...broadcastForm, subject: e.target.value })} />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="label">Recipients *</label>
-                    <select className="input-field" value={broadcastForm.audience_mode} onChange={(e) => setBroadcastForm({ ...broadcastForm, audience_mode: e.target.value })}>
-                      {AUDIENCE_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
-                    </select>
-                  </div>
-                  {(broadcastForm.audience_mode === "GRADE" || broadcastForm.audience_mode === "STREAM") && (
-                    <div>
-                      <label className="label">Grades/Streams</label>
-                      <div className="flex flex-wrap gap-2 mt-1">
-                        {grades.length === 0 && (
-                          <p className="text-xs text-gray-500">No grades configured yet.</p>
-                        )}
-                        {grades.map((g) => (
-                          <button
-                            key={g.grade_id}
-                            type="button"
-                            onClick={() => setBroadcastForm({ ...broadcastForm, grade_ids: broadcastForm.grade_ids.includes(g.grade_id) ? broadcastForm.grade_ids.filter((id) => id !== g.grade_id) : [...broadcastForm.grade_ids, g.grade_id] })}
-                            className={`px-3 py-1.5 text-xs rounded-full border transition ${broadcastForm.grade_ids.includes(g.grade_id) ? "bg-kenyan-red text-white border-kenyan-red" : "bg-white text-gray-700 border-gray-300 hover:border-kenyan-red"}`}
-                          >
-                            {g.grade_label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {broadcastForm.audience_mode === "ARREARS" && (
-                    <div>
-                      <label className="label">Outstanding Balance Over (KES)</label>
-                      <input className="input-field" type="number" min="0" value={broadcastForm.arrears_over} onChange={(e) => setBroadcastForm({ ...broadcastForm, arrears_over: e.target.value })} />
-                    </div>
-                  )}
-                  <div>
-                    <label className="label">Message Body *</label>
-                    <textarea
-                      className="input-field min-h-[160px] resize-y"
-                      required
-                      value={broadcastForm.body_text}
-                      onChange={(e) => setBroadcastForm({ ...broadcastForm, body_text: e.target.value })}
-                      placeholder="Type your message…"
-                    />
-                  </div>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setBroadcastModal(false); resetBroadcastForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={savingBroadcast}>
-                      {savingBroadcast ? "Saving…" : "Save Broadcast"}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={broadcastModal} onClose={() => { setBroadcastModal(false); resetBroadcastForm(); }} title="Create Broadcast" className="max-w-2xl">
+            <form onSubmit={handleBroadcastSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Broadcast Name *</label>
+                  <input
+                    className="input-field"
+                    required
+                    value={broadcastForm.broadcast_name}
+                    onChange={(e) => setBroadcastForm({ ...broadcastForm, broadcast_name: e.target.value })}
+                    placeholder="e.g. Term 2 Fee Reminder"
+                  />
+                </div>
+                <div>
+                  <label className="label">Channel *</label>
+                  <select className="input-field" value={broadcastForm.channel} onChange={(e) => setBroadcastForm({ ...broadcastForm, channel: e.target.value })}>
+                    {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
               </div>
-            </div>
-          )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Template (optional)</label>
+                  <select className="input-field" value={broadcastForm.template_id} onChange={(e) => setBroadcastForm({ ...broadcastForm, template_id: e.target.value })}>
+                    <option value="">Free-form message</option>
+                    {templates.filter(t => t.channel === broadcastForm.channel).map((t) => (
+                      <option key={t.template_id} value={t.template_id}>{t.template_name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Subject (Email/WhatsApp)</label>
+                  <input className="input-field" value={broadcastForm.subject} onChange={(e) => setBroadcastForm({ ...broadcastForm, subject: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <label className="label">Recipients *</label>
+                <select className="input-field" value={broadcastForm.audience_mode} onChange={(e) => setBroadcastForm({ ...broadcastForm, audience_mode: e.target.value })}>
+                  {AUDIENCE_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                </select>
+              </div>
+              {(broadcastForm.audience_mode === "GRADE" || broadcastForm.audience_mode === "STREAM") && (
+                <div>
+                  <label className="label">Grades/Streams</label>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {grades.length === 0 && (
+                      <p className="text-xs text-gray-500">No grades configured yet.</p>
+                    )}
+                    {grades.map((g) => (
+                      <button
+                        key={g.grade_id}
+                        type="button"
+                        onClick={() => setBroadcastForm({ ...broadcastForm, grade_ids: broadcastForm.grade_ids.includes(g.grade_id) ? broadcastForm.grade_ids.filter((id) => id !== g.grade_id) : [...broadcastForm.grade_ids, g.grade_id] })}
+                        className={`px-3 py-1.5 text-xs rounded-full border transition ${broadcastForm.grade_ids.includes(g.grade_id) ? "bg-brand-800 text-white border-brand-800" : "bg-white text-gray-700 border-gray-300 hover:border-brand-800"}`}
+                      >
+                        {g.grade_label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {broadcastForm.audience_mode === "ARREARS" && (
+                <div>
+                  <label className="label">Outstanding Balance Over (KES)</label>
+                  <input className="input-field" type="number" min="0" value={broadcastForm.arrears_over} onChange={(e) => setBroadcastForm({ ...broadcastForm, arrears_over: e.target.value })} />
+                </div>
+              )}
+              <div>
+                <label className="label">Message Body *</label>
+                <textarea
+                  className="input-field min-h-[160px] resize-y"
+                  required
+                  value={broadcastForm.body_text}
+                  onChange={(e) => setBroadcastForm({ ...broadcastForm, body_text: e.target.value })}
+                  placeholder="Type your message…"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => { setBroadcastModal(false); resetBroadcastForm(); }}>Cancel</Button>
+                <Button type="submit" variant="primary" disabled={savingBroadcast}>
+                  {savingBroadcast ? "Saving…" : "Save Broadcast"}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
 
-          {/* Opt-out Modal */}
-          {optOutModal && (
-            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => { setOptOutModal(false); resetOptOutForm(); }}>
-              <div style={{ background: "#fff", borderRadius: 8, padding: "1.5rem", width: "30rem", maxWidth: "90vw" }} onClick={(e) => e.stopPropagation()}>
-                <h3 className="text-heading" style={{ marginBottom: "1rem" }}>Record Opt-out</h3>
-                <form onSubmit={handleOptOutSubmit}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>User ID *</span>
-                    <input
-                      type="text"
-                      required
-                      placeholder="User UUID"
-                      value={optOutForm.user_id}
-                      onChange={(e) => setOptOutForm({ ...optOutForm, user_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Channel *</span>
-                    <select
-                      required
-                      value={optOutForm.channel}
-                      onChange={(e) => setOptOutForm({ ...optOutForm, channel: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reason</span>
-                    <textarea
-                      rows={3}
-                      placeholder="Reason for opt-out..."
-                      value={optOutForm.reason}
-                      onChange={(e) => setOptOutForm({ ...optOutForm, reason: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    />
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={optOutForm.opt_out}
-                      onChange={(e) => setOptOutForm({ ...optOutForm, opt_out: e.target.checked })}
-                    />
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Opt-out (uncheck to lift opt-out)</span>
-                  </label>
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1rem" }}>
-                    <button type="button" onClick={() => { setOptOutModal(false); resetOptOutForm(); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                    <button type="submit" className="btn-primary" disabled={savingOptOut}>
-                      {savingOptOut ? "Saving…" : "Save"}
-                    </button>
-                  </div>
-                </form>
+          <Dialog open={optOutModal} onClose={() => { setOptOutModal(false); resetOptOutForm(); }} title="Record Opt-out" className="max-w-md">
+            <form onSubmit={handleOptOutSubmit} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="opt-user">User ID *</label>
+                <input
+                  id="opt-user"
+                  type="text"
+                  required
+                  className="input-field"
+                  placeholder="User UUID"
+                  value={optOutForm.user_id}
+                  onChange={(e) => setOptOutForm({ ...optOutForm, user_id: e.target.value })}
+                />
               </div>
-            </div>
-          )}
+              <div>
+                <label className="label" htmlFor="opt-channel">Channel *</label>
+                <select
+                  id="opt-channel"
+                  required
+                  className="input-field"
+                  value={optOutForm.channel}
+                  onChange={(e) => setOptOutForm({ ...optOutForm, channel: e.target.value })}
+                >
+                  {CHANNEL_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="opt-reason">Reason</label>
+                <textarea
+                  id="opt-reason"
+                  rows={3}
+                  className="input-field"
+                  placeholder="Reason for opt-out..."
+                  value={optOutForm.reason}
+                  onChange={(e) => setOptOutForm({ ...optOutForm, reason: e.target.value })}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={optOutForm.opt_out}
+                  onChange={(e) => setOptOutForm({ ...optOutForm, opt_out: e.target.checked })}
+                />
+                <span>Opt-out (uncheck to lift opt-out)</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={() => { setOptOutModal(false); resetOptOutForm(); }}>Cancel</Button>
+                <Button type="submit" variant="primary" disabled={savingOptOut}>
+                  {savingOptOut ? "Saving…" : "Save"}
+                </Button>
+              </div>
+            </form>
+          </Dialog>
         </div>
       </div>
     </ErrorBoundary>

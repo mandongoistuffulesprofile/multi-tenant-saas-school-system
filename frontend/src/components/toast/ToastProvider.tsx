@@ -1,55 +1,53 @@
-import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  dismiss as dismissToast,
-  subscribe,
-  subscribeDismiss,
-  toast as emitToast,
-} from "../../lib/toast";
-import type { Toast } from "../../lib/toast";
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { toast as emitToast, subscribe } from "../../lib/toast";
+import type { Toast as ToastItem } from "../../lib/toast";
 
 type ToastContextValue = {
-  toast: (message: string, options?: { title?: string; type?: "success" | "error" | "info" | "warning"; duration?: number }) => string;
+  toast: (
+    message: string,
+    options?: { title?: string; type?: "success" | "error" | "info" | "warning"; duration?: number },
+  ) => string;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
+const MAX_VISIBLE_TOASTS = 3;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const { t } = useTranslation();
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const addToast = (message: string, options: { title?: string; type?: "success" | "error" | "info" | "warning"; duration?: number } = {}) => {
-    const id = emitToast(message, {
-      title: options.title,
-      type: options.type,
-      duration: options.duration,
-    });
-    return id;
-  };
+  const addToast = useCallback(
+    (
+      message: string,
+      options: { title?: string; type?: "success" | "error" | "info" | "warning"; duration?: number } = {},
+    ) => {
+      return emitToast(message, options);
+    },
+    [],
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((x) => x.id !== id));
+  }, []);
 
   useEffect(() => {
-    const unsub = subscribe((t) => {
-      setToasts((prev) => [...prev, t]);
-      if (t.duration ?? 4000 > 0) {
-        setTimeout(() => {
-          setToasts((prev) => prev.filter((x) => x.id !== t.id));
-        }, t.duration);
+    const unsub = subscribe((incoming) => {
+      if (incoming.dismissed || incoming.duration === 0) {
+        setToasts((prev) => prev.filter((x) => x.id !== incoming.id));
+        return;
       }
-    });
-    // A dismissal is an event, not a toast, so it arrives on its own channel.
-    const offDismiss = subscribeDismiss((id) => {
-      setToasts((prev) => prev.filter((x) => x.id !== id));
+      setToasts((prev) => [...prev.slice(-(MAX_VISIBLE_TOASTS - 1)), incoming]);
     });
     return () => {
       unsub();
-      offDismiss();
     };
   }, []);
 
   return (
     <ToastContext.Provider value={{ toast: addToast }}>
       {children}
-      <ToastContainer toasts={toasts} onDismiss={(id) => dismissToast(id)} />
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </ToastContext.Provider>
   );
 }
@@ -60,63 +58,124 @@ export function useToast() {
   return ctx;
 }
 
-interface ToastContainerProps {
-  toasts: Toast[];
-}
-
-function ToastContainer({ toasts, onDismiss }: ToastContainerProps & { onDismiss: (id: string) => void }) {
+function ToastContainer({
+  toasts,
+  onDismiss,
+}: {
+  toasts: ToastItem[];
+  onDismiss: (id: string) => void;
+}) {
+  if (toasts.length === 0) return null;
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
-      {toasts.map((t) => (
-        <Toast key={t.id} toast={t} onDismiss={() => onDismiss(t.id)} />
+    <div
+      aria-label="Notifications"
+      className="fixed top-4 right-4 z-[100] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 pointer-events-none"
+    >
+      {toasts.map((item) => (
+        <ToastCard key={item.id} item={item} onDismiss={() => onDismiss(item.id)} />
       ))}
     </div>
   );
 }
 
-interface ToastProps {
-  toast: Toast;
-}
+const TYPE_STYLES: Record<
+  ToastItem["type"],
+  { bg: string; border: string; title: string; body: string; iconColor: string; Icon: React.ElementType }
+> = {
+  success: {
+    bg: "bg-white",
+    border: "border-emerald-300",
+    title: "text-slate-900",
+    body: "text-slate-700",
+    iconColor: "text-emerald-700",
+    Icon: CheckCircle2,
+  },
+  error: {
+    bg: "bg-red-50",
+    border: "border-red-300",
+    title: "text-red-950",
+    body: "text-red-900",
+    iconColor: "text-red-700",
+    Icon: AlertCircle,
+  },
+  warning: {
+    bg: "bg-amber-50",
+    border: "border-amber-300",
+    title: "text-amber-950",
+    body: "text-amber-900",
+    iconColor: "text-amber-700",
+    Icon: AlertTriangle,
+  },
+  info: {
+    bg: "bg-white",
+    border: "border-slate-300",
+    title: "text-slate-900",
+    body: "text-slate-700",
+    iconColor: "text-brand-800",
+    Icon: Info,
+  },
+};
 
-function Toast({ toast: t, onDismiss }: ToastProps & { onDismiss: () => void }) {
-  const { t: tr } = useTranslation();
+function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
+  const { t } = useTranslation();
+  const [paused, setPaused] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const remainingRef = useRef(item.duration);
+  const startedAtRef = useRef(Date.now());
 
-  const typeConfig: Record<string, { bg: string; border: string; text: string; icon: string }> = {
-    success: { bg: "bg-green-50", border: "border-green-200", text: "text-green-700", icon: "✓" },
-    error: { bg: "bg-red-50", border: "border-red-200", text: "text-red-700", icon: "!" },
-    warning: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-700", icon: "⚠" },
-    info: { bg: "bg-blue-50", border: "border-blue-200", text: "text-blue-700", icon: "i" },
-  };
+  useEffect(() => {
+    if (!Number.isFinite(item.duration) || item.duration <= 0) return;
+    if (paused) {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAtRef.current));
+      return;
+    }
 
-  const cfg = typeConfig[t.type] ?? typeConfig.info;
+    startedAtRef.current = Date.now();
+    timerRef.current = window.setTimeout(() => {
+      onDismiss();
+    }, remainingRef.current);
+
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [item.duration, paused, onDismiss]);
+
+  const cfg = TYPE_STYLES[item.type] ?? TYPE_STYLES.info;
+  const Icon = cfg.Icon;
+  const isError = item.type === "error";
 
   return (
     <div
-      data-toast-id={t.id}
-      className={`pointer-events-auto flex items-start gap-3 w-full max-w-sm p-4 rounded-xl border ${cfg.bg} ${cfg.border} ${cfg.text} toast-animate toast-slide-in`}
-      role="alert"
-      aria-live="polite"
+      data-toast-id={item.id}
+      role={isError ? "alert" : "status"}
+      aria-live={isError ? "assertive" : "polite"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className={`pointer-events-auto flex items-start gap-3 w-full rounded-xl border p-3.5 shadow-lg toast-animate toast-slide-in ${cfg.bg} ${cfg.border}`}
     >
-      <div className="flex-shrink-0 mt-0.5 font-bold">{cfg.icon}</div>
-      <div className="leading-none">
-        {t.title ? (
-          <>
-            <h4 className="font-semibold">{t.title}</h4>
-            <p className="text-sm mt-0.5">{t.message}</p>
-          </>
-        ) : (
-          <p className="text-sm">{t.message}</p>
+      <Icon className={`h-5 w-5 shrink-0 mt-0.5 ${cfg.iconColor}`} aria-hidden="true" />
+      <div className="min-w-0 flex-1 leading-snug">
+        {item.title && (
+          <h4 className={`text-sm font-semibold ${cfg.title}`}>{item.title}</h4>
         )}
+        <p className={`text-sm ${item.title ? "mt-0.5" : ""} ${cfg.body}`}>{item.message}</p>
       </div>
       <button
         type="button"
-        className="ml-auto flex-shrink-0 rounded p-1 hover:bg-black/5 transition"
-        onClick={() => {
-          onDismiss();
-        }}
-        aria-label={tr("common.dismiss") ?? "Dismiss"}
+        className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-900/5 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+        onClick={onDismiss}
+        aria-label={t("common.dismiss") ?? "Dismiss"}
       >
-        ×
+        <X className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   );

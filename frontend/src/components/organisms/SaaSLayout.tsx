@@ -1,9 +1,22 @@
 import React, { ReactNode, useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api";
-import Badge from "../atoms/Badge";
-import { BarChart3, Users, Plus, BookOpen, Shield, ShieldCheck, Layout, Theater, CreditCard, Zap, Gauge, Menu, X } from "lucide-react";
+import { useAuthStore } from "../../lib/authStore";
+import {
+  Users,
+  Plus,
+  BookOpen,
+  ShieldCheck,
+  Layout,
+  Theater,
+  CreditCard,
+  Zap,
+  Gauge,
+  Menu,
+  X,
+  LogOut,
+} from "lucide-react";
 import TopBar from "../organisms/TopBar";
 
 interface Tab {
@@ -29,13 +42,19 @@ interface SaaSLayoutProps {
 }
 
 export default function SaaSLayout({ children }: SaaSLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
-  const activeTab = TABS.find((tab) => location.pathname === tab.path || location.pathname.startsWith(tab.path + "/")) || TABS[0];
+  const navigate = useNavigate();
+  const clearAuth = useAuthStore((s) => s.clearAuth);
   const [pendingHelp, setPendingHelp] = useState(0);
-  // Below md the sidebar does not exist, so the console needs its own drawer:
-  // without it a platform admin on a phone has no way to reach any tab.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem("app_lang") || i18n.language || "en";
+    } catch {
+      return "en";
+    }
+  });
 
   useEffect(() => {
     setMenuOpen(false);
@@ -43,7 +62,9 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
@@ -52,7 +73,6 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
     };
   }, [menuOpen]);
 
-  /* Notification: password-help queue count, visible from every console tab. */
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -71,8 +91,29 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
     };
   }, []);
 
+  const toggleLang = () => {
+    const next = lang === "en" ? "sw" : "en";
+    setLang(next);
+    try {
+      localStorage.setItem("app_lang", next);
+    } catch {
+      /* ignore */
+    }
+    i18n.changeLanguage(next);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      /* ignore */
+    }
+    clearAuth();
+    navigate("/login", { replace: true });
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col">
       <TopBar
         left={
           <>
@@ -82,86 +123,93 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               aria-label={menuOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={menuOpen}
               aria-controls="platform-nav"
-              className="md:hidden rounded-lg p-2 text-gray-600 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
-            <span className="font-display font-bold text-brand-800 text-lg">SkulApp Console</span>
-            <span className="hidden sm:inline text-xs font-medium text-gray-400 uppercase tracking-wider">saas root</span>
+            <span className="font-display font-bold text-brand-800 text-lg whitespace-nowrap">
+              Shule Yetu
+            </span>
           </>
         }
+        center={
+          <span className="text-xs font-medium text-slate-600">
+            Platform Operations Console
+          </span>
+        }
         right={
-          <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
-            <Badge variant="default" className="text-xs">{t("online", { defaultValue: "Online" })}</Badge>
+          <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
             <button
-              onClick={async () => {
-                try { await api.post("/auth/logout"); } catch {}
-                localStorage.clear();
-                window.location.href = "/login";
-              }}
-              className="ml-3 text-xs font-medium text-gray-500 hover:text-brand-800 transition motion-reduce:transition-none"
+              type="button"
+              onClick={toggleLang}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              aria-label="Switch language"
             >
-              {t("sign_out", { defaultValue: "Sign Out" })}
+              {lang === "en" ? "EN / SW" : "SW / EN"}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>{t("sign_out", { defaultValue: "Sign Out" })}</span>
             </button>
           </div>
         }
       />
 
       <div className="flex flex-1">
-        {/* Mobile: the same nine destinations as a disclosure drawer. */}
         {menuOpen && (
           <div
-            className="fixed inset-0 z-40 bg-black/40 md:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
             aria-hidden="true"
             onClick={() => setMenuOpen(false)}
           />
         )}
         <aside
           id="platform-nav"
-          className={`${menuOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-gray-200 bg-white md:static md:z-auto md:flex`}
+          className={`${menuOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-slate-200 bg-white md:static md:z-auto md:flex`}
         >
-          <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3 md:hidden">
-            <span className="text-sm font-semibold text-slate-700">Console</span>
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 md:hidden">
+            <span className="font-display text-sm font-semibold text-slate-800">Platform Console</span>
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close navigation"
-              className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
-          <nav aria-label="Console sections" className="px-4 py-6 space-y-1">
-            {TABS.map((tab) => {
-              const active = location.pathname === tab.path || location.pathname.startsWith(tab.path + "/");
-              return (
-                  <NavLink
-                  key={tab.path}
-                  to={tab.path}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition motion-reduce:transition-none ${
-                      isActive
-                        ? "bg-brand-800/10 text-brand-800 font-medium"
-                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                    }`
-                  }
-                >
-                  <tab.icon aria-hidden="true" className="w-5 h-5 stroke-[1.5]" />
-                  {t(tab.labelKey)}
-                  {tab.path === "/platform/operations" && pendingHelp > 0 && (
-                    <span
-                      className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white"
-                      aria-label={`${pendingHelp} password help requests pending`}
-                    >
-                      {pendingHelp}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
+          <nav aria-label="Console sections" className="px-3 py-5 space-y-1">
+            {TABS.map((tab) => (
+              <NavLink
+                key={tab.path}
+                to={tab.path}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                    isActive
+                      ? "bg-brand-800/10 text-brand-800"
+                      : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                  }`
+                }
+              >
+                <tab.icon aria-hidden="true" className="w-4 h-4 shrink-0 stroke-[1.75]" />
+                <span className="truncate">{t(tab.labelKey)}</span>
+                {tab.path === "/platform/operations" && pendingHelp > 0 && (
+                  <span
+                    className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-amber-600 px-1.5 text-xs font-bold text-white tabular-nums"
+                    aria-label={`${pendingHelp} password help requests pending`}
+                  >
+                    {pendingHelp}
+                  </span>
+                )}
+              </NavLink>
+            ))}
           </nav>
         </aside>
-        <main className="flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="flex-1 min-w-0 p-4 md:p-6">{children}</main>
       </div>
     </div>
   );
