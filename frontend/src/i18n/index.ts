@@ -63,7 +63,7 @@ function initialLanguage(): string {
 // The page language must follow the active language: `index.html` ships
 // `lang="en"`, so without this a Kiswahili user is still declared English to
 // screen readers and to translation tools.
-export function applyLanguage(language: string): void {
+function applyLanguage(language: string): void {
   if (typeof document !== "undefined") {
     document.documentElement.lang = language === "sw" ? "sw" : "en";
   }
