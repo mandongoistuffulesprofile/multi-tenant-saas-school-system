@@ -12,6 +12,7 @@ const harness = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() })
 vi.mock("../lib/api", () => ({ api: harness }));
 
 import { SaaSAdminDesk } from "./SaaSAdminDesk";
+import Button from "../components/atoms/Button";
 import i18n from "../i18n";
 
 const tenants = [
@@ -789,6 +790,20 @@ describe("platform admin desk", () => {
     expect(label).toBeTruthy();
     expect((label?.textContent || "").trim().length).toBeGreaterThan(0);
     expect(search.getAttribute("aria-label")).toBeNull();
+  });
+
+  it("keeps the primary button's colour stable across hover", () => {
+    // --kenyan-red is navy, so a rule that said bg-kenyan-red hover:bg-red-700
+    // rendered a navy button that flashed red. The primary button must use the
+    // brand pair, which moves between two navy steps.
+    const button = Button as unknown as (p: { children: string }) => {
+      props: { className: string };
+    };
+    const rendered = button({ children: "Save" });
+    const className = rendered.props.className;
+    expect(className).toContain("bg-brand-800");
+    expect(className).not.toContain("hover:bg-red-700");
+    expect(className).not.toContain("bg-kenyan-red");
   });
 
   it("does not pretend a failed registry read is an empty one", async () => {
