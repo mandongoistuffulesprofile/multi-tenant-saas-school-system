@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { toast, subscribe } from "../../lib/toast";
+import {
+  dismiss as dismissToast,
+  subscribe,
+  subscribeDismiss,
+  toast as emitToast,
+} from "../../lib/toast";
 import type { Toast } from "../../lib/toast";
 
 type ToastContextValue = {
@@ -14,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
 
   const addToast = (message: string, options: { title?: string; type?: "success" | "error" | "info" | "warning"; duration?: number } = {}) => {
-    const id = toast(message, {
+    const id = emitToast(message, {
       title: options.title,
       type: options.type,
       duration: options.duration,
@@ -24,24 +29,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsub = subscribe((t) => {
-      if (t.duration === 0) {
-        setToasts((prev) => prev.filter((x) => x.id !== t.id));
-        return;
-      }
       setToasts((prev) => [...prev, t]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((x) => x.id !== t.id));
-      }, t.duration);
+      if (t.duration ?? 4000 > 0) {
+        setTimeout(() => {
+          setToasts((prev) => prev.filter((x) => x.id !== t.id));
+        }, t.duration);
+      }
+    });
+    // A dismissal is an event, not a toast, so it arrives on its own channel.
+    const offDismiss = subscribeDismiss((id) => {
+      setToasts((prev) => prev.filter((x) => x.id !== id));
     });
     return () => {
       unsub();
+      offDismiss();
     };
   }, []);
 
   return (
     <ToastContext.Provider value={{ toast: addToast }}>
       {children}
-      <ToastContainer toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))} />
+      <ToastContainer toasts={toasts} onDismiss={(id) => dismissToast(id)} />
     </ToastContext.Provider>
   );
 }
