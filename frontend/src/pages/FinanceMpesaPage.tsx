@@ -147,8 +147,13 @@ export default function FinanceMpesaPage() {
           </div>
 
           <div className="mb-4">
+            <label htmlFor="mpesa-search" className="label">
+              {t("mpesa_page.search_placeholder")}
+            </label>
             <input
-              className="w-full sm:max-w-sm rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              id="mpesa-search"
+              type="search"
+              className="input-field w-full sm:max-w-sm"
               placeholder={t("mpesa_page.search_placeholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
