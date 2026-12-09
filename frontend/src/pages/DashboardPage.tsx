@@ -22,7 +22,7 @@ import {
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
 import { ACADEMIC_ROLES, FINANCE_ROLES, SCHOOL_ADMIN_ROLES } from "../lib/roles";
-import ViewState from "../components/organisms/ViewState";
+import ViewState, { StaleBanner } from "../components/organisms/ViewState";
 import GettingStartedChecklist from "../components/organisms/GettingStartedChecklist";
 import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
@@ -98,10 +98,17 @@ const BUCKETS = [
 const REMINDER_COPY =
   "Dear parent/guardian, our records show an outstanding school fee balance. Please settle it at your earliest convenience or contact the bursar's office to arrange a plan. Thank you.";
 
-function safe<T>(promise: Promise<{ data: T }>, fallback: T): Promise<{ data: T; ok: boolean }> {
+function safe<T>(
+  promise: Promise<{ data: T }>,
+  fallback: T,
+): Promise<{ data: T; ok: boolean; status?: number }> {
   return promise
     .then((res) => ({ data: res.data ?? fallback, ok: true }))
-    .catch(() => ({ data: fallback, ok: false }));
+    .catch((err: { response?: { status?: number } }) => ({
+      data: fallback,
+      ok: false,
+      status: err?.response?.status,
+    }));
 }
 
 function dateLabel(value?: string) {
@@ -136,6 +143,8 @@ export default function DashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [degraded, setDegraded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   const [finance, setFinance] = useState<FinanceSummary>(EMPTY_FINANCE);
   const [arrears, setArrears] = useState<ArrearsLearner[]>([]);
   const [events, setEvents] = useState<MpesaEvent[]>([]);
@@ -157,7 +166,7 @@ export default function DashboardPage() {
     if (initial) setLoading(true);
     else setRefreshing(true);
 
-    const tasks: Promise<{ data: any; ok: boolean }>[] = [
+    const tasks: Promise<{ data: any; ok: boolean; status?: number }>[] = [
       safe(api.get("/learners"), []),
       safe(api.get("/staff"), []),
       safe(api.get("/attendance/registers"), []),
@@ -214,7 +223,13 @@ export default function DashboardPage() {
       setTemplates(Array.isArray(byIndex(offset + 2)) ? byIndex(offset + 2) : []);
     }
 
-    setDegraded(results.some((r) => !r.ok));
+    const failed = results.filter((r) => !r.ok);
+    // Nothing came back at all: this is a failure, not a quiet empty school.
+    const refused = results.length > 0 && results.every((r) => !r.ok) &&
+      failed.some((r) => r.status === 401 || r.status === 403);
+    setForbidden(refused);
+    setLoadFailed(results.length > 0 && results.every((r) => !r.ok) && !refused);
+    setDegraded(failed.length > 0 && failed.length < results.length);
     setLoading(false);
     setRefreshing(false);
   };
@@ -303,6 +318,8 @@ export default function DashboardPage() {
   };
 
   if (loading) return <ViewState state="loading" />;
+  if (forbidden) return <ViewState state="forbidden" onDismiss={() => history.back()} />;
+  if (loadFailed) return <ViewState state="error" onRetry={() => void load(true)} />;
 
   // ---------- Parent variant ----------
   if (isParent) {
@@ -408,13 +425,10 @@ export default function DashboardPage() {
       </div>
 
       {degraded && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            Some panels could not refresh. Figures shown may be incomplete; retry before relying on them for a
-            board report.
-          </p>
-        </div>
+        <StaleBanner
+          message="Some panels could not refresh. Figures shown may be incomplete; retry before relying on them for a board report."
+          onRetry={() => void load()}
+        />
       )}
 
       {/* First-run checklist: derived from real server counts with manual collapse. */}
