@@ -55,6 +55,16 @@ import SaaSLayout from "./SaaSLayout";
 
 const css = readFileSync("src/styles/index.css", "utf8");
 
+// The shell parts are shared on purpose. If a layout copies the skip link or the
+// frosted header again, one shell will drift from the others, and no rendered
+// test can see that until a user hits the layout that missed the change.
+const LAYOUT_FILES = [
+  "src/components/organisms/Layout.tsx",
+  "src/components/organisms/TeacherLayout.tsx",
+  "src/components/organisms/ParentLayout.tsx",
+  "src/components/organisms/SaaSLayout.tsx",
+];
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -107,6 +117,20 @@ async function renderAt(path: string) {
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+describe("shared shell parts", () => {
+  it.each(LAYOUT_FILES)("%s reuses SkipLink and TopBar", (file) => {
+    const source = readFileSync(file, "utf8");
+
+    expect(source).toContain("<SkipLink />");
+    expect(source).toContain("<TopBar");
+
+    // The markup and the frosted classes live in those two components only.
+    expect(source).not.toContain('href="#main-content"');
+    expect(source).not.toContain("backdrop-blur-md");
+    expect(source).not.toContain("bg-white/85");
+  });
+});
 
 describe("app shell", () => {
   it("puts a working skip link first, and it targets the real main landmark", async () => {
