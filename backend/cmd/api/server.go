@@ -516,6 +516,12 @@ func Run() error {
 		schoolGroup.PATCH("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.UpdateSchool)
 		schoolGroup.GET("/integrations/channels", schoolHandler.ListPaymentChannels)
 		schoolGroup.POST("/integrations/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.CreatePaymentChannel)
+		schoolGroup.PATCH("/integrations/channels/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.UpdatePaymentChannel)
+		schoolGroup.DELETE("/integrations/channels/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.DeletePaymentChannel)
+		// Office customisation document: attendance defaults, report layout and
+		// the role capability matrix, stored as one JSON row in school_settings.
+		schoolGroup.GET("/customizations", middleware.RequireRole(middleware.RoleAllStaff...), schoolHandler.GetSchoolCustomizations)
+		schoolGroup.PUT("/customizations", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.UpdateSchoolCustomizations)
 		schoolGroup.GET("/finance-settings", schoolHandler.GetFinanceSettings)
 		schoolGroup.PUT("/finance-settings", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.UpdateFinanceSettings)
 	}
@@ -580,8 +586,10 @@ func Run() error {
 	{
 		calGroup.GET("/years", middleware.RequireRole(middleware.RoleAdministrationStaff...), calendarHandler.ListAcademicYears)
 		calGroup.POST("/years", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.CreateAcademicYear)
+		calGroup.PATCH("/years/:id/current", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.SetCurrentAcademicYear)
 		calGroup.GET("/terms", middleware.RequireRole(middleware.RoleAdministrationStaff...), calendarHandler.ListTerms)
 		calGroup.POST("/terms", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.CreateTerm)
+		calGroup.PATCH("/terms/:id/current", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.SetCurrentTerm)
 		calGroup.GET("/exam-windows", middleware.RequireRole(middleware.RoleAcademicStaff...), calendarHandler.ListExamWindows)
 		calGroup.POST("/exam-windows", middleware.RequireRole(middleware.RoleSchoolAdministrators...), calendarHandler.CreateExamWindow)
 	}
@@ -863,6 +871,7 @@ func Run() error {
 		complianceGroup.PATCH("/breach-register/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.UpdateBreach)
 		complianceGroup.GET("/retention-policies", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.ListRetentionPolicies)
 		complianceGroup.POST("/retention-policies", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.UpsertRetentionPolicy)
+		complianceGroup.PATCH("/retention-policies/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.UpdateRetentionPolicy)
 		complianceGroup.GET("/dpia", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.ListDPIAs)
 		complianceGroup.POST("/dpia", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.CreateDPIA)
 		complianceGroup.GET("/summary", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.ComplianceSummary)
@@ -924,6 +933,7 @@ func Run() error {
 		platformGroup.GET("/usage", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListTenantUsage)
 		platformGroup.GET("/exports", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListExports)
 		platformGroup.GET("/integrations", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListIntegrationHealth)
+		platformGroup.POST("/integrations/ping", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.PingIntegration)
 		platformGroup.GET("/audit", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListPlatformAudit)
 
 		// Write side — tenant registry, billing, reference data and exports
@@ -943,9 +953,11 @@ func Run() error {
 		platformGroup.POST("/plans", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreatePlan)
 		platformGroup.PATCH("/plans/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdatePlan)
 		platformGroup.POST("/subscriptions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpsertSubscription)
+		platformGroup.PATCH("/subscriptions/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateSubscription)
 		platformGroup.POST("/exports", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateExport)
 		platformGroup.GET("/exports/templates", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ExportTemplates)
 		platformGroup.POST("/curriculum/versions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateCurriculumVersion)
+		platformGroup.PATCH("/curriculum/versions/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateCurriculumVersion)
 		platformGroup.POST("/curriculum/versions/:version_id/publish", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.PublishCurriculumVersion)
 		platformGroup.GET("/weighting-profiles", middleware.RequireRole(middleware.RoleAcademicStaff...), platformHandler.ListWeightingProfiles)
 		platformGroup.POST("/weighting-profiles", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateWeightingProfile)
@@ -963,6 +975,7 @@ func Run() error {
 		platformGroup.POST("/tenants/:id/setup/staff/:user_id/invite", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffInvite)
 		platformGroup.POST("/tenants/:id/setup/complete", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CompleteSetup)
 		platformGroup.POST("/tenants/:id/setup/handoff", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkHandoff)
+		platformGroup.POST("/tenants/:id/setup/clone-from", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CloneSetupFrom)
 	}
 
 	// Structure routes — grades, streams, class groups and teaching assignments.

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -305,7 +306,7 @@ func (s *Service) CreatePaymentChannel(ctx context.Context, tenantID string, ch 
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		 RETURNING channel_id, channel_token`,
 		tenantID, ch.ChannelType, ch.ShortcodeOrAccount, ch.Label, ch.Environment,
-		ch.IsDefault, ch.Status, ch.ReferenceFormat, ch.RoutedFeeCategories, ch.ChannelToken,
+		ch.IsDefault, ch.Status, ch.ReferenceFormat, pq.Array(ch.RoutedFeeCategories), ch.ChannelToken,
 	).Scan(&ch.ChannelID, &ch.ChannelToken)
 	if err != nil {
 		return nil, err

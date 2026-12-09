@@ -52,7 +52,7 @@ export default function SaaSCurriculumPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.post("/curriculum/versions", { ...form, is_published: false });
+      await api.post("/platform/curriculum/versions", { ...form, is_published: false });
       toast(`Created draft curriculum "${form.version_label}". Inspect and publish when ready for schools.`, {
         title: "Curriculum version added",
         type: "success",

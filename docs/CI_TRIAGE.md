@@ -54,37 +54,40 @@ described, 74 captured, 16 skipped).
 
 That exposes the next failure in the same job, section 4.
 
-## 4. Still blocking: `check-api-contract.mjs`
+## 4. Fixed: the 12 SPA calls that had no Go route
 
-`node scripts/check-api-contract.mjs` exits 1 on `main`:
+`node scripts/check-api-contract.mjs` used to exit 1 with `12 unmatched of 215
+distinct calls, against 308 registered routes`. `server/mockApi.ts` answered all
+12, so the demo worked and nobody noticed the Go API never had them. They are
+now served, and the checker reports `215 distinct SPA calls match 319
+registered routes`.
 
-```
-12 unmatched of 215 distinct calls, against 308 registered routes.
-```
+| SPA call | Fix |
+| --- | --- |
+| `GET /school/customizations` | new; reads `school_settings` key `customizations` |
+| `PUT /school/customizations` | new; writes the same row, bumps `version` |
+| `PATCH /calendar/years/:id/current` | new; clears the flag on the other years in one `UPDATE` |
+| `PATCH /calendar/terms/:id/current` | new; same for terms |
+| `PATCH /school/integrations/channels/:id` | new; `status` and `is_default` |
+| `DELETE /school/integrations/channels/:id` | new; 404 when the id is not the tenant's |
+| `PATCH /compliance/retention-policies/:id` | new; days, action and active flag |
+| `POST /curriculum/versions` | path bug in the SPA: now `POST /platform/curriculum/versions` (route already existed) |
+| `PATCH /platform/curriculum/versions/:id` | new; label, description, effective date, `is_published` |
+| `POST /platform/integrations/ping` | new; database round trip only, and the answer says so |
+| `PATCH /platform/subscriptions/:id` | new; plan, status, auto-renew |
+| `POST /platform/tenants/:id/setup/clone-from` | new; copies calendar, streams, class groups, fee categories, fee structures and payment channels from the source school |
 
-| SPA call | Where | What the API has |
-| --- | --- | --- |
-| `GET /school/customizations` | `frontend/src/lib/customizations.ts` | nothing (`customization` handler only serves `/curriculum/tenant-areas`, `/transport/zones`) |
-| `PUT /school/customizations` | `frontend/src/lib/customizations.ts` | nothing |
-| `PATCH /calendar/years/:id/current` | `AcademicCalendarPage.tsx` | `GET`/`POST /calendar/years` only |
-| `PATCH /calendar/terms/:id/current` | `AcademicCalendarPage.tsx` | `GET`/`POST /calendar/terms` only |
-| `PATCH /school/integrations/channels/:id` | `IntegrationsPage.tsx` | `GET`/`POST /school/integrations/channels` only |
-| `DELETE /school/integrations/channels/:id` | `IntegrationsPage.tsx` | `GET`/`POST` only |
-| `PATCH /compliance/retention-policies/:id` | `RetentionPoliciesPage.tsx` | `GET`/`POST /compliance/retention-policies` (POST upserts) |
-| `POST /curriculum/versions` | `saas/CurriculumConfiguratorPage.tsx` | `POST /platform/curriculum/versions` (missing `/platform`) |
-| `PATCH /platform/curriculum/versions/:id` | `saas/CurriculumConfiguratorPage.tsx` | `POST /platform/curriculum/versions/:version_id/publish` only |
-| `POST /platform/integrations/ping` | `saas/OperationsCentrePage.tsx` | `GET /platform/integrations` only |
-| `PATCH /platform/subscriptions/:id` | `saas/SubscriptionsPage.tsx` | `POST /platform/subscriptions` (upsert) |
-| `POST /platform/tenants/:id/setup/clone-from` | `saas/TenantSetupPage.tsx` | `GET/PATCH/POST /platform/tenants/:id/setup/*` steps, no `clone-from` |
+Two other bugs turned up while wiring these:
 
-This is the mock-era gap. `server/mockApi.ts` answered all of these, so the SPA
-worked in the demo and nobody noticed the Go API does not have them. Two are
-plain path bugs (`/curriculum/versions` should be `/platform/curriculum/versions`);
-the other ten need an endpoint or a page change.
+- `POST /school/integrations/channels` answered 500 for every call:
+  `CreatePaymentChannel` passed a `[]string` to lib/pq without `pq.Array`.
+  The Integrations page could not add a channel at all.
+- Nothing wrote `school_settings` under a customisation key before, so the
+  office settings page saved into the mock and lost the change on reload.
 
-Do **not** add these to `ALLOWED_DYNAMIC` in `scripts/check-api-contract.mjs`.
-That list is for paths the checker cannot read, not for routes that are
-genuinely missing; allowlisting them would hide 404s in production.
+Do **not** add any of these to `ALLOWED_DYNAMIC` in
+`scripts/check-api-contract.mjs`. That list is for paths the checker cannot
+read, not for routes that are missing.
 
 ## 5. Still blocking: `screenshot-smoke`
 
@@ -134,11 +137,9 @@ cd backend && go build ./... && go vet ./... && go test ./... -count=1
 
 ## 8. Order to fix
 
-1. Section 4: add the ten missing endpoints or change the pages, and fix the two
-   path bugs. This is the last `frontend` failure.
-2. Section 5: read the `screenshot-smoke-run` artifact and fix the first failing
+1. Section 5: read the `screenshot-smoke-run` artifact and fix the first failing
    check in `scripts/ci/screenshot-smoke.sh`.
-3. Section 6: make the deploy job's status honest. Either let `staging` and
+2. Section 6: make the deploy job's status honest. Either let `staging` and
    `production` report `skipped` as a neutral result in the run summary, or add
    a step that fails the run when CI was red, so a green `Deploy` means something.
-4. After that, `CI` should be fully green and `Deploy` should actually deploy.
+3. After that, `CI` should be fully green and `Deploy` should actually deploy.
