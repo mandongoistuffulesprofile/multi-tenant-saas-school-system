@@ -1,0 +1,1068 @@
+package platform
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
+)
+
+// Write side of the platform console: tenant registry, subscriptions, plans,
+// reference data (curriculum versions, weighting profiles, KNEC tools) and
+// export jobs.
+
+// Tenant is the platform view of a school.
+type Tenant struct {
+	TenantID         string `json:"tenant_id"`
+	SchoolName       string `json:"school_name"`
+	Subdomain        string `json:"subdomain"`
+	SchoolType       string `json:"school_type"`
+	FundingMode      string `json:"funding_mode"`
+	Status           string `json:"status"`
+	County           string `json:"county"`
+	Learners         int    `json:"learners"`
+	LastActivity     string `json:"last_activity"`
+	OnboardingStatus string `json:"onboarding_status,omitempty"`
+	OnboardingStep   string `json:"onboarding_step,omitempty"`
+}
+
+func (h *Handler) ListTenants(c *gin.Context) {
+	rows, err := h.q(c).Query(
+		`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
+			s.status, COALESCE(s.county, ''),
+			(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
+			COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
+			COALESCE(o.status, ''),
+			COALESCE(o.current_step, '')
+		 FROM schools s
+		 LEFT JOIN platform_tenant_onboarding o ON o.tenant_id = s.tenant_id
+		 ORDER BY s.school_name`)
+	if err != nil {
+		rows, err = h.q(c).Query(
+			`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
+				s.status, COALESCE(s.county, ''),
+				(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
+				COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
+				'', ''
+			 FROM schools s ORDER BY s.school_name`)
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+
+	tenants := make([]Tenant, 0)
+	for rows.Next() {
+		var t Tenant
+		if err := rows.Scan(&t.TenantID, &t.SchoolName, &t.Subdomain, &t.SchoolType,
+			&t.FundingMode, &t.Status, &t.County, &t.Learners, &t.LastActivity, &t.OnboardingStatus, &t.OnboardingStep); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		tenants = append(tenants, t)
+	}
+	c.JSON(http.StatusOK, validation.List(tenants))
+}
+
+// CreateTenant registers a new school and its first administrator.
+func (h *Handler) CreateTenant(c *gin.Context) {
+	var req struct {
+		SchoolName    string `json:"school_name" binding:"required"`
+		Subdomain     string `json:"subdomain" binding:"required"`
+		SchoolType    string `json:"school_type"`
+		FundingMode   string `json:"funding_mode"`
+		County        string `json:"county"`
+		LicenseTier   string `json:"license_tier"`
+		AdminFullName string `json:"admin_full_name"`
+		AdminEmail    string `json:"admin_email" binding:"required"`
+		AdminPhone    string `json:"admin_phone" binding:"required"`
+		AdminPassword string `json:"admin_password"`
+		PlanCode      string `json:"plan_code"`
+		Plan          string `json:"plan"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	adminUserID := c.GetString("user_id")
+
+	schoolType := strings.ToUpper(strings.TrimSpace(req.SchoolType))
+	if schoolType == "" {
+		schoolType = "PRIVATE"
+	}
+	fundingMode := strings.ToUpper(strings.TrimSpace(req.FundingMode))
+	if fundingMode == "" {
+		fundingMode = "CUSTOM"
+	}
+	licenseTier := strings.ToUpper(strings.TrimSpace(req.LicenseTier))
+	if licenseTier == "" {
+		licenseTier = "STANDARD"
+	}
+	subdomain := strings.ToLower(strings.TrimSpace(req.Subdomain))
+	tenantID := subdomain
+	if tenantID == "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{{Field: "subdomain", Code: "REQUIRED", Message: "subdomain is required"}})
+		return
+	}
+
+	var exists int
+	if err := h.q(c).QueryRow(`SELECT COUNT(*) FROM schools WHERE tenant_id = $1`, tenantID).Scan(&exists); err == nil && exists > 0 {
+		validation.Conflict(c, "That subdomain is already in use")
+		return
+	}
+
+	tx, err := h.service.database.Beginx()
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	// The administrator becomes a real account in the shared users table, so a
+	// duplicate email or phone has to be reported as the conflict it is. Without
+	// this the request failed deep in the transaction with a raw unique-index
+	// error, after the school row had been written.
+	adminEmail := strings.TrimSpace(req.AdminEmail)
+	adminPhone := strings.TrimSpace(req.AdminPhone)
+	var emailTaken, phoneTaken bool
+	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM users WHERE email = $1::citext OR email_norm = LOWER($1::text))`,
+		adminEmail).Scan(&emailTaken); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM users WHERE phone_number = $1)`,
+		adminPhone).Scan(&phoneTaken); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	switch {
+	case emailTaken && phoneTaken:
+		validation.Conflict(c, "An account already uses that administrator email and phone number")
+		return
+	case emailTaken:
+		validation.Conflict(c, "An account already uses that administrator email")
+		return
+	case phoneTaken:
+		validation.Conflict(c, "An account already uses that phone number")
+		return
+	}
+
+	if _, err := tx.Exec(
+		`INSERT INTO schools (tenant_id, school_name, subdomain, school_type, funding_mode, status, license_tier, county)
+		 VALUES ($1, $2, $3, $4, $5, 'ACTIVE', $6, $7)`,
+		tenantID, req.SchoolName, subdomain, schoolType, fundingMode, licenseTier, nullableString(req.County)); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	if strings.TrimSpace(req.AdminPassword) == "" {
+		b := make([]byte, 8)
+		_, _ = rand.Read(b)
+		req.AdminPassword = hex.EncodeToString(b)
+	}
+	hash, err := auth.HashPassword(req.AdminPassword)
+	if err != nil {
+		validation.ServerError(c, err)
+		return
+	}
+
+	// The administrator's name lives on the users row (migration 0005); there is
+	// no separate staff record at onboarding time, so the console has to write
+	// it here or the name is lost.
+	firstName, lastName := splitFullName(req.AdminFullName)
+
+	var userID string
+	// email_norm is what the login lookup and the unique index use, so it has to
+	// be written here rather than left NULL for an account created by the console.
+	err = tx.QueryRow(
+		`INSERT INTO users (email, email_norm, phone_number, password_hash, status, first_name, last_name)
+		 VALUES ($1::citext, LOWER($1::text), $2, $3, 'ACTIVE', NULLIF($4, ''), NULLIF($5, '')) RETURNING user_id`,
+		adminEmail, adminPhone, hash, firstName, lastName).Scan(&userID)
+	if err != nil {
+		// Two operators onboarding at the same moment can pass the check above;
+		// the unique indexes decide, and that race deserves the same answer.
+		var pgErr *pq.Error
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if strings.Contains(pgErr.Constraint, "email") {
+				validation.Conflict(c, "An account already uses that administrator email")
+			} else {
+				validation.Conflict(c, "An account already uses that phone number")
+			}
+			return
+		}
+		validation.DBError(c, err)
+		return
+	}
+
+	if _, err := tx.Exec(
+		`INSERT INTO tenant_memberships (user_id, tenant_id, role, status)
+		 VALUES ($1, $2, 'SCHOOL_ADMIN', 'ACTIVE')`, userID, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	if _, err := tx.Exec(
+		`INSERT INTO school_finance_settings (tenant_id, tuition_invoicing, optional_services, capitation_tracking, arrears_reminders)
+		 VALUES ($1, $2, true, $3, true)`,
+		tenantID, fundingMode == "CUSTOM" || schoolType == "PRIVATE", fundingMode == "CAPITATION"); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	planCode := strings.TrimSpace(req.PlanCode)
+	if planCode == "" {
+		planCode = strings.TrimSpace(req.Plan)
+	}
+	if planCode != "" {
+		var planID string
+		if err := tx.QueryRow(`SELECT plan_id FROM plans WHERE plan_code = $1`, planCode).Scan(&planID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				// A misspelt or retired plan used to register the school with no
+				// subscription at all, silently. Say so instead.
+				validation.BadRequest(c, "Invalid request", []validation.FieldError{
+					{Field: "plan_code", Code: "INVALID_VALUE", Message: "plan_code does not match a known plan"},
+				})
+				return
+			}
+			validation.DBError(c, err)
+			return
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO subscriptions (tenant_id, plan_id, status, auto_renew)
+			 VALUES ($1, $2, 'ACTIVE', true)`, tenantID, planID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+
+	// created_by/updated_by are UUID columns, and the platform operator's id is
+	// carried as text, so the cast is explicit. The insert used to be unattended:
+	// lib/pq rejected the text value, the ignored error aborted the transaction
+	// and every onboarding answered 500 at Commit.
+	if _, err := tx.Exec(
+		`INSERT INTO platform_tenant_onboarding (tenant_id, status, current_step, created_by, updated_by)
+		 VALUES ($1, 'PENDING_SETUP', 'PROVISIONED', NULLIF($2,'')::uuid, NULLIF($2,'')::uuid)
+		 ON CONFLICT (tenant_id) DO NOTHING`, tenantID, adminUserID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	h.auditPlatform(c, tenantID, "PLATFORM_TENANT_CREATED", map[string]any{"subdomain": subdomain})
+	c.JSON(http.StatusCreated, gin.H{
+		"tenant_id":     tenantID,
+		"user_id":       userID,
+		"created_by":    adminUserID,
+		"temp_password": req.AdminPassword,
+		"school_name":   req.SchoolName,
+		"admin_email":   req.AdminEmail,
+	})
+}
+
+// UpdateTenant edits a school's registration details.
+func (h *Handler) UpdateTenant(c *gin.Context) {
+	tenantID := c.Param("id")
+	var req struct {
+		SchoolName  string `json:"school_name"`
+		SchoolType  string `json:"school_type"`
+		FundingMode string `json:"funding_mode"`
+		County      string `json:"county"`
+		LicenseTier string `json:"license_tier"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	sets := []string{"updated_at = now()"}
+	args := []interface{}{}
+	add := func(fragment string, value interface{}) {
+		args = append(args, value)
+		sets = append(sets, fragment+" = $"+itoa(len(args)))
+	}
+	if req.SchoolName != "" {
+		add("school_name", req.SchoolName)
+	}
+	if req.SchoolType != "" {
+		add("school_type", strings.ToUpper(req.SchoolType))
+	}
+	if req.FundingMode != "" {
+		add("funding_mode", strings.ToUpper(req.FundingMode))
+	}
+	if req.County != "" {
+		add("county", req.County)
+	}
+	if req.LicenseTier != "" {
+		add("license_tier", strings.ToUpper(req.LicenseTier))
+	}
+	if len(sets) == 1 {
+		c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID})
+		return
+	}
+	args = append(args, tenantID)
+
+	result, err := h.q(c).Exec(
+		`UPDATE schools SET `+strings.Join(sets, ", ")+` WHERE tenant_id = $`+itoa(len(args)), args...)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		validation.NotFound(c, "Tenant not found")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID})
+}
+
+// SetTenantStatus suspends or reactivates a school.
+//
+// The console sends the new status in the JSON body
+// (PUT /platform/tenants/:id/status {"status":"SUSPENDED"}). The older
+// /status/:status form is still accepted when the body is absent.
+func (h *Handler) SetTenantStatus(c *gin.Context) {
+	tenantID := c.Param("id")
+	var req struct {
+		Status string `json:"status"`
+		// ExpectedStatus is the state the operator was looking at. When it no longer
+		// matches, someone else changed this school first and the caller is told so
+		// instead of silently overwriting their decision.
+		ExpectedStatus string `json:"expected_status"`
+	}
+	status := strings.TrimSpace(c.Param("status"))
+	if c.Request.ContentLength != 0 {
+		if errs := validation.BindJSON(c, &req); errs != nil {
+			validation.BadRequest(c, "Invalid request", errs)
+			return
+		}
+		status = req.Status
+	}
+	status = strings.ToUpper(strings.TrimSpace(status))
+	switch status {
+	case "SUSPENDED", "ACTIVE":
+	default:
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "status", Code: "INVALID_VALUE", Message: "'status' must be ACTIVE or SUSPENDED"},
+		})
+		return
+	}
+	expected := strings.ToUpper(strings.TrimSpace(req.ExpectedStatus))
+	query := `UPDATE schools SET status = $1, updated_at = now() WHERE tenant_id = $2`
+	args := []any{status, tenantID}
+	if expected != "" {
+		query += ` AND status = $3`
+		args = append(args, expected)
+	}
+	result, err := h.q(c).Exec(query, args...)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		// Either the school is gone or the status moved under us; say which.
+		var current string
+		switch err := h.q(c).QueryRow(`SELECT status FROM schools WHERE tenant_id = $1`, tenantID).Scan(&current); {
+		case err == sql.ErrNoRows:
+			validation.NotFound(c, "Tenant not found")
+			return
+		case err != nil:
+			validation.DBError(c, err)
+			return
+		case strings.EqualFold(current, status):
+			// The change the operator asked for is already in force: someone else
+			// got there first, usually on a double submit or a stale screen.
+			validation.JSONError(c, "STATUS_CHANGED",
+				"This school is already "+current+" — another operator changed it before you. Reload to see the current state.",
+				http.StatusConflict, nil)
+			return
+		default:
+			validation.JSONError(c, "STATUS_CHANGED",
+				"Another operator changed this school to "+current+". Reload and try again.",
+				http.StatusConflict, nil)
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "status": status})
+}
+
+// CreateImpersonation starts a time-boxed support session.
+//
+// The console posts {tenant_id, reason}. target_tenant_id is accepted as an
+// alias and target_user_id is optional: when omitted the tenant's primary
+// active school administrator is impersonated.
+func (h *Handler) CreateImpersonation(c *gin.Context) {
+	var req struct {
+		TargetUserID    string `json:"target_user_id"`
+		TargetTenantID  string `json:"target_tenant_id"`
+		TenantID        string `json:"tenant_id"`
+		Reason          string `json:"reason" binding:"required"`
+		DurationMinutes int    `json:"duration_minutes"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	targetTenantID := strings.TrimSpace(req.TargetTenantID)
+	if targetTenantID == "" {
+		targetTenantID = strings.TrimSpace(req.TenantID)
+	}
+	if targetTenantID == "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "tenant_id", Code: "REQUIRED", Message: "'tenant_id' is required"},
+		})
+		return
+	}
+	duration := req.DurationMinutes
+	if duration <= 0 || duration > 60 {
+		duration = 60
+	}
+	adminUserID := c.GetString("user_id")
+
+	var schoolName string
+	if err := h.q(c).QueryRow(`SELECT school_name FROM schools WHERE tenant_id = $1`, targetTenantID).Scan(&schoolName); err != nil {
+		if err == sql.ErrNoRows {
+			validation.NotFound(c, "Tenant not found")
+			return
+		}
+		validation.DBError(c, err)
+		return
+	}
+
+	targetUserID := strings.TrimSpace(req.TargetUserID)
+	if targetUserID == "" {
+		err := h.q(c).QueryRow(
+			`SELECT user_id FROM tenant_memberships
+			 WHERE tenant_id = $1 AND role = 'SCHOOL_ADMIN' AND status = 'ACTIVE'
+			 ORDER BY created_at LIMIT 1`, targetTenantID).Scan(&targetUserID)
+		if err == sql.ErrNoRows {
+			validation.Conflict(c, "Tenant has no active school administrator to impersonate")
+			return
+		}
+		if err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+
+	var sessionID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO impersonation_sessions (admin_user_id, target_user_id, target_tenant_id, reason, expires_at)
+		 VALUES ($1, $2, $3, $4, now() + ($5 || ' minutes')::interval) RETURNING session_id`,
+		adminUserID, targetUserID, targetTenantID, req.Reason, itoa(duration)).Scan(&sessionID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	// Generate a read-only impersonation token for the admin to use
+	// Fetch target user's roles in the target tenant
+	var roles []string
+	rows, err := h.q(c).Query(
+		`SELECT role FROM tenant_memberships
+		 WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'`,
+		targetUserID, targetTenantID)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var role string
+			if err := rows.Scan(&role); err == nil {
+				roles = append(roles, role)
+			}
+		}
+	}
+
+	// Get the JWT manager from the handler (we need to add it to the handler struct)
+	// For now, we'll return the session info and the frontend will call a separate endpoint
+	// to get the impersonation token. But let's add a method to get the token.
+
+	expiresAt := time.Now().Add(time.Duration(duration) * time.Minute).UTC()
+	c.JSON(http.StatusCreated, gin.H{
+		"session_id":       sessionID,
+		"expires_at":       expiresAt,
+		"read_only":        true,
+		"school_name":      schoolName,
+		"target_user_id":   targetUserID,
+		"target_tenant_id": targetTenantID,
+	})
+}
+
+// GetImpersonationToken returns a short-lived read-only access token for an
+// active impersonation session. The platform admin calls this after creating
+// the session to get the token they'll use to impersonate the target user.
+func (h *Handler) GetImpersonationToken(c *gin.Context) {
+	sessionID := c.Param("id")
+	adminUserID := c.GetString("user_id")
+
+	// Verify the session exists, is active, and belongs to this admin
+	var targetUserID, targetTenantID string
+	var expiresAt time.Time
+	var revokedAt *time.Time
+	err := h.q(c).QueryRow(
+		`SELECT target_user_id, target_tenant_id, expires_at, revoked_at
+		 FROM impersonation_sessions
+		 WHERE session_id = $1 AND admin_user_id = $2`,
+		sessionID, adminUserID).Scan(&targetUserID, &targetTenantID, &expiresAt, &revokedAt)
+	if err == sql.ErrNoRows {
+		validation.NotFound(c, "Impersonation session not found")
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if revokedAt != nil {
+		validation.Conflict(c, "Impersonation session has been revoked")
+		return
+	}
+	if time.Now().After(expiresAt) {
+		validation.Conflict(c, "Impersonation session has expired")
+		return
+	}
+
+	// Fetch target user's roles in the target tenant
+	var roles []string
+	rows, err := h.q(c).Query(
+		`SELECT role FROM tenant_memberships
+		 WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'`,
+		targetUserID, targetTenantID)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var role string
+			if err := rows.Scan(&role); err == nil {
+				roles = append(roles, role)
+			}
+		}
+	}
+
+	// Generate read-only token with session's remaining TTL
+	ttl := time.Until(expiresAt)
+	if ttl <= 0 {
+		validation.Conflict(c, "Impersonation session has expired")
+		return
+	}
+	token, err := h.service.jwt.GenerateImpersonationToken(targetUserID, targetTenantID, roles, ttl)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "TOKEN_ERROR", "message": "Failed to create impersonation token"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"access_token":     token,
+		"expires_at":       expiresAt,
+		"read_only":        true,
+		"target_tenant_id": targetTenantID,
+	})
+}
+
+// EndImpersonation revokes a support session.
+func (h *Handler) EndImpersonation(c *gin.Context) {
+	sessionID := c.Param("id")
+	result, err := h.q(c).Exec(
+		`UPDATE impersonation_sessions SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`, sessionID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		validation.NotFound(c, "Impersonation session not found or already ended")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"session_id": sessionID, "revoked": true})
+}
+
+// ListImpersonations shows active support sessions.
+func (h *Handler) ListImpersonations(c *gin.Context) {
+	rows, err := h.q(c).Query(
+		`SELECT session_id, admin_user_id, target_user_id, target_tenant_id, reason, expires_at, revoked_at, created_at
+		 FROM impersonation_sessions ORDER BY created_at DESC LIMIT 100`)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+
+	type session struct {
+		SessionID      string `json:"session_id"`
+		AdminUserID    string `json:"admin_user_id"`
+		TargetUserID   string `json:"target_user_id"`
+		TargetTenantID string `json:"target_tenant_id"`
+		Reason         string `json:"reason"`
+		ExpiresAt      string `json:"expires_at"`
+		RevokedAt      string `json:"revoked_at,omitempty"`
+		CreatedAt      string `json:"created_at"`
+	}
+	sessions := make([]session, 0)
+	for rows.Next() {
+		var s session
+		var revokedAt sql.NullString
+		if err := rows.Scan(&s.SessionID, &s.AdminUserID, &s.TargetUserID, &s.TargetTenantID,
+			&s.Reason, &s.ExpiresAt, &revokedAt, &s.CreatedAt); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		s.RevokedAt = revokedAt.String
+		sessions = append(sessions, s)
+	}
+	c.JSON(http.StatusOK, validation.List(sessions))
+}
+
+// CreatePlan adds a subscription plan.
+func (h *Handler) CreatePlan(c *gin.Context) {
+	var req struct {
+		PlanCode     string         `json:"plan_code" binding:"required"`
+		Name         string         `json:"name" binding:"required"`
+		Description  string         `json:"description"`
+		PriceMonthly float64        `json:"price_monthly"`
+		PriceYearly  float64        `json:"price_yearly"`
+		MaxLearners  int            `json:"max_learners"`
+		MaxStaff     int            `json:"max_staff"`
+		Features     map[string]any `json:"features"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	features := req.Features
+	if features == nil {
+		features = map[string]any{}
+	}
+	raw, _ := json.Marshal(features)
+
+	var planID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO plans (plan_code, name, description, price_monthly, price_yearly, max_learners, max_staff, features)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING plan_id`,
+		strings.ToUpper(strings.TrimSpace(req.PlanCode)), req.Name, nullableString(req.Description),
+		req.PriceMonthly, req.PriceYearly, req.MaxLearners, req.MaxStaff, string(raw)).Scan(&planID)
+	if err != nil {
+		if strings.Contains(err.Error(), "duplicate key value") {
+			validation.Conflict(c, "A plan with that code already exists")
+			return
+		}
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"plan_id": planID})
+}
+
+// UpdatePlan edits a plan.
+func (h *Handler) UpdatePlan(c *gin.Context) {
+	planID := c.Param("id")
+	var req struct {
+		Name         string  `json:"name"`
+		Description  string  `json:"description"`
+		PriceMonthly float64 `json:"price_monthly"`
+		PriceYearly  float64 `json:"price_yearly"`
+		MaxLearners  int     `json:"max_learners"`
+		MaxStaff     int     `json:"max_staff"`
+		IsActive     *bool   `json:"is_active"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	sets := []string{"updated_at = now()"}
+	args := []interface{}{}
+	add := func(fragment string, value interface{}) {
+		args = append(args, value)
+		sets = append(sets, fragment+" = $"+itoa(len(args)))
+	}
+	if req.Name != "" {
+		add("name", req.Name)
+	}
+	if req.Description != "" {
+		add("description", req.Description)
+	}
+	if req.PriceMonthly != 0 {
+		add("price_monthly", req.PriceMonthly)
+	}
+	if req.PriceYearly != 0 {
+		add("price_yearly", req.PriceYearly)
+	}
+	if req.MaxLearners != 0 {
+		add("max_learners", req.MaxLearners)
+	}
+	if req.MaxStaff != 0 {
+		add("max_staff", req.MaxStaff)
+	}
+	if req.IsActive != nil {
+		add("is_active", *req.IsActive)
+	}
+	args = append(args, planID)
+
+	result, err := h.q(c).Exec(
+		`UPDATE plans SET `+strings.Join(sets, ", ")+` WHERE plan_id = $`+itoa(len(args)), args...)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		validation.NotFound(c, "Plan not found")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"plan_id": planID})
+}
+
+// UpsertSubscription assigns a plan to a tenant.
+func (h *Handler) UpsertSubscription(c *gin.Context) {
+	var req struct {
+		TenantID  string `json:"tenant_id" binding:"required"`
+		PlanID    string `json:"plan_id" binding:"required"`
+		Status    string `json:"status"`
+		AutoRenew bool   `json:"auto_renew"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	status := strings.ToUpper(strings.TrimSpace(req.Status))
+	if status == "" {
+		status = "ACTIVE"
+	}
+	var subscriptionID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO subscriptions (tenant_id, plan_id, status, auto_renew)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (tenant_id) DO UPDATE SET plan_id = EXCLUDED.plan_id,
+		   status = EXCLUDED.status, auto_renew = EXCLUDED.auto_renew, updated_at = now()
+		 RETURNING subscription_id`,
+		req.TenantID, req.PlanID, status, req.AutoRenew).Scan(&subscriptionID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"subscription_id": subscriptionID})
+}
+
+// CreateExport queues an export job.
+func (h *Handler) CreateExport(c *gin.Context) {
+	var req struct {
+		ExportType string         `json:"export_type" binding:"required"`
+		Parameters map[string]any `json:"parameters"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	userID := c.GetString("user_id")
+
+	params := req.Parameters
+	if params == nil {
+		params = map[string]any{}
+	}
+	raw, _ := json.Marshal(params)
+
+	var exportID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO exports (tenant_id, export_type, status, parameters, created_by)
+		 VALUES ($1, $2, 'PENDING', $3::jsonb, $4) RETURNING export_id`,
+		tenantID, strings.ToUpper(strings.TrimSpace(req.ExportType)), string(raw), nullableString(userID)).Scan(&exportID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"export_id": exportID, "status": "PENDING"})
+}
+
+// ExportTemplates lists the export types the platform can produce.
+func (h *Handler) ExportTemplates(c *gin.Context) {
+	c.JSON(http.StatusOK, []gin.H{
+		{"export_type": "LEARNER_REGISTER", "name": "Learner register (KEMIS/NEMIS ready)", "format": "CSV"},
+		{"export_type": "ASSESSMENT_SUMMARY", "name": "Assessment summary", "format": "CSV"},
+		{"export_type": "ATTENDANCE_SUMMARY", "name": "Attendance summary", "format": "CSV"},
+		{"export_type": "FINANCE_REPORT", "name": "Finance report", "format": "CSV"},
+		{"export_type": "AUDIT_EXPORT", "name": "Audit log export", "format": "CSV"},
+		{"export_type": "KNEC_SHEET", "name": "KNEC submission sheet", "format": "CSV"},
+	})
+}
+
+// CreateCurriculumVersion adds a draft curriculum version.
+func (h *Handler) CreateCurriculumVersion(c *gin.Context) {
+	var req struct {
+		VersionLabel  string `json:"version_label" binding:"required"`
+		Description   string `json:"description"`
+		EffectiveFrom string `json:"effective_from"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	userID := c.GetString("user_id")
+
+	var versionID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO curriculum_versions (version_label, description, is_published, effective_from, created_by)
+		 VALUES ($1, $2, false, $3, $4) RETURNING version_id`,
+		strings.TrimSpace(req.VersionLabel), nullableString(req.Description),
+		nullableString(req.EffectiveFrom), nullableString(userID)).Scan(&versionID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"version_id": versionID})
+}
+
+// PublishCurriculumVersion publishes a version. Publishing is blocked while
+// any learning area in the version has no mapped sub-strand.
+func (h *Handler) PublishCurriculumVersion(c *gin.Context) {
+	versionID := c.Param("version_id")
+	var unmapped int
+	err := h.q(c).QueryRow(
+		`SELECT COUNT(*) FROM learning_areas la
+		 WHERE la.version_id = $1::uuid
+		   AND NOT EXISTS (
+		     SELECT 1 FROM sub_strands ss
+		     JOIN strands st ON st.strand_id = ss.strand_id
+		     JOIN node_mappings nm ON nm.sub_strand_id = ss.sub_strand_id
+		     WHERE st.area_id = la.area_id
+		   )`,
+		versionID).Scan(&unmapped)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if unmapped > 0 {
+		validation.Conflict(c, "Every learning area must be mapped before publishing")
+		return
+	}
+	result, err := h.q(c).Exec(
+		`UPDATE curriculum_versions SET is_published = true, updated_at = now() WHERE version_id = $1`, versionID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		validation.NotFound(c, "Curriculum version not found")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"version_id": versionID, "is_published": true})
+}
+
+// CreateWeightingProfile stores a KPSEA weighting profile.
+func (h *Handler) CreateWeightingProfile(c *gin.Context) {
+	var req struct {
+		Name        string         `json:"name" binding:"required"`
+		Description string         `json:"description"`
+		GradeID     string         `json:"grade_id" binding:"required"`
+		Weights     map[string]any `json:"weights" binding:"required"`
+		IsDefault   bool           `json:"is_default"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	raw, _ := json.Marshal(req.Weights)
+	userID := c.GetString("user_id")
+
+	var profileID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO weighting_profiles (name, description, grade_id, weights, is_default, created_by)
+		 VALUES ($1, $2, $3, $4::jsonb, $5, $6) RETURNING profile_id`,
+		strings.TrimSpace(req.Name), nullableString(req.Description), req.GradeID, string(raw),
+		req.IsDefault, nullableString(userID)).Scan(&profileID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"profile_id": profileID})
+}
+
+// UpdateWeightingProfile edits a weighting profile.
+func (h *Handler) UpdateWeightingProfile(c *gin.Context) {
+	profileID := c.Param("id")
+	var req struct {
+		Name        string         `json:"name"`
+		Description string         `json:"description"`
+		Weights     map[string]any `json:"weights"`
+		IsDefault   *bool          `json:"is_default"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	sets := []string{"updated_at = now()"}
+	args := []interface{}{}
+	add := func(fragment string, value interface{}) {
+		args = append(args, value)
+		sets = append(sets, fragment+" = $"+itoa(len(args)))
+	}
+	if req.Name != "" {
+		add("name", req.Name)
+	}
+	if req.Description != "" {
+		add("description", req.Description)
+	}
+	if req.Weights != nil {
+		raw, _ := json.Marshal(req.Weights)
+		add("weights::jsonb", string(raw))
+	}
+	if req.IsDefault != nil {
+		add("is_default", *req.IsDefault)
+	}
+	args = append(args, profileID)
+
+	result, err := h.q(c).Exec(
+		`UPDATE weighting_profiles SET `+strings.Join(sets, ", ")+` WHERE profile_id = $`+itoa(len(args)), args...)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		validation.NotFound(c, "Weighting profile not found")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"profile_id": profileID})
+}
+
+// ListWeightingProfiles returns the platform weighting profiles.
+func (h *Handler) ListWeightingProfiles(c *gin.Context) {
+	rows, err := h.q(c).Query(
+		`SELECT profile_id, name, COALESCE(description,''), grade_id, weights, is_default
+		 FROM weighting_profiles ORDER BY grade_id, name`)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+
+	type profile struct {
+		ProfileID   string         `json:"profile_id"`
+		Name        string         `json:"name"`
+		Description string         `json:"description"`
+		GradeID     string         `json:"grade_id"`
+		Weights     map[string]any `json:"weights"`
+		IsDefault   bool           `json:"is_default"`
+	}
+	profiles := make([]profile, 0)
+	for rows.Next() {
+		var p profile
+		var raw []byte
+		if err := rows.Scan(&p.ProfileID, &p.Name, &p.Description, &p.GradeID, &raw, &p.IsDefault); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		p.Weights = map[string]any{}
+		_ = json.Unmarshal(raw, &p.Weights)
+		profiles = append(profiles, p)
+	}
+	c.JSON(http.StatusOK, validation.List(profiles))
+}
+
+// CreateKNECTool registers a KNEC reporting tool.
+func (h *Handler) CreateKNECTool(c *gin.Context) {
+	var req struct {
+		ToolCode       string `json:"tool_code" binding:"required"`
+		Name           string `json:"name" binding:"required"`
+		Description    string `json:"description"`
+		GradeID        string `json:"grade_id" binding:"required"`
+		AssessmentYear int    `json:"assessment_year" binding:"required"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	var toolID string
+	err := h.q(c).QueryRow(
+		`INSERT INTO knec_tools (tool_code, name, description, grade_id, assessment_year)
+		 VALUES ($1, $2, $3, $4, $5) RETURNING tool_id`,
+		strings.ToUpper(strings.TrimSpace(req.ToolCode)), req.Name, nullableString(req.Description),
+		req.GradeID, req.AssessmentYear).Scan(&toolID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"tool_id": toolID})
+}
+
+// UpdateKNECTool edits a KNEC reporting tool.
+func (h *Handler) UpdateKNECTool(c *gin.Context) {
+	toolID := c.Param("id")
+	var req struct {
+		Name           string `json:"name"`
+		Description    string `json:"description"`
+		AssessmentYear int    `json:"assessment_year"`
+		IsActive       *bool  `json:"is_active"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	sets := []string{"updated_at = now()"}
+	args := []interface{}{}
+	add := func(fragment string, value interface{}) {
+		args = append(args, value)
+		sets = append(sets, fragment+" = $"+itoa(len(args)))
+	}
+	if req.Name != "" {
+		add("name", req.Name)
+	}
+	if req.Description != "" {
+		add("description", req.Description)
+	}
+	if req.AssessmentYear != 0 {
+		add("assessment_year", req.AssessmentYear)
+	}
+	if req.IsActive != nil {
+		add("is_active", *req.IsActive)
+	}
+	args = append(args, toolID)
+
+	result, err := h.q(c).Exec(
+		`UPDATE knec_tools SET `+strings.Join(sets, ", ")+` WHERE tool_id = $`+itoa(len(args)), args...)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		validation.NotFound(c, "KNEC tool not found")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tool_id": toolID})
+}
+
+// ---------- helpers ----------
+
+func nullableString(s string) interface{} {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return s
+}
+
+func itoa(n int) string {
+	return strconv.Itoa(n)
+}
+
+// splitFullName splits a display name on the last space, so "Wanjiku Mary
+// Njeri" keeps "Wanjiku Mary" as the first name. A single word is all first
+// name and returns an empty last name.
+func splitFullName(full string) (string, string) {
+	full = strings.TrimSpace(full)
+	if full == "" {
+		return "", ""
+	}
+	if idx := strings.LastIndex(full, " "); idx > 0 {
+		return strings.TrimSpace(full[:idx]), strings.TrimSpace(full[idx+1:])
+	}
+	return full, ""
+}
