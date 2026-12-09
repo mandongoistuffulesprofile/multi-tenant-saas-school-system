@@ -67,7 +67,7 @@ box stays unticked and the item says `pending check`.
 | 3.4 | Top bar: 56px, 85% white with 8px blur, solid fallback | [x] | Layout rendered: sticky `header` above main with `bg-white/85` + `backdrop-blur-md` |
 | 3.5 | Impersonation banner in brass with countdown and End session | [x] | Rendered inside the top bar with a real session in storage; ending it posts to the server (6 shell + 5 banner tests) |
 | 3.6 | The same shell for every role: Teacher, Parent and Platform layouts | [x] | One `atoms/SkipLink` and one `organisms/TopBar` used by all four layouts (no copied markup); `#main-content` focus target, navy sidebar/drawer with `.nav-item` brass marker; rendered per-role checks in shell.test.tsx |
-| 3.7 | Teacher and parent drawers are proper modal drawers | [x] | `lib/useFocusTrap.ts`: focus goes to the first control on open, Tab and Shift+Tab wrap (including when focus is outside), Escape closes, and focus returns to the menu button from Escape, the close control and a nav link. The page behind is `inert` + `aria-hidden` while open; drawer is `role="dialog"` + `aria-modal`; 14 rendered tests |
+| 3.7 | Teacher and parent drawers are proper modal drawers | [x] | `lib/useFocusTrap.ts`: focus goes to the first control on open, Tab and Shift+Tab wrap (including when focus is outside), Escape closes, and focus returns to the menu button from Escape, the close control and a nav link. The page behind is `inert` + `aria-hidden` while open; drawer is `role="dialog"` + `aria-modal`; 14 rendered tests. `dialog/Dialog` now uses the same hook (its own trap removed), so one keyboard implementation serves dialogs and drawers |
 
 ## Phase 4 — Tables and patterns
 
@@ -138,6 +138,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
+| 2026-12-09 | Phase 3.7: `Dialog` moved onto `useFocusTrap`; trap gained `initialFocusRef` | `vitest` 172/172 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: modal drawers, inert background, focus return from every close path | `vitest` 171/171 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: shared SkipLink + TopBar in all layouts; drawer focus trap | `vitest` 159/159 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.6: teacher, parent and platform shells brought to the same navy sidebar, skip link and frosted bar | `vitest` 153/153 in 27 files (12 new per-role checks), `tsc` 0, build 0 | see `git log` |

@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap } from "../../lib/useFocusTrap";
 
 interface DialogProps {
   open: boolean;
@@ -11,14 +12,8 @@ interface DialogProps {
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
+// Keyboard handling (focus in, Tab trap, Escape, focus back) is shared with the
+// mobile drawers, so there is one implementation to fix when it is wrong.
 
 export default function Dialog({
   open,
@@ -32,60 +27,18 @@ export default function Dialog({
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
 
+  useFocusTrap(open, panelRef, onClose, returnFocusRef, initialFocusRef);
+
+  // Keep the page from scrolling behind the dialog. The trap must not own this:
+  // the drawers lock the body themselves, and stacked dialogs restore it in order.
   useEffect(() => {
     if (!open) return;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusTimer = window.setTimeout(() => {
-      if (initialFocusRef?.current) {
-        initialFocusRef.current.focus();
-      } else {
-        const firstFocusable = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-        (firstFocusable ?? panelRef.current)?.focus();
-      }
-    }, 0);
-
-    return () => {
-      window.clearTimeout(focusTimer);
-      const target = returnFocusRef?.current ?? previouslyFocused;
-      if (target && document.contains(target)) target.focus();
-    };
-  }, [open, initialFocusRef, returnFocusRef]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (event.key === "Tab" && panelRef.current) {
-        const focusables = Array.from(
-          panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-        ).filter((el) => el.offsetParent !== null);
-        if (focusables.length === 0) {
-          event.preventDefault();
-          panelRef.current.focus();
-          return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

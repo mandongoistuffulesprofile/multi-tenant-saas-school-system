@@ -31,6 +31,8 @@ export function useFocusTrap(
   panelRef: RefObject<HTMLElement | null>,
   onEscape: () => void,
   returnFocusRef?: RefObject<HTMLElement | null>,
+  /** Control to focus on open instead of the first one (e.g. a safe Cancel). */
+  initialFocusRef?: RefObject<HTMLElement | null>,
 ) {
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
@@ -40,7 +42,7 @@ export function useFocusTrap(
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const timer = window.setTimeout(() => {
-      const first = focusableIn(panelRef.current)[0];
+      const first = initialFocusRef?.current ?? focusableIn(panelRef.current)[0];
       (first ?? panelRef.current)?.focus();
     }, 0);
 
@@ -81,5 +83,5 @@ export function useFocusTrap(
       const target = returnFocusRef?.current ?? previouslyFocused;
       if (target && document.contains(target)) target.focus();
     };
-  }, [open, panelRef, returnFocusRef]);
+  }, [open, panelRef, returnFocusRef, initialFocusRef]);
 }
