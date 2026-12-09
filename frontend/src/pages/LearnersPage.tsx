@@ -776,6 +776,8 @@ export default function LearnersPage() {
         onConfirm={handleConfirmDeactivate}
         loading={deactivating}
         variant="warning"
+        tier={2}
+        diff={[{ label: "Enrolment status", before: "Active", after: "Deactivated" }]}
         title={deactivateTarget ? `Deactivate ${deactivateTarget.first_name} ${deactivateTarget.last_name}?` : "Deactivate learner?"}
         description={
           deactivateTarget

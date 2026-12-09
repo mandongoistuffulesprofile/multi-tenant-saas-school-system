@@ -215,6 +215,7 @@ export default function BreachRegisterPage() {
           <DataTable
             data={breaches}
             searchable
+            syncUrl
             searchPlaceholder="Search incidents…"
             emptyMessage="No security or data breaches recorded."
             columns={[

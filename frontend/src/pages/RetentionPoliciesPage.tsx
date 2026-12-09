@@ -146,6 +146,7 @@ export default function RetentionPoliciesPage() {
           <DataTable
             data={policies}
             searchable
+            syncUrl
             searchPlaceholder="Search retention policies…"
             emptyMessage="No retention policies configured yet."
             columns={[

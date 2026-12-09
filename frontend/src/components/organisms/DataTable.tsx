@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronsUpDown, ChevronUp, Download, FileText, Search } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, ChevronUp, Download, FileText, Rows2, Rows3, Search } from "lucide-react";
 import { InstitutionalEmptyState } from "../ui/InstitutionalEmptyState";
+import { useUrlState, useUrlStateNumber } from "../../lib/useUrlState";
 
 interface DataTableColumn<T> {
   key: string;
@@ -26,6 +27,30 @@ interface DataTableProps<T extends Record<string, any>> {
   searchPlaceholder?: string;
   pageSize?: number;
   exportFilename?: string;
+  /** Adds a checkbox column and a bulk bar. The caller owns the list. */
+  selectable?: boolean;
+  selectedKeys?: string[];
+  onSelectionChange?: (keys: string[]) => void;
+  /** Why there is nothing to show. Each reason gets its own wording. */
+  emptyKind?: "first-use" | "no-results" | "no-permission";
+  /** A failed request keeps the rows it has and shows this above them. */
+  errorMessage?: string;
+  onRetry?: () => void;
+  /** Keep search, sort and page in the query string so the view is shareable. */
+  syncUrl?: boolean;
+  /** Prefix for the URL keys when one page holds more than one table. */
+  urlPrefix?: string;
+}
+
+const DENSITY_KEY = "table_density";
+type Density = "comfortable" | "compact";
+
+function readDensity(): Density {
+  try {
+    return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
+  } catch {
+    return "comfortable";
+  }
 }
 
 function TableSkeleton({ columns, rows = 3 }: { columns: number; rows?: number }) {
@@ -58,18 +83,30 @@ export default function DataTable<T extends Record<string, any>>({
   searchPlaceholder = "Filter rows…",
   pageSize = 0,
   exportFilename,
+  selectable = false,
+  selectedKeys = [],
+  onSelectionChange,
+  emptyKind,
+  errorMessage,
+  onRetry,
+  syncUrl = false,
+  urlPrefix = "",
 }: DataTableProps<T>) {
   const { t } = useTranslation();
-  const [sortKey, setSortKey] = useState<string | null>(null);
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const prefix = urlPrefix ? `${urlPrefix}_` : "";
+  const [sortKeyRaw, setSortKeyRaw] = useUrlState(`${prefix}sort`, "", syncUrl);
+  const sortKey = sortKeyRaw || null;
+  const [sortDirRaw, setSortDir] = useUrlState(`${prefix}dir`, "asc", syncUrl);
+  const sortDir: "asc" | "desc" = sortDirRaw === "desc" ? "desc" : "asc";
+  const [query, setQuery] = useUrlState(`${prefix}q`, "", syncUrl);
+  const [page, setPage] = useUrlStateNumber(`${prefix}page`, 1, syncUrl);
+  const [density, setDensity] = useState<Density>(readDensity);
 
   const handleSort = (key: string) => {
     if (sortKey === key) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+      setSortDir(sortDir === "asc" ? "desc" : "asc");
     } else {
-      setSortKey(key);
+      setSortKeyRaw(key);
       setSortDir("asc");
     }
     setPage(1);
@@ -111,6 +148,72 @@ export default function DataTable<T extends Record<string, any>>({
     ? sorted.slice((currentPage - 1) * effectivePageSize, currentPage * effectivePageSize)
     : sorted;
 
+  const keyOf = (row: T) => String((row as Record<string, unknown>)[keyField] ?? JSON.stringify(row));
+  const selected = new Set(selectedKeys);
+  const visibleKeys = visibleRows.map(keyOf);
+  const allVisibleSelected = visibleKeys.length > 0 && visibleKeys.every((k) => selected.has(k));
+  const cellPad = density === "compact" ? "px-5 py-1.5" : "px-5 py-3.5";
+
+  const toggleRow = (key: string) => {
+    const next = new Set(selected);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    onSelectionChange?.([...next]);
+  };
+
+  const toggleAll = () => {
+    const next = new Set(selected);
+    if (allVisibleSelected) visibleKeys.forEach((k) => next.delete(k));
+    else visibleKeys.forEach((k) => next.add(k));
+    onSelectionChange?.([...next]);
+  };
+
+  const toggleDensity = () => {
+    setDensity((d) => {
+      const next: Density = d === "compact" ? "comfortable" : "compact";
+      try {
+        localStorage.setItem(DENSITY_KEY, next);
+      } catch {
+        /* private mode: the choice lasts for this page only */
+      }
+      return next;
+    });
+  };
+
+  // Four reasons for an empty table, four different messages. "No data" tells a
+  // new user nothing, and "adjust your filters" is wrong when none are set.
+  const emptyCopy = (() => {
+    if (errorMessage) {
+      return {
+        title: "Could not load this list",
+        description: errorMessage,
+        actionLabel: onRetry ? "Try again" : undefined,
+        onAction: onRetry,
+      };
+    }
+    if (emptyKind === "no-permission") {
+      return {
+        title: "You do not have access to this list",
+        description: "Ask a school administrator for the role that includes it.",
+      };
+    }
+    if (emptyKind === "no-results" || (data.length > 0 && visibleRows.length === 0)) {
+      return {
+        title: "No records match",
+        description: "No records match the current search or filters.",
+        actionLabel: "Clear filters",
+        onAction: () => {
+          setQuery("");
+          setPage(1);
+        },
+      };
+    }
+    return {
+      title: emptyMessage,
+      description: "Nothing has been added yet. New records show up here.",
+    };
+  })();
+
   const exportCsv = () => {
     if (!exportFilename || sorted.length === 0) return;
     const escape = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
@@ -129,8 +232,7 @@ export default function DataTable<T extends Record<string, any>>({
 
   return (
     <div className={`space-y-3 ${className}`}>
-      {(searchable || exportFilename) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
           {searchable ? (
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
@@ -149,17 +251,48 @@ export default function DataTable<T extends Record<string, any>>({
           ) : (
             <span />
           )}
-          {exportFilename && (
+          <div className="flex items-center gap-2">
+            {exportFilename && (
+              <button
+                type="button"
+                onClick={exportCsv}
+                disabled={sorted.length === 0}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Export CSV
+              </button>
+            )}
             <button
               type="button"
-              onClick={exportCsv}
-              disabled={sorted.length === 0}
+              onClick={toggleDensity}
               className="btn-secondary px-3 py-1.5 text-xs"
+              aria-pressed={density === "compact"}
+              title={density === "compact" ? "Use comfortable rows" : "Use compact rows"}
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Export CSV
+              {density === "compact" ? (
+                <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Rows2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {density === "compact" ? "Comfortable" : "Compact"}
             </button>
-          )}
+          </div>
+      </div>
+
+      {selectable && selected.size > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-brand-100 bg-brand-50 px-3.5 py-2 text-sm text-brand-800"
+        >
+          <span className="font-medium tabular-nums">{selected.size} selected</span>
+          <button
+            type="button"
+            onClick={() => onSelectionChange?.([])}
+            className="ml-auto rounded px-2 py-1 text-xs font-medium underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+          >
+            Clear selection
+          </button>
         </div>
       )}
 
@@ -175,8 +308,10 @@ export default function DataTable<T extends Record<string, any>>({
         ) : visibleRows.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <InstitutionalEmptyState
-              title={emptyMessage}
-              description="No records match the current view. Try adjusting your search or filters."
+              title={emptyCopy.title}
+              description={emptyCopy.description}
+              actionLabel={emptyCopy.actionLabel}
+              onAction={emptyCopy.onAction}
               icon={FileText}
             />
           </div>
@@ -234,6 +369,17 @@ export default function DataTable<T extends Record<string, any>>({
         <table className="w-full text-left min-w-[600px]">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
+              {selectable && (
+                <th className="px-4 py-3 w-10">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleAll}
+                    aria-label="Select every row on this page"
+                    className="h-4 w-4 rounded border-slate-400 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
+                  />
+                </th>
+              )}
               {columns.map((col) => (
                 <th
                   key={String(col.key)}
@@ -269,10 +415,12 @@ export default function DataTable<T extends Record<string, any>>({
           ) : visibleRows.length === 0 ? (
             <tbody>
               <tr>
-                <td colSpan={columns.length} className="p-4">
+                <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-4">
                   <InstitutionalEmptyState
-                    title={emptyMessage}
-                    description="No records match the current view. Try adjusting your search or filters."
+                    title={emptyCopy.title}
+                    description={emptyCopy.description}
+                    actionLabel={emptyCopy.actionLabel}
+                    onAction={emptyCopy.onAction}
                     icon={FileText}
                   />
                 </td>
@@ -302,10 +450,22 @@ export default function DataTable<T extends Record<string, any>>({
                           : undefined
                       }
                     >
+                      {selectable && (
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(keyOf(row))}
+                            onChange={() => toggleRow(keyOf(row))}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Select row ${keyOf(row)}`}
+                            className="h-4 w-4 rounded border-slate-400 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
+                          />
+                        </td>
+                      )}
                       {columns.map((col) => (
                         <td
                           key={String(col.key)}
-                          className={`px-5 py-3.5 text-sm text-slate-900 whitespace-nowrap tabular-nums ${col.className ?? ""}`}
+                          className={`${cellPad} text-sm text-slate-900 whitespace-nowrap tabular-nums ${col.className ?? ""}`}
                         >
                           {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
                         </td>
@@ -313,7 +473,7 @@ export default function DataTable<T extends Record<string, any>>({
                     </tr>
                     {expandable && (
                       <tr key={k + "-expanded"} className="bg-slate-50/60">
-                        <td colSpan={columns.length} className="px-5 py-3 text-sm text-slate-700 border-t border-slate-100">
+                        <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-5 py-3 text-sm text-slate-700 border-t border-slate-100">
                           <details className="group">
                             <summary className="cursor-pointer list-none inline-flex items-center gap-2 text-xs font-medium text-slate-600 group-open:text-slate-900">
                               <span className="inline-block transition-transform group-open:rotate-90">›</span>
@@ -342,7 +502,7 @@ export default function DataTable<T extends Record<string, any>>({
             <button
               type="button"
               disabled={currentPage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => setPage(Math.max(1, currentPage - 1))}
               className="btn-secondary px-3 py-1 text-xs"
             >
               Previous
@@ -350,7 +510,7 @@ export default function DataTable<T extends Record<string, any>>({
             <button
               type="button"
               disabled={currentPage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
               className="btn-secondary px-3 py-1 text-xs"
             >
               Next

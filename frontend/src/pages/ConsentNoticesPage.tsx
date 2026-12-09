@@ -164,6 +164,7 @@ export default function ConsentNoticesPage() {
           <DataTable
             data={notices}
             searchable
+            syncUrl
             searchPlaceholder="Search consent notices…"
             emptyMessage="No consent notices configured"
             columns={[

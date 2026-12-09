@@ -179,6 +179,7 @@ export default function DsrRequestsPage() {
           <DataTable
             data={requests}
             searchable
+            syncUrl
             searchPlaceholder="Search data subject requests…"
             emptyMessage="No DSR requests recorded"
             columns={[

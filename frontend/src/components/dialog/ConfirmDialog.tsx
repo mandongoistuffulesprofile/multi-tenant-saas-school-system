@@ -17,6 +17,14 @@ export interface ConfirmDialogProps {
   loading?: boolean;
   /** Optional safety word (e.g. school subdomain or "SUSPEND") the user must type for irreversible actions. */
   requireTypedMatch?: string;
+  /**
+   * 1: ordinary confirm, 2: consequence is important, 3: irreversible, show the
+   * before/after values and make the user type a word. Derived from the variant
+   * when omitted.
+   */
+  tier?: 1 | 2 | 3;
+  /** Field-by-field change, shown for tier 3 money and tenant actions. */
+  diff?: { label: string; before: string; after: string }[];
 }
 
 export default function ConfirmDialog({
@@ -31,7 +39,10 @@ export default function ConfirmDialog({
   variant = "danger",
   loading = false,
   requireTypedMatch,
+  tier,
+  diff,
 }: ConfirmDialogProps) {
+  const effectiveTier: 1 | 2 | 3 = tier ?? (requireTypedMatch ? 3 : variant === "danger" ? 2 : 1);
   const [typed, setTyped] = useState("");
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -39,7 +50,9 @@ export default function ConfirmDialog({
     if (!open) setTyped("");
   }, [open]);
 
-  const matchRequired = Boolean(requireTypedMatch && requireTypedMatch.trim().length > 0);
+  // Only a tier-3 action asks for a word: a routine confirm must stay quick.
+  const matchRequired =
+    effectiveTier === 3 && Boolean(requireTypedMatch && requireTypedMatch.trim().length > 0);
   const matchOk = !matchRequired || typed.trim() === requireTypedMatch?.trim();
 
   const iconCfg =
@@ -88,6 +101,26 @@ export default function ConfirmDialog({
           <div className={`rounded-lg border p-3 text-xs leading-relaxed ${iconCfg.consequenceWrap}`}>
             <p className="font-semibold mb-0.5">What happens next</p>
             <p>{consequence}</p>
+          </div>
+        )}
+
+        {diff && diff.length > 0 && (
+          <div className="rounded-lg border border-slate-200">
+            <p className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              Before and after
+            </p>
+            <dl className="divide-y divide-slate-100 text-xs">
+              {diff.map((row) => (
+                <div key={row.label} className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2">
+                  <dt className="font-medium text-slate-700">{row.label}</dt>
+                  <dd className="flex items-center gap-2 tabular-nums">
+                    <span className="text-slate-500 line-through">{row.before}</span>
+                    <span aria-hidden="true">→</span>
+                    <span className="font-semibold text-slate-900">{row.after}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
         )}
 

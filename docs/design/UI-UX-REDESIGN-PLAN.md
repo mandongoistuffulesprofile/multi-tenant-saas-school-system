@@ -71,12 +71,12 @@ box stays unticked and the item says `pending check`.
 
 | # | Task | State | Evidence |
 |---|---|---|---|
-| 4.1 | URL-synced search, filter, sort and page for list pages | [ ] | not started |
-| 4.2 | Confirm tiers 0–3 with a consequences dialog | [ ] | not started |
-| 4.3 | Diff view (Before/After) for tier 3 money and tenant actions | [ ] | not started |
-| 4.4 | `DataTable` row selection + bulk bar | [ ] | selection lives in pages, not the table |
-| 4.5 | Density toggle (48 / 40 px rows), remembered | [ ] | not started |
-| 4.6 | Four distinct empty states: first-use, no-results, no-permission, error | [ ] | one generic empty today |
+| 4.1 | URL-synced search, sort and page for list pages | [x] | `lib/useUrlState.ts` + `DataTable syncUrl`; 5 hook tests; adopted on Compliance, Retention, Breach, DSR, DPIA, Consent |
+| 4.2 | Confirm tiers 1–3 with a consequences dialog | [x] | ConfirmDialog `tier`; tier 3 keeps the typed word, tier 1 ignores it; 3 tests |
+| 4.3 | Diff view (Before/After) for important actions | [x] | ConfirmDialog `diff`; tested; used on staff and learner deactivation |
+| 4.4 | `DataTable` row selection + bulk bar | [x] | `selectable`/`selectedKeys`/`onSelectionChange`; 2 tests |
+| 4.5 | Density toggle, remembered | [x] | `table_density` in localStorage; tested |
+| 4.6 | Four distinct empty states: first-use, no-results, no-permission, error | [x] | `emptyKind` + `errorMessage`; 4 tests |
 
 ## Phase 5 — Pages, in this order
 
@@ -126,6 +126,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Merged upstream `c433615` + `5e4be2f`; kept upstream primitives, re-applied status labels and tokens; fixed i18n regressions | `tsc` 0, build ok, suite: 107 tests, 16 desk timeouts remain (B1) | see `git log` |

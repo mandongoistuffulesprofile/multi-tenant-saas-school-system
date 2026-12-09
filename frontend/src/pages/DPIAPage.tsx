@@ -132,6 +132,7 @@ export default function DPIAPage() {
           <DataTable
             data={dpias}
             searchable
+            syncUrl
             searchPlaceholder="Search assessments…"
             emptyMessage="No DPIAs recorded yet."
             columns={[

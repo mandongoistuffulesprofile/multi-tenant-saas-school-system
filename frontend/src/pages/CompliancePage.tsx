@@ -79,6 +79,7 @@ export default function CompliancePage() {
             <DataTable
               data={logs}
               searchable
+              syncUrl
               searchPlaceholder="Filter access logs by action or resource…"
               emptyMessage="No access logs found"
               columns={[

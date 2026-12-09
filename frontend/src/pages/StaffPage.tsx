@@ -408,6 +408,8 @@ export default function StaffPage() {
         onConfirm={handleConfirmDeactivate}
         loading={deactivating}
         variant="danger"
+        tier={2}
+        diff={[{ label: "Portal access", before: "Active", after: "Deactivated" }]}
         title={
           deactivateTarget
             ? `Deactivate ${`${deactivateTarget.first_name || ""} ${deactivateTarget.last_name || ""}`.trim() || deactivateTarget.email}?`
