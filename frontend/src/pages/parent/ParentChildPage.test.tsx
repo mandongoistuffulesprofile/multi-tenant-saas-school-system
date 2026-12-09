@@ -108,8 +108,9 @@ describe("parent child view", () => {
 
     // Attendance table rows.
     expect(text).toContain("2026-05-04");
-    expect(text).toContain("PRESENT");
-    expect(text).toContain("LATE");
+    // Status codes are shown in words, not as the stored enum.
+    expect(text).toContain("Present");
+    expect(text).toContain("Late");
     expect(text).toContain("Grade 5");
 
     // Report card row, rendered from the card fields the endpoint returns.

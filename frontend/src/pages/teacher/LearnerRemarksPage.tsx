@@ -7,6 +7,7 @@ import Input from "../../components/atoms/Input";
 import ViewState from "../../components/organisms/ViewState";
 import { Learner } from "../../lib/types";
 import { useToast } from "../../components/toast/ToastProvider";
+import { formatStatus } from "../../lib/status";
 
 export default function LearnerRemarksPage() {
   const { t } = useTranslation();
@@ -94,7 +95,7 @@ export default function LearnerRemarksPage() {
               <option value="">{cards.length ? "Select report card…" : "No report cards for learner"}</option>
               {cards.map((c) => (
                 <option key={c.card_id} value={c.card_id}>
-                  {(c.card_number || c.card_id)} · {c.grade_id || ""} · {c.status}
+                  {(c.card_number || c.card_id)} · {c.grade_id || ""} · {formatStatus(c.status)}
                 </option>
               ))}
             </select>

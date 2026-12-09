@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
 import Card from "../../components/atoms/Card";
+import { formatStatus } from "../../lib/status";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
@@ -128,7 +129,7 @@ export default function AttendanceRegisterPage() {
           <div className="space-y-2">
             {registers.map((reg) => (
               <Button key={reg.register_id} variant="secondary" fullWidth onClick={() => setSelected(reg)}>
-                {reg.register_date} — {reg.session_type} ({reg.status})
+                {reg.register_date} — {formatStatus(reg.session_type)} ({formatStatus(reg.status)})
               </Button>
             ))}
           </div>
@@ -151,7 +152,7 @@ export default function AttendanceRegisterPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-display font-display">{selected.register_date}</h1>
-          <p className="text-caption text-muted">{selected.session_type} · {selected.status}</p>
+          <p className="text-caption text-muted">{formatStatus(selected.session_type)} · {formatStatus(selected.status)}</p>
         </div>
         <div className="text-right">
           <div className="text-xs font-bold text-gray-900">{presentCount}/{classLearners.length}</div>

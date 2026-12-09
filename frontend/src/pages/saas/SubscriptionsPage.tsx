@@ -8,6 +8,7 @@ import Button from "../../components/atoms/Button";
 import Dialog from "../../components/dialog/Dialog";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { FormField } from "../../components/molecules/FormField";
+import { formatStatus } from "../../lib/status";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { Plan, Subscription } from "../../lib/types";
@@ -202,7 +203,7 @@ export default function SubscriptionsPage() {
                           : "default"
                   }
                 >
-                  {row.status}
+                  {formatStatus(row.status, "tenant")}
                 </Badge>
               ),
             },

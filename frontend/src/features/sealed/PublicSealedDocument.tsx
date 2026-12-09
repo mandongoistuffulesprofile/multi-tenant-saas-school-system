@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fetchPublicSealedDocument, type PublicSealedDocumentResult } from "../../lib/api";
+import { formatStatus } from "../../lib/status";
 
 export function PublicSealedDocument() {
   const [searchParams] = useSearchParams();
@@ -77,7 +78,7 @@ export function PublicSealedDocument() {
         <dt>Document type</dt>
         <dd>{document.doc_type}</dd>
         <dt>Status</dt>
-        <dd>{document.status}</dd>
+        <dd>{formatStatus(document.status)}</dd>
         {document.sealed_at ? (
           <>
             <dt>Sealed at</dt>

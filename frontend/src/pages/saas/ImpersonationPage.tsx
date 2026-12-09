@@ -8,6 +8,7 @@ import Card from "../../components/atoms/Card";
 import Button from "../../components/atoms/Button";
 import Badge from "../../components/atoms/Badge";
 import DataTable from "../../components/organisms/DataTable";
+import { formatStatus } from "../../lib/status";
 import { FormField } from "../../components/molecules/FormField";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 
@@ -243,7 +244,7 @@ export default function ImpersonationPage() {
               key: "status",
               header: "Status",
               render: (row: ImpersonationRecord) => (
-                <Badge variant={row.status === "ACTIVE" ? "info" : "default"}>{row.status}</Badge>
+                <Badge variant={row.status === "ACTIVE" ? "info" : "default"}>{formatStatus(row.status)}</Badge>
               ),
             },
             {

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
 import Card from "../../components/atoms/Card";
+import { formatStatus } from "../../lib/status";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
@@ -250,7 +251,7 @@ export default function GradingGridPage() {
                 onClick={() => setSelectedEvent(e.event_id)}
               >
                 {e.assessment_type} — {e.learning_area_name || e.learning_area_id}
-                {e.grade_label ? ` · ${e.grade_label}` : ""} ({e.status})
+                {e.grade_label ? ` · ${e.grade_label}` : ""} ({formatStatus(e.status)})
               </Button>
             ))}
           </div>

@@ -8,6 +8,7 @@ import Input from "../../components/atoms/Input";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { useToast } from "../../components/toast/ToastProvider";
+import { formatStatus } from "../../lib/status";
 import { normalizeKenyanPhone } from "../../utils/phone";
 import { formatKES } from "../../utils/currency";
 import { CheckCircle2, Clock } from "lucide-react";
@@ -168,7 +169,7 @@ export default function ParentFeesPage() {
           data={invoices}
           columns={[
             { key: "invoice_number", header: t("invoice_number") },
-            { key: "status", header: t("status"), render: (row: any) => <Badge variant="default">{row.status}</Badge> },
+            { key: "status", header: t("status"), render: (row: any) => <Badge variant="default">{formatStatus(row.status, "invoice")}</Badge> },
             { key: "total_amount", header: t("total_amount"), render: (row: any) => formatKES(row.total_amount) },
             { key: "amount_outstanding", header: t("amount_outstanding"), render: (row: any) => formatKES(row.amount_outstanding) },
             { key: "due_date", header: t("due_date") },

@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { formatStatus } from "../lib/status";
 import Dialog from "../components/dialog/Dialog";
 import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import Button from "../components/atoms/Button";
@@ -264,7 +265,7 @@ export default function IntegrationsPage() {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-sm text-slate-900">{ch.label || ch.channel_id}</span>
-                          <Badge variant={ch.status === "ACTIVE" ? "success" : "warning"}>{ch.status}</Badge>
+                          <Badge variant={ch.status === "ACTIVE" ? "success" : "warning"}>{formatStatus(ch.status)}</Badge>
                           {ch.is_default && <Badge variant="info">Default STK</Badge>}
                         </div>
                         <div className="text-xs text-slate-600 mt-1 font-mono tabular-nums">

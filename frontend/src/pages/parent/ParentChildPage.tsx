@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
+import { formatStatus } from "../../lib/status";
 
 export default function ParentChildPage() {
   const [learners, setLearners] = useState<any[]>([]);
@@ -108,7 +109,7 @@ export default function ParentChildPage() {
                     <tr key={i} className="hover:bg-gray-50">
                       <td className="px-6 py-4 text-sm text-gray-900">{a.register_date}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{a.class_group_id || "—"}</td>
-                      <td className="px-6 py-4 text-sm text-gray-900">{a.status}</td>
+                      <td className="px-6 py-4 text-sm text-gray-900">{formatStatus(a.status)}</td>
                     </tr>
                   ))}
                   {attendance.length === 0 && (

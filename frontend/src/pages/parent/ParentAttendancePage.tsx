@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import Card from "../../components/atoms/Card";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
+import { formatStatus } from "../../lib/status";
 
 interface Mark {
   date: string;
@@ -63,5 +64,5 @@ function BadgeVariant({ row }: { row: any }) {
     LATE: "bg-amber-50 text-amber-800 border-amber-200",
     EXCUSED: "bg-sky-50 text-sky-800 border-sky-200",
   };
-  return <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${colors[row.status] || "bg-slate-100 text-slate-700 border-slate-200"}`}>{row.status}</span>;
+  return <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${colors[row.status] || "bg-slate-100 text-slate-700 border-slate-200"}`}>{formatStatus(row.status)}</span>;
 }

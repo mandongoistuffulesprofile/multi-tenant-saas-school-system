@@ -97,7 +97,7 @@ underscored status; every KPI linked or reclassified; `tsc` and `build` green.
 | # | Task | State | Evidence |
 |---|---|---|---|
 | 6.1 | Remove `kenyan-*` aliases once usages reach zero | [x] | removed from index.css and tailwind.config.js; search shows no usage |
-| 6.2 | Sweep remaining enum strings | [ ] | 11 render sites now use `formatStatus`; ~15 remain (subs, integrations, parent, teacher, import) |
+| 6.2 | Sweep remaining enum strings | [x] | every status display site uses `formatStatus`; form selects keep raw codes by design; search for `{x.status}` shows no display left |
 | 6.3 | Manual keyboard and 200% zoom pass | [ ] | cannot run in this VM |
 
 ## Known blockers (verified, not yet fixed)

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import Card from "../components/atoms/Card";
 import { useToast } from "../components/toast/ToastProvider";
+import { formatStatus } from "../lib/status";
 
 interface ImportRow {
   line: number;
@@ -165,7 +166,7 @@ export default function ImportLearnersPage() {
                               : "bg-red-100 text-red-800"
                         }`}
                       >
-                        {row.status}
+                        {formatStatus(row.status)}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-xs text-gray-600">

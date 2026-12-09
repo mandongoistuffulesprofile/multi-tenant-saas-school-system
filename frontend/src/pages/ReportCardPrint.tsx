@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { OfficialDocumentWrapper } from "../components/OfficialDocumentWrapper";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { formatStatus } from "../lib/status";
 
 export const ReportCardPrint: React.FC = () => {
   const { t } = useTranslation();
@@ -91,7 +92,7 @@ export const ReportCardPrint: React.FC = () => {
           <div>
             <h2 className="text-base font-bold text-slate-900">{t("report_card_print.header_title")}</h2>
             <p className="text-xs text-slate-500">
-              {learnerName} · {t("report_card_print.adm_short")}: {adm} · {grade}{stream} · {card.status}
+              {learnerName} · {t("report_card_print.adm_short")}: {adm} · {grade}{stream} · {formatStatus(card.status)}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -142,7 +143,7 @@ export const ReportCardPrint: React.FC = () => {
                 <p><strong>{t("report_card_print.grade_stream")}:</strong> {grade}{stream}</p>
                 <p><strong>{t("report_card_print.academic_year")}:</strong> {academicYear}</p>
                 <p><strong>{t("report_card_print.term")}:</strong> {term}</p>
-                <p><strong>{t("report_card_print.status")}:</strong> {card.status}</p>
+                <p><strong>{t("report_card_print.status")}:</strong> {formatStatus(card.status)}</p>
               </div>
             </div>
 

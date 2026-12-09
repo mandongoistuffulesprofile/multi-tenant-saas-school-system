@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import Card from "../../components/atoms/Card";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
+import { formatStatus } from "../../lib/status";
 
 export default function IntegrationHealthPage() {
   const { t } = useTranslation();
@@ -59,5 +60,5 @@ function BadgeVariant({ row }: { row: any }) {
     down: "bg-red-100 text-red-700",
     unconfigured: "bg-gray-100 text-gray-600",
   };
-  return <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[row.status] || "bg-gray-100 text-gray-700"}`}>{row.status}</span>;
+  return <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[row.status] || "bg-gray-100 text-gray-700"}`}>{formatStatus(row.status)}</span>;
 }
