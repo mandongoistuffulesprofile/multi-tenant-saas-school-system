@@ -1,9 +1,15 @@
-import express from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import cookieParser from "cookie-parser";
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createMockApiRouter } from "./server/mockApi.js";
+import { checkDatabase } from "./server/dbHealth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, "frontend");
@@ -13,14 +19,109 @@ const PORT = 3000;
 const HOST = "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
 
+// The real API is the Go service in backend/cmd/api. It owns the database, the
+// password check and the health probes. This server only serves the SPA and
+// forwards the API paths to it. There is no in-memory fallback: if the API is
+// down, the app reports 502 instead of answering for it.
+const API_ORIGIN = process.env.API_ORIGIN ?? "http://127.0.0.1:8080";
+const apiTarget = new URL(API_ORIGIN);
+const apiAgent =
+  apiTarget.protocol === "https:"
+    ? new https.Agent({ keepAlive: true, maxSockets: 32 })
+    : new http.Agent({ keepAlive: true, maxSockets: 32 });
+
+// Same paths Caddy forwards to the API in production.
+const API_PATHS = ["/api", "/webhooks", "/health", "/health/ready", "/metrics"];
+
+function proxyToApi(req: Request, res: Response, _next: NextFunction) {
+  const target = new URL(req.originalUrl, apiTarget);
+  const headers: http.OutgoingHttpHeaders = { ...req.headers };
+  headers.host = apiTarget.host;
+  headers["x-forwarded-for"] = req.headers["x-forwarded-for"]
+    ? `${req.headers["x-forwarded-for"]}, ${req.ip}`
+    : (req.ip ?? "");
+  headers["x-forwarded-proto"] = req.protocol;
+  headers["x-forwarded-host"] = req.headers.host ?? "";
+
+  const transport = apiTarget.protocol === "https:" ? https : http;
+  const upstream = transport.request(
+    {
+      hostname: apiTarget.hostname,
+      port:
+        apiTarget.port ||
+        (apiTarget.protocol === "https:" ? 443 : 80),
+      method: req.method,
+      path: `${target.pathname}${target.search}`,
+      headers,
+      agent: apiAgent,
+    },
+    (upstreamRes) => {
+      res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
+      upstreamRes.pipe(res);
+    },
+  );
+
+  upstream.setTimeout(30_000, () => {
+    upstream.destroy(new Error("API timed out after 30 seconds"));
+  });
+
+  upstream.on("error", (err) => {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.status(502).json({
+      code: "API_UNAVAILABLE",
+      message: `Cannot reach the API at ${API_ORIGIN}: ${err.message}`,
+    });
+  });
+
+  // The body is streamed untouched, so this mount must stay before the JSON
+  // parser: once express.json() reads it, there is nothing left to forward.
+  req.pipe(upstream);
+}
+
 async function startServer() {
   const app = express();
   app.set("trust proxy", 1);
+
+  app.use(API_PATHS, proxyToApi);
+
   app.use(express.json({ limit: "2mb" }));
   app.use(cookieParser());
 
-  // Mount in-memory API routes before Vite / static fallback
-  app.use(createMockApiRouter());
+  // Real database check kept at /healthz; /health and /health/ready above are
+  // answered by the API, which pings Postgres and Redis.
+  app.get("/healthz", async (_req, res) => {
+    try {
+      const memUsage = process.memoryUsage();
+      const database = await checkDatabase();
+      const healthy = database.status === "connected";
+      return res.status(healthy ? 200 : 503).json({
+        status: healthy ? "ok" : "unhealthy",
+        api: API_ORIGIN,
+        database: database.status,
+        database_target: database.target,
+        database_latency_ms: database.latency_ms,
+        database_error: database.error,
+        uptime_seconds: process.uptime(),
+        memory: {
+          rss_mb: Math.round(memUsage.rss / (1024 * 1024)),
+          heap_used_mb: Math.round(memUsage.heapUsed / (1024 * 1024)),
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      return res.status(503).json({
+        status: "unhealthy",
+        api: API_ORIGIN,
+        database: "unreachable",
+        database_error: (err as Error).message,
+        uptime_seconds: process.uptime(),
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
 
   if (!isProd) {
     const viteEntry = pathToFileURL(
@@ -50,7 +151,9 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`Shule Yetu running on http://${HOST}:${PORT} (${isProd ? "production" : "development"})`);
+    console.log(
+      `Shule Yetu running on http://${HOST}:${PORT} (${isProd ? "production" : "development"}), API at ${API_ORIGIN}`,
+    );
   });
 }
 
