@@ -11,6 +11,12 @@ const harness = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() })
 
 vi.mock("../lib/api", () => ({ api: harness }));
 
+// The desk reports outcomes through the toast hook. Without this stub the render
+// throws "useToast must be used within a ToastProvider", hiding every assertion.
+vi.mock("../components/toast/ToastProvider", () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}));
+
 import { SaaSAdminDesk } from "./SaaSAdminDesk";
 import i18n from "../i18n";
 

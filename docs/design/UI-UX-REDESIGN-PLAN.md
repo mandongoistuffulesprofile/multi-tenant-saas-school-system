@@ -46,12 +46,12 @@ box stays unticked and the item says `pending check`.
 |---|---|---|---|
 | 2.1 | `formatStatus(code, domain)` with fallback + one-time warn; no underscores render | [x] | lib/status.ts, lib/status.test.ts (5 tests) |
 | 2.2 | Use `formatStatus` in Learners and Staff status badges | [x] | LearnersPage.tsx, StaffPage.tsx |
-| 2.3 | Toast: success/info use `role="status"`, error/warning use `role="alert"` | [x] | ToastProvider.test.tsx |
-| 2.4 | Toast: correct the `duration ?? 4000 > 0` precedence and timer value | [x] | ToastProvider.tsx, test passes |
-| 2.5 | Toast container announced as a labelled region, bottom-right per spec | [x] | ToastProvider.tsx |
+| 2.3 | Toast: success/info use `role="status"`, error/warning use `role="alert"` | [x] | ToastProvider.tsx (`isError` covers warning), 3 tests pass |
+| 2.4 | Toast timing: per-type durations, pause on hover and focus | [x] | upstream `lib/toast.ts` + `ToastProvider.tsx`; my `??` precedence fix was replaced by that rewrite |
+| 2.5 | Toast container announced as a labelled region, bottom-right per spec | [ ] | region is labelled, but upstream places it `top-4 right-4`; spec says bottom-right |
 | 2.6 | `Input`: `className` applies to the control only; helper linked by `aria-describedby` | [x] | atoms/Input.tsx |
-| 2.7 | `Dialog`: per-instance title id via `useId` (no duplicate `dialog-title`) | [x] | dialog/Dialog.tsx, dialog/Dialog.test.tsx |
-| 2.8 | `DataTable`: empty state inside `tbody > tr > td` (was invalid table markup) | [x] | organisms/DataTable.tsx, DataTable.test.tsx |
+| 2.7 | `Dialog`: per-instance title id via `useId` (no duplicate `dialog-title`) | [x] | already upstream in dialog/Dialog.tsx; covered by dialog/Dialog.test.tsx |
+| 2.8 | `DataTable`: empty state inside `tbody > tr > td` (was invalid table markup) | [x] | upstream already nests it; DataTable.test.tsx guards it |
 | 2.9 | `Badge` variants use the token tints, not raw `blue-100` / `amber-200` | [ ] | not started |
 | 2.10 | `ViewState` gains `forbidden` + `stale` flag; error keeps last good data | [ ] | partial: `forbidden` exists, `stale` missing |
 | 2.11 | `Skeleton` only after 200 ms, matching final layout shape | [ ] | not started |
@@ -100,6 +100,17 @@ underscored status; every KPI linked or reclassified; `tsc` and `build` green.
 | 6.2 | Sweep remaining enum strings and placeholder numbers | [ ] | not started |
 | 6.3 | Manual keyboard and 200% zoom pass | [ ] | cannot run in this VM |
 
+## Known blockers (verified, not yet fixed)
+
+| # | Blocker | Evidence |
+|---|---|---|
+| B1 | `SaaSAdminDesk.test.tsx`: 16 tests time out in `render()` (5 s) or fail on assertions | Fails identically on untouched `FETCH_HEAD`; the page render never settles |
+| B2 | No browser in this VM, so no visual or keyboard proof of any UI change | `cloud_show_dev_server` preview only; unverified visually |
+
+Repaired while merging (upstream had them broken): `gate.welcome_verified` added to
+en + sw, `document.documentElement.lang` now follows the locale, the stale toast
+test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
+
 ## Open decisions (need a human answer)
 
 | # | Decision | My recommendation | Why |
@@ -115,3 +126,4 @@ underscored status; every KPI linked or reclassified; `tsc` and `build` green.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Merged upstream `c433615` + `5e4be2f`; kept upstream primitives, re-applied status labels and tokens; fixed i18n regressions | `tsc` 0, build ok, suite: 107 tests, 16 desk timeouts remain (B1) | see `git log` |

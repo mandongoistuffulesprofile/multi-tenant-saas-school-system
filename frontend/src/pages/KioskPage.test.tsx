@@ -107,7 +107,8 @@ describe("gate kiosk", () => {
     expect(harness.post).toHaveBeenCalledWith("/gate/scan", { passcode: "481516" });
     const text = container.textContent || "";
     expect(text).toContain("Access granted");
-    expect(text).toContain("Welcome, staff member. Proceed to entry.");
+    // The granted state names the badge check, not a generic staff greeting.
+    expect(text).toContain("Badge verified. Proceed to entry.");
     expect(text).toContain("Scan another badge");
     expect(harness.toast).toHaveBeenCalledWith("Access granted", { type: "success" });
 
@@ -127,7 +128,7 @@ describe("gate kiosk", () => {
     const text = container.textContent || "";
     expect(text).toContain("Access denied");
     expect(text).not.toContain("Access granted");
-    expect(text).not.toContain("Welcome, staff member");
+    expect(text).not.toContain("Badge verified");
     // The passcode stays on screen so the clerk can correct a typo.
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
     expect(harness.toast).not.toHaveBeenCalled();

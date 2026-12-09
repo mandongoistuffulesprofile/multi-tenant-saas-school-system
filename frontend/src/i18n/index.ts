@@ -79,4 +79,20 @@ i18n.use(initReactI18next).init({
     : {}),
 });
 
+/**
+ * Declare the page language to match the active locale.
+ *
+ * `index.html` ships `lang="en"`. Without this, a Kiswahili user reads
+ * translated text that screen readers and translators still treat as English.
+ * A language with no bundle resolves to the fallback, so declare the resolved
+ * value, never the requested one.
+ */
+function applyDocumentLanguage() {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = i18n.resolvedLanguage === "sw" ? "sw" : "en";
+}
+
+applyDocumentLanguage();
+i18n.on("languageChanged", applyDocumentLanguage);
+
 export default i18n;
