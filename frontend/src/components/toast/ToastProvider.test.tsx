@@ -1,22 +1,8 @@
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { toast, subscribeDismiss } from "../../lib/toast";
-import { ToastProvider, useToast } from "./ToastProvider";
-
-function Trigger() {
-  const { toast: show } = useToast();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        show("Saved", { type: "success" });
-      }}
-    >
-      save
-    </button>
-  );
-}
+import { dismiss, toast } from "../../lib/toast";
+import { ToastProvider } from "./ToastProvider";
 
 describe("ToastProvider", () => {
   let container: HTMLDivElement;
@@ -32,38 +18,62 @@ describe("ToastProvider", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    document.body.innerHTML = "";
   });
 
-  it("renders a toast and removes it when dismissed", async () => {
+  const render = async () => {
     await act(async () => {
       root.render(
         <ToastProvider>
-          <Trigger />
+          <p>page</p>
         </ToastProvider>,
       );
     });
+  };
+
+  it("shows a toast and removes it when dismissed", async () => {
+    await render();
+
+    let id = "";
+    act(() => {
+      id = toast("Saved", { type: "success" });
+    });
+    expect(container.textContent).toContain("Saved");
 
     act(() => {
-      toast("Hello", { type: "success" });
+      dismiss(id);
     });
-    expect(container.textContent).toContain("Hello");
+    expect(container.textContent).not.toContain("Saved");
+  });
 
-    const dismissed: string[] = [];
-    const off = subscribeDismiss((id) => dismissed.push(id));
-    const target = container.querySelector("[data-toast-id]");
-    expect(target).toBeTruthy();
-    const id = target?.getAttribute("data-toast-id");
+  it("announces failures and warnings as alerts, confirmations as status", async () => {
+    await render();
 
     act(() => {
-      if (id) {
-        document.querySelector(`[data-toast-id="${id}"] button`)?.dispatchEvent(
-          new MouseEvent("click", { bubbles: true }),
-        );
-      }
+      toast("Saved", { type: "success" });
+      toast("Could not save", { type: "error" });
+      toast("Check this", { type: "warning" });
     });
 
-    expect(dismissed.length).toBe(1);
-    expect(container.textContent).not.toContain("Hello");
-    off();
+    const cards = Array.from(container.querySelectorAll("[data-toast-id]"));
+    expect(cards).toHaveLength(3);
+
+    const roles = cards.map((node) => node.getAttribute("role"));
+    // One status for the confirmation, two alerts for the interruption.
+    expect(roles.filter((r) => r === "status")).toHaveLength(1);
+    expect(roles.filter((r) => r === "alert")).toHaveLength(2);
+  });
+
+  it("keeps at most three toasts on screen", async () => {
+    await render();
+
+    act(() => {
+      for (let i = 0; i < 5; i += 1) toast(`Note ${i}`, { type: "info" });
+    });
+
+    expect(container.querySelectorAll("[data-toast-id]")).toHaveLength(3);
+    // The newest survives; the oldest drop away.
+    expect(container.textContent).toContain("Note 4");
+    expect(container.textContent).not.toContain("Note 0");
   });
 });

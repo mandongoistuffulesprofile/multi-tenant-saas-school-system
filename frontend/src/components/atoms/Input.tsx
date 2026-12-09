@@ -17,24 +17,33 @@ export default function Input({
 }: InputProps) {
   const generatedId = useId();
   const inputId = props.id || generatedId;
+  const errorId = `${inputId}-error`;
+  const helperId = `${inputId}-helper`;
   return (
-    <div className={`${fullWidth ? "w-full" : ""} ${className}`}>
+    <div className={fullWidth ? "w-full" : undefined}>
       {label && <label className="label" htmlFor={inputId}>
         {label}
       </label>}
       <input
         id={inputId}
         {...props}
+        // `className` belongs to the control only. Applying it to the wrapper
+        // too (as this did) pushed padding utilities such as pl-10 onto the
+        // div, which indented the label and the error text with it.
         className={`input-field ${error ? "border-red-500 focus:ring-red-500 focus:border-red-500" : ""} ${className}`}
         aria-invalid={error ? "true" : "false"}
-        aria-describedby={error ? `${inputId}-error` : undefined}
+        aria-describedby={error ? errorId : helper ? helperId : undefined}
       />
       {error && (
-        <p id={`${inputId}-error`} className="text-xs text-red-600 mt-1" role="alert">
+        <p id={errorId} className="text-xs text-red-600 mt-1" role="alert">
           {error}
         </p>
       )}
-      {helper && !error && <p className="text-xs text-gray-500 mt-1">{helper}</p>}
+      {helper && !error && (
+        <p id={helperId} className="text-xs text-gray-500 mt-1">
+          {helper}
+        </p>
+      )}
     </div>
   );
 }

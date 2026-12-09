@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
+import { formatStatus } from "../lib/status";
 import Card from "../components/atoms/Card";
 import Badge from "../components/atoms/Badge";
 import Button from "../components/atoms/Button";
@@ -212,7 +213,9 @@ export default function StaffPage() {
               key: "status",
               header: t("status"),
               render: (row) => (
-                <Badge variant={row.status === "ACTIVE" ? "success" : "warning"}>{row.status}</Badge>
+                <Badge variant={row.status === "ACTIVE" ? "success" : "warning"}>
+                  {formatStatus(row.status)}
+                </Badge>
               ),
               sortable: true,
             },

@@ -25,7 +25,12 @@ export default {
         // High-contrast emerald variant for dark brand-900 surfaces (9.4:1 contrast).
         "status-live": "#4FD1A5",
         warning: "#A66A1F",
+        // 700 is the only warning shade that passes 4.5:1 as text on white.
+        "warning-700": "#8A5516",
+        "warning-50": "#FBF3E6",
+        "success-50": "#EAF0EE",
         danger: "#B91C1C",
+        "danger-50": "#F6EBEB",
         // Legacy keys retained for backwards compatibility during incremental cleanup
         kenyan: {
           red: "#16283A",

@@ -19,6 +19,7 @@ import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import { SponsorshipBadge } from "../components/learners/SponsorshipBadge";
 import { FloatingBulkDock } from "../components/ui/FloatingBulkDock";
 import { LearnerTerminationDialog } from "../components/learners";
+import { formatStatus } from "../lib/status";
 
 const GRADES = ["PP1", "PP2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Grade 7", "Grade 8", "Grade 9"];
 const STREAMS = ["East", "West", "North", "South"];
@@ -731,7 +732,7 @@ export default function LearnersPage() {
               />
             )},
             { key: "status", header: t("status"), render: (row) => (
-              <Badge variant={row.status === "ACTIVE" ? "success" : row.status === "terminated" ? "danger" : "warning"}>{row.status}</Badge>
+              <Badge variant={row.status === "ACTIVE" ? "success" : row.status === "terminated" ? "danger" : "warning"}>{formatStatus(row.status, "learner")}</Badge>
             )},
             { key: "actions", header: "Actions", sortable: false, className: "w-10", render: (row) => canManageLearners ? (
               <div className="flex gap-2">

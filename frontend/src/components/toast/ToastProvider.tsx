@@ -149,7 +149,8 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
 
   const cfg = TYPE_STYLES[item.type] ?? TYPE_STYLES.info;
   const Icon = cfg.Icon;
-  const isError = item.type === "error";
+  // A failure or a warning interrupts; a confirmation waits its turn.
+  const isError = item.type === "error" || item.type === "warning";
 
   return (
     <div

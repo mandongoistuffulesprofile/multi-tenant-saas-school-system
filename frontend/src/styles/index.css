@@ -21,6 +21,20 @@
     --color-accent: #16283A;
     --color-success: #2E6B57;
     --color-warning: #A66A1F;
+    /* Hybrid tokens from the design specification. Each is a shade of an
+       existing colour, not a new family. */
+    --border-strong: #8792A5; /* 3.1:1 on white; the only usable field outline */
+    --warning-700: #8A5516; /* 6.2:1 on white; the base warning is 4.47:1 */
+    --success-50: #EAF0EE;
+    --warning-50: #FBF3E6;
+    --danger-50: #F6EBEB;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --motion-fast: 150ms;
+    --motion-base: 200ms;
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
     --color-danger: #B91C1C;
   }
 
@@ -74,6 +88,14 @@
   }
   .text-muted {
     @apply text-xs text-slate-500;
+  }
+
+  /* Tabular figures for money, counts and dates so columns line up. */
+  .tnum,
+  .amount,
+  .kpi-value {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
   }
 
   /* Legacy helper classes mapped safely to unified institutional tokens */

@@ -1,0 +1,117 @@
+# UI/UX Redesign — Tracked Plan
+
+Source documents:
+
+- `school-admin-design-spec.md` (SAM-DESIGN-001) — **base**. Its palette already
+  matches `frontend/src/styles/index.css`, so nothing there needs a rebrand.
+- `School Admin SaaS — UI UX Design Specification` — **additions**. Its extra
+  tokens, status rules, confirm tiers and page specs are adopted here.
+
+## Decision: hybrid, not either/or
+
+The base document keeps the navy/brass system the code already ships. The
+longer document supplies the parts the base omits: the shades that actually
+pass contrast, one status dictionary, confirm tiers with a diff, and the
+per-page state matrix.
+
+Nothing is discarded. The difference is order and risk: tokens and primitives
+first, page rewrites last, one verified slice at a time.
+
+## The rule for ticking a box
+
+A box is ticked only when the change exists **and** a check passed in the same
+session. Record the command in the Evidence column. If a check was not run, the
+box stays unticked and the item says `pending check`.
+
+`npx tsc --noEmit` — type check.
+`npx vitest run` — unit tests.
+`npm run build` — production build.
+
+## Phase 1 — Tokens
+
+| # | Task | State | Evidence |
+|---|---|---|---|
+| 1.1 | Add `--border-strong` #8792A5 (3.1:1 on white) and use it for `.input-field` | [x] | styles/index.css |
+| 1.2 | Add `--warning-700` #8A5516 (6.2:1); base warning is 4.47:1 and fails as text | [x] | styles/index.css, tailwind.config.js |
+| 1.3 | Add tints: `success-50` #EAF0EE, `warning-50` #FBF3E6, `danger-50` #F6EBEB | [x] | styles/index.css, tailwind.config.js |
+| 1.4 | Expose `border-strong` as a Tailwind border colour | [x] | tailwind.config.js |
+| 1.5 | Add radius and motion tokens (`--radius-*`, `--motion-*`, `--ease-out`) | [x] | styles/index.css |
+| 1.6 | Add a `.tnum` utility for tabular numerals | [x] | styles/index.css |
+| 1.7 | Contrast test over the approved pairs (fails the build if one drops) | [ ] | not started |
+| 1.8 | Mark `kenyan-*` aliases deprecated in a comment and count usages | [ ] | not started |
+
+## Phase 2 — Primitives
+
+| # | Task | State | Evidence |
+|---|---|---|---|
+| 2.1 | `formatStatus(code, domain)` with fallback + one-time warn; no underscores render | [x] | lib/status.ts, lib/status.test.ts (5 tests) |
+| 2.2 | Use `formatStatus` in Learners and Staff status badges | [x] | LearnersPage.tsx, StaffPage.tsx |
+| 2.3 | Toast: success/info use `role="status"`, error/warning use `role="alert"` | [x] | ToastProvider.test.tsx |
+| 2.4 | Toast: correct the `duration ?? 4000 > 0` precedence and timer value | [x] | ToastProvider.tsx, test passes |
+| 2.5 | Toast container announced as a labelled region, bottom-right per spec | [x] | ToastProvider.tsx |
+| 2.6 | `Input`: `className` applies to the control only; helper linked by `aria-describedby` | [x] | atoms/Input.tsx |
+| 2.7 | `Dialog`: per-instance title id via `useId` (no duplicate `dialog-title`) | [x] | dialog/Dialog.tsx, dialog/Dialog.test.tsx |
+| 2.8 | `DataTable`: empty state inside `tbody > tr > td` (was invalid table markup) | [x] | organisms/DataTable.tsx, DataTable.test.tsx |
+| 2.9 | `Badge` variants use the token tints, not raw `blue-100` / `amber-200` | [ ] | not started |
+| 2.10 | `ViewState` gains `forbidden` + `stale` flag; error keeps last good data | [ ] | partial: `forbidden` exists, `stale` missing |
+| 2.11 | `Skeleton` only after 200 ms, matching final layout shape | [ ] | not started |
+| 2.12 | `Button`: one primary per region audit; danger uses the danger token | [ ] | `danger` currently renders slate-900 |
+
+## Phase 3 — Shell
+
+| # | Task | State | Evidence |
+|---|---|---|---|
+| 3.1 | Sidebar on `brand-800` with an accent marker on the active item | [ ] | sidebar is white today |
+| 3.2 | Skip link to main content | [ ] | not started |
+| 3.3 | `scroll-padding-top: 104px` so sticky chrome cannot hide focus | [ ] | not started |
+| 3.4 | Top bar: 56px, 85% white with 8px blur, solid fallback | [ ] | not started |
+| 3.5 | Impersonation banner in brass with countdown and End session | [ ] | exists, styled dark slate |
+
+## Phase 4 — Tables and patterns
+
+| # | Task | State | Evidence |
+|---|---|---|---|
+| 4.1 | URL-synced search, filter, sort and page for list pages | [ ] | not started |
+| 4.2 | Confirm tiers 0–3 with a consequences dialog | [ ] | not started |
+| 4.3 | Diff view (Before/After) for tier 3 money and tenant actions | [ ] | not started |
+| 4.4 | `DataTable` row selection + bulk bar | [ ] | selection lives in pages, not the table |
+| 4.5 | Density toggle (48 / 40 px rows), remembered | [ ] | not started |
+| 4.6 | Four distinct empty states: first-use, no-results, no-permission, error | [ ] | one generic empty today |
+
+## Phase 5 — Pages, in this order
+
+| # | Page | State | Evidence |
+|---|---|---|---|
+| 5.1 | Learners | [ ] | not started |
+| 5.2 | School dashboard | [ ] | not started |
+| 5.3 | Finance (overview, invoices, payments, fees) | [ ] | not started |
+| 5.4 | Platform Operations Centre | [ ] | not started |
+| 5.5 | Tenant onboarding | [ ] | not started |
+| 5.6 | Impersonation | [ ] | not started |
+
+Each page gate: loading, empty, error, forbidden and ready states built; no
+underscored status; every KPI linked or reclassified; `tsc` and `build` green.
+
+## Phase 6 — Clean-up
+
+| # | Task | State | Evidence |
+|---|---|---|---|
+| 6.1 | Remove `kenyan-*` aliases once usages reach zero | [ ] | not started |
+| 6.2 | Sweep remaining enum strings and placeholder numbers | [ ] | not started |
+| 6.3 | Manual keyboard and 200% zoom pass | [ ] | cannot run in this VM |
+
+## Open decisions (need a human answer)
+
+| # | Decision | My recommendation | Why |
+|---|---|---|---|
+| D1 | Keep Poppins for titles or retire it | Retire | Poppins has no tabular figures; one font load less |
+| D2 | Icon library | Keep `lucide-react` | already a dependency, used across the app |
+| D3 | Illustrations in empty states | None | icon plus one sentence is enough on dense screens |
+| D4 | Impersonation permissions | Read-only by default | money and deletion need a second reason |
+| D5 | Offline scope | Form drafts only | the outbox already exists; a write queue is a bigger project |
+
+## Session log
+
+| Date | Slice | Checks | Commit |
+|---|---|---|---|
+| 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
