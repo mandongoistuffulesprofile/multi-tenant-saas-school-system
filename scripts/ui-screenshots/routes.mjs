@@ -105,6 +105,9 @@ export const routes = [
   { path: "/teacher/remarks", file: "64-teacher-remarks.png", persona: "teacher" },
   { path: "/teacher/evidence", file: "65-teacher-evidence.png", persona: "teacher" },
   { path: "/teacher/sync", file: "66-teacher-sync.png", persona: "teacher" },
+  // Same ProfilePage component as /profile, already captured as
+  // 52-admin-profile.png; only the layout wrapper differs.
+  { path: "/teacher/profile", skip: { reason: "same page as /profile (52-admin-profile.png)" } },
   { path: "/gate", file: "67-teacher-gate-kiosk.png", persona: "teacher", minText: 60 },
 
   // ---------- parent portal ----------
