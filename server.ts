@@ -15,6 +15,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, "frontend");
 const distDir = path.join(frontendDir, "dist");
 
+// Preview server, not a deployment.
+//
+// Production is the Compose stack in infrastructure/docker: Caddy terminates
+// TLS, the `web` service serves the built SPA, and `api` answers /api,
+// /webhooks and /health. This file exists so a laptop or a preview host can
+// serve the whole app from one process: `npm run dev` (Vite + demo API) or
+// `npm start` (frontend/dist + the API on :8080). It has no TLS, no database
+// container and no health-gated rollout, so it must not face the internet.
 const PORT = 3000;
 const HOST = "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
@@ -181,11 +189,14 @@ async function startServer() {
 
   app.listen(PORT, HOST, () => {
     const backend = isProd
-      ? `API at ${API_ORIGIN}`
-      : "mock API (in-memory demo data)";
-    console.log(
-      `Shule Yetu running on http://${HOST}:${PORT} (${isProd ? "production" : "development"}), ${backend}`,
-    );
+      ? `built SPA, API at ${API_ORIGIN}`
+      : "Vite + mock API (in-memory demo data)";
+    console.log(`Shule Yetu preview on http://${HOST}:${PORT} (${backend})`);
+    if (isProd) {
+      console.warn(
+        "Preview only: this single process is not the production stack. Production is Caddy + web + api in infrastructure/docker/docker-compose.prod.yml.",
+      );
+    }
   });
 }
 

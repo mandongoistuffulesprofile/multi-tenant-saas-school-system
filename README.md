@@ -119,6 +119,18 @@ part of CI, alongside the build and type check.
 
 ## Production (single VPS)
 
+This Compose stack is the only production path. Caddy terminates TLS, the `web`
+service serves the built SPA, and `api` serves `/api`, `/webhooks` and
+`/health`. Nothing else is deployed.
+
+The root `server.ts` is a preview server, not a deployment. `npm run dev` serves
+the SPA with Vite against the in-memory demo API, and `npm start` serves
+`frontend/dist` and forwards `/api`, `/webhooks` and `/health` to the Go API on
+port 8080. Both listen on port 3000 in one Node process, with no TLS, no
+database container and no health-gated rollout. Use it for a laptop, a demo or a
+preview host only. In `npm start` mode the server prints a warning that says
+the same thing.
+
 ```bash
 cd infrastructure/docker
 cp .env.prod.example .env.prod          # fill every secret
