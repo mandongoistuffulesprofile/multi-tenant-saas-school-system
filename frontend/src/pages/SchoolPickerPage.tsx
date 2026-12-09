@@ -111,8 +111,8 @@ export default function SchoolPickerPage() {
       if (filter === "needs_setup" && s.active_term && s.onboarding_status === "HANDED_OFF") return false;
       if (!q) return true;
       return (
-        s.school_name.toLowerCase().includes(q) ||
-        s.subdomain.toLowerCase().includes(q) ||
+        (s.school_name || "").toLowerCase().includes(q) ||
+        (s.subdomain || "").toLowerCase().includes(q) ||
         (s.county || "").toLowerCase().includes(q) ||
         (s.active_term?.term_label || "").toLowerCase().includes(q)
       );

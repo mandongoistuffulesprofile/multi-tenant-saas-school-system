@@ -31,7 +31,9 @@ export const routes = [
   { path: "/forgot-password", file: "01-forgot-password.png", persona: "public" },
   { path: "/auth/reset", file: "02-reset-password.png", persona: "public" },
   { path: "/parent/activate", file: "03-parent-activate.png", persona: "public" },
-  { path: "/parent/forgot", file: "04-parent-forgot-password.png", persona: "public" },
+  // One heading, one field, one button, one back link: this screen is a short
+  // form, so the default 120-character floor does not fit it.
+  { path: "/parent/forgot", file: "04-parent-forgot-password.png", persona: "public", minText: 30 },
 
   // ---------- admin shell ----------
   { path: "/select-school", file: "05-select-school.png", persona: "admin", minText: 60 },

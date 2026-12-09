@@ -89,25 +89,37 @@ Do **not** add any of these to `ALLOWED_DYNAMIC` in
 `scripts/check-api-contract.mjs`. That list is for paths the checker cannot
 read, not for routes that are missing.
 
-## 5. Still blocking: `screenshot-smoke`
+## 5. Fixed: `screenshot-smoke`
 
 Failing step: "Seed a tenant, serve, and capture critical routes"
-(`scripts/ci/screenshot-smoke.sh`). Go, Node, frontend build and puppeteer-core
-steps all pass; the run dies inside the script, where it seeds a tenant, starts
-the API and the preview server, logs in through the proxy, then drives Chrome.
+(`scripts/ci/screenshot-smoke.sh`). Go, Node, the frontend build and
+puppeteer-core all pass; the script itself seeds a tenant, starts the API and
+the preview server, logs in through the proxy, then drives Chrome.
 
-The script's own log and screenshots are uploaded as the `screenshot-smoke-run`
-artifact on the run. Fetch that artifact for the exact line; downloading it needs
-a token because artifacts are not public. Candidates, in order the script hits
-them:
+Reproduced by running the script against PostgreSQL, Redis, the Go API and the
+built SPA in this workspace, with Chrome for Testing 148 and the fonts and
+shared libraries it needs. Three checks failed, in this order:
 
-1. `fail "login through the preview proxy returned HTTP ..."` (line 154) — the
-   proxy path that `server/proxy.test.ts` now covers must reach the seeded API;
-2. `fail "login returned 200 but set no access_token cookie"` (line 160);
-3. a capture failure in `scripts/ui-screenshots/capture.mjs`.
+1. **First failure — `/parent/forgot`, "only 38 chars of text (min 120)".**
+   The screen is a heading, one email field, one button and a back link, so it
+   is far under the 120-character floor every route inherits. It now has
+   `minText: 30` in `routes.mjs`, next to the same kind of override for
+   `/select-school`.
+2. **`/select-school`, "page shows Something went wrong"** with
+   `TypeError: Cannot read properties of undefined (reading 'toLowerCase')`.
+   `GET /me/memberships` returned `tenant_id`, `school_name`, `subdomain` and
+   `role` only, while `RoleCard` reads `status`. `loadMemberships` now also
+   returns `status`, `county` and `school_type`, and `RoleCard` falls back to
+   "active" so one bad row cannot blank the whole picker.
+3. **429 Too Many Requests from `/assessment` onward.** The sweep asks one
+   tenant for far more than 600 requests a minute and tripped the per-tenant
+   safety valve, so pages failed on an API 429 that is not the page's fault.
+   `RATE_LIMIT_TENANT_PER_MINUTE` now overrides the 600 default, and
+   `screenshot-smoke.sh` sets it to 100000 for its throwaway API. Production
+   leaves the variable unset.
 
-This was not reproducible locally: the harness needs Google Chrome, and this
-machine has none.
+After the fixes the whole script passes: focused capture 21/21, sweep 72
+passed, 0 failed, 2 skipped (the two dev-only routes).
 
 ## 6. Fixed: a green `Deploy` run that deploys nothing
 
@@ -156,6 +168,5 @@ cd backend && go build ./... && go vet ./... && go test ./... -count=1
 
 ## 8. Order to fix
 
-1. Section 5: read the `screenshot-smoke-run` artifact and fix the first failing
-   check in `scripts/ci/screenshot-smoke.sh`. This is the last red CI job.
-2. After that, `CI` should be fully green and `Deploy` should actually deploy.
+1. `CI` should now be fully green; watch the next run to confirm that
+   `screenshot-smoke` passes on the runner too.

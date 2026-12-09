@@ -115,7 +115,12 @@ create_user "platform@demo.test" 254700000009 SAAS_ADMIN "$PLATFORM_TENANT"
 
 echo "== building and starting the API"
 (cd "$ROOT/backend" && go build -o "$TMP/api" ./cmd/api)
-PORT="$API_PORT" "$TMP/api" >"$API_LOG" 2>&1 &
+# The route sweep below asks one tenant for far more than 600 requests in a
+# minute. Raise the per-tenant window for this throwaway instance only, so a
+# 429 cannot fail a page for a reason that is not the page's fault. Production
+# leaves the variable unset and keeps the default.
+PORT="$API_PORT" RATE_LIMIT_TENANT_PER_MINUTE="${RATE_LIMIT_TENANT_PER_MINUTE:-100000}" \
+  "$TMP/api" >"$API_LOG" 2>&1 &
 API_PID=$!
 wait_for "http://127.0.0.1:$API_PORT/health/ready" "API" "$API_PID" "$API_LOG"
 echo "   API ready on :$API_PORT (pid $API_PID)"

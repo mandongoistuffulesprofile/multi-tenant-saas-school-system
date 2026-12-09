@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -322,8 +323,16 @@ func Run() error {
 
 	// Broad per-tenant (or per-IP for anonymous) safety valve. Expensive route
 	// groups may add stricter limits later; this prevents one tenant or client
-	// from exhausting the API.
-	tenantLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:tenant", 600, time.Minute)
+	// from exhausting the API. RATE_LIMIT_TENANT_PER_MINUTE exists for local and
+	// CI runs whose route sweep behaves like a busy school; production leaves it
+	// unset and keeps 600.
+	tenantPerMinute := 600
+	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_TENANT_PER_MINUTE")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			tenantPerMinute = parsed
+		}
+	}
+	tenantLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:tenant", tenantPerMinute, time.Minute)
 	tenantLimit := middleware.RedisRateLimitMiddleware(tenantLimiter, func(c *gin.Context) string {
 		if tenant := c.GetString(middleware.ContextTenantID); tenant != "" {
 			return tenant

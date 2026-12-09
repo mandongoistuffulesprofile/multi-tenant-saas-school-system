@@ -49,7 +49,9 @@ export default function RoleCard({
     typeof learnerCount === "number" ? `${learnerCount} learners` : null,
   ].filter(Boolean);
 
-  const isActive = status.toLowerCase() === "active";
+  // A membership without a status must not take the whole picker down.
+  const statusLabel = (status || "active").toLowerCase();
+  const isActive = statusLabel === "active";
 
   return (
     <button
@@ -97,7 +99,7 @@ export default function RoleCard({
             isActive ? "text-emerald-700" : "text-slate-600"
           }`}
         >
-          {status.toLowerCase()}
+          {statusLabel}
         </span>
         {shortcutHint && (
           <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 tabular-nums">

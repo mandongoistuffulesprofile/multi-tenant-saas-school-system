@@ -48,6 +48,11 @@ type Membership struct {
 	SchoolName string `json:"school_name"`
 	Subdomain  string `json:"subdomain"`
 	Role       string `json:"role"`
+	// Status is the membership status. The school picker reads it to mark the
+	// card active, and a missing value used to crash the page.
+	Status     string `json:"status"`
+	County     string `json:"county"`
+	SchoolType string `json:"school_type"`
 }
 
 // Login validates a password and returns an access/refresh token pair.

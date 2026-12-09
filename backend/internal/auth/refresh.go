@@ -25,7 +25,8 @@ type queryer interface {
 // If q is a request-scoped transaction (from TxFromGin), queries run against it.
 func (h *Handler) loadMemberships(userID string, q queryer) ([]Membership, error) {
 	rows, err := q.Query(
-		`SELECT tm.tenant_id, s.school_name, s.subdomain, tm.role
+		`SELECT tm.tenant_id, s.school_name, s.subdomain, tm.role, tm.status,
+		        COALESCE(s.county, ''), COALESCE(s.school_type, '')
 		 FROM tenant_memberships tm
 		 JOIN schools s ON s.tenant_id = tm.tenant_id
 		 WHERE tm.user_id = $1 AND tm.status = 'ACTIVE'
@@ -40,7 +41,8 @@ func (h *Handler) loadMemberships(userID string, q queryer) ([]Membership, error
 	memberships := make([]Membership, 0)
 	for rows.Next() {
 		var m Membership
-		if err := rows.Scan(&m.TenantID, &m.SchoolName, &m.Subdomain, &m.Role); err != nil {
+		if err := rows.Scan(&m.TenantID, &m.SchoolName, &m.Subdomain, &m.Role,
+			&m.Status, &m.County, &m.SchoolType); err != nil {
 			return nil, err
 		}
 		memberships = append(memberships, m)
