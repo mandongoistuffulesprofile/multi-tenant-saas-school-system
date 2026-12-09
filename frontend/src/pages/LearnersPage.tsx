@@ -8,7 +8,7 @@ import Badge from "../components/atoms/Badge";
 import Button from "../components/atoms/Button";
 import Input from "../components/atoms/Input";
 import { FormField } from "../components/molecules/FormField";
-import ViewState from "../components/organisms/ViewState";
+import ViewState, { StaleBanner } from "../components/organisms/ViewState";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
 import ConfirmDialog from "../components/dialog/ConfirmDialog";
@@ -101,7 +101,7 @@ export default function LearnersPage() {
   // Teachers and clerks may read the register, but POST /learners (and the
   // CSV import) are restricted to school administrators.
   const canManageLearners = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as any));
-  const [state, setState] = useState<"loading" | "content" | "error">("loading");
+  const [state, setState] = useState<"loading" | "content" | "error" | "forbidden">("loading");
   const [learners, setLearners] = useState<Learner[]>([]);
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -144,16 +144,35 @@ export default function LearnersPage() {
   const [deactivateTarget, setDeactivateTarget] = useState<Learner | null>(null);
   const [deactivating, setDeactivating] = useState(false);
   const terminationConfirmRef = useRef<HTMLTextAreaElement | null>(null);
+  // The last good rows. A failed refresh keeps them on screen and says so.
+  const learnersRef = useRef<Learner[]>([]);
+  const [stale, setStale] = useState(false);
 
   const loadLearners = async () => {
     const r = await api.get<Learner[]>("/learners");
-    setLearners(Array.isArray(r.data) ? r.data : []);
+    const rows = Array.isArray(r.data) ? r.data : [];
+    learnersRef.current = rows;
+    setLearners(rows);
+    setStale(false);
     setState("content");
   };
 
   useEffect(() => {
     void loadCustomizations(tenantId);
-    loadLearners().catch(() => setState("error"));
+    loadLearners().catch((err: { response?: { status?: number } }) => {
+      const status = err?.response?.status;
+      // A role that may not read learners must be told, not shown an error.
+      if (status === 401 || status === 403) {
+        setState("forbidden");
+        return;
+      }
+      if (learnersRef.current.length > 0) {
+        setStale(true);
+        setState("content");
+        return;
+      }
+      setState("error");
+    });
     const safety = setTimeout(() => setState((s) => (s === "loading" ? "content" : s)), 2500);
     return () => clearTimeout(safety);
   }, [tenantId, loadCustomizations]);
@@ -605,9 +624,11 @@ export default function LearnersPage() {
 
   if (state === "loading") return <ViewState state="loading" />;
   if (state === "error") return <ViewState state="error" onRetry={() => loadLearners()} />;
+  if (state === "forbidden") return <ViewState state="forbidden" onDismiss={() => history.back()} />;
 
   return (
     <div className="space-y-6">
+      {stale && <StaleBanner onRetry={() => void loadLearners()} />}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-display">{t("learners")}</h1>
@@ -665,21 +686,21 @@ export default function LearnersPage() {
           <span className="text-sm text-slate-600">Show:</span>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-emerald-600 bg-emerald-50 text-emerald-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success bg-success-50 text-success font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter("ACTIVE")}
           >
             Active
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-amber-500 bg-amber-50 text-amber-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-warning bg-warning-50 text-warning-700 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter("INACTIVE")}
           >
             Inactive
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-red-600 bg-red-50 text-red-800 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-danger bg-danger-50 text-danger font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter("terminated")}
           >
             Terminated / departed
@@ -748,6 +769,7 @@ export default function LearnersPage() {
             )},
           ]}
           emptyMessage={t("no_learners")}
+          emptyKind={learners.length === 0 ? "first-use" : "no-results"}
           keyField="learner_id"
         />
         <div className="mt-4 flex gap-2 flex-wrap">

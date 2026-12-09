@@ -82,7 +82,7 @@ box stays unticked and the item says `pending check`.
 
 | # | Page | State | Evidence |
 |---|---|---|---|
-| 5.1 | Learners | [ ] | not started |
+| 5.1 | Learners | [x] | loading, error, forbidden and stale gates added; empty state split first-use vs no-results; filter chips use tokens; `tsc` + build green |
 | 5.2 | School dashboard | [ ] | not started |
 | 5.3 | Finance (overview, invoices, payments, fees) | [ ] | not started |
 | 5.4 | Platform Operations Centre | [ ] | not started |
@@ -126,6 +126,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 5.1 Learners page gates | `tsc` 0, 129/140 tests (B1 only), build ok | see `git log` |
 | 2026-12-09 | Phase 6.2 status sweep; desk reload loop fixed | `tsc` 0, 124/140 tests pass (B1: 16 → 11) | see `git log` |
 | 2026-12-09 | Phase 6.1 + status sweep part 1; aliases deleted | `tsc` 0, build ok | see `git log` |
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
