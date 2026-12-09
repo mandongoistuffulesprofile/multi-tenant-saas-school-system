@@ -108,11 +108,13 @@ async function startServer() {
     try {
       const memUsage = process.memoryUsage();
       const database = await checkDatabase();
-      const healthy = database.status === "connected";
+      const healthy = database.status === "reachable";
       return res.status(healthy ? 200 : 503).json({
         status: healthy ? "ok" : "unhealthy",
         api: API_ORIGIN,
         database: database.status,
+        database_check: database.check,
+        database_note: database.note,
         database_target: database.target,
         database_latency_ms: database.latency_ms,
         database_error: database.error,

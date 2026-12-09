@@ -5,18 +5,27 @@ import net from "node:net";
  *
  * This process has no Postgres driver and keeps its data in memory, so the
  * only honest thing it can report about a database is whether the server
- * named by DATABASE_URL accepts TCP connections. It never guesses: without
- * DATABASE_URL the answer is "not_configured", not "connected".
+ * named by DATABASE_URL accepts TCP connections. It never says "connected":
+ * a wrong database name or a bad password still answers on that port. The
+ * state is "reachable", with a note that the check is TCP only. Without
+ * DATABASE_URL the answer is "not_configured".
  */
-export type DatabaseStatus = "connected" | "unreachable" | "not_configured";
+export type DatabaseStatus = "reachable" | "unreachable" | "not_configured";
 
 export interface DatabaseHealth {
   status: DatabaseStatus;
+  /** What was checked. This server only opens a TCP socket. */
+  check: "tcp";
+  /** Plain sentence a monitor or human can read without guessing. */
+  note: string;
   /** host:port that was probed, when DATABASE_URL is set and valid. */
   target?: string;
   latency_ms?: number;
   error?: string;
 }
+
+export const TCP_ONLY_NOTE =
+  "TCP check only: the socket opened, but the database name, user, password and schema were not checked.";
 
 const DEFAULT_TIMEOUT_MS = 2000;
 const DEFAULT_PG_PORT = 5432;
@@ -39,6 +48,8 @@ export async function checkDatabase(timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Dat
   if (!raw) {
     return {
       status: "not_configured",
+      check: "tcp",
+      note: "DATABASE_URL is not set; this server has no database to check.",
       error: "DATABASE_URL is not set; this server has no database",
     };
   }
@@ -51,6 +62,8 @@ export async function checkDatabase(timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Dat
   } catch (err) {
     return {
       status: "unreachable",
+      check: "tcp",
+      note: TCP_ONLY_NOTE,
       error: `DATABASE_URL is not a valid postgres URL: ${(err as Error).message}`,
     };
   }
@@ -71,17 +84,31 @@ export async function checkDatabase(timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Dat
 
     socket.setTimeout(timeoutMs);
     socket.once("connect", () =>
-      finish({ status: "connected", target, latency_ms: Date.now() - started }),
+      finish({
+        status: "reachable",
+        check: "tcp",
+        note: TCP_ONLY_NOTE,
+        target,
+        latency_ms: Date.now() - started,
+      }),
     );
     socket.once("timeout", () =>
       finish({
         status: "unreachable",
+        check: "tcp",
+        note: TCP_ONLY_NOTE,
         target,
         error: `connection to ${target} timed out after ${timeoutMs}ms`,
       }),
     );
     socket.once("error", (err) =>
-      finish({ status: "unreachable", target, error: err.message }),
+      finish({
+        status: "unreachable",
+        check: "tcp",
+        note: TCP_ONLY_NOTE,
+        target,
+        error: err.message,
+      }),
     );
     socket.connect(port, host);
   });

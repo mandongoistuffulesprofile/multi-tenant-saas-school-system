@@ -2013,15 +2013,22 @@ export function createMockApiRouter() {
   router.get("/health/ready", async (_req, res) => {
     try {
       const database = await checkDatabase();
-      if (database.status !== "connected") {
+      if (database.status !== "reachable") {
         return res.status(503).json({
           status: "unready",
           dependency: "database",
           database: database.status,
+          database_check: database.check,
+          database_note: database.note,
           error: database.error,
         });
       }
-      return res.json({ status: "ready", database: database.status });
+      return res.json({
+        status: "ready",
+        database: database.status,
+        database_check: database.check,
+        database_note: database.note,
+      });
     } catch (err) {
       return res.status(503).json({
         status: "unready",
@@ -2039,10 +2046,12 @@ export function createMockApiRouter() {
     try {
       const memUsage = process.memoryUsage();
       const database = await checkDatabase();
-      const healthy = database.status === "connected";
+      const healthy = database.status === "reachable";
       return res.status(healthy ? 200 : 503).json({
         status: healthy ? "ok" : "unhealthy",
         database: database.status,
+        database_check: database.check,
+        database_note: database.note,
         database_target: database.target,
         database_latency_ms: database.latency_ms,
         database_error: database.error,
