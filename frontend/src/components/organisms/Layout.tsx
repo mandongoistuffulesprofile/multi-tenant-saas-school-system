@@ -52,6 +52,7 @@ import TenantSwitcher, { formatTermDates, type TenantMembership } from "../molec
 import { toast } from "../../lib/toast";
 import { hasRoleCapability, useCustomizationsStore, type RoleCapabilityKey } from "../../lib/customizations";
 import OnboardingTour from "./OnboardingTour";
+import SkipLink from "../atoms/SkipLink";
 
 interface LayoutProps {
   children?: ReactNode;
@@ -407,12 +408,7 @@ export default function Layout({ children }: LayoutProps) {
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Keyboard users land here first, so they can jump the 30 nav links. */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent-400"
-      >
-        Skip to main content
-      </a>
+      <SkipLink />
       {palette.open && (
         <div
           className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-24 px-4"

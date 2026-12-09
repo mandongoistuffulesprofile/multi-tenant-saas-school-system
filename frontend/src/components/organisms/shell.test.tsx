@@ -344,3 +344,91 @@ describe.each(roleShells)("$name shell", ({ Component, path, drawer, toggle }) =
     expect(current[0].getAttribute("href")).toBe(target!.getAttribute("href"));
   });
 });
+
+// The mobile drawers have to behave like the app's dialogs: focus moves inside,
+// Tab stays inside, Escape closes, and the menu button gets focus back.
+describe.each([
+  { name: "teacher", Component: TeacherLayout, path: "/teacher/classes", drawer: "teacher-drawer" },
+  { name: "parent", Component: ParentLayout, path: "/parent", drawer: "parent-drawer" },
+])("$name drawer keyboard", ({ Component, path, drawer }) => {
+  const menuButton = () =>
+    container.querySelector(`button[aria-controls="${drawer}"]`) as HTMLButtonElement;
+  const panel = () => container.querySelector(`#${drawer}`) as HTMLElement | null;
+  const items = () =>
+    Array.from(panel()!.querySelectorAll<HTMLElement>(FOCUSABLE));
+
+  async function renderShell() {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={[path]}>
+          <Component>
+            <p>Role page</p>
+          </Component>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  async function openDrawer() {
+    await act(async () => {
+      menuButton().click();
+    });
+    // The drawer takes focus on the next tick, as the dialogs do.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+
+  it("is a dialog and moves focus inside when it opens", async () => {
+    await renderShell();
+    expect(panel()).toBeNull();
+
+    await openDrawer();
+
+    expect(panel()).not.toBeNull();
+    expect(panel()!.getAttribute("role")).toBe("dialog");
+    expect(panel()!.getAttribute("aria-modal")).toBe("true");
+    expect(panel()!.contains(document.activeElement)).toBe(true);
+  });
+
+  it("keeps Tab and Shift+Tab inside the drawer", async () => {
+    await renderShell();
+    await openDrawer();
+
+    const list = items();
+    expect(list.length).toBeGreaterThan(1);
+    const first = list[0];
+    const last = list[list.length - 1];
+
+    // Tab from the last control wraps to the first, not out to the page.
+    last.focus();
+    await act(async () => {
+      last.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(first);
+
+    // Shift+Tab from the first control wraps to the last.
+    await act(async () => {
+      first.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
+      );
+    });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("closes on Escape and gives focus back to the menu button", async () => {
+    await renderShell();
+    await openDrawer();
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(menuButton());
+  });
+});

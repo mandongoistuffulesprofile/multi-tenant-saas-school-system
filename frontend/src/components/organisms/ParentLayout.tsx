@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from "react";
+import React, { ReactNode, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -17,6 +17,9 @@ import {
 import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
+import TopBar from "../organisms/TopBar";
+import SkipLink from "../atoms/SkipLink";
+import { useFocusTrap } from "../../lib/useFocusTrap";
 
 // Cap bottom TabBar at 5 primary parent destinations per mobile UX standards.
 const PRIMARY_TABS: Tab[] = [
@@ -48,6 +51,9 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
   const navigate = useNavigate();
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  useFocusTrap(menuOpen, drawerRef, () => setMenuOpen(false), menuButtonRef);
   const [lang, setLang] = useState(() => {
     try {
       return localStorage.getItem("app_lang") || i18n.language || "en";
@@ -97,49 +103,48 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Keyboard users land here first, so they can jump the menu and tab bar. */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent-400"
-      >
-        Skip to main content
-      </a>
-      <header className="sticky top-0 z-40 h-14 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 border-b border-slate-200/80 px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
-            aria-label={menuOpen ? "Close parent menu" : "Open parent menu"}
-            aria-expanded={menuOpen}
-            aria-controls="parent-drawer"
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <span className="font-display font-bold text-brand-800 text-lg whitespace-nowrap">
-            Shule Yetu
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={toggleLang}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
-            aria-label="Switch language"
-          >
-            {lang === "en" ? "EN / SW" : "SW / EN"}
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
-            aria-label={t("sign_out", { defaultValue: "Sign Out" })}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("sign_out", { defaultValue: "Sign Out" })}</span>
-          </button>
-        </div>
-      </header>
+      <SkipLink />
+      <TopBar
+        left={
+          <>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              aria-label={menuOpen ? "Close parent menu" : "Open parent menu"}
+              aria-expanded={menuOpen}
+              aria-controls="parent-drawer"
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span className="font-display font-bold text-brand-800 text-lg whitespace-nowrap">
+              Shule Yetu
+            </span>
+          </>
+        }
+        right={
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              aria-label="Switch language"
+            >
+              {lang === "en" ? "EN / SW" : "SW / EN"}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              aria-label={t("sign_out", { defaultValue: "Sign Out" })}
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("sign_out", { defaultValue: "Sign Out" })}</span>
+            </button>
+          </div>
+        }
+      />
 
       <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto pb-24 focus:outline-none">
         {children}
@@ -155,9 +160,13 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
             onClick={() => setMenuOpen(false)}
           />
           <aside
+            ref={drawerRef}
             id="parent-drawer"
+            role="dialog"
+            aria-modal="true"
             aria-label="Parent portal navigation"
-            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl"
+            tabIndex={-1}
+            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl focus:outline-none"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
               <span className="font-display text-base font-bold text-white">Shule Yetu · Family</span>

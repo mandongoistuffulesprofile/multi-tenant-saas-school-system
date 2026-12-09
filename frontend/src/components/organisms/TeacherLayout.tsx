@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useState } from "react";
+import React, { ReactNode, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,6 +18,9 @@ import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
 import TenantSwitcher from "../molecules/TenantSwitcher";
+import TopBar from "../organisms/TopBar";
+import SkipLink from "../atoms/SkipLink";
+import { useFocusTrap } from "../../lib/useFocusTrap";
 
 interface RoleTab extends Tab {
   roles: string[];
@@ -52,6 +55,9 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  useFocusTrap(menuOpen, drawerRef, () => setMenuOpen(false), menuButtonRef);
   const [lang, setLang] = useState(() => {
     try {
       return localStorage.getItem("app_lang") || i18n.language || "en";
@@ -109,52 +115,51 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Keyboard users land here first, so they can jump the menu and tab bar. */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent-400"
-      >
-        Skip to main content
-      </a>
-      <header className="sticky top-0 z-40 h-14 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 border-b border-slate-200/80 px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
-            aria-label={menuOpen ? "Close teacher menu" : "Open teacher menu"}
-            aria-expanded={menuOpen}
-            aria-controls="teacher-drawer"
-            onClick={() => setMenuOpen((m) => !m)}
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <span className="font-display font-bold text-brand-800 text-base sm:text-lg truncate">
-            {title}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden md:block">
-            <TenantSwitcher compact />
+      <SkipLink />
+      <TopBar
+        left={
+          <>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              aria-label={menuOpen ? "Close teacher menu" : "Open teacher menu"}
+              aria-expanded={menuOpen}
+              aria-controls="teacher-drawer"
+              onClick={() => setMenuOpen((m) => !m)}
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span className="font-display font-bold text-brand-800 text-base sm:text-lg truncate">
+              {title}
+            </span>
+          </>
+        }
+        right={
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden md:block">
+              <TenantSwitcher compact />
+            </div>
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              aria-label="Switch language"
+            >
+              {lang === "en" ? "EN / SW" : "SW / EN"}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              aria-label={t("sign_out", { defaultValue: "Sign Out" })}
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("sign_out", { defaultValue: "Sign Out" })}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={toggleLang}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
-            aria-label="Switch language"
-          >
-            {lang === "en" ? "EN / SW" : "SW / EN"}
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
-            aria-label={t("sign_out", { defaultValue: "Sign Out" })}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("sign_out", { defaultValue: "Sign Out" })}</span>
-          </button>
-        </div>
-      </header>
+        }
+      />
 
       <main
         id="main-content"
@@ -175,9 +180,13 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
             onClick={() => setMenuOpen(false)}
           />
           <aside
+            ref={drawerRef}
             id="teacher-drawer"
+            role="dialog"
+            aria-modal="true"
             aria-label="Teacher workspace navigation"
-            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl"
+            tabIndex={-1}
+            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl focus:outline-none"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
               <span className="font-display text-base font-bold text-white">Shule Yetu</span>
