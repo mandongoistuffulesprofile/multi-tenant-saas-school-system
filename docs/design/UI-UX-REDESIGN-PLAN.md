@@ -84,10 +84,10 @@ box stays unticked and the item says `pending check`.
 |---|---|---|---|
 | 5.1 | Learners | [x] | loading, error, forbidden and stale gates added; empty state split first-use vs no-results; filter chips use tokens; `tsc` + build green |
 | 5.2 | School dashboard | [x] | all-failed now shows error with retry, all-refused shows forbidden, partial failure uses `StaleBanner`; first-run checklist covers the empty case |
-| 5.3 | Finance (overview, invoices, payments, fees) | [ ] | not started |
-| 5.4 | Platform Operations Centre | [ ] | not started |
+| 5.3 | Finance (overview, invoices, payments, fees) | [ ] | payments page has error + retry; invoices, overview and fees still need the same gate; tables already inherit the new empty states |
+| 5.4 | Platform Operations Centre | [ ] | uses `ViewState`; stale flag not wired |
 | 5.5 | Tenant onboarding | [ ] | not started |
-| 5.6 | Impersonation | [ ] | not started |
+| 5.6 | Impersonation | [ ] | banner is brass and counts down; page gates not reviewed |
 
 Each page gate: loading, empty, error, forbidden and ready states built; no
 underscored status; every KPI linked or reclassified; `tsc` and `build` green.

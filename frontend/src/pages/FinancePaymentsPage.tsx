@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
@@ -6,6 +6,7 @@ import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
+import ViewState from "../components/organisms/ViewState";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 
@@ -78,6 +79,7 @@ export default function FinancePaymentsPage() {
 
   const [payments, setPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const { t } = useTranslation();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -92,11 +94,23 @@ export default function FinancePaymentsPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  const loadPayments = useCallback(() => {
+    setLoadFailed(false);
+    api
+      .get("/finance/payments")
+      .then((res) => {
+        setPayments(Array.isArray(res.data) ? res.data : []);
+        setLoading(false);
+      })
+      .catch(() => {
+        // An empty table would read as "no payments yet". Say the load failed.
+        setLoadFailed(true);
+        setLoading(false);
+      });
+  }, []);
+
   useEffect(() => {
-    api.get("/finance/payments").then((res) => {
-      setPayments(res.data || []);
-      setLoading(false);
-    }).catch(() => setLoading(false));
+    loadPayments();
     api.get("/learners").then((res) => {
       const rows: any[] = Array.isArray(res.data) ? res.data : [];
       setLearners(rows.map((l) => ({
@@ -104,7 +118,7 @@ export default function FinancePaymentsPage() {
         label: `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id,
       })));
     }).catch(() => {});
-  }, []);
+  }, [loadPayments]);
 
   return (
     <ErrorBoundary>
@@ -118,6 +132,8 @@ export default function FinancePaymentsPage() {
           </div>
           {loading ? (
             <Skeleton rows={5} columns={5} />
+          ) : loadFailed && payments.length === 0 ? (
+            <ViewState state="error" onRetry={loadPayments} />
           ) : (
             <DataTable
               data={payments}
