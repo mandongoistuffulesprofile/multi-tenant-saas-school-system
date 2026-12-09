@@ -1982,7 +1982,27 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+/**
+ * The mock API keeps every record in memory and accepts any password for any
+ * known account. It exists for local demos only, so it refuses to run when
+ * NODE_ENV is production: a deployed environment must use the real API in
+ * backend/cmd/api, which checks passwords against Postgres.
+ *
+ * There is no override flag on purpose. A flag could be set by mistake in a
+ * deployment, and the failure would be silent.
+ */
+export function assertMockApiAllowed(env: string | undefined = process.env.NODE_ENV): void {
+  if (env === "production") {
+    throw new Error(
+      "Refusing to start the mock API with NODE_ENV=production: server/mockApi.ts keeps data in memory and accepts any password. " +
+        "Run the real API (backend/cmd/api) with DATABASE_URL and REDIS_URL instead, or set NODE_ENV=development to use demo data.",
+    );
+  }
+}
+
 export function createMockApiRouter() {
+  assertMockApiAllowed();
+
   const router = express.Router();
 
   // Health & public sealed verification
