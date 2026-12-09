@@ -8,8 +8,9 @@ import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { checkDatabase } from "./server/dbHealth.js";
+import { createMockApiRouter } from "./server/mockApi.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, "frontend");
@@ -85,10 +86,21 @@ async function startServer() {
   const app = express();
   app.set("trust proxy", 1);
 
-  app.use(API_PATHS, proxyToApi);
+  if (isProd) {
+    // The body is streamed to the API untouched, so this mount must stay
+    // before express.json().
+    app.use(API_PATHS, proxyToApi);
+  }
 
   app.use(express.json({ limit: "2mb" }));
   app.use(cookieParser());
+
+  if (!isProd) {
+    // Development only: the in-memory demo API. It needs the parsed body, and
+    // it refuses to start when NODE_ENV=production, so it can never answer for
+    // the real API in a deployment. It also serves /healthz in this mode.
+    app.use(createMockApiRouter());
+  }
 
   // Real database check kept at /healthz; /health and /health/ready above are
   // answered by the API, which pings Postgres and Redis.
@@ -124,10 +136,10 @@ async function startServer() {
   });
 
   if (!isProd) {
-    const viteEntry = pathToFileURL(
-      path.join(frontendDir, "node_modules", "vite", "dist", "node", "index.js"),
-    ).href;
-    const { createServer: createViteServer } = await import(viteEntry);
+    // Import the package, not a file path inside it. Vite's entry file moved
+    // between releases (Vite 8 ships no dist/node/index.js), but the package
+    // name stays. npm workspaces hoist vite into the root node_modules.
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       root: frontendDir,
       configFile: path.join(frontendDir, "vite.config.ts"),
@@ -151,8 +163,11 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
+    const backend = isProd
+      ? `API at ${API_ORIGIN}`
+      : "mock API (in-memory demo data)";
     console.log(
-      `Shule Yetu running on http://${HOST}:${PORT} (${isProd ? "production" : "development"}), API at ${API_ORIGIN}`,
+      `Shule Yetu running on http://${HOST}:${PORT} (${isProd ? "production" : "development"}), ${backend}`,
     );
   });
 }
