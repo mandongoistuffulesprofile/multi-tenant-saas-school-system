@@ -1,5 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from "express";
 import crypto from "node:crypto";
+import { checkDatabase } from "./dbHealth.js";
 
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
@@ -1986,19 +1987,61 @@ export function createMockApiRouter() {
 
   // Health & public sealed verification
   router.get("/health", (_req, res) => res.json({ status: "healthy", version: "demo-node" }));
-  router.get("/health/ready", (_req, res) => res.json({ status: "ready" }));
-  router.get("/healthz", (_req, res) => {
-    const memUsage = process.memoryUsage();
-    res.json({
-      status: "ok",
-      database: "connected",
-      uptime_seconds: process.uptime(),
-      memory: {
-        rss_mb: Math.round(memUsage.rss / (1024 * 1024)),
-        heap_used_mb: Math.round(memUsage.heapUsed / (1024 * 1024)),
-      },
-      timestamp: new Date().toISOString(),
-    });
+  // Readiness. The only dependency this server has is the database named by
+  // DATABASE_URL, so answer 503 unless it accepts connections. A monitor must
+  // never see green with nothing behind it.
+  router.get("/health/ready", async (_req, res) => {
+    try {
+      const database = await checkDatabase();
+      if (database.status !== "connected") {
+        return res.status(503).json({
+          status: "unready",
+          dependency: "database",
+          database: database.status,
+          error: database.error,
+        });
+      }
+      return res.json({ status: "ready", database: database.status });
+    } catch (err) {
+      return res.status(503).json({
+        status: "unready",
+        dependency: "database",
+        database: "unreachable",
+        error: (err as Error).message,
+      });
+    }
+  });
+
+  // Liveness plus the real database state. The process is up, but the answer
+  // is 503 unless the database check passes, so healthz cannot report green
+  // while the database field says otherwise.
+  router.get("/healthz", async (_req, res) => {
+    try {
+      const memUsage = process.memoryUsage();
+      const database = await checkDatabase();
+      const healthy = database.status === "connected";
+      return res.status(healthy ? 200 : 503).json({
+        status: healthy ? "ok" : "unhealthy",
+        database: database.status,
+        database_target: database.target,
+        database_latency_ms: database.latency_ms,
+        database_error: database.error,
+        uptime_seconds: process.uptime(),
+        memory: {
+          rss_mb: Math.round(memUsage.rss / (1024 * 1024)),
+          heap_used_mb: Math.round(memUsage.heapUsed / (1024 * 1024)),
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      return res.status(503).json({
+        status: "unhealthy",
+        database: "unreachable",
+        database_error: (err as Error).message,
+        uptime_seconds: process.uptime(),
+        timestamp: new Date().toISOString(),
+      });
+    }
   });
 
   const handleSealedLookup = (req: Request, res: Response) => {
