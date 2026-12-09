@@ -114,6 +114,13 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Keyboard users land here first, so they can jump the console nav. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent-400"
+      >
+        Skip to main content
+      </a>
       <TopBar
         left={
           <>
@@ -169,15 +176,15 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
         )}
         <aside
           id="platform-nav"
-          className={`${menuOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-slate-200 bg-white md:static md:z-auto md:flex`}
+          className={`${menuOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 md:static md:z-auto md:flex`}
         >
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 md:hidden">
-            <span className="font-display text-sm font-semibold text-slate-800">Platform Console</span>
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 md:hidden">
+            <span className="font-display text-sm font-semibold text-white">Platform Console</span>
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close navigation"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -188,10 +195,10 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
                 key={tab.path}
                 to={tab.path}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                  `nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                     isActive
-                      ? "bg-brand-800/10 text-brand-800"
-                      : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-white/10 text-white shadow-sm"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white"
                   }`
                 }
               >
@@ -209,7 +216,9 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
             ))}
           </nav>
         </aside>
-        <main className="flex-1 min-w-0 p-4 md:p-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 md:p-6 focus:outline-none">
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -45,9 +45,13 @@ vi.mock("./Breadcrumb", () => ({
   useBreadcrumbs: () => [],
 }));
 vi.mock("./OnboardingTour", () => ({ __esModule: true, default: () => null }));
+vi.mock("./TabBar", () => ({ __esModule: true, default: () => <nav aria-label="Sections" /> }));
 
 import "../../i18n";
 import Layout from "./Layout";
+import TeacherLayout from "./TeacherLayout";
+import ParentLayout from "./ParentLayout";
+import SaaSLayout from "./SaaSLayout";
 
 const css = readFileSync("src/styles/index.css", "utf8");
 
@@ -220,5 +224,123 @@ describe("app shell", () => {
     expect(end).toBeDefined();
 
     sessionStorage.clear();
+  });
+});
+
+// Every role gets the same shell. The teacher and parent shells are drawers, so
+// their sidebar is opened before it is checked; the platform console keeps its
+// sidebar on screen.
+const roleShells = [
+  {
+    name: "teacher",
+    Component: TeacherLayout,
+    path: "/teacher/classes",
+    drawer: "teacher-drawer",
+    toggle: "teacher-drawer",
+  },
+  {
+    name: "parent",
+    Component: ParentLayout,
+    path: "/parent",
+    drawer: "parent-drawer",
+    toggle: "parent-drawer",
+  },
+  {
+    name: "platform",
+    Component: SaaSLayout,
+    path: "/platform/desk",
+    drawer: "platform-nav",
+    toggle: null,
+  },
+] as const;
+
+describe.each(roleShells)("$name shell", ({ Component, path, drawer, toggle }) => {
+  async function renderShell() {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={[path]}>
+          <Component>
+            <p>Role page</p>
+          </Component>
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  async function openDrawer() {
+    const button = container.querySelector(
+      `button[aria-controls="${toggle}"]`,
+    ) as HTMLButtonElement | null;
+    expect(button).not.toBeNull();
+    if (button!.getAttribute("aria-expanded") === "false") {
+      await act(async () => {
+        button!.click();
+      });
+    }
+  }
+
+  it("offers the skip link first and a main landmark that takes focus", async () => {
+    await renderShell();
+
+    const skip = container.querySelector('a[href="#main-content"]') as HTMLAnchorElement;
+    expect(skip).not.toBeNull();
+    expect(container.querySelector(FOCUSABLE)).toBe(skip);
+
+    const main = container.querySelector("main#main-content") as HTMLElement;
+    expect(main).not.toBeNull();
+    expect(main.getAttribute("tabindex")).toBe("-1");
+    expect(main.textContent).toContain("Role page");
+    main.focus();
+    expect(document.activeElement).toBe(main);
+  });
+
+  it("keeps the top bar frosted above the page", async () => {
+    await renderShell();
+
+    const header = container.querySelector("header") as HTMLElement;
+    expect(header).not.toBeNull();
+    expect(header.className).toContain("sticky");
+    expect(header.className).toContain("top-0");
+    expect(header.className).toContain("backdrop-blur-md");
+    expect(header.className).toContain("bg-white/85");
+    expect(header.contains(container.querySelector("main#main-content"))).toBe(false);
+  });
+
+  it("shows a navy navigation that marks the page in view", async () => {
+    await renderShell();
+    if (toggle) await openDrawer();
+
+    const nav = container.querySelector(`#${drawer}`) as HTMLElement;
+    expect(nav).not.toBeNull();
+    expect(nav.className).toContain("bg-brand-800");
+
+    const items = nav.querySelectorAll("a.nav-item");
+    expect(items.length).toBeGreaterThan(0);
+
+    const current = nav.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+  });
+
+  it("navigates from the navy list", async () => {
+    await renderShell();
+    if (toggle) await openDrawer();
+
+    const nav = container.querySelector(`#${drawer}`) as HTMLElement;
+    const target = Array.from(nav.querySelectorAll<HTMLAnchorElement>("a.nav-item")).find(
+      (a) => a.getAttribute("aria-current") !== "page",
+    );
+    expect(target).toBeDefined();
+
+    await act(async () => {
+      target!.click();
+    });
+
+    const current = nav.querySelectorAll('[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].getAttribute("href")).toBe(target!.getAttribute("href"));
   });
 });

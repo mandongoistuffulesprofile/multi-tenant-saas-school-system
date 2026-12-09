@@ -96,7 +96,14 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+      {/* Keyboard users land here first, so they can jump the menu and tab bar. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent-400"
+      >
+        Skip to main content
+      </a>
+      <header className="sticky top-0 z-40 h-14 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 border-b border-slate-200/80 px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -134,7 +141,9 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto pb-24">{children}</main>
+      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto pb-24 focus:outline-none">
+        {children}
+      </main>
 
       <TabBar tabs={PRIMARY_TABS} currentPath={location.pathname} prefixMatch={true} />
 
@@ -148,15 +157,15 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
           <aside
             id="parent-drawer"
             aria-label="Parent portal navigation"
-            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-slate-200 bg-white shadow-xl"
+            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5">
-              <span className="font-display text-base font-bold text-brand-800">Shule Yetu · Family</span>
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+              <span className="font-display text-base font-bold text-white">Shule Yetu · Family</span>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close parent menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -169,10 +178,10 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
                   to={item.path}
                   end={item.exact}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                    `nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
-                        ? "bg-brand-800/10 text-brand-800"
-                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-white/10 text-white shadow-sm"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
                     }`
                   }
                 >
@@ -184,11 +193,11 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
               ))}
             </nav>
 
-            <div className="border-t border-slate-200 p-3">
+            <div className="border-t border-white/10 p-3">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="btn-secondary w-full justify-start text-slate-700"
+                className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 {t("sign_out", { defaultValue: "Sign Out" })}
