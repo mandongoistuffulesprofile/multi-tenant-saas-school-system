@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
+import ViewState from "../components/organisms/ViewState";
+import { formatStatus } from "../lib/status";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 
@@ -59,7 +61,7 @@ export default function FinanceInvoicesPage() {
       toast("Invoice generated successfully!", { type: "success" });
       setModalOpen(false);
       setInvoiceForm(invoiceFormInit());
-      api.get("/finance/invoices").then((r) => setInvoices(Array.isArray(r.data) ? r.data : []));
+      loadInvoices();
     } catch (err: any) {
       toast(err.response?.data?.message || "Failed to create invoice", { type: "error" });
     } finally {
@@ -120,14 +122,26 @@ export default function FinanceInvoicesPage() {
 
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const { t } = useTranslation();
   const { toast } = useToast();
 
+  const loadInvoices = useCallback(() => {
+    setLoadFailed(false);
+    api
+      .get("/finance/invoices")
+      .then((res) => {
+        setInvoices(Array.isArray(res.data) ? res.data : []);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoadFailed(true);
+        setLoading(false);
+      });
+  }, []);
+
   useEffect(() => {
-    api.get("/finance/invoices").then((res) => {
-      setInvoices(res.data || []);
-      setLoading(false);
-    }).catch(() => setLoading(false));
+    loadInvoices();
     api.get("/learners").then((res) => {
       const rows: any[] = Array.isArray(res.data) ? res.data : [];
       setLearners(rows.map((l) => ({
@@ -135,7 +149,7 @@ export default function FinanceInvoicesPage() {
         label: `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id,
       })));
     }).catch(() => {});
-  }, []);
+  }, [loadInvoices]);
 
   const learnerName = (id: string) => learners.find((l) => l.id === id)?.label || id || "—";
   const categoryName = (id: string) => categories.find((c) => c.category_id === id)?.name || id || "—";
@@ -147,6 +161,8 @@ export default function FinanceInvoicesPage() {
           <h2 className="text-heading mb-6">Invoices</h2>
           {loading ? (
             <Skeleton rows={5} columns={7} />
+          ) : loadFailed && invoices.length === 0 ? (
+            <ViewState state="error" onRetry={loadInvoices} />
           ) : (
             <DataTable
               data={invoices}
@@ -154,7 +170,7 @@ export default function FinanceInvoicesPage() {
               columns={[
                 { key: "invoice_number", header: "Invoice No." },
                 { key: "learner_id", header: "Learner", render: (r) => learnerName(r.learner_id) },
-                { key: "status", header: "Status" },
+                { key: "status", header: "Status", render: (r) => formatStatus(r.status, "invoice") },
                 { key: "total_amount", header: "Total", render: (r) => r.total_amount != null ? `KES ${r.total_amount}` : "—" },
                 { key: "amount_paid", header: "Paid", render: (r) => r.amount_paid != null ? `KES ${r.amount_paid}` : "—" },
                 { key: "amount_outstanding", header: "Outstanding", render: (r) => r.amount_outstanding != null ? `KES ${r.amount_outstanding}` : "—" },

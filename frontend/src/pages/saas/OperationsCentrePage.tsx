@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import Card, { KPIStatCard } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
-import ViewState from "../../components/organisms/ViewState";
+import ViewState, { StaleBanner } from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { useToast } from "../../components/toast/ToastProvider";
@@ -40,7 +40,8 @@ export default function OperationsCentrePage() {
   const { t } = useTranslation();
   const { toast } = useToast();
 
-  const [state, setState] = useState<"loading" | "content" | "error">("loading");
+  const [state, setState] = useState<"loading" | "content" | "error" | "forbidden">("loading");
+  const [stale, setStale] = useState(false);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [usage, setUsage] = useState<TenantUsage[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -86,7 +87,16 @@ export default function OperationsCentrePage() {
 
     const anyFulfilled = results.some((r) => r.status === "fulfilled");
     if (!anyFulfilled) {
-      setState("error");
+      // A role that may not read the platform must be told that, not handed a
+      // generic failure it will retry forever.
+      const refused = results.some(
+        (r) =>
+          r.status === "rejected" &&
+          [401, 403].includes(
+            (r.reason as { response?: { status?: number } })?.response?.status ?? 0,
+          ),
+      );
+      setState(refused ? "forbidden" : "error");
       return;
     }
 
@@ -95,6 +105,8 @@ export default function OperationsCentrePage() {
     if (results[2].status === "fulfilled") setPlans(Array.isArray(results[2].value.data) ? results[2].value.data : []);
     if (results[3].status === "fulfilled") setSubs(Array.isArray(results[3].value.data) ? results[3].value.data : []);
     if (results[4].status === "fulfilled") setHealth(Array.isArray(results[4].value.data) ? results[4].value.data : []);
+    // Some panels failed: keep the good ones and say the picture is partial.
+    setStale(results.some((r) => r.status === "rejected"));
     setState("content");
   }, []);
 
@@ -168,6 +180,7 @@ export default function OperationsCentrePage() {
   };
 
   if (state === "loading") return <ViewState state="loading" />;
+  if (state === "forbidden") return <ViewState state="forbidden" onDismiss={() => history.back()} />;
   if (state === "error") {
     return (
       <ViewState
@@ -202,6 +215,13 @@ export default function OperationsCentrePage() {
           Refresh Telemetry
         </Button>
       </div>
+
+      {stale && (
+        <StaleBanner
+          message="Some panels did not answer. The figures below may be out of date."
+          onRetry={() => void loadAll()}
+        />
+      )}
 
       {pendingHelp > 0 && (
         <div
