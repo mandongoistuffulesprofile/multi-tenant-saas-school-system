@@ -27,7 +27,7 @@ export default function FinanceFeeCategoriesPage() {
   const { toast } = useToast();
   const [categories, setCategories] = useState<FeeCategory[]>([]);
   const [templates, setTemplates] = useState<FeeCategoryRequest[]>([]);
-  const [state, setState] = useState<"loading" | "content" | "error">("loading");
+  const [state, setState] = useState<"loading" | "content" | "error" | "forbidden">("loading");
   const [editing, setEditing] = useState<FeeCategory | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,8 +45,9 @@ export default function FinanceFeeCategoriesPage() {
       setCategories(Array.isArray(categoriesData) ? categoriesData : []);
       setTemplates(Array.isArray(templatesData) ? templatesData : []);
       setState("content");
-    } catch {
-      setState("error");
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      setState(status === 401 || status === 403 ? "forbidden" : "error");
     }
   }, []);
 
@@ -160,6 +161,7 @@ export default function FinanceFeeCategoriesPage() {
   };
 
   if (state === "loading") return <ViewState state="loading" />;
+  if (state === "forbidden") return <ViewState state="forbidden" onDismiss={() => history.back()} />;
   if (state === "error") {
     return <ViewState state="error" onRetry={() => { setState("loading"); void load(); }} />;
   }

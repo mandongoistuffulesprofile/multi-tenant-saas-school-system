@@ -1166,7 +1166,7 @@ export default function TenantSetupPage() {
 
   if (loading) return <ViewState state="loading" />;
   if (!tenantId) return <ViewState state="error" message="Missing tenant id" />;
-  if (!data && error) return <ViewState state="error" message={error} />;
+  if (!data && error) return <ViewState state="error" message={error} onRetry={() => void load()} />;
 
   const activeIndex = STEPS.findIndex((s) => s.key === active);
   const activeStep = STEPS[activeIndex];

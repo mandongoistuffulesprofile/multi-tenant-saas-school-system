@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Skeleton from "../components/atoms/Skeleton";
+import ViewState from "../components/organisms/ViewState";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import Dialog from "../components/dialog/Dialog";
 import Button from "../components/atoms/Button";
@@ -31,18 +32,28 @@ export default function FinanceFeeStructuresPage() {
     due_day: "5",
   });
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const { toast } = useToast();
 
-  useEffect(() => {
-    Promise.all([
+  const loadAll = useCallback(() => {
+    setLoadFailed(false);
+    return Promise.all([
       api.get("/finance/fee-structures").then((r) => setStructures(Array.isArray(r.data) ? r.data : [])),
       api.get("/finance/fee-categories").then((r) => setCategories(Array.isArray(r.data) ? r.data : [])),
       api.get("/structure/grades").then((r) => setGrades(Array.isArray(r.data) ? r.data : [])).catch(() => {}),
       api.get("/calendar/years").then((r) => setYears(Array.isArray(r.data) ? r.data : [])).catch(() => {}),
     ])
-      .catch(() => toast("Could not load fee structures.", { type: "error" }))
+      .catch(() => {
+        // An empty list would read as "no fee structures yet". Say it failed.
+        setLoadFailed(true);
+        toast("Could not load fee structures.", { type: "error" });
+      })
       .finally(() => setLoading(false));
   }, [toast]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
 
   const refresh = () =>
     api.get("/finance/fee-structures").then((r) => setStructures(Array.isArray(r.data) ? r.data : []));
@@ -123,6 +134,8 @@ export default function FinanceFeeStructuresPage() {
 
         {loading ? (
           <Skeleton rows={5} columns={6} />
+        ) : loadFailed && structures.length === 0 ? (
+          <ViewState state="error" onRetry={() => void loadAll()} />
         ) : (
           <DataTable
             data={structures}

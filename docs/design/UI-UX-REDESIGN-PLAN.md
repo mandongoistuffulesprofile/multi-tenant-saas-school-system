@@ -126,6 +126,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 5.3 fee pages + 5.5 setup retry | `tsc` 0, 129/140 (B1), build ok | see `git log` |
 | 2026-12-09 | Phase 5.6 impersonation page gates | `tsc` 0, 129/140 (B1), build ok | see `git log` |
 | 2026-12-09 | Phase 5.3 invoices + 5.4 operations centre gates | `tsc` 0, build ok | see `git log` |
 | 2026-12-09 | Phase 5.2 dashboard states | `tsc` 0, 129/140 (B1 only), build ok | see `git log` |
