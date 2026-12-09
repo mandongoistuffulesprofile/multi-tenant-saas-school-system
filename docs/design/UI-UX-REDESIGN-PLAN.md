@@ -84,9 +84,9 @@ box stays unticked and the item says `pending check`.
 |---|---|---|---|
 | 5.1 | Learners | [x] | loading, error, forbidden and stale gates added; empty state split first-use vs no-results; filter chips use tokens; `tsc` + build green |
 | 5.2 | School dashboard | [x] | all-failed now shows error with retry, all-refused shows forbidden, partial failure uses `StaleBanner`; first-run checklist covers the empty case |
-| 5.3 | Finance (overview, invoices, payments, fees) | [ ] | payments page has error + retry; invoices, overview and fees still need the same gate; tables already inherit the new empty states |
+| 5.3 | Finance (overview, invoices, payments, fees) | [x] | overview is the dashboard (5.2); invoices, payments, fee structures and fee categories have loading, empty, error + retry, and categories also handle forbidden |
 | 5.4 | Platform Operations Centre | [x] | loading, error with retry, forbidden for 401/403, and a stale banner when some panels fail; statuses formatted |
-| 5.5 | Tenant onboarding | [ ] | not started |
+| 5.5 | Tenant onboarding | [x] | setup wizard has loading, missing-tenant and error states, now with retry; onboarding is a create form, so it has ready and inline-error states, not a list state |
 | 5.6 | Impersonation | [x] | page gains loading, error with retry and forbidden gates; the loader no longer depends on toast identity, so it cannot loop |
 
 Each page gate: loading, empty, error, forbidden and ready states built; no
