@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	_ "github.com/lib/pq"
 )
@@ -71,9 +72,21 @@ func main() {
 	baseline := flag.String("baseline", "", "record this migration as already applied (adopt an existing database)")
 	flag.Parse()
 
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		fatal("DATABASE_URL is required")
+	// DDL plus the session-level advisory lock below do not work through a
+	// transaction pooler: the lock is taken on one server session and the next
+	// statement may run on another. Neon (and any PgBouncer deployment) provides
+	// a direct URL next to the pooled one, so prefer it when it is present.
+	url := os.Getenv("DATABASE_URL_UNPOOLED")
+	if url != "" {
+		fmt.Println("migrate: using DATABASE_URL_UNPOOLED (direct connection, not the pooler)")
+	} else {
+		url = os.Getenv("DATABASE_URL")
+		if url == "" {
+			fatal("DATABASE_URL is required (set DATABASE_URL_UNPOOLED to migrate through a direct connection)")
+		}
+		if strings.Contains(url, "-pooler.") {
+			fmt.Fprintln(os.Stderr, "migrate: warning: DATABASE_URL is a pooled endpoint; set DATABASE_URL_UNPOOLED if the advisory lock fails")
+		}
 	}
 
 	// Refuse to apply seed/demo data in production.
