@@ -56,6 +56,35 @@ describe("DataTable states", () => {
     expect(container.textContent).toContain("Clear selection");
   });
 
+  it("puts the caller's bulk actions in that bar, and only then", async () => {
+    const onClick = vi.fn();
+    const actions = (
+      <button type="button" onClick={onClick}>
+        Export selected
+      </button>
+    );
+
+    await render(<DataTable data={rows} columns={columns} selectable bulkActions={actions} />);
+    expect(container.textContent).not.toContain("Export selected");
+
+    await render(
+      <DataTable
+        data={rows}
+        columns={columns}
+        selectable
+        selectedKeys={["t-1"]}
+        bulkActions={actions}
+      />,
+    );
+    const exportButton = Array.from(container.querySelectorAll("button")).find((b) =>
+      (b.textContent || "").includes("Export selected"),
+    ) as HTMLButtonElement;
+    expect(exportButton).toBeDefined();
+
+    act(() => exportButton.click());
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("remembers the compact density choice", async () => {
     await render(<DataTable data={rows} columns={columns} />);
     const toggle = Array.from(container.querySelectorAll("button")).find((b) =>

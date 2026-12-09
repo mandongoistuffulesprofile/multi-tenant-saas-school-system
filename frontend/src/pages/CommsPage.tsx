@@ -1022,6 +1022,10 @@ export default function CommsPage() {
           onConfirm={handleConfirmDeleteTemplate}
           loading={confirmBusy}
           variant="danger"
+          // Deleting a template cannot be undone and every staff member loses it
+          // from the picker, so the operator types the word to confirm.
+          tier={3}
+          requireTypedMatch="DELETE"
           title={
             deleteTemplateTarget
               ? `Delete template "${deleteTemplateTarget.template_name}"?`

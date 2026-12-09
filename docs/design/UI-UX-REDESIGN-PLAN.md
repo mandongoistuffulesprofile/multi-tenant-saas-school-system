@@ -129,9 +129,9 @@ Checked against the code, not the plan text:
 
 | # | Finding | State |
 |---|---|---|
-| A1 | `DataTable` row selection (`selectable`) is built and tested but no page uses it yet | Open: adoption, not a defect |
-| A2 | `ConfirmDialog` `tier` is used with tier 2 on staff and learner deactivation; tier 3 (typed word) has no caller yet | Open: no irreversible action passes through it |
-| A3 | `emptyKind` is set on Learners only; other tables use the default empty state | Open: consistent, less specific |
+| A1 | `DataTable` row selection (`selectable`) was built but unused | Fixed: the Payments table selects receipts and exports only the ticked ones; `DataTable` gained a `bulkActions` slot, and CSV writing moved to `lib/csv.ts` shared with the full-table export |
+| A2 | No action used confirm tier 3 (typed word) | Fixed: deleting a message template in Comms asks the operator to type DELETE; the confirm stays disabled for a near miss |
+| A3 | `emptyKind` was set on Learners only | Fixed: Payments distinguishes first-use ("waiting for its first payment") from no-results ("No records match") and gained a receipt search to make that state reachable |
 | A4 | `useFocusTrap` could leave focus on the page when the first choice was disabled or detached | Fixed: falls back to the panel; hidden inputs and hidden subtrees are skipped |
 | A5 | `Dialog` keyboard code duplicated the drawer trap | Fixed: one `useFocusTrap` for both |
 | A6 | Skip link and top bar markup copied across layouts | Fixed: one `SkipLink` and one `TopBar` for all four layouts |
@@ -151,6 +151,7 @@ Checked against the code, not the plan text:
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
+| 2026-12-09 | Adopted A1 rows selection + export on Payments, A2 tier 3 on Comms template delete, A3 empty states on Payments | `vitest` 184/184 in 30 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Decisions D1–D5 recorded; audit A1–A6; trap fallback and hidden-input fixes | `vitest` 175/175 in 28 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: `Dialog` moved onto `useFocusTrap`; trap gained `initialFocusRef` | `vitest` 172/172 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: modal drawers, inert background, focus return from every close path | `vitest` 171/171 in 27 files, `tsc` 0, build 0 | see `git log` |

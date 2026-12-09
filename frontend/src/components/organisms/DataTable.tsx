@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronsUpDown, ChevronUp, Download, FileText, Rows2, Rows3, Search } from "lucide-react";
 import { InstitutionalEmptyState } from "../ui/InstitutionalEmptyState";
 import { useUrlState, useUrlStateNumber } from "../../lib/useUrlState";
+import { downloadCsv } from "../../lib/csv";
 
 interface DataTableColumn<T> {
   key: string;
@@ -31,6 +32,8 @@ interface DataTableProps<T extends Record<string, any>> {
   selectable?: boolean;
   selectedKeys?: string[];
   onSelectionChange?: (keys: string[]) => void;
+  /** Buttons for the selected rows, shown in the bulk bar (e.g. export). */
+  bulkActions?: React.ReactNode;
   /** Why there is nothing to show. Each reason gets its own wording. */
   emptyKind?: "first-use" | "no-results" | "no-permission";
   /** A failed request keeps the rows it has and shows this above them. */
@@ -86,6 +89,7 @@ export default function DataTable<T extends Record<string, any>>({
   selectable = false,
   selectedKeys = [],
   onSelectionChange,
+  bulkActions,
   emptyKind,
   errorMessage,
   onRetry,
@@ -216,18 +220,11 @@ export default function DataTable<T extends Record<string, any>>({
 
   const exportCsv = () => {
     if (!exportFilename || sorted.length === 0) return;
-    const escape = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
-    const header = columns.map((c) => escape(c.header)).join(",");
-    const lines = sorted.map((row) =>
-      columns.map((c) => escape(row[c.key])).join(","),
+    downloadCsv(
+      exportFilename,
+      columns.map((c) => c.header),
+      sorted.map((row) => columns.map((c) => row[c.key])),
     );
-    const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = exportFilename;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -286,6 +283,7 @@ export default function DataTable<T extends Record<string, any>>({
           className="flex flex-wrap items-center gap-3 rounded-lg border border-brand-100 bg-brand-50 px-3.5 py-2 text-sm text-brand-800"
         >
           <span className="font-medium tabular-nums">{selected.size} selected</span>
+          {bulkActions && <div className="flex flex-wrap items-center gap-2">{bulkActions}</div>}
           <button
             type="button"
             onClick={() => onSelectionChange?.([])}

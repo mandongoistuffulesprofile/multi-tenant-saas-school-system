@@ -9,6 +9,7 @@ import Skeleton from "../components/atoms/Skeleton";
 import ViewState from "../components/organisms/ViewState";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { downloadCsv } from "../lib/csv";
 
 // Shown when another clerk is mid-settlement on the same invoice. Kept next to
 // the form rather than taken from the 409 body, which is English.
@@ -78,6 +79,7 @@ export default function FinancePaymentsPage() {
   };
 
   const [payments, setPayments] = useState<any[]>([]);
+  const [selectedPayments, setSelectedPayments] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const { t } = useTranslation();
@@ -137,6 +139,39 @@ export default function FinancePaymentsPage() {
           ) : (
             <DataTable
               data={payments}
+              keyField="payment_id"
+              searchable
+              searchPlaceholder="Search receipts…"
+              selectable
+              selectedKeys={selectedPayments}
+              onSelectionChange={setSelectedPayments}
+              emptyKind={payments.length === 0 ? "first-use" : "no-results"}
+              bulkActions={
+                <button
+                  type="button"
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                  onClick={() => {
+                    // A bursar reconciles a handful of receipts at a time, so the
+                    // export follows the ticked rows, not the whole list.
+                    const rows = payments.filter((p) =>
+                      selectedPayments.includes(String(p.payment_id)),
+                    );
+                    downloadCsv(
+                      "payments-selected.csv",
+                      ["Reference", "Learner", "Method", "Amount", "Status"],
+                      rows.map((r) => [
+                        r.payment_reference,
+                        r.learner_label || learnerName(r.learner_id) || r.learner_id,
+                        r.source,
+                        r.amount,
+                        r.status,
+                      ]),
+                    );
+                  }}
+                >
+                  Export selected
+                </button>
+              }
               emptyMessage={t("finance.payments.none", { defaultValue: "No payments found" })}
               columns={[
                 { key: "payment_reference", header: "Reference" },

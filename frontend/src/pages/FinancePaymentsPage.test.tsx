@@ -113,6 +113,106 @@ async function fillAndSubmit(amount: string) {
   return dialog;
 }
 
+const PAYMENTS = [
+  {
+    payment_id: "p-1",
+    payment_reference: "QHK-1",
+    learner_id: "learner-1",
+    source: "CASH",
+    amount: 2500,
+    status: "POSTED",
+  },
+  {
+    payment_id: "p-2",
+    payment_reference: "QHK-2",
+    learner_id: "learner-2",
+    source: "MPESA",
+    amount: 1200,
+    status: "POSTED",
+  },
+];
+
+function withPayments(rows: unknown[]) {
+  harness.get.mockImplementation((url: string) => {
+    if (url === "/finance/payments") return Promise.resolve({ data: rows });
+    if (url === "/learners") {
+      return Promise.resolve({
+        data: [
+          { learner_id: "learner-1", first_name: "Amina", last_name: "Wanjiru", admission_number: "ADM-1" },
+          { learner_id: "learner-2", first_name: "Baraka", last_name: "Otieno", admission_number: "ADM-2" },
+        ],
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+}
+
+async function renderLoaded() {
+  await render();
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe("payments table", () => {
+  it("says an untouched register is waiting for its first payment", async () => {
+    await renderLoaded();
+    expect(container.textContent).toContain("No payments found");
+    expect(container.textContent).toContain("Nothing has been added yet");
+  });
+
+  it("says nothing matched when a search hides every receipt", async () => {
+    withPayments(PAYMENTS);
+    await renderLoaded();
+
+    const search = container.querySelector('input[type="search"]') as HTMLInputElement;
+    expect(search).not.toBeNull();
+    await act(async () => {
+      setValue(search, "no-such-receipt");
+    });
+
+    expect(container.textContent).toContain("No records match");
+    expect(container.textContent).not.toContain("Nothing has been added yet");
+  });
+
+  it("exports only the receipts the bursar ticked", async () => {
+    withPayments(PAYMENTS);
+    await renderLoaded();
+
+    // Nothing is selected yet, so there is nothing to export.
+    expect(container.textContent).not.toContain("Export selected");
+
+    const tick = container.querySelector('input[aria-label="Select row p-1"]') as HTMLInputElement;
+    expect(tick).not.toBeNull();
+    await act(async () => {
+      tick.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("1 selected");
+
+    const create = vi.fn((_blob: Blob) => "blob:payments");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: create });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    await act(async () => {
+      buttonByText("Export selected").click();
+    });
+
+    expect(click).toHaveBeenCalledTimes(1);
+    const blob = create.mock.calls[0][0];
+    const csv = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+    expect(csv).toContain("QHK-1");
+    expect(csv).toContain("Amina Wanjiru");
+    // The unticked receipt stays out of the export.
+    expect(csv).not.toContain("QHK-2");
+  });
+});
+
 describe("payment recording under contention", () => {
   it("keeps the typed payment and offers a retry when the invoice is busy", async () => {
     harness.post.mockRejectedValueOnce({
