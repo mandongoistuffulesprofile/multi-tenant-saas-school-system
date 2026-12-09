@@ -407,7 +407,7 @@ describe.each([
     });
   }
 
-  it("is a dialog and moves focus inside when it opens", async () => {
+  it("is a dialog and moves focus to its first control when it opens", async () => {
     await renderShell();
     expect(panel()).toBeNull();
 
@@ -416,7 +416,55 @@ describe.each([
     expect(panel()).not.toBeNull();
     expect(panel()!.getAttribute("role")).toBe("dialog");
     expect(panel()!.getAttribute("aria-modal")).toBe("true");
-    expect(panel()!.contains(document.activeElement)).toBe(true);
+    // Not just "somewhere inside": the first control takes focus, as Dialog does.
+    expect(document.activeElement).toBe(items()[0]);
+    expect(items()[0].tagName).toBe("BUTTON");
+  });
+
+  it("makes the page behind it inert while it is open", async () => {
+    await renderShell();
+    const main = container.querySelector("main#main-content") as HTMLElement;
+    const background = main.parentElement as HTMLElement;
+    expect(background.getAttribute("inert")).toBeNull();
+
+    await openDrawer();
+
+    // The page cannot be tabbed to or read while the drawer is modal.
+    expect(background.hasAttribute("inert")).toBe(true);
+    expect(background.getAttribute("aria-hidden")).toBe("true");
+    // The menu button stays live, so the drawer can be closed from the keyboard.
+    expect(menuButton().closest("[inert]")).toBeNull();
+
+    await act(async () => {
+      menuButton().click();
+    });
+    expect(background.hasAttribute("inert")).toBe(false);
+  });
+
+  it("pulls focus back inside when it has escaped", async () => {
+    await renderShell();
+    await openDrawer();
+
+    const list = items();
+    const outside = container.querySelector("header button") as HTMLButtonElement;
+
+    // A click, a browser shortcut or an extension can move focus out. Tab must
+    // bring it back instead of walking the page behind the drawer.
+    outside.focus();
+    expect(panel()!.contains(document.activeElement)).toBe(false);
+
+    await act(async () => {
+      outside.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(list[0]);
+
+    outside.focus();
+    await act(async () => {
+      outside.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
+      );
+    });
+    expect(document.activeElement).toBe(list[list.length - 1]);
   });
 
   it("keeps Tab and Shift+Tab inside the drawer", async () => {
@@ -450,6 +498,35 @@ describe.each([
 
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(menuButton());
+  });
+
+  it("returns focus to the menu button when the close control is used", async () => {
+    await renderShell();
+    await openDrawer();
+
+    const close = items()[0];
+    expect(close.getAttribute("aria-label")).toMatch(/close/i);
+    await act(async () => {
+      close.click();
+    });
+
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(menuButton());
+  });
+
+  it("returns focus to the menu button after a link is chosen", async () => {
+    await renderShell();
+    await openDrawer();
+
+    const link = Array.from(panel()!.querySelectorAll<HTMLAnchorElement>("a.nav-item")).find(
+      (a) => a.getAttribute("aria-current") !== "page",
+    )!;
+    await act(async () => {
+      link.click();
     });
 
     expect(panel()).toBeNull();

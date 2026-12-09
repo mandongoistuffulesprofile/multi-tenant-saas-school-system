@@ -161,16 +161,29 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
         }
       />
 
-      <main
-        id="main-content"
-        tabIndex={-1}
-        key={tenantId || "default"}
-        className="flex-1 overflow-y-auto pb-24 focus:outline-none"
+      {/* While the drawer is modal, the page behind it must not be tabbed to or
+          read by a screen reader. The top bar stays live so the menu button can
+          close it again. */}
+      <div
+        {...(menuOpen ? { inert: "" } : {})}
+        aria-hidden={menuOpen || undefined}
+        className="flex flex-1 flex-col"
       >
-        {children}
-      </main>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          key={tenantId || "default"}
+          className="flex-1 overflow-y-auto pb-24 focus:outline-none"
+        >
+          {children}
+        </main>
 
-      <TabBar tabs={visibleTabs} currentPath={location.pathname} onNavigate={() => setMenuOpen(false)} />
+        <TabBar
+          tabs={visibleTabs}
+          currentPath={location.pathname}
+          onNavigate={() => setMenuOpen(false)}
+        />
+      </div>
 
       {menuOpen && (
         <>

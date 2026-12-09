@@ -146,11 +146,20 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
         }
       />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto pb-24 focus:outline-none">
-        {children}
-      </main>
+      {/* While the drawer is modal, the page behind it must not be tabbed to or
+          read by a screen reader. The top bar stays live so the menu button can
+          close it again. */}
+      <div
+        {...(menuOpen ? { inert: "" } : {})}
+        aria-hidden={menuOpen || undefined}
+        className="flex flex-1 flex-col"
+      >
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto pb-24 focus:outline-none">
+          {children}
+        </main>
 
-      <TabBar tabs={PRIMARY_TABS} currentPath={location.pathname} prefixMatch={true} />
+        <TabBar tabs={PRIMARY_TABS} currentPath={location.pathname} prefixMatch={true} />
+      </div>
 
       {menuOpen && (
         <>
