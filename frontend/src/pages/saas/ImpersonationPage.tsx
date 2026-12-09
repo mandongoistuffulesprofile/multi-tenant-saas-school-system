@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Theater } from "lucide-react";
@@ -8,6 +8,7 @@ import Card from "../../components/atoms/Card";
 import Button from "../../components/atoms/Button";
 import Badge from "../../components/atoms/Badge";
 import DataTable from "../../components/organisms/DataTable";
+import ViewState from "../../components/organisms/ViewState";
 import { formatStatus } from "../../lib/status";
 import { FormField } from "../../components/molecules/FormField";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
@@ -44,6 +45,11 @@ export default function ImpersonationPage() {
   const [duration, setDuration] = useState("30");
   const [processing, setProcessing] = useState(false);
   const [activeSession, setActiveSession] = useState<ImpersonationRecord | null>(null);
+  const [view, setView] = useState<"loading" | "content" | "error" | "forbidden">("loading");
+  // Stable notifier: a provider that returns a new function each render would
+  // otherwise restart the loader without end.
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const [confirmEnd, setConfirmEnd] = useState<ImpersonationRecord | null>(null);
   const [ending, setEnding] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -63,10 +69,13 @@ export default function ImpersonationPage() {
       }
       const live = sList.find((item: ImpersonationRecord) => item.status === "ACTIVE");
       if (live) setActiveSession(live);
-    } catch {
-      toast("Could not load school list or active support sessions.", { type: "error" });
+      setView("content");
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      setView(status === 401 || status === 403 ? "forbidden" : "error");
+      toastRef.current("Could not load school list or active support sessions.", { type: "error" });
     }
-  }, [selectedTenantId, toast]);
+  }, [selectedTenantId]);
 
   useEffect(() => {
     void loadData();
@@ -135,6 +144,10 @@ export default function ImpersonationPage() {
       setEnding(false);
     }
   };
+
+  if (view === "loading") return <ViewState state="loading" />;
+  if (view === "forbidden") return <ViewState state="forbidden" onDismiss={() => history.back()} />;
+  if (view === "error") return <ViewState state="error" onRetry={() => void loadData()} />;
 
   return (
     <div className="p-4 space-y-6">
