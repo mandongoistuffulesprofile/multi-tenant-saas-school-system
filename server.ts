@@ -9,7 +9,6 @@ import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkDatabase } from "./server/dbHealth.js";
 import { createMockApiRouter } from "./server/mockApi.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -82,6 +81,47 @@ function proxyToApi(req: Request, res: Response, _next: NextFunction) {
   req.pipe(upstream);
 }
 
+const READINESS_TIMEOUT_MS = 3000;
+
+/**
+ * Report the Go API's readiness, not a TCP guess. The API's /health/ready
+ * pings Postgres with the real credentials and pings Redis, so a wrong
+ * database, user or password comes back as 503 through this endpoint.
+ */
+async function apiReadiness(_req: Request, res: Response) {
+  const source = `${API_ORIGIN}/health/ready`;
+  try {
+    const response = await fetch(source, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(READINESS_TIMEOUT_MS),
+    });
+    const text = await response.text();
+    let readiness: unknown;
+    try {
+      readiness = JSON.parse(text);
+    } catch {
+      readiness = { raw: text.slice(0, 200) };
+    }
+    const ready = response.ok;
+    return res.status(ready ? 200 : 503).json({
+      status: ready ? "ok" : "unhealthy",
+      ready,
+      source,
+      upstream_status: response.status,
+      readiness,
+    });
+  } catch (err) {
+    return res.status(503).json({
+      status: "unhealthy",
+      ready: false,
+      source,
+      upstream_status: null,
+      error: `Cannot reach the API at ${API_ORIGIN}: ${(err as Error).message}`,
+      readiness: null,
+    });
+  }
+}
+
 async function startServer() {
   const app = express();
   app.set("trust proxy", 1);
@@ -102,40 +142,15 @@ async function startServer() {
     app.use(createMockApiRouter());
   }
 
-  // Real database check kept at /healthz; /health and /health/ready above are
-  // answered by the API, which pings Postgres and Redis.
-  app.get("/healthz", async (_req, res) => {
-    try {
-      const memUsage = process.memoryUsage();
-      const database = await checkDatabase();
-      const healthy = database.status === "reachable";
-      return res.status(healthy ? 200 : 503).json({
-        status: healthy ? "ok" : "unhealthy",
-        api: API_ORIGIN,
-        database: database.status,
-        database_check: database.check,
-        database_note: database.note,
-        database_target: database.target,
-        database_latency_ms: database.latency_ms,
-        database_error: database.error,
-        uptime_seconds: process.uptime(),
-        memory: {
-          rss_mb: Math.round(memUsage.rss / (1024 * 1024)),
-          heap_used_mb: Math.round(memUsage.heapUsed / (1024 * 1024)),
-        },
-        timestamp: new Date().toISOString(),
-      });
-    } catch (err) {
-      return res.status(503).json({
-        status: "unhealthy",
-        api: API_ORIGIN,
-        database: "unreachable",
-        database_error: (err as Error).message,
-        uptime_seconds: process.uptime(),
-        timestamp: new Date().toISOString(),
-      });
-    }
-  });
+  // A health answer that only means "a port opened" is worse than none: a
+  // wrong database or password would still look green. /healthz therefore
+  // reports what the Go API's /health/ready says, because that endpoint logs
+  // into Postgres and pings Redis.
+  app.get("/healthz", apiReadiness);
+  if (!isProd) {
+    // In development the proxy is not mounted, so answer here as well.
+    app.get("/health/ready", apiReadiness);
+  }
 
   if (!isProd) {
     // Import the package, not a file path inside it. Vite's entry file moved
