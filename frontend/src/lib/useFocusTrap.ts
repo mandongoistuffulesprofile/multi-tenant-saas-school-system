@@ -5,7 +5,7 @@ export const FOCUSABLE_SELECTOR = [
   "a[href]",
   "button:not([disabled])",
   "textarea:not([disabled])",
-  "input:not([disabled])",
+  'input:not([disabled]):not([type="hidden"])',
   "select:not([disabled])",
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
@@ -13,7 +13,8 @@ export const FOCUSABLE_SELECTOR = [
 function focusableIn(panel: HTMLElement | null): HTMLElement[] {
   if (!panel) return [];
   return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => !el.hasAttribute("hidden") && el.getAttribute("aria-hidden") !== "true",
+    // Skip anything hidden, including a whole branch hidden by an ancestor.
+    (el) => !el.closest('[hidden], [aria-hidden="true"]'),
   );
 }
 
@@ -43,7 +44,11 @@ export function useFocusTrap(
 
     const timer = window.setTimeout(() => {
       const first = initialFocusRef?.current ?? focusableIn(panelRef.current)[0];
-      (first ?? panelRef.current)?.focus();
+      first?.focus();
+      // A disabled or detached first choice leaves focus on the page behind.
+      // Fall back to the panel itself so the trap always starts inside.
+      const panel = panelRef.current;
+      if (panel && !panel.contains(document.activeElement)) panel.focus();
     }, 0);
 
     const onKeyDown = (event: KeyboardEvent) => {

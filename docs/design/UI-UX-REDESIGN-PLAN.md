@@ -113,15 +113,28 @@ Repaired while merging (upstream had them broken): `gate.welcome_verified` added
 en + sw, `document.documentElement.lang` now follows the locale, the stale toast
 test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 
-## Open decisions (need a human answer)
+## Decisions (answered 2026-12-09)
 
-| # | Decision | My recommendation | Why |
+| # | Decision | Answer | State |
 |---|---|---|---|
-| D1 | Keep Poppins for titles or retire it | Retire | Poppins has no tabular figures; one font load less |
-| D2 | Icon library | Keep `lucide-react` | already a dependency, used across the app |
-| D3 | Illustrations in empty states | None | icon plus one sentence is enough on dense screens |
-| D4 | Impersonation permissions | Read-only by default | money and deletion need a second reason |
-| D5 | Offline scope | Form drafts only | the outbox already exists; a write queue is a bigger project |
+| D1 | Poppins for titles | **Retire** | Done: no `Poppins` in `src`, `tailwind.config.js` or `index.html`. Titles use Plus Jakarta Sans, body uses DM Sans |
+| D2 | Icon library | **Keep `lucide-react`** | Done: already the only icon dependency; no second set added |
+| D3 | Illustrations in empty states | **None** | Done: empty states use one icon plus one sentence (`ViewState`, `DataTable`) |
+| D4 | Impersonation permissions | **Read-only by default** | Not implemented: no `.go` file in the repo (`backend/`, `server/`) mentions impersonation, so the permission cannot be enforced here. The UI and the audit banner exist; the rule needs the platform service that owns `/platform/impersonations` |
+| D5 | Offline scope | **Form drafts only** (accepted) | Done by scope: the existing outbox keeps drafts; no write queue was built |
+
+## Audit (2026-12-09)
+
+Checked against the code, not the plan text:
+
+| # | Finding | State |
+|---|---|---|
+| A1 | `DataTable` row selection (`selectable`) is built and tested but no page uses it yet | Open: adoption, not a defect |
+| A2 | `ConfirmDialog` `tier` is used with tier 2 on staff and learner deactivation; tier 3 (typed word) has no caller yet | Open: no irreversible action passes through it |
+| A3 | `emptyKind` is set on Learners only; other tables use the default empty state | Open: consistent, less specific |
+| A4 | `useFocusTrap` could leave focus on the page when the first choice was disabled or detached | Fixed: falls back to the panel; hidden inputs and hidden subtrees are skipped |
+| A5 | `Dialog` keyboard code duplicated the drawer trap | Fixed: one `useFocusTrap` for both |
+| A6 | Skip link and top bar markup copied across layouts | Fixed: one `SkipLink` and one `TopBar` for all four layouts |
 
 ## Session log
 
@@ -138,6 +151,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
+| 2026-12-09 | Decisions D1–D5 recorded; audit A1–A6; trap fallback and hidden-input fixes | `vitest` 175/175 in 28 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: `Dialog` moved onto `useFocusTrap`; trap gained `initialFocusRef` | `vitest` 172/172 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: modal drawers, inert background, focus return from every close path | `vitest` 171/171 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Phase 3.7: shared SkipLink + TopBar in all layouts; drawer focus trap | `vitest` 159/159 in 27 files, `tsc` 0, build 0 | see `git log` |
