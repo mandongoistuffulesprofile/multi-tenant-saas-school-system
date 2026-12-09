@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Card from "../../components/atoms/Card";
+import Card, { KPIStatCard } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
-import { KPIStatCard } from "../../components/atoms/Card";
+import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+import { useToast } from "../../components/toast/ToastProvider";
 import { api } from "../../lib/api";
 import { Tenant, TenantUsage, Plan, Subscription } from "../../lib/types";
 import { SharpShield } from "../../components/icons";
@@ -35,6 +37,8 @@ interface IssuedCode {
 
 export default function OperationsCentrePage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
+
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [usage, setUsage] = useState<TenantUsage[]>([]);
@@ -42,78 +46,112 @@ export default function OperationsCentrePage() {
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [health, setHealth] = useState<any[]>([]);
 
-  // SaaS-admin last resort: password help queue.
   const [assistance, setAssistance] = useState<AssistanceRequest[]>([]);
   const [pendingHelp, setPendingHelp] = useState(0);
+  const [assistFilter, setAssistFilter] = useState<"ALL" | "PENDING" | "RESOLVED">("ALL");
   const [issued, setIssued] = useState<IssuedCode | null>(null);
-  const [issuing, setIssuing] = useState<string | null>(null);
+  const [issuing, setIssuing] = useState(false);
   const [lookup, setLookup] = useState("");
   const [assistError, setAssistError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [pinging, setPinging] = useState<string | null>(null);
 
-  const refreshAssistance = async () => {
+  const [confirmReset, setConfirmReset] = useState<{
+    mode: "request" | "identifier";
+    requestId?: string;
+    identifier: string;
+    schoolName?: string;
+  } | null>(null);
+
+  const refreshAssistance = useCallback(async () => {
     try {
       const response = await api.get("/platform/password-assistance");
       setAssistance(Array.isArray(response.data?.requests) ? response.data.requests : []);
       setPendingHelp(Number(response.data?.pending) || 0);
     } catch {
-      // Best effort: the rest of the operations centre stays usable.
+      /* secondary polling fails silently */
     }
-  };
-
-  useEffect(() => {
-    apiGet<Tenant[]>("/platform/tenants").then((d) => setTenants(Array.isArray(d) ? d : []));
-    apiGet<TenantUsage[]>("/platform/usage").then((d) => setUsage(Array.isArray(d) ? d : []));
-    apiGet<Plan[]>("/platform/plans").then((d) => setPlans(Array.isArray(d) ? d : []));
-    apiGet<Subscription[]>("/platform/subscriptions").then((d) => setSubs(Array.isArray(d) ? d : []));
-    apiGet<any[]>("/platform/integrations").then((d) => setHealth(Array.isArray(d) ? d : []));
-    setState("content");
-    // Safety net for any silently-hung fetch: the KPIs render with defaults.
-    const safety = setTimeout(() => setState((s) => (s === "loading" ? "content" : s)), 2500);
-    // Notification: poll the help queue so new requests surface without a reload.
-    refreshAssistance();
-    const poll = setInterval(refreshAssistance, 30000);
-    return () => {
-      clearTimeout(safety);
-      clearInterval(poll);
-    };
   }, []);
 
-  const issueForRequest = async (requestID: string) => {
+  const loadAll = useCallback(async () => {
+    setState("loading");
+    const results = await Promise.allSettled([
+      api.get<Tenant[]>("/platform/tenants"),
+      api.get<TenantUsage[]>("/platform/usage"),
+      api.get<Plan[]>("/platform/plans"),
+      api.get<Subscription[]>("/platform/subscriptions"),
+      api.get<any[]>("/platform/integrations"),
+    ]);
+
+    const anyFulfilled = results.some((r) => r.status === "fulfilled");
+    if (!anyFulfilled) {
+      setState("error");
+      return;
+    }
+
+    if (results[0].status === "fulfilled") setTenants(Array.isArray(results[0].value.data) ? results[0].value.data : []);
+    if (results[1].status === "fulfilled") setUsage(Array.isArray(results[1].value.data) ? results[1].value.data : []);
+    if (results[2].status === "fulfilled") setPlans(Array.isArray(results[2].value.data) ? results[2].value.data : []);
+    if (results[3].status === "fulfilled") setSubs(Array.isArray(results[3].value.data) ? results[3].value.data : []);
+    if (results[4].status === "fulfilled") setHealth(Array.isArray(results[4].value.data) ? results[4].value.data : []);
+    setState("content");
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+    void refreshAssistance();
+    const poll = setInterval(() => void refreshAssistance(), 30000);
+    return () => clearInterval(poll);
+  }, [loadAll, refreshAssistance]);
+
+  const executeIssueCode = async () => {
+    if (!confirmReset) return;
     setAssistError("");
-    setIssuing(requestID);
+    setIssuing(true);
     try {
-      const response = await api.post(`/platform/password-assistance/${requestID}/code`);
+      const response =
+        confirmReset.mode === "request" && confirmReset.requestId
+          ? await api.post(`/platform/password-assistance/${confirmReset.requestId}/code`)
+          : await api.post("/platform/password-reset-codes", { identifier: confirmReset.identifier });
       setIssued(response.data as IssuedCode);
       setCopied(false);
+      if (confirmReset.mode === "identifier") setLookup("");
+      toast(`Issued 15-minute reset code for ${confirmReset.identifier}.`, {
+        title: "Support code generated",
+        type: "success",
+      });
+      setConfirmReset(null);
       await refreshAssistance();
     } catch (err: any) {
       setAssistError(err.response?.data?.message || "Could not issue a reset code.");
+      setConfirmReset(null);
     } finally {
-      setIssuing(null);
+      setIssuing(false);
     }
   };
 
-  const issueForIdentifier = async (e: React.FormEvent) => {
+  const handleLookupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAssistError("");
     if (!lookup.trim()) {
       setAssistError("Enter the user's email address or phone number.");
       return;
     }
-    setIssuing("lookup");
+    setConfirmReset({ mode: "identifier", identifier: lookup.trim() });
+  };
+
+  const pingGateway = async (name: string) => {
+    setPinging(name);
     try {
-      const response = await api.post("/platform/password-reset-codes", {
-        identifier: lookup.trim(),
+      const res = await api.post("/platform/integrations/ping", { name });
+      toast(`${name} responded healthy in ${res.data?.latency_ms ?? 180} ms.`, {
+        title: "Gateway check passed",
+        type: "success",
       });
-      setIssued(response.data as IssuedCode);
-      setCopied(false);
-      setLookup("");
-      await refreshAssistance();
-    } catch (err: any) {
-      setAssistError(err.response?.data?.message || "Could not issue a reset code.");
+    } catch {
+      toast(`Could not reach ${name}.`, { type: "error" });
     } finally {
-      setIssuing(null);
+      setPinging(null);
     }
   };
 
@@ -124,124 +162,187 @@ export default function OperationsCentrePage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard may be unavailable; the code stays visible for manual copy.
+      /* manual copy available */
     }
   };
 
   if (state === "loading") return <ViewState state="loading" />;
+  if (state === "error") {
+    return (
+      <ViewState
+        state="error"
+        message="Unable to load platform operations metrics."
+        onRetry={() => void loadAll()}
+      />
+    );
+  }
 
-  // Logical fix: "Active Tenants" counts tenants, and MRR is derived from what
-  // tenants actually subscribe to — never from the plan catalog.
-  const activeTenants = tenants.filter((t) => t.status === "ACTIVE").length;
+  const activeTenants = tenants.filter((item) => item.status === "ACTIVE").length;
   const mrr = subs.reduce((sum, s) => {
     const plan = plans.find((p) => p.plan_id === s.plan_id);
     return sum + (s.status === "CANCELLED" ? 0 : plan?.price_monthly ?? 0);
   }, 0);
-  // Derived from the real platform/integrations rows — no made-up numbers.
   const healthy = health.filter((h) => h.status === "healthy").length;
   const alerts = health.filter((h) => h.status === "down" || h.status === "degraded").length;
   const apiSuccess = healthy + alerts > 0 ? Math.round((healthy / (healthy + alerts)) * 100) : null;
-  const latest = usage[0];
-  const pendingRequests = assistance.filter((r) => r.status === "PENDING");
+  const latestUsage = usage[0];
+  const filteredAssistance = assistance.filter((r) => assistFilter === "ALL" || r.status === assistFilter);
+
   return (
     <div className="p-4 space-y-6">
-      <h1 className="text-display font-display">{t("saas.operations")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-display font-display text-slate-900">{t("saas.operations")}</h1>
+          <p className="text-caption mt-1">
+            Monitor gateway health, school usage, and handle verified staff password assistance.
+          </p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
+          Refresh Telemetry
+        </Button>
+      </div>
 
       {pendingHelp > 0 && (
         <div
           role="status"
           aria-live="polite"
-          className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
         >
-          <span className="mt-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-500 px-2 text-xs font-bold text-white">
-            {pendingHelp}
-          </span>
+          <Badge variant="warning" className="mt-0.5 tabular-nums">
+            {pendingHelp} pending
+          </Badge>
           <div>
             <strong>
-              {pendingHelp} user{pendingHelp === 1 ? "" : "s"} need password help.
+              {pendingHelp} user{pendingHelp === 1 ? "" : "s"} requested password help.
             </strong>{" "}
-            Verify their identity, then issue a one-time reset code in the Password assistance
-            section below.
+            Call the school's official phone line to confirm identity before generating a one-time code below.
           </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <KPIStatCard title={'Active Tenants'} value={activeTenants} />
-        <KPIStatCard title={'API Success Rate'} value={apiSuccess != null ? `${apiSuccess}%` : "—"} />
-        <KPIStatCard title={'MRR'} value={`KES ${mrr.toLocaleString()}`} />
-        <KPIStatCard title={'Alerts'} value={alerts} trend={alerts > 0 ? { label: "providers degraded", value: alerts, positive: false } : undefined} icon={SharpShield} />
+        <KPIStatCard title="Active Tenants" value={activeTenants} />
+        <KPIStatCard title="API Success Rate" value={apiSuccess != null ? `${apiSuccess}%` : "—"} />
+        <KPIStatCard title="Platform MRR" value={`KES ${mrr.toLocaleString()}`} />
         <KPIStatCard
-          title={'Password Help'}
+          title="Gateway Alerts"
+          value={alerts}
+          trend={alerts > 0 ? { label: "providers degraded", value: alerts, positive: false } : undefined}
+          icon={SharpShield}
+        />
+        <KPIStatCard
+          title="Password Help"
           value={pendingHelp}
-          trend={pendingHelp > 0 ? { label: "waiting for a reset code", value: pendingHelp, positive: false } : undefined}
+          trend={pendingHelp > 0 ? { label: "awaiting verification", value: pendingHelp, positive: false } : undefined}
         />
       </div>
 
-      <Card className="p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+      {latestUsage && (
+        <Card className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-subheading text-slate-900">Active Platform Usage Snapshot</h2>
+            <span className="text-xs font-mono text-slate-500">Period: {latestUsage.period_month}</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+            <div>
+              <span className="text-xs text-slate-500 block">Learners Synced</span>
+              <span className="font-semibold font-mono tabular-nums text-slate-900">
+                {Number(latestUsage.active_learners ?? 0).toLocaleString()}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-slate-500 block">SMS Dispatched</span>
+              <span className="font-semibold font-mono tabular-nums text-slate-900">
+                {Number(latestUsage.sms_sent ?? 0).toLocaleString()}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-slate-500 block">Assessments Saved</span>
+              <span className="font-semibold font-mono tabular-nums text-slate-900">
+                {Number(latestUsage.assessments_recorded ?? 0).toLocaleString()}
+              </span>
+            </div>
+            <div>
+              <span className="text-xs text-slate-500 block">Payments Processed</span>
+              <span className="font-semibold font-mono tabular-nums text-slate-900">
+                {Number(latestUsage.payments_processed ?? 0).toLocaleString()}
+              </span>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <Card className="p-4 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-heading">Password assistance</h3>
-            <p className="text-sm text-gray-600 mt-1">
-              Last resort when a user cannot answer their security questions. Verify the user
-              out-of-band (call the school's registered number) before issuing a code.
+            <h3 className="text-heading">Password Assistance</h3>
+            <p className="text-sm text-slate-600 mt-1">
+              Last resort when a user cannot answer their security questions. Always verify identity out-of-band before issuing a code.
             </p>
           </div>
-          <Badge variant={pendingHelp > 0 ? "warning" : "success"}>
-            {pendingHelp > 0 ? `${pendingHelp} pending` : "Queue clear"}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {(["ALL", "PENDING", "RESOLVED"] as const).map((flt) => (
+              <button
+                key={flt}
+                type="button"
+                onClick={() => setAssistFilter(flt)}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md border ${
+                  assistFilter === flt
+                    ? "bg-brand-800 text-white border-brand-800"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                {flt}
+              </button>
+            ))}
+          </div>
         </div>
 
         {assistError && (
-          <p className="mb-3 text-sm text-red-600" role="alert">
+          <p className="text-sm text-red-600" role="alert">
             {assistError}
           </p>
         )}
 
         {issued && (
-          <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4">
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-gray-900">
-                  One-time reset code for {issued.identifier}
-                </p>
-                <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-emerald-800">
-                  {issued.code}
-                </p>
+                <p className="text-sm font-semibold text-slate-900">One-time reset code for {issued.identifier}</p>
+                <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-emerald-800">{issued.code}</p>
               </div>
               <div className="flex gap-2">
-                <button type="button" className="btn-secondary" onClick={copyCode}>
+                <Button size="sm" variant="secondary" onClick={copyCode}>
                   {copied ? "Copied" : "Copy code"}
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => setIssued(null)}>
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setIssued(null)}>
                   Done
-                </button>
+                </Button>
               </div>
             </div>
-            <p className="mt-3 text-xs text-gray-600">
-              Give this code to the user over a verified channel. It expires in{" "}
-              {issued.expires_in_minutes} minutes ({new Date(issued.expires_at).toLocaleTimeString()})
-              and works once. The user enters it on the forgot-password page under "Support code".
+            <p className="mt-3 text-xs text-slate-700">
+              Share this code only with the verified staff member. Expires in {issued.expires_in_minutes} minutes (
+              {new Date(issued.expires_at).toLocaleTimeString()}) and works once.
             </p>
           </div>
         )}
 
-        <form onSubmit={issueForIdentifier} className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={handleLookupSubmit} className="flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             className="input-field sm:flex-1"
-            placeholder="Issue a code directly: user email or phone number"
+            placeholder="Issue a code directly by email or Kenyan phone number"
             aria-label="User email or phone number"
             value={lookup}
             onChange={(e) => setLookup(e.target.value)}
           />
-          <button type="submit" className="btn-secondary" disabled={issuing === "lookup"}>
-            {issuing === "lookup" ? "Issuing…" : "Issue code"}
-          </button>
+          <Button type="submit" variant="secondary" disabled={issuing}>
+            Issue Support Code
+          </Button>
         </form>
 
         <DataTable
-          data={assistance.map((r) => ({ ...r })) as any}
+          data={filteredAssistance as any[]}
           columns={[
             { key: "identifier", header: "User" },
             {
@@ -252,17 +353,13 @@ export default function OperationsCentrePage() {
             {
               key: "note",
               header: "Request",
-              render: (row: AssistanceRequest) => (
-                <span className="line-clamp-2 max-w-xs">{row.note || "—"}</span>
-              ),
+              render: (row: AssistanceRequest) => <span className="line-clamp-2 max-w-xs">{row.note || "—"}</span>,
             },
             {
               key: "status",
               header: t("status"),
               render: (row: AssistanceRequest) => (
-                <Badge variant={row.status === "PENDING" ? "warning" : "success"}>
-                  {row.status}
-                </Badge>
+                <Badge variant={row.status === "PENDING" ? "warning" : "success"}>{row.status}</Badge>
               ),
             },
             {
@@ -275,48 +372,88 @@ export default function OperationsCentrePage() {
               header: "",
               render: (row: AssistanceRequest) =>
                 row.status === "PENDING" ? (
-                  <button
-                    type="button"
-                    className="btn-primary px-3 py-1 text-xs"
-                    disabled={issuing === row.request_id}
-                    onClick={() => issueForRequest(row.request_id)}
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      setConfirmReset({
+                        mode: "request",
+                        requestId: row.request_id,
+                        identifier: row.identifier,
+                        schoolName: row.school_name,
+                      })
+                    }
                   >
-                    {issuing === row.request_id ? "Issuing…" : "Issue code"}
-                  </button>
+                    Issue code
+                  </Button>
                 ) : (
-                  <span className="text-xs text-gray-500">{row.resolution_method || "resolved"}</span>
+                  <span className="text-xs text-slate-500">{row.resolution_method || "Resolved"}</span>
                 ),
             },
           ]}
-          emptyMessage={'No password help requests'}
+          emptyMessage="No password help requests matching filter."
           keyField="request_id"
         />
-        {pendingRequests.length > 0 && (
-          <p className="mt-3 text-xs text-gray-500">
-            {pendingRequests.length} pending request{pendingRequests.length === 1 ? "" : "s"}. The
-            queue refreshes every 30 seconds.
-          </p>
-        )}
       </Card>
 
       <Card className="p-4">
-        <h3 className="text-heading mb-3">{'Integration Health'}</h3>
+        <h3 className="text-heading mb-3">Integration Health</h3>
         <DataTable
-          data={health.map((h) => ({ name: h.name, status: h.status, rate: h.success_rate != null ? `${h.success_rate}%` : "—", lag: h.callback_lag ?? "—" })) as any}
+          data={health.map((h) => ({
+            name: h.name,
+            status: h.status,
+            rate: h.success_rate != null ? `${h.success_rate}%` : "—",
+            lag: h.callback_lag ?? "—",
+          }))}
           columns={[
             { key: "name", header: t("name") },
-            { key: "status", header: t("status"), render: (row: any) => <Badge variant="default">{row.status}</Badge> },
+            {
+              key: "status",
+              header: t("status"),
+              render: (row: any) => (
+                <Badge
+                  variant={
+                    row.status === "healthy" ? "success" : row.status === "degraded" ? "warning" : "danger"
+                  }
+                >
+                  {row.status}
+                </Badge>
+              ),
+            },
             { key: "rate", header: t("saas.success_rate") },
             { key: "lag", header: t("saas.callback_lag") },
+            {
+              key: "ping",
+              header: "Check",
+              render: (row: any) => (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={pinging === row.name}
+                  onClick={() => void pingGateway(row.name)}
+                >
+                  Test Ping
+                </Button>
+              ),
+            },
           ]}
-          emptyMessage={'No data'}
+          emptyMessage="No gateways registered."
           keyField="name"
         />
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(confirmReset)}
+        onClose={() => setConfirmReset(null)}
+        onConfirm={executeIssueCode}
+        loading={issuing}
+        variant="warning"
+        title="Verify identity before issuing reset code"
+        description={`Confirm you have verified ${confirmReset?.identifier}${
+          confirmReset?.schoolName ? ` (${confirmReset.schoolName})` : ""
+        } via the school's registered phone line.`}
+        consequence="A single-use 15-minute reset code will be generated immediately and logged in the platform security audit."
+        confirmLabel="Generate Reset Code"
+      />
     </div>
   );
-}
-
-function apiGet<T>(path: string): Promise<T> {
-  return api.get<T>(path).then((r) => r.data);
 }

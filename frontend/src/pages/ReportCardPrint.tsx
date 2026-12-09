@@ -4,9 +4,11 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { OfficialDocumentWrapper } from "../components/OfficialDocumentWrapper";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
+import { useToast } from "../components/toast/ToastProvider";
 
 export const ReportCardPrint: React.FC = () => {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const { card_id } = useParams<{ card_id: string }>();
   const [card, setCard] = useState<any>(null);
   const [school, setSchool] = useState<any>(null);
@@ -109,7 +111,10 @@ export const ReportCardPrint: React.FC = () => {
                   link.click();
                   URL.revokeObjectURL(url);
                 } catch {
-                  alert(t("report_card_print.pdf_failed"));
+                  toast(t("report_card_print.pdf_failed"), {
+                    title: "PDF export failed",
+                    type: "error",
+                  });
                 }
               }}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg"
@@ -226,10 +231,7 @@ export const ReportCardPrint: React.FC = () => {
         </OfficialDocumentWrapper>
 
         {national.length > 0 && (
-          <section
-            className="max-w-5xl mx-auto bg-white rounded-xl border-4 border-slate-800 p-6"
-            style={{ breakBefore: "page" }}
-          >
+          <section className="max-w-5xl mx-auto bg-white rounded-xl border-4 border-slate-800 p-6 break-before-page">
             <div className="text-center border-b-2 border-slate-800 pb-3 mb-4">
               <h3 className="text-base font-extrabold uppercase tracking-wide text-slate-900">
                 {t("report_card_print.national_title")}

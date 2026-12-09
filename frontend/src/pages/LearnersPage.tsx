@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
@@ -11,14 +11,16 @@ import { FormField } from "../components/molecules/FormField";
 import ViewState from "../components/organisms/ViewState";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
+import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import { useToast } from "../components/toast/ToastProvider";
-import { Learner, LearnerCreateRequest } from "../lib/types";
+import { useCustomizationsStore } from "../lib/customizations";
+import { Learner } from "../lib/types";
 import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import { SponsorshipBadge } from "../components/learners/SponsorshipBadge";
 import { FloatingBulkDock } from "../components/ui/FloatingBulkDock";
 import { LearnerTerminationDialog } from "../components/learners";
 
-const GRADES = ["PP1", "PP2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6"];
+const GRADES = ["PP1", "PP2", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Grade 7", "Grade 8", "Grade 9"];
 const STREAMS = ["East", "West", "North", "South"];
 
 const EMPTY_LEARNER_FORM = {
@@ -89,8 +91,12 @@ const EMPTY_NEW_GUARDIAN = {
 
 export default function LearnersPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { toast } = useToast();
-  const { roles } = useAuthStore();
+  const { roles, tenantId } = useAuthStore();
+  const customizations = useCustomizationsStore((s) => s.data);
+  const loadCustomizations = useCustomizationsStore((s) => s.load);
+  const admissionPrefix = customizations.school_preferences.admissions_prefix || "ADM";
   // Teachers and clerks may read the register, but POST /learners (and the
   // CSV import) are restricted to school administrators.
   const canManageLearners = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as any));
@@ -134,6 +140,8 @@ export default function LearnersPage() {
   const [terminationOpen, setTerminationOpen] = useState(false);
   const [terminationTarget, setTerminationTarget] = useState<string[]>([]);
   const [terminationLoading, setTerminationLoading] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<Learner | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
   const terminationConfirmRef = useRef<HTMLTextAreaElement | null>(null);
 
   const loadLearners = async () => {
@@ -143,10 +151,11 @@ export default function LearnersPage() {
   };
 
   useEffect(() => {
+    void loadCustomizations(tenantId);
     loadLearners().catch(() => setState("error"));
     const safety = setTimeout(() => setState((s) => (s === "loading" ? "content" : s)), 2500);
     return () => clearTimeout(safety);
-  }, []);
+  }, [tenantId, loadCustomizations]);
 
   // Load the school's real structure + fee categories so the wizard offers
   // only the categories that actually have a fee structure for the selected
@@ -489,14 +498,24 @@ export default function LearnersPage() {
     }
   };
 
-  const handleDeactivate = async (learnerId: string) => {
-    if (!confirm("Deactivate this learner? They will no longer appear in active lists.")) return;
+  const handleConfirmDeactivate = async () => {
+    if (!deactivateTarget) return;
+    setDeactivating(true);
     try {
-      await api.patch(`/learners/${learnerId}`, { status: "INACTIVE" });
-      toast("Learner deactivated", { type: "success" });
+      await api.patch(`/learners/${deactivateTarget.learner_id}`, { status: "INACTIVE" });
+      toast(`${deactivateTarget.first_name} ${deactivateTarget.last_name} is now inactive and hidden from active roll calls.`, {
+        title: "Learner deactivated",
+        type: "success",
+      });
+      setDeactivateTarget(null);
       await loadLearners();
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to deactivate", { type: "error" });
+      toast(err.response?.data?.message || "Could not update the learner's status right now.", {
+        title: "Deactivation failed",
+        type: "error",
+      });
+    } finally {
+      setDeactivating(false);
     }
   };
 
@@ -541,8 +560,8 @@ export default function LearnersPage() {
   const handleBatchInvoice = () => {
     if (selected.size === 0) return;
     const ids = Array.from(selected).join(",");
-    window.location.href = `/finance/invoices?learners=${encodeURIComponent(ids)}`;
     setSelected(new Set());
+    navigate(`/finance/invoices?learners=${encodeURIComponent(ids)}`);
   };
 
   const handleTerminateLearners = async (category: string, reason: string) => {
@@ -694,13 +713,20 @@ export default function LearnersPage() {
               key: "sponsorship",
               header: t("sponsorship"),
               sortable: false,
-              render: (row) => <SponsorshipBadge />,
+              render: (row) => (
+                <SponsorshipBadge
+                  sponsorName={(row as any).sponsor_name}
+                  grantCode={(row as any).grant_code}
+                  splitRatio={(row as any).split_ratio}
+                />
+              ),
             },
             { key: "__select", header: "", sortable: false, className: "w-10", render: (row) => (
               <input
                 type="checkbox"
                 checked={isSelected(row.learner_id)}
                 onChange={() => toggleSelect(row.learner_id)}
+                aria-label={`Select ${row.first_name} ${row.last_name}`}
                 className="rounded border-gray-300 text-slate-900 focus:ring-slate-900"
               />
             )},
@@ -710,7 +736,11 @@ export default function LearnersPage() {
             { key: "actions", header: "Actions", sortable: false, className: "w-10", render: (row) => canManageLearners ? (
               <div className="flex gap-2">
                 <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => openEdit(row)}>Edit</button>
-                {row.status === "ACTIVE" && <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => handleDeactivate(row.learner_id)}>Deactivate</button>}
+                {row.status === "ACTIVE" && (
+                  <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => setDeactivateTarget(row)}>
+                    Deactivate
+                  </button>
+                )}
               </div>
             ) : (
               "—"
@@ -723,10 +753,14 @@ export default function LearnersPage() {
           <Button variant="secondary" size="sm" onClick={toggleSelectAll}>
             {selected.size > 0 ? t("clear_selection") : t("select_all")}
           </Button>
-          <Button variant="secondary" size="sm" disabled={selected.size === 0 || departedLearners.length === 0}>
-            {t("bulk_import")}
+          {canManageLearners && (
+            <Button variant="secondary" size="sm" onClick={() => navigate("/imports/learners")}>
+              {t("bulk_import")}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" disabled={selected.size === 0} onClick={handleExportCsv}>
+            {t("export")}
           </Button>
-          <Button variant="ghost" size="sm" disabled={selected.size === 0}>{t("export")}</Button>
           {selected.size > 0 && (
             <Button variant="ghost" size="sm" onClick={() => setSelectedForTermination()}>
               {t("terminate_selected")} • {selected.size}
@@ -734,6 +768,22 @@ export default function LearnersPage() {
           )}
         </div>
       </Card>
+
+      <ConfirmDialog
+        open={deactivateTarget !== null}
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={handleConfirmDeactivate}
+        loading={deactivating}
+        variant="warning"
+        title={deactivateTarget ? `Deactivate ${deactivateTarget.first_name} ${deactivateTarget.last_name}?` : "Deactivate learner?"}
+        description={
+          deactivateTarget
+            ? `Admission ${deactivateTarget.admission_number} (${deactivateTarget.grade_label || ""} ${deactivateTarget.stream_name || ""}) will be moved out of the active register.`
+            : ""
+        }
+        consequence="They will no longer appear in daily attendance registers or active class lists, while fee statements, past assessments, and attendance history remain preserved for audit."
+        confirmLabel="Deactivate Learner"
+      />
 
       {selected.size > 0 && (
         <FloatingBulkDock
@@ -751,11 +801,25 @@ export default function LearnersPage() {
             <>
               <div className="text-caption text-muted">{t("wizard.step_personal")}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label={t("admission_number")} required>
-                  <Input required value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} />
+                <FormField
+                  label={t("admission_number")}
+                  required
+                  helper={`School prefix is '${admissionPrefix}' (editable in School Settings).`}
+                >
+                  <Input
+                    required
+                    placeholder={`e.g. ${admissionPrefix}-2026-042`}
+                    value={form.admission_number}
+                    onChange={(e) => setForm({ ...form, admission_number: e.target.value })}
+                  />
                 </FormField>
-                <FormField label="UPI / NEMIS No.">
-                  <Input value={form.upi_nemis_number} onChange={(e) => setForm({ ...form, upi_nemis_number: e.target.value })} />
+                <FormField label="UPI / NEMIS No." helper="Ministry of Education Unique Personal Identifier.">
+                  <Input
+                    placeholder="e.g. M7X9K2P1"
+                    className="font-mono uppercase"
+                    value={form.upi_nemis_number}
+                    onChange={(e) => setForm({ ...form, upi_nemis_number: e.target.value.toUpperCase() })}
+                  />
                 </FormField>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -823,8 +887,13 @@ export default function LearnersPage() {
               </div>
 
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-4">
-                <div className="text-caption font-semibold uppercase tracking-wide text-emerald-800">
-                  Ministry of Education & National Examination IDs
+                <div>
+                  <div className="text-caption font-semibold uppercase tracking-wide text-emerald-800">
+                    Ministry of Education & National Examination IDs
+                  </div>
+                  <p className="text-xs text-emerald-900/80 mt-0.5">
+                    Optional at intake — required later for MOE capitation returns and KNEC Grade 6 (KPSEA) / Grade 9 (KJSEA) uploads.
+                  </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FormField label="NEMIS UPI">

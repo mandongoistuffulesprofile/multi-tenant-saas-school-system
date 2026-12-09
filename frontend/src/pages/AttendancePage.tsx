@@ -1,9 +1,14 @@
-import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { useState, useEffect, useCallback } from "react";
 import { api } from "../lib/api";
+import { useAuthStore } from "../lib/authStore";
+import { useCustomizationsStore } from "../lib/customizations";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
-import HelpTip from "../components/atoms/HelpTip";
+import ConfirmDialog from "../components/dialog/ConfirmDialog";
+import Button from "../components/atoms/Button";
+import Badge from "../components/atoms/Badge";
+import Input from "../components/atoms/Input";
+import { FormField } from "../components/molecules/FormField";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
@@ -19,9 +24,24 @@ type ClassGroup = {
   learner_count: number;
 };
 type Year = { year_id: string; year_label: string; is_current: boolean };
-type Term = { term_id: string; term_number: number; term_label: string; start_date: string; end_date: string; is_current: boolean };
+type Term = {
+  term_id: string;
+  year_id: string;
+  term_number: number;
+  term_label: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+};
+
+type RegisterAction =
+  | { kind: "close"; register: any }
+  | { kind: "delete"; register: any };
 
 export default function AttendancePage() {
+  const { tenantId } = useAuthStore();
+  const customizations = useCustomizationsStore((s) => s.data);
+  const loadCustomizations = useCustomizationsStore((s) => s.load);
   const [registers, setRegisters] = useState<any[]>([]);
   const [marks, setMarks] = useState<any[]>([]);
   const [classGroups, setClassGroups] = useState<ClassGroup[]>([]);
@@ -38,48 +58,67 @@ export default function AttendancePage() {
     session_type: "MORNING",
   });
   const [savingRegister, setSavingRegister] = useState(false);
-  const { t } = useTranslation();
+  const [actionIntent, setActionIntent] = useState<RegisterAction | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const { toast } = useToast();
 
   const fmt = (d: any) => {
     if (!d) return "—";
     const dt = new Date(d);
-    return isNaN(dt.getTime()) ? String(d) : dt.toLocaleDateString(undefined, { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+    return isNaN(dt.getTime())
+      ? String(d)
+      : dt.toLocaleDateString(undefined, {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
   };
 
-  useEffect(() => {
-    loadAll();
-  }, []);
-
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [rRes, mRes, cgRes, yRes] = await Promise.all([
+      const [rRes, mRes, cgRes, yRes, tRes] = await Promise.all([
         api.get("/attendance/registers"),
         api.get("/attendance/marks"),
         api.get("/structure/class-groups"),
         api.get("/calendar/years"),
+        api.get("/calendar/terms"),
       ]);
       setRegisters(Array.isArray(rRes.data) ? rRes.data : []);
       setMarks(Array.isArray(mRes.data) ? mRes.data : []);
       setClassGroups(Array.isArray(cgRes.data) ? cgRes.data : []);
       setYears(Array.isArray(yRes.data) ? yRes.data : []);
-      const currentYear = years.find(y => y.is_current) || years[0];
-      if (currentYear) {
-        const tRes = await api.get(`/calendar/terms?year_id=${currentYear.year_id}`);
-        setTerms(Array.isArray(tRes.data) ? tRes.data : []);
-      }
+      setTerms(Array.isArray(tRes.data) ? tRes.data : []);
     } catch {
-      toast("Failed to load data", { type: "error" });
+      toast("Could not load attendance registers. Please retry.", { type: "error" });
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    void loadCustomizations(tenantId);
+    void loadAll();
+  }, [tenantId, loadCustomizations, loadAll]);
+
+  const defaultSession = customizations.school_preferences.default_attendance_session || "MORNING";
+  const currentYear = years.find((y) => y.is_current) || years[0];
+  const currentTermForYear = (yearId: string) =>
+    terms.find((t) => t.year_id === yearId && t.is_current) || terms.find((t) => t.year_id === yearId);
 
   const openCreateRegister = () => {
     setEditingRegister(null);
     const today = new Date().toISOString().split("T")[0];
-    setRegisterForm({ class_group_id: "", academic_year_id: "", term_id: "", register_date: today, session_type: "MORNING" });
+    const yearId = currentYear?.year_id || "";
+    const term = currentTermForYear(yearId);
+    setRegisterForm({
+      class_group_id: classGroups[0]?.class_group_id || "",
+      academic_year_id: yearId,
+      term_id: term?.term_id || "",
+      register_date: today,
+      session_type: defaultSession,
+    });
     setRegisterModalOpen(true);
   };
 
@@ -97,15 +136,26 @@ export default function AttendancePage() {
 
   const handleSaveRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registerForm.class_group_id || !registerForm.academic_year_id || !registerForm.term_id || !registerForm.register_date) {
-      toast("Fill all required fields", { type: "error" });
+    if (
+      !editingRegister &&
+      (!registerForm.class_group_id ||
+        !registerForm.academic_year_id ||
+        !registerForm.term_id ||
+        !registerForm.register_date)
+    ) {
+      toast("Select the class group, academic year, term, and date.", { type: "error" });
       return;
     }
     setSavingRegister(true);
     try {
       if (editingRegister) {
-        await api.patch(`/attendance/registers/${editingRegister.register_id}`, { session_type: registerForm.session_type });
-        toast("Register updated", { type: "success" });
+        await api.patch(`/attendance/registers/${editingRegister.register_id}`, {
+          session_type: registerForm.session_type,
+        });
+        toast(`Session updated to ${registerForm.session_type.toLowerCase()}.`, {
+          title: "Register updated",
+          type: "success",
+        });
       } else {
         await api.post("/attendance/registers", {
           class_group_id: registerForm.class_group_id,
@@ -114,188 +164,342 @@ export default function AttendancePage() {
           register_date: registerForm.register_date,
           session_type: registerForm.session_type,
         });
-        toast("Register created", { type: "success" });
+        toast("Teachers assigned to this class can now mark learners Present, Absent, or Late.", {
+          title: "Register opened",
+          type: "success",
+        });
       }
       setRegisterModalOpen(false);
       setEditingRegister(null);
       const rRes = await api.get("/attendance/registers");
       setRegisters(Array.isArray(rRes.data) ? rRes.data : []);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save", { type: "error" });
+      toast(err.response?.data?.message || "Failed to save register.", { type: "error" });
     } finally {
       setSavingRegister(false);
     }
   };
 
-  const handleDeleteRegister = async (id: string) => {
-    if (!confirm("Delete this attendance register? All marks will be removed.")) return;
+  const handleConfirmAction = async () => {
+    if (!actionIntent) return;
+    setActionBusy(true);
     try {
-      await api.delete(`/attendance/registers/${id}`);
-      toast("Register deleted", { type: "success" });
+      if (actionIntent.kind === "delete") {
+        await api.delete(`/attendance/registers/${actionIntent.register.register_id}`);
+        toast("The register and its marks have been permanently removed.", {
+          title: "Register deleted",
+          type: "success",
+        });
+      } else {
+        await api.patch(`/attendance/registers/${actionIntent.register.register_id}`, {
+          status: "CLOSED",
+        });
+        toast("The register is now locked against further edits.", {
+          title: "Register closed",
+          type: "success",
+        });
+      }
+      setActionIntent(null);
       const rRes = await api.get("/attendance/registers");
       setRegisters(Array.isArray(rRes.data) ? rRes.data : []);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to delete", { type: "error" });
-    }
-  };
-
-  const handleCloseRegister = async (id: string) => {
-    try {
-      await api.patch(`/attendance/registers/${id}`, { status: "CLOSED" });
-      toast("Register closed", { type: "success" });
-      const rRes = await api.get("/attendance/registers");
-      setRegisters(Array.isArray(rRes.data) ? rRes.data : []);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to close", { type: "error" });
+      toast(err.response?.data?.message || "Action failed.", { type: "error" });
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const classGroupLabel = (cg: ClassGroup) => `${cg.year_label} — ${cg.grade_label} ${cg.stream_name}`;
-  const termLabel = (termId: string) => terms.find(t => t.term_id === termId)?.term_label || termId;
-  const statusBadge = (status: string) => {
-    const colors: Record<string, string> = {
-      OPEN: "bg-green-100 text-green-700",
-      CLOSED: "bg-gray-100 text-gray-700",
-    };
-    return <span className={`px-2 py-1 rounded-full text-xs font-medium ${colors[status] || "bg-gray-100 text-gray-700"}`}>{status}</span>;
+  const classNameForId = (id: string) => {
+    const cg = classGroups.find((c) => c.class_group_id === id);
+    return cg ? classGroupLabel(cg) : id;
   };
+  const termLabel = (termId: string) => terms.find((t) => t.term_id === termId)?.term_label || termId;
 
   const presentCount = marks.filter((m) => String(m.status).toUpperCase() === "PRESENT").length;
   const absentCount = marks.filter((m) => String(m.status).toUpperCase() === "ABSENT").length;
+  const termsForFormYear = terms.filter(
+    (t) => !registerForm.academic_year_id || t.year_id === registerForm.academic_year_id,
+  );
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-heading">Attendance Registers</h2>
-            <button className="btn-primary" onClick={openCreateRegister}>Open Register</button>
+      <div className="space-y-6 max-w-6xl mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-display">Attendance Registers</h1>
+            <p className="text-body">
+              Open daily roll-call sheets per class or close completed registers. Default session is set to{" "}
+              <span className="font-medium text-slate-900">{defaultSession.toLowerCase()}</span> in School Settings.
+            </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-            <div className="card p-5">
-              <h3 className="text-caption uppercase tracking-wide mb-2">Registers</h3>
-              <p className="text-3xl font-bold tabular-nums text-brand-800">{registers.length}</p>
-            </div>
-            <div className="card p-5">
-              <h3 className="text-caption uppercase tracking-wide mb-2">Present Marks</h3>
-              <p className="text-3xl font-bold tabular-nums text-emerald-700">{presentCount}</p>
-            </div>
-            <div className="card p-5">
-              <h3 className="text-caption uppercase tracking-wide mb-2">Absent Marks</h3>
-              <p className="text-3xl font-bold tabular-nums text-slate-900">{absentCount}</p>
-            </div>
+          <Button variant="primary" onClick={openCreateRegister}>
+            Open Register
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="card p-5">
+            <h3 className="text-caption uppercase tracking-wide mb-2">Total Registers</h3>
+            <p className="text-3xl font-bold tabular-nums text-brand-800">{registers.length}</p>
           </div>
-          {loading ? <Skeleton rows={5} columns={5} /> : (
-            <DataTable
-              data={registers}
-              emptyMessage="No attendance registers found"
-              columns={[
-                { key: "register_date", header: "Date", render: (r) => fmt(r.register_date) },
-                { key: "class_group_id", header: "Class", render: (r) => classGroups.find(cg => cg.class_group_id === r.class_group_id) ? classGroupLabel(classGroups.find(cg => cg.class_group_id === r.class_group_id)!) : r.class_group_id },
-                { key: "session_type", header: "Session", render: (r) => String(r.session_type || "").replace(/_/g, " ") },
-                { key: "term_id", header: "Term", render: (r) => termLabel(r.term_id) },
-                { key: "status", header: "Status", render: (r) => statusBadge(r.status) },
-                { key: "actions", header: "Actions", render: (r) => (
+          <div className="card p-5">
+            <h3 className="text-caption uppercase tracking-wide mb-2">Present Marks</h3>
+            <p className="text-3xl font-bold tabular-nums text-emerald-700">{presentCount}</p>
+          </div>
+          <div className="card p-5">
+            <h3 className="text-caption uppercase tracking-wide mb-2">Absent Marks</h3>
+            <p className="text-3xl font-bold tabular-nums text-slate-900">{absentCount}</p>
+          </div>
+        </div>
+
+        {loading ? (
+          <Skeleton rows={5} columns={5} />
+        ) : (
+          <DataTable
+            data={registers}
+            emptyMessage="No attendance registers opened yet."
+            columns={[
+              { key: "register_date", header: "Date", render: (r) => fmt(r.register_date) },
+              { key: "class_group_id", header: "Class", render: (r) => classNameForId(r.class_group_id) },
+              {
+                key: "session_type",
+                header: "Session",
+                render: (r) => String(r.session_type || "").replace(/_/g, " "),
+              },
+              { key: "term_id", header: "Term", render: (r) => termLabel(r.term_id) },
+              {
+                key: "status",
+                header: "Status",
+                render: (r) => (
+                  <Badge variant={r.status === "OPEN" ? "success" : "default"}>{r.status}</Badge>
+                ),
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (r) => (
                   <div className="flex gap-2">
                     {r.status === "OPEN" && (
-                      <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => handleCloseRegister(r.register_id)}>Close</button>
+                      <button
+                        type="button"
+                        className="px-2 py-1 text-sm font-medium text-brand-800 hover:underline"
+                        onClick={() => setActionIntent({ kind: "close", register: r })}
+                      >
+                        Close
+                      </button>
                     )}
-                    <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => openEditRegister(r)}>Edit</button>
-                    <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => handleDeleteRegister(r.register_id)}>Delete</button>
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm font-medium text-brand-800 hover:underline"
+                      onClick={() => openEditRegister(r)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2 py-1 text-sm font-medium text-red-700 hover:underline"
+                      onClick={() => setActionIntent({ kind: "delete", register: r })}
+                    >
+                      Delete
+                    </button>
                   </div>
-                )},
+                ),
+              },
+            ]}
+          />
+        )}
+
+        <div className="space-y-3 pt-2">
+          <h2 className="text-lg font-semibold text-slate-900">Recent Roll-Call Marks</h2>
+          {marks.length > 0 ? (
+            <DataTable
+              data={marks.slice(0, 100)}
+              emptyMessage="No marks recorded"
+              columns={[
+                { key: "learner", header: "Learner", render: (r) => r.learner || r.learner_id },
+                {
+                  key: "class_name",
+                  header: "Class",
+                  render: (r) => r.class_name || r.class_group_id || "—",
+                },
+                {
+                  key: "session_type",
+                  header: "Session",
+                  render: (r) => String(r.session_type || "").replace(/_/g, " "),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (r) => (
+                    <Badge
+                      variant={
+                        String(r.status).toUpperCase() === "PRESENT"
+                          ? "success"
+                          : String(r.status).toUpperCase() === "ABSENT"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  ),
+                },
+                { key: "marked_at", header: "Marked", render: (r) => fmt(r.marked_at) },
               ]}
             />
+          ) : (
+            <p className="text-sm text-slate-500">
+              No marks recorded yet. Class teachers mark learners from the Teacher Roll-Call view.
+            </p>
           )}
-          <div className="mt-8">
-            <h3 className="text-lg font-semibold mb-3">Recent Marks</h3>
-            {marks.length > 0 ? (
-              <DataTable
-                data={marks.slice(0, 100)}
-                emptyMessage="No marks recorded"
-                columns={[
-                  { key: "learner", header: "Learner", render: (r) => r.learner || r.learner_id },
-                  { key: "class_name", header: "Class", render: (r) => r.class_name || r.class_group_id || "—" },
-                  { key: "session_type", header: "Session", render: (r) => String(r.session_type || "").replace(/_/g, " ") },
-                  { key: "status", header: "Status" },
-                  { key: "marked_at", header: "Marked", render: (r) => fmt(r.marked_at) },
-                ]}
-              />
-            ) : (
-              <p className="text-gray-500">No marks recorded yet. Use the teacher attendance page to mark attendance.</p>
-            )}
-          </div>
-
-          {/* Register Modal */}
-          <Dialog open={registerModalOpen} onClose={() => { setRegisterModalOpen(false); setEditingRegister(null); }} title={editingRegister ? "Edit Register" : "Open Attendance Register"} className="max-w-md">
-            <form onSubmit={handleSaveRegister}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Class Group *</span>
-                <select
-                  required
-                  value={registerForm.class_group_id}
-                  onChange={(e) => setRegisterForm({ ...registerForm, class_group_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select class group…</option>
-                  {classGroups.map(cg => <option key={cg.class_group_id} value={cg.class_group_id}>{classGroupLabel(cg)}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Academic Year *</span>
-                <select
-                  required
-                  value={registerForm.academic_year_id}
-                  onChange={(e) => setRegisterForm({ ...registerForm, academic_year_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select year…</option>
-                  {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Term *</span>
-                <select
-                  required
-                  value={registerForm.term_id}
-                  onChange={(e) => setRegisterForm({ ...registerForm, term_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select term…</option>
-                  {terms.map(t => <option key={t.term_id} value={t.term_id}>{t.term_label} ({t.start_date} to {t.end_date})</option>)}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Register Date *</span>
-                <input
-                  type="date"
-                  required
-                  value={registerForm.register_date}
-                  onChange={(e) => setRegisterForm({ ...registerForm, register_date: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                />
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Session Type</span>
-                <select
-                  value={registerForm.session_type}
-                  onChange={(e) => setRegisterForm({ ...registerForm, session_type: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="MORNING">Morning</option>
-                  <option value="AFTERNOON">Afternoon</option>
-                  <option value="EVENING">Evening</option>
-                </select>
-              </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => { setRegisterModalOpen(false); setEditingRegister(null); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={savingRegister}>
-                  {savingRegister ? "Saving…" : editingRegister ? "Update" : "Create"}
-                </button>
-              </div>
-            </form>
-          </Dialog>
         </div>
+
+        {/* Register Modal */}
+        <Dialog
+          open={registerModalOpen}
+          onClose={() => {
+            setRegisterModalOpen(false);
+            setEditingRegister(null);
+          }}
+          title={editingRegister ? "Edit Register Session" : "Open Attendance Register"}
+          className="max-w-md"
+        >
+          <form onSubmit={handleSaveRegister} className="space-y-4">
+            {editingRegister ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
+                <div>
+                  <span className="font-semibold text-slate-900">Class:</span>{" "}
+                  {classNameForId(editingRegister.class_group_id)}
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-900">Date:</span>{" "}
+                  {fmt(editingRegister.register_date)} · {termLabel(editingRegister.term_id)}
+                </div>
+              </div>
+            ) : (
+              <>
+                <FormField label="Class Group" required>
+                  <select
+                    required
+                    className="input-field"
+                    value={registerForm.class_group_id}
+                    onChange={(e) => setRegisterForm({ ...registerForm, class_group_id: e.target.value })}
+                  >
+                    <option value="">Select class group…</option>
+                    {classGroups.map((cg) => (
+                      <option key={cg.class_group_id} value={cg.class_group_id}>
+                        {classGroupLabel(cg)}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <FormField label="Academic Year" required>
+                    <select
+                      required
+                      className="input-field"
+                      value={registerForm.academic_year_id}
+                      onChange={(e) => {
+                        const nextYear = e.target.value;
+                        const nextTerm = currentTermForYear(nextYear);
+                        setRegisterForm({
+                          ...registerForm,
+                          academic_year_id: nextYear,
+                          term_id: nextTerm?.term_id || "",
+                        });
+                      }}
+                    >
+                      <option value="">Select year…</option>
+                      {years.map((y) => (
+                        <option key={y.year_id} value={y.year_id}>
+                          {y.year_label} {y.is_current ? "(current)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField label="Term" required>
+                    <select
+                      required
+                      className="input-field"
+                      value={registerForm.term_id}
+                      onChange={(e) => setRegisterForm({ ...registerForm, term_id: e.target.value })}
+                    >
+                      <option value="">Select term…</option>
+                      {termsForFormYear.map((t) => (
+                        <option key={t.term_id} value={t.term_id}>
+                          {t.term_label}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                </div>
+                <FormField label="Register Date" required>
+                  <Input
+                    type="date"
+                    required
+                    value={registerForm.register_date}
+                    onChange={(e) => setRegisterForm({ ...registerForm, register_date: e.target.value })}
+                  />
+                </FormField>
+              </>
+            )}
+
+            <FormField
+              label="Session Type"
+              helper="Prefilled from your School Settings daily default."
+            >
+              <select
+                className="input-field"
+                value={registerForm.session_type}
+                onChange={(e) => setRegisterForm({ ...registerForm, session_type: e.target.value })}
+              >
+                <option value="MORNING">Morning</option>
+                <option value="AFTERNOON">Afternoon</option>
+                <option value="EVENING">Evening (Boarding prep)</option>
+              </select>
+            </FormField>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRegisterModalOpen(false);
+                  setEditingRegister(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={savingRegister}>
+                {editingRegister ? "Update Session" : "Open Register"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+
+        <ConfirmDialog
+          open={actionIntent !== null}
+          onClose={() => setActionIntent(null)}
+          onConfirm={handleConfirmAction}
+          loading={actionBusy}
+          variant={actionIntent?.kind === "delete" ? "danger" : "warning"}
+          title={
+            actionIntent?.kind === "delete"
+              ? "Delete this attendance register?"
+              : "Close this attendance register?"
+          }
+          description={
+            actionIntent
+              ? `${classNameForId(actionIntent.register.class_group_id)} — ${fmt(actionIntent.register.register_date)} (${String(actionIntent.register.session_type || "").toLowerCase()}).`
+              : ""
+          }
+          consequence={
+            actionIntent?.kind === "delete"
+              ? "Every learner attendance mark inside this register will be permanently erased."
+              : "Teachers will no longer be able to add or alter marks for this session once closed."
+          }
+          confirmLabel={actionIntent?.kind === "delete" ? "Delete Register" : "Close Register"}
+        />
       </div>
     </ErrorBoundary>
   );

@@ -45,6 +45,14 @@ const USERS: UserRecord[] = [
         roles: ["SCHOOL_ADMIN", "HEAD", "BURSAR"],
         status: "ACTIVE",
       },
+      {
+        tenant_id: TENANT_DEV,
+        school_name: "St. Mary's Junior School",
+        subdomain: "dev-school-001",
+        role: "SCHOOL_ADMIN",
+        roles: ["SCHOOL_ADMIN", "HEAD"],
+        status: "ACTIVE",
+      },
     ],
     security_questions: [],
   },
@@ -238,8 +246,108 @@ const state = {
     allowed_fee_categories: ["TUITION", "LUNCH", "TRANSPORT", "EXAM_FEE"],
     arrears_reminders: true,
     report_withholding: false,
-    preset_label: "Kenyan CBC Private / Integrated",
+    gate_arrears_denial: false,
+    preset_label: "PRIVATE_FEE",
   },
+  customizationsByTenant: new Map<string, any>([
+    [
+      TENANT_DEMO,
+      {
+        school_preferences: {
+          default_attendance_session: "MORNING",
+          late_cutoff_minutes: 15,
+          auto_sms_absence: false,
+          default_term_label_prefix: "Term",
+          admissions_prefix: "DEMO",
+          receipt_prefix: "RCP-2026-",
+          fee_reminder_threshold_kes: 1000,
+          default_sms_sender: "KILIMANI",
+        },
+        report_preferences: {
+          default_scale: "AUTO",
+          show_aggregate: true,
+          show_position: false,
+          auto_teacher_remarks: true,
+          show_fee_balance_on_report: false,
+          default_closing_note:
+            "School closes on schedule. Thank you for partnering with us in your child's CBC journey.",
+        },
+        role_permissions: {
+          HEAD: {
+            view_learners: true,
+            edit_learners: true,
+            mark_attendance: true,
+            enter_marks: true,
+            publish_reports: true,
+            manage_fees_and_invoices: true,
+            send_fee_reminders: true,
+            view_learner_fee_status: true,
+            export_markbooks_csv: true,
+            manage_gate_tags: true,
+            manage_staff: true,
+            customize_school_settings: true,
+          },
+          DEPUTY: {
+            view_learners: true,
+            edit_learners: true,
+            mark_attendance: true,
+            enter_marks: true,
+            publish_reports: true,
+            manage_fees_and_invoices: false,
+            send_fee_reminders: false,
+            view_learner_fee_status: true,
+            export_markbooks_csv: true,
+            manage_gate_tags: true,
+            manage_staff: true,
+            customize_school_settings: false,
+          },
+          BURSAR: {
+            view_learners: true,
+            edit_learners: false,
+            mark_attendance: false,
+            enter_marks: false,
+            publish_reports: false,
+            manage_fees_and_invoices: true,
+            send_fee_reminders: true,
+            view_learner_fee_status: true,
+            export_markbooks_csv: false,
+            manage_gate_tags: false,
+            manage_staff: false,
+            customize_school_settings: false,
+          },
+          CLERK: {
+            view_learners: true,
+            edit_learners: true,
+            mark_attendance: true,
+            enter_marks: false,
+            publish_reports: false,
+            manage_fees_and_invoices: false,
+            send_fee_reminders: false,
+            view_learner_fee_status: true,
+            export_markbooks_csv: false,
+            manage_gate_tags: true,
+            manage_staff: false,
+            customize_school_settings: false,
+          },
+          TEACHER: {
+            view_learners: true,
+            edit_learners: false,
+            mark_attendance: true,
+            enter_marks: true,
+            publish_reports: false,
+            manage_fees_and_invoices: false,
+            send_fee_reminders: false,
+            view_learner_fee_status: false,
+            export_markbooks_csv: true,
+            manage_gate_tags: false,
+            manage_staff: false,
+            customize_school_settings: false,
+          },
+        },
+        updated_at: "2026-01-05T08:00:00Z",
+      },
+    ],
+  ]),
   academicYears: [
     {
       year_id: "ay-2026",
@@ -247,6 +355,14 @@ const state = {
       year_label: "2026",
       start_date: "2026-01-06",
       end_date: "2026-11-20",
+      is_current: true,
+    },
+    {
+      year_id: "ay-2026-dev",
+      tenant_id: TENANT_DEV,
+      year_label: "2026",
+      start_date: "2026-01-06",
+      end_date: "2026-10-30",
       is_current: true,
     },
   ],
@@ -275,6 +391,54 @@ const state = {
       midterm_end: "2026-06-15",
       is_current: false,
     },
+    {
+      term_id: "term-3-2026",
+      tenant_id: TENANT_DEMO,
+      year_id: "ay-2026",
+      term_number: 3,
+      term_label: "Term 3 2026",
+      start_date: "2026-08-24",
+      end_date: "2026-10-30",
+      midterm_start: "2026-09-24",
+      midterm_end: "2026-09-28",
+      is_current: false,
+    },
+    {
+      term_id: "term-1-2026-dev",
+      tenant_id: TENANT_DEV,
+      year_id: "ay-2026-dev",
+      term_number: 1,
+      term_label: "Term 1 2026",
+      start_date: "2026-01-06",
+      end_date: "2026-04-03",
+      midterm_start: "2026-02-19",
+      midterm_end: "2026-02-23",
+      is_current: false,
+    },
+    {
+      term_id: "term-2-2026-dev",
+      tenant_id: TENANT_DEV,
+      year_id: "ay-2026-dev",
+      term_number: 2,
+      term_label: "Term 2 2026",
+      start_date: "2026-04-27",
+      end_date: "2026-07-31",
+      midterm_start: "2026-06-11",
+      midterm_end: "2026-06-15",
+      is_current: true,
+    },
+    {
+      term_id: "term-3-2026-dev",
+      tenant_id: TENANT_DEV,
+      year_id: "ay-2026-dev",
+      term_number: 3,
+      term_label: "Term 3 2026",
+      start_date: "2026-08-24",
+      end_date: "2026-10-30",
+      midterm_start: "2026-09-24",
+      midterm_end: "2026-09-28",
+      is_current: false,
+    },
   ],
   examWindows: [
     {
@@ -295,20 +459,24 @@ const state = {
     },
   ],
   grades: [
-    { grade_id: "g-pp1", code: "PP1", label: "PP1", grade_band: "ECDE", sort_order: 1 },
-    { grade_id: "g-pp2", code: "PP2", label: "PP2", grade_band: "ECDE", sort_order: 2 },
-    { grade_id: "g-1", code: "G1", label: "Grade 1", grade_band: "LOWER_PRIMARY", sort_order: 3 },
-    { grade_id: "g-2", code: "G2", label: "Grade 2", grade_band: "LOWER_PRIMARY", sort_order: 4 },
-    { grade_id: "g-3", code: "G3", label: "Grade 3", grade_band: "LOWER_PRIMARY", sort_order: 5 },
-    { grade_id: "g-4", code: "G4", label: "Grade 4", grade_band: "UPPER_PRIMARY", sort_order: 6 },
-    { grade_id: "g-5", code: "G5", label: "Grade 5", grade_band: "UPPER_PRIMARY", sort_order: 7 },
-    { grade_id: "g-6", code: "G6", label: "Grade 6", grade_band: "UPPER_PRIMARY", sort_order: 8 },
-    { grade_id: "g-7", code: "G7", label: "Grade 7", grade_band: "JUNIOR_SCHOOL", sort_order: 9 },
+    { grade_id: "g-pp1", code: "PP1", label: "PP1", grade_label: "PP1", grade_band: "ECDE", level_band: "ECDE", lessons_per_week: 25, sort_order: 1 },
+    { grade_id: "g-pp2", code: "PP2", label: "PP2", grade_label: "PP2", grade_band: "ECDE", level_band: "ECDE", lessons_per_week: 25, sort_order: 2 },
+    { grade_id: "g-1", code: "G1", label: "Grade 1", grade_label: "Grade 1", grade_band: "LOWER_PRIMARY", level_band: "LOWER_PRIMARY", lessons_per_week: 30, sort_order: 3 },
+    { grade_id: "g-2", code: "G2", label: "Grade 2", grade_label: "Grade 2", grade_band: "LOWER_PRIMARY", level_band: "LOWER_PRIMARY", lessons_per_week: 30, sort_order: 4 },
+    { grade_id: "g-3", code: "G3", label: "Grade 3", grade_label: "Grade 3", grade_band: "LOWER_PRIMARY", level_band: "LOWER_PRIMARY", lessons_per_week: 30, sort_order: 5 },
+    { grade_id: "g-4", code: "G4", label: "Grade 4", grade_label: "Grade 4", grade_band: "UPPER_PRIMARY", level_band: "UPPER_PRIMARY", lessons_per_week: 35, sort_order: 6 },
+    { grade_id: "g-5", code: "G5", label: "Grade 5", grade_label: "Grade 5", grade_band: "UPPER_PRIMARY", level_band: "UPPER_PRIMARY", lessons_per_week: 35, sort_order: 7 },
+    { grade_id: "g-6", code: "G6", label: "Grade 6", grade_label: "Grade 6", grade_band: "UPPER_PRIMARY", level_band: "UPPER_PRIMARY", lessons_per_week: 35, sort_order: 8 },
+    { grade_id: "g-7", code: "G7", label: "Grade 7", grade_label: "Grade 7", grade_band: "JUNIOR_SCHOOL", level_band: "JUNIOR_SCHOOL", lessons_per_week: 40, sort_order: 9 },
+    { grade_id: "g-8", code: "G8", label: "Grade 8", grade_label: "Grade 8", grade_band: "JUNIOR_SCHOOL", level_band: "JUNIOR_SCHOOL", lessons_per_week: 40, sort_order: 10 },
+    { grade_id: "g-9", code: "G9", label: "Grade 9", grade_label: "Grade 9", grade_band: "JUNIOR_SCHOOL", level_band: "JUNIOR_SCHOOL", lessons_per_week: 40, sort_order: 11 },
   ],
   streams: [
     { stream_id: "str-east", tenant_id: TENANT_DEMO, name: "East", stream_name: "East", code: "E" },
     { stream_id: "str-west", tenant_id: TENANT_DEMO, name: "West", stream_name: "West", code: "W" },
     { stream_id: "str-north", tenant_id: TENANT_DEMO, name: "North", stream_name: "North", code: "N" },
+    { stream_id: "str-dev-a", tenant_id: TENANT_DEV, name: "Stream A", stream_name: "Stream A", code: "A" },
+    { stream_id: "str-dev-b", tenant_id: TENANT_DEV, name: "Stream B", stream_name: "Stream B", code: "B" },
   ],
   classGroups: [
     {
@@ -1459,7 +1627,305 @@ const state = {
       accessed_at: "2026-03-28T08:00:00Z",
     },
   ],
+  curriculumPins: new Map<string, { pin_id: string; tenant_id: string; version_id: string; grading_mode: string }>([
+    [TENANT_DEMO, { pin_id: "pin-1", tenant_id: TENANT_DEMO, version_id: "cv-kicd-2026", grading_mode: "AUTO" }],
+  ]),
+  tenantSetups: new Map<string, any>([
+    [
+      TENANT_DEMO,
+      {
+        status: "HANDED_OFF",
+        handed_off_at: "2026-01-05T11:30:00Z",
+        steps: {
+          profile: "done",
+          calendar: "done",
+          structure: "done",
+          curriculum: "done",
+          finance: "done",
+          seeds: "done",
+        },
+        draft: {
+          calendar: {
+            year_label: "2026",
+            start_date: "2026-01-06",
+            end_date: "2026-10-30",
+            set_current: true,
+            terms: [
+              { term_name: "Term 1 2026", start_date: "2026-01-06", end_date: "2026-04-03" },
+              { term_name: "Term 2 2026", start_date: "2026-04-27", end_date: "2026-07-31" },
+              { term_name: "Term 3 2026", start_date: "2026-08-24", end_date: "2026-10-30" },
+            ],
+          },
+          structure: {
+            streams: ["East", "West", "North"],
+            class_groups: [
+              { grade_id: "g-4", stream_name: "East" },
+              { grade_id: "g-5", stream_name: "East" },
+              { grade_id: "g-5", stream_name: "West" },
+              { grade_id: "g-6", stream_name: "North" },
+            ],
+            curriculum_version_id: "cv-kicd-2026",
+            grading_mode: "AUTO",
+          },
+          curriculum: {
+            version_id: "cv-kicd-2026",
+            grading_mode: "AUTO",
+          },
+          finance: {
+            categories: [
+              { name: "Tuition Fee", code: "TUITION", is_mandatory: true },
+              { name: "School Feeding / Lunch", code: "LUNCH", is_mandatory: false },
+              { name: "Assessment & KNEC Materials", code: "EXAM_FEE", is_mandatory: true },
+            ],
+            structures: [
+              { grade_id: "g-4", category_code: "TUITION", amount: 18000 },
+              { grade_id: "g-5", category_code: "TUITION", amount: 18500 },
+              { grade_id: "g-6", category_code: "TUITION", amount: 19500 },
+              { grade_id: "g-4", category_code: "LUNCH", amount: 6500 },
+              { grade_id: "g-5", category_code: "LUNCH", amount: 6500 },
+              { grade_id: "g-6", category_code: "LUNCH", amount: 6500 },
+              { grade_id: "g-4", category_code: "EXAM_FEE", amount: 1500 },
+              { grade_id: "g-5", category_code: "EXAM_FEE", amount: 1500 },
+              { grade_id: "g-6", category_code: "EXAM_FEE", amount: 2000 },
+            ],
+            channels: [
+              {
+                channel_type: "PAYBILL",
+                shortcode_or_account: "522522",
+                label: "KCB Paybill — School Fees",
+                is_default: true,
+              },
+            ],
+          },
+          seeds: {
+            staff: [
+              { first_name: "Daniel", last_name: "Kiprop", phone_number: "0700000002", email: "teacher@skulapp.test" },
+            ],
+            learners: [
+              { first_name: "Amina", last_name: "Wanjiku", admission_number: "DEMO-001" },
+            ],
+          },
+        },
+        staff_access: [
+          {
+            user_id: "u-admin-1",
+            name: "Wanjiru Kamau",
+            role: "SCHOOL_ADMIN",
+            phone_number: "254700000001",
+            email: "admin@demo.test",
+            invite_status: "CAN_SIGN_IN",
+          },
+          {
+            user_id: "u-teacher-1",
+            name: "Daniel Kiprop",
+            role: "TEACHER",
+            phone_number: "254700000002",
+            email: "teacher@skulapp.test",
+            invite_status: "CAN_SIGN_IN",
+          },
+        ],
+      },
+    ],
+    [
+      TENANT_DEV,
+      {
+        status: "IN_PROGRESS",
+        handed_off_at: null,
+        steps: {
+          profile: "done",
+          calendar: "done",
+          structure: "pending",
+          curriculum: "pending",
+          finance: "pending",
+          seeds: "pending",
+        },
+        draft: {
+          calendar: {
+            year_label: "2026",
+            start_date: "2026-01-06",
+            end_date: "2026-10-30",
+            set_current: true,
+            terms: [
+              { term_name: "Term 1 2026", start_date: "2026-01-06", end_date: "2026-04-03" },
+              { term_name: "Term 2 2026", start_date: "2026-04-27", end_date: "2026-07-31" },
+              { term_name: "Term 3 2026", start_date: "2026-08-24", end_date: "2026-10-30" },
+            ],
+          },
+          structure: {
+            streams: ["Stream A", "Stream B"],
+            class_groups: [],
+            curriculum_version_id: "cv-kicd-2026",
+            grading_mode: "AUTO",
+          },
+          curriculum: {
+            version_id: "cv-kicd-2026",
+            grading_mode: "AUTO",
+          },
+          finance: null,
+          seeds: null,
+        },
+        staff_access: [
+          {
+            user_id: "u-admin-1",
+            name: "Wanjiru Kamau",
+            role: "SCHOOL_ADMIN",
+            phone_number: "254700000001",
+            email: "admin@demo.test",
+            invite_status: "CAN_SIGN_IN",
+          },
+        ],
+      },
+    ],
+  ]),
 };
+
+function getOrInitTenantSetup(tenantId: string) {
+  if (!state.tenantSetups.has(tenantId)) {
+    const school = state.schools.find((s) => s.tenant_id === tenantId);
+    state.tenantSetups.set(tenantId, {
+      status: "PENDING_SETUP",
+      handed_off_at: null,
+      steps: {
+        profile: school?.school_name && school?.county ? "done" : "pending",
+        calendar: "pending",
+        structure: "pending",
+        curriculum: "pending",
+        finance: "pending",
+        seeds: "pending",
+      },
+      draft: {
+        calendar: null,
+        structure: null,
+        curriculum: { version_id: "cv-kicd-2026", grading_mode: "AUTO" },
+        finance: null,
+        seeds: null,
+      },
+      staff_access: [
+        {
+          user_id: `adm-${tenantId.slice(0, 6)}`,
+          name: (school as any)?.admin_full_name || "School Admin",
+          role: "SCHOOL_ADMIN",
+          phone_number: (school as any)?.admin_phone || "",
+          email: (school as any)?.admin_email || "",
+          invite_status: "CAN_SIGN_IN",
+        },
+      ],
+    });
+  }
+  return state.tenantSetups.get(tenantId);
+}
+
+function buildTenantReadiness(tenantId: string) {
+  const setup = getOrInitTenantSetup(tenantId);
+  const school = state.schools.find((s) => s.tenant_id === tenantId);
+  const cal = setup.draft.calendar;
+  const str = setup.draft.structure;
+  const fin = setup.draft.finance;
+  const cur = setup.draft.curriculum || state.curriculumPins.get(tenantId);
+  const staffAccess: any[] = setup.staff_access || [];
+  const hasAdmin = staffAccess.some((s) => s.role === "SCHOOL_ADMIN");
+  const uninvitedStaff = staffAccess.filter((s) => s.invite_status === "NO_INVITE");
+  const hasTerms = Array.isArray(cal?.terms) && cal.terms.length > 0;
+  const hasGroups = Array.isArray(str?.class_groups) && str.class_groups.length > 0;
+  const hasFees = Array.isArray(fin?.structures) && fin.structures.length > 0;
+  const hasChannels = Array.isArray(fin?.channels) && fin.channels.length > 0;
+
+  return {
+    checks: [
+      {
+        code: "school_admin",
+        status: hasAdmin ? "ok" : "block",
+        message: hasAdmin
+          ? `${staffAccess.find((s) => s.role === "SCHOOL_ADMIN")?.name || "School Admin"} active`
+          : "No active school admin membership",
+      },
+      {
+        code: "academic_year",
+        status: cal?.year_label ? "ok" : "warn",
+        message: cal?.year_label ? `Academic year ${cal.year_label} configured` : "Create an academic year",
+      },
+      {
+        code: "current_year",
+        status: cal?.set_current ? "ok" : "warn",
+        message: cal?.set_current ? "Current academic year active" : "Mark the academic year as current",
+      },
+      {
+        code: "terms",
+        status: hasTerms ? "ok" : "warn",
+        message: hasTerms ? `${cal.terms.length} term(s) configured` : "Add at least one term",
+      },
+      {
+        code: "structure",
+        status: hasGroups ? "ok" : "warn",
+        message: hasGroups
+          ? `${str.class_groups.length} class group(s) across ${(str.streams || []).length} stream(s)`
+          : "Create class groups",
+      },
+      {
+        code: "curriculum",
+        status: cur?.version_id ? "ok" : "warn",
+        message: cur?.version_id ? "KICD CBC curriculum pinned" : "Pin a CBC curriculum version",
+      },
+      {
+        code: "finance",
+        status: hasFees ? "ok" : "warn",
+        message: hasFees
+          ? `${fin.structures.length} fee line(s) across ${(fin.categories || []).length} category(s)`
+          : "Create a fee structure",
+      },
+      {
+        code: "payment_channels",
+        status: hasChannels ? "ok" : "warn",
+        message: hasChannels ? "M-PESA channel configured" : "Optional — school can add Paybill/Till later",
+      },
+      {
+        code: "staff_signin",
+        status: uninvitedStaff.length > 0 ? "block" : staffAccess.length > 0 ? "ok" : "warn",
+        message:
+          uninvitedStaff.length > 0
+            ? `${uninvitedStaff.length} seeded staff member(s) still need an invite link`
+            : `${staffAccess.length} staff member(s) ready to sign in`,
+      },
+    ],
+    school_profile_complete: !!(school?.school_name && school?.county),
+  };
+}
+
+function enrichMemberships(memberships: UserRecord["memberships"]) {
+  return memberships.map((m) => {
+    const school = state.schools.find((s) => s.tenant_id === m.tenant_id);
+    const setup = state.tenantSetups.get(m.tenant_id);
+    const years = state.academicYears.filter((y) => y.tenant_id === m.tenant_id);
+    const activeYear = years.find((y) => y.is_current) ?? years[0] ?? null;
+    const terms = state.terms.filter((t) => t.tenant_id === m.tenant_id);
+    const activeTerm = terms.find((t) => t.is_current) ?? terms[0] ?? null;
+    const classGroupCount = state.classGroups.filter((cg) => cg.tenant_id === m.tenant_id).length;
+    const feeCount = state.feeStructures.filter((fs) => fs.tenant_id === m.tenant_id).length;
+    return {
+      ...m,
+      school_name: school?.school_name ?? m.school_name,
+      subdomain: school?.subdomain ?? m.subdomain,
+      county: school?.county ?? null,
+      school_type: school?.school_type ?? null,
+      onboarding_status: setup?.status ?? school?.onboarding_status ?? "ACTIVE",
+      learner_count: school?.learners ?? 0,
+      active_year: activeYear?.year_label ?? setup?.draft?.calendar?.year_label ?? null,
+      active_term: activeTerm
+        ? {
+            term_id: activeTerm.term_id,
+            term_label: activeTerm.term_label,
+            term_number: activeTerm.term_number,
+            start_date: activeTerm.start_date,
+            end_date: activeTerm.end_date,
+            is_current: !!activeTerm.is_current,
+          }
+        : null,
+      class_group_count: classGroupCount,
+      fee_structure_count: feeCount,
+      curriculum_pinned: state.curriculumPins.has(m.tenant_id),
+    };
+  });
+}
 
 function findUser(identifier: string): UserRecord | undefined {
   const q = identifier.trim().toLowerCase();
@@ -1521,6 +1987,19 @@ export function createMockApiRouter() {
   // Health & public sealed verification
   router.get("/health", (_req, res) => res.json({ status: "healthy", version: "demo-node" }));
   router.get("/health/ready", (_req, res) => res.json({ status: "ready" }));
+  router.get("/healthz", (_req, res) => {
+    const memUsage = process.memoryUsage();
+    res.json({
+      status: "ok",
+      database: "connected",
+      uptime_seconds: process.uptime(),
+      memory: {
+        rss_mb: Math.round(memUsage.rss / (1024 * 1024)),
+        heap_used_mb: Math.round(memUsage.heapUsed / (1024 * 1024)),
+      },
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   const handleSealedLookup = (req: Request, res: Response) => {
     const doc = state.sealedDocs.get(req.params.token);
@@ -1679,7 +2158,7 @@ export function createMockApiRouter() {
   api.get("/me/memberships", requireAuth, (req, res) => {
     const s: Session = (req as any).session;
     const user = USERS.find((u) => u.user_id === s.user_id) ?? USERS[0];
-    res.json(user.memberships);
+    res.json(enrichMemberships(user.memberships));
   });
 
   api.get("/me/linked-learners", requireAuth, (_req, res) => {
@@ -1722,14 +2201,57 @@ export function createMockApiRouter() {
   api.patch("/school", requireAuth, (req, res) => {
     const s: Session = (req as any).session;
     const school = state.schools.find((sc) => sc.tenant_id === s.tenant_id) ?? state.schools[0];
-    Object.assign(school, req.body, { updated_at: now() });
+    const body = { ...(req.body ?? {}) };
+    if (typeof body.hosts_junior === "string") {
+      body.hosts_junior = body.hosts_junior === "true";
+    }
+    Object.assign(school, body, { updated_at: now() });
     res.json(school);
+  });
+  api.get("/school/customizations", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const tenantId = s.tenant_id || TENANT_DEMO;
+    const existing = state.customizationsByTenant.get(tenantId) ?? state.customizationsByTenant.get(TENANT_DEMO);
+    res.json(existing ?? {});
+  });
+  api.put("/school/customizations", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const tenantId = s.tenant_id || TENANT_DEMO;
+    const prev = state.customizationsByTenant.get(tenantId) ?? state.customizationsByTenant.get(TENANT_DEMO) ?? {};
+    const next = {
+      school_preferences: { ...(prev.school_preferences ?? {}), ...(req.body?.school_preferences ?? {}) },
+      report_preferences: { ...(prev.report_preferences ?? {}), ...(req.body?.report_preferences ?? {}) },
+      role_permissions: { ...(prev.role_permissions ?? {}), ...(req.body?.role_permissions ?? {}) },
+      updated_at: now(),
+    };
+    state.customizationsByTenant.set(tenantId, next);
+    res.json(next);
   });
   api.get("/school/integrations/channels", requireAuth, (_req, res) => res.json(state.paymentChannels));
   api.post("/school/integrations/channels", requireAuth, (req, res) => {
     const ch = { channel_id: uid(), tenant_id: TENANT_DEMO, created_at: now(), status: "ACTIVE", ...req.body };
+    if (ch.is_default) {
+      state.paymentChannels.forEach((c) => {
+        c.is_default = false;
+      });
+    }
     state.paymentChannels.push(ch);
     res.status(201).json(ch);
+  });
+  api.patch("/school/integrations/channels/:id", requireAuth, (req, res) => {
+    const ch = state.paymentChannels.find((c) => c.channel_id === req.params.id);
+    if (!ch) return res.status(404).json({ message: "Channel not found" });
+    if (req.body?.is_default) {
+      state.paymentChannels.forEach((c) => {
+        c.is_default = c.channel_id === ch.channel_id;
+      });
+    }
+    Object.assign(ch, req.body);
+    res.json(ch);
+  });
+  api.delete("/school/integrations/channels/:id", requireAuth, (req, res) => {
+    state.paymentChannels = state.paymentChannels.filter((c) => c.channel_id !== req.params.id);
+    res.json({ deleted: true });
   });
   api.get("/school/finance-settings", requireAuth, (_req, res) => res.json(state.financeSettings));
   api.put("/school/finance-settings", requireAuth, (req, res) => {
@@ -1738,21 +2260,72 @@ export function createMockApiRouter() {
   });
 
   // --- Calendar ---
-  api.get("/calendar/years", requireAuth, (_req, res) => res.json(state.academicYears));
+  api.get("/calendar/years", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const rows = state.academicYears.filter((y) => y.tenant_id === s.tenant_id);
+    res.json(rows.length > 0 ? rows : state.academicYears.filter((y) => y.tenant_id === TENANT_DEMO));
+  });
   api.post("/calendar/years", requireAuth, (req, res) => {
-    const yr = { year_id: uid(), tenant_id: TENANT_DEMO, ...req.body };
+    const s: Session = (req as any).session;
+    const tenantId = s.tenant_id || TENANT_DEMO;
+    if (req.body?.is_current) {
+      state.academicYears.forEach((y) => {
+        if (y.tenant_id === tenantId) y.is_current = false;
+      });
+    }
+    const yr = { year_id: uid(), tenant_id: tenantId, ...req.body };
     state.academicYears.push(yr);
     res.status(201).json(yr);
   });
-  api.get("/calendar/terms", requireAuth, (_req, res) => res.json(state.terms));
+  api.patch("/calendar/years/:id/current", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const tenantId = s.tenant_id || TENANT_DEMO;
+    let found: any = null;
+    state.academicYears.forEach((y) => {
+      if (y.tenant_id === tenantId || y.year_id === req.params.id) {
+        y.is_current = y.year_id === req.params.id;
+        if (y.is_current) found = y;
+      }
+    });
+    res.json(found ?? { updated: true });
+  });
+  api.get("/calendar/terms", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const rows = state.terms.filter((t) => t.tenant_id === s.tenant_id);
+    res.json(rows.length > 0 ? rows : state.terms.filter((t) => t.tenant_id === TENANT_DEMO));
+  });
   api.post("/calendar/terms", requireAuth, (req, res) => {
-    const tm = { term_id: uid(), tenant_id: TENANT_DEMO, ...req.body };
+    const s: Session = (req as any).session;
+    const tenantId = s.tenant_id || TENANT_DEMO;
+    if (req.body?.is_current) {
+      state.terms.forEach((t) => {
+        if (t.tenant_id === tenantId) t.is_current = false;
+      });
+    }
+    const tm = { term_id: uid(), tenant_id: tenantId, ...req.body };
     state.terms.push(tm);
     res.status(201).json(tm);
   });
-  api.get("/calendar/exam-windows", requireAuth, (_req, res) => res.json(state.examWindows));
+  api.patch("/calendar/terms/:id/current", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const tenantId = s.tenant_id || TENANT_DEMO;
+    let found: any = null;
+    state.terms.forEach((t) => {
+      if (t.tenant_id === tenantId || t.term_id === req.params.id) {
+        t.is_current = t.term_id === req.params.id;
+        if (t.is_current) found = t;
+      }
+    });
+    res.json(found ?? { updated: true });
+  });
+  api.get("/calendar/exam-windows", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const rows = state.examWindows.filter((w) => w.tenant_id === s.tenant_id);
+    res.json(rows.length > 0 ? rows : state.examWindows);
+  });
   api.post("/calendar/exam-windows", requireAuth, (req, res) => {
-    const ew = { window_id: uid(), tenant_id: TENANT_DEMO, ...req.body };
+    const s: Session = (req as any).session;
+    const ew = { window_id: uid(), tenant_id: s.tenant_id || TENANT_DEMO, ...req.body };
     state.examWindows.push(ew);
     res.status(201).json(ew);
   });
@@ -1893,9 +2466,14 @@ export function createMockApiRouter() {
 
   // --- Structure ---
   api.get("/structure/grades", requireAuth, (_req, res) => res.json(state.grades));
-  api.get("/structure/streams", requireAuth, (_req, res) => res.json(state.streams));
+  api.get("/structure/streams", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const rows = state.streams.filter((x) => x.tenant_id === s.tenant_id);
+    res.json(rows.length > 0 ? rows : state.streams.filter((x) => x.tenant_id === TENANT_DEMO));
+  });
   api.post("/structure/streams", requireAuth, (req, res) => {
-    const s = { stream_id: uid(), tenant_id: TENANT_DEMO, ...req.body };
+    const sess: Session = (req as any).session;
+    const s = { stream_id: uid(), tenant_id: sess.tenant_id || TENANT_DEMO, ...req.body };
     state.streams.push(s);
     res.status(201).json(s);
   });
@@ -1908,9 +2486,14 @@ export function createMockApiRouter() {
     state.streams = state.streams.filter((x) => x.stream_id !== req.params.id);
     res.json({ deleted: true });
   });
-  api.get("/structure/class-groups", requireAuth, (_req, res) => res.json(state.classGroups));
+  api.get("/structure/class-groups", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const rows = state.classGroups.filter((cg) => cg.tenant_id === s.tenant_id);
+    res.json(rows.length > 0 ? rows : state.classGroups.filter((cg) => cg.tenant_id === TENANT_DEMO));
+  });
   api.post("/structure/class-groups", requireAuth, (req, res) => {
-    const cg = { class_group_id: uid(), tenant_id: TENANT_DEMO, ...req.body };
+    const s: Session = (req as any).session;
+    const cg = { class_group_id: uid(), tenant_id: s.tenant_id || TENANT_DEMO, ...req.body };
     state.classGroups.push(cg);
     res.status(201).json(cg);
   });
@@ -1939,13 +2522,49 @@ export function createMockApiRouter() {
 
   // --- Curriculum & Assessment ---
   api.get("/curriculum/versions", requireAuth, (_req, res) => res.json(state.curriculumVersions));
+  api.post("/curriculum/versions", requireAuth, (req, res) => {
+    const ver = {
+      version_id: `cv-${uid().slice(0, 8)}`,
+      version_label: req.body?.version_label || "Custom CBC Revision",
+      description: req.body?.description || "",
+      is_published: Boolean(req.body?.is_published),
+      effective_from: req.body?.effective_from || now().slice(0, 10),
+      created_at: now(),
+      updated_at: now(),
+    };
+    state.curriculumVersions.unshift(ver);
+    res.status(201).json(ver);
+  });
+  api.patch("/platform/curriculum/versions/:id", requireAuth, (req, res) => {
+    const ver = state.curriculumVersions.find((v) => v.version_id === req.params.id);
+    if (!ver) return res.status(404).json({ message: "Curriculum version not found" });
+    Object.assign(ver, req.body, { updated_at: now() });
+    res.json(ver);
+  });
   api.get("/curriculum/areas", requireAuth, (_req, res) => res.json(state.learningAreas));
   api.get("/curriculum/strands", requireAuth, (_req, res) => res.json(state.strands));
   api.get("/curriculum/sub-strands", requireAuth, (_req, res) => res.json(state.subStrands));
-  api.get("/curriculum/pin", requireAuth, (_req, res) =>
-    res.json({ pin_id: "pin-1", tenant_id: TENANT_DEMO, version_id: "cv-kicd-2026" }),
-  );
-  api.post("/curriculum/pin", requireAuth, (req, res) => res.json({ pinned: true, ...req.body }));
+  api.get("/curriculum/pin", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const pin = state.curriculumPins.get(s.tenant_id) ?? {
+      pin_id: "pin-1",
+      tenant_id: s.tenant_id || TENANT_DEMO,
+      version_id: "cv-kicd-2026",
+      grading_mode: "AUTO",
+    };
+    res.json(pin);
+  });
+  api.post("/curriculum/pin", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    const pin = {
+      pin_id: `pin-${s.tenant_id.slice(0, 6)}`,
+      tenant_id: s.tenant_id,
+      version_id: req.body?.version_id || "cv-kicd-2026",
+      grading_mode: req.body?.grading_mode || "AUTO",
+    };
+    state.curriculumPins.set(s.tenant_id, pin);
+    res.json({ pinned: true, ...pin });
+  });
   api.get("/curriculum/tenant-areas", requireAuth, (_req, res) => res.json([]));
   api.get("/assessment/events", requireAuth, (_req, res) => res.json(state.assessmentEvents));
   api.post("/assessment/events", requireAuth, (req, res) => {
@@ -2035,9 +2654,13 @@ export function createMockApiRouter() {
     res.json({ deleted: true });
   });
 
-  api.get("/finance/fee-structures", requireAuth, (_req, res) => res.json(state.feeStructures));
+  api.get("/finance/fee-structures", requireAuth, (req, res) => {
+    const s: Session = (req as any).session;
+    res.json(state.feeStructures.filter((fs) => fs.tenant_id === s.tenant_id));
+  });
   api.post("/finance/fee-structures", requireAuth, (req, res) => {
-    const fsItem = { structure_id: uid(), tenant_id: TENANT_DEMO, created_at: now(), updated_at: now(), ...req.body };
+    const s: Session = (req as any).session;
+    const fsItem = { structure_id: uid(), tenant_id: s.tenant_id || TENANT_DEMO, created_at: now(), updated_at: now(), ...req.body };
     state.feeStructures.push(fsItem);
     res.status(201).json(fsItem);
   });
@@ -2229,7 +2852,20 @@ export function createMockApiRouter() {
     const lrn = state.learners.find((l) => l.learner_id === req.params.id) ?? state.learners[0];
     const invs = state.invoices.filter((i) => i.learner_id === lrn.learner_id);
     const pays = state.payments.filter((p) => p.learner_id === lrn.learner_id);
-    res.json({ learner: lrn, invoices: invs, payments: pays });
+    const adjs = state.adjustments.filter((a) => a.learner_id === lrn.learner_id);
+    const totalOutstanding = invs.reduce((sum, inv) => sum + Number(inv.amount_outstanding || 0), 0);
+    res.json({
+      learner_id: lrn.learner_id,
+      learner_name: `${lrn.first_name} ${lrn.last_name}`.trim(),
+      admission_number: lrn.admission_number,
+      grade_label: lrn.grade_label,
+      stream_name: lrn.stream_name,
+      total_outstanding: totalOutstanding,
+      learner: lrn,
+      invoices: invs,
+      payments: pays,
+      adjustments: adjs,
+    });
   });
   api.post("/finance/learners/:id/fee-options", requireAuth, (req, res) => res.json({ saved: true, ...req.body }));
 
@@ -2519,6 +3155,12 @@ export function createMockApiRouter() {
     state.retentionPolicies.push(rp);
     res.status(201).json(rp);
   });
+  api.patch("/compliance/retention-policies/:id", requireAuth, (req, res) => {
+    const rp = state.retentionPolicies.find((p) => p.policy_id === req.params.id);
+    if (!rp) return res.status(404).json({ message: "Retention policy not found" });
+    Object.assign(rp, req.body, { updated_at: now() });
+    res.json(rp);
+  });
   api.get("/compliance/dpia", requireAuth, (_req, res) => res.json(state.dpias));
   api.post("/compliance/dpia", requireAuth, (req, res) => {
     const d = { dpia_id: uid(), created_at: now(), ...req.body };
@@ -2529,17 +3171,48 @@ export function createMockApiRouter() {
   // --- Platform (SaaS Admin) ---
   api.get("/platform/tenants", requireAuth, (_req, res) => res.json(state.schools));
   api.post("/platform/tenants", requireAuth, (req, res) => {
+    const tenantId = uid();
     const t = {
-      tenant_id: uid(),
+      tenant_id: tenantId,
       status: "ACTIVE",
-      onboarding_status: "IN_PROGRESS",
+      onboarding_status: "PENDING_SETUP",
       onboarding_step: "PROFILE",
+      license_tier: req.body?.plan || "STANDARD",
+      plan_code: req.body?.plan || "STANDARD",
+      learners: 0,
       created_at: now(),
       updated_at: now(),
       ...req.body,
     };
     state.schools.push(t);
-    res.status(201).json(t);
+    const setup = getOrInitTenantSetup(tenantId);
+    const adminEmail = String(req.body?.admin_email || "").trim().toLowerCase();
+    const adminName = String(req.body?.admin_full_name || "School Admin").trim();
+    const adminPhone = String(req.body?.admin_phone || "").trim();
+    const existingAdmin = adminEmail
+      ? USERS.find((u) => u.email.toLowerCase() === adminEmail)
+      : undefined;
+    if (existingAdmin) {
+      existingAdmin.memberships.push({
+        tenant_id: tenantId,
+        school_name: t.school_name,
+        subdomain: t.subdomain,
+        role: "SCHOOL_ADMIN",
+        roles: ["SCHOOL_ADMIN", "HEAD"],
+        status: "ACTIVE",
+      });
+    }
+    setup.staff_access = [
+      {
+        user_id: existingAdmin?.user_id || `adm-${tenantId.slice(0, 8)}`,
+        name: adminName,
+        role: "SCHOOL_ADMIN",
+        phone_number: adminPhone,
+        email: adminEmail,
+        invite_status: "CAN_SIGN_IN",
+      },
+    ];
+    res.status(201).json({ ...t, temp_password: `Shule#${Math.floor(1000 + Math.random() * 9000)}` });
   });
   api.put("/platform/tenants/:id/status", requireAuth, (req, res) => {
     const t = state.schools.find((s) => s.tenant_id === req.params.id);
@@ -2547,16 +3220,423 @@ export function createMockApiRouter() {
     res.json(t ?? {});
   });
   api.get("/platform/tenants/:id/setup", requireAuth, (req, res) => {
-    const t = state.schools.find((s) => s.tenant_id === req.params.id) ?? state.schools[0];
-    res.json({ tenant: t, steps: {}, staff: state.staff });
+    const tenantId = req.params.id;
+    const school = state.schools.find((s) => s.tenant_id === tenantId) ?? state.schools[0];
+    const resolvedId = school?.tenant_id || tenantId;
+    const setup = getOrInitTenantSetup(resolvedId);
+    const readiness = buildTenantReadiness(resolvedId);
+    const otherSchools = state.schools
+      .filter((s) => s.tenant_id !== resolvedId)
+      .map((s) => {
+        const sSetup = getOrInitTenantSetup(s.tenant_id);
+        return {
+          tenant_id: s.tenant_id,
+          school_name: s.school_name,
+          subdomain: s.subdomain,
+          county: s.county,
+          has_structure: (sSetup.draft.structure?.class_groups?.length ?? 0) > 0,
+          has_finance: (sSetup.draft.finance?.structures?.length ?? 0) > 0,
+          has_calendar: !!(sSetup.draft.calendar?.terms?.length),
+        };
+      });
+    res.json({
+      school,
+      grades: state.grades,
+      curriculum_versions: state.curriculumVersions,
+      staff_access: setup.staff_access,
+      onboarding: {
+        status: setup.status,
+        handed_off_at: setup.handed_off_at,
+        steps: setup.steps,
+        draft: setup.draft,
+      },
+      readiness,
+      other_schools: otherSchools,
+    });
   });
-  api.patch("/platform/tenants/:id/setup/profile", requireAuth, (req, res) => res.json({ saved: true, ...req.body }));
+  api.patch("/platform/tenants/:id/setup/profile", requireAuth, (req, res) => {
+    const school = state.schools.find((s) => s.tenant_id === req.params.id);
+    const setup = getOrInitTenantSetup(req.params.id);
+    if (school) {
+      Object.assign(school, req.body, {
+        onboarding_status: setup.status === "PENDING_SETUP" ? "IN_PROGRESS" : school.onboarding_status,
+        onboarding_step: "PROFILE",
+        updated_at: now(),
+      });
+    }
+    setup.steps.profile = "done";
+    if (setup.status === "PENDING_SETUP") setup.status = "IN_PROGRESS";
+    res.json({ saved: true, school });
+  });
+  api.post("/platform/tenants/:id/setup/calendar", requireAuth, (req, res) => {
+    const tenantId = req.params.id;
+    const setup = getOrInitTenantSetup(tenantId);
+    const school = state.schools.find((s) => s.tenant_id === tenantId);
+    setup.draft.calendar = req.body;
+    setup.steps.calendar = "done";
+    if (setup.status === "PENDING_SETUP") setup.status = "IN_PROGRESS";
+
+    // Sync tenant academic years & terms so tenant switcher and active-term badges update immediately
+    const yearId = `ay-${tenantId.slice(0, 6)}-${req.body?.year_label || "2026"}`;
+    state.academicYears = state.academicYears.filter((y) => y.tenant_id !== tenantId);
+    state.academicYears.push({
+      year_id: yearId,
+      tenant_id: tenantId,
+      year_label: String(req.body?.year_label || "2026"),
+      start_date: req.body?.start_date || "2026-01-06",
+      end_date: req.body?.end_date || "2026-10-30",
+      is_current: req.body?.set_current !== false,
+    });
+    const rawTerms: any[] = Array.isArray(req.body?.terms) ? req.body.terms : [];
+    state.terms = state.terms.filter((t) => t.tenant_id !== tenantId);
+    rawTerms.forEach((t, idx) => {
+      state.terms.push({
+        term_id: `term-${tenantId.slice(0, 6)}-${idx + 1}`,
+        tenant_id: tenantId,
+        year_id: yearId,
+        term_number: idx + 1,
+        term_label: t.term_name || `Term ${idx + 1}`,
+        start_date: t.start_date,
+        end_date: t.end_date,
+        midterm_start: "",
+        midterm_end: "",
+        is_current: idx === 0,
+      });
+    });
+    if (school) {
+      school.onboarding_status = setup.status;
+      school.onboarding_step = "CALENDAR";
+      school.updated_at = now();
+    }
+    res.json({ completed: true, calendar: setup.draft.calendar });
+  });
+  api.post("/platform/tenants/:id/setup/structure", requireAuth, (req, res) => {
+    const tenantId = req.params.id;
+    const setup = getOrInitTenantSetup(tenantId);
+    const school = state.schools.find((s) => s.tenant_id === tenantId);
+    const streamsList: string[] = Array.isArray(req.body?.streams) ? req.body.streams : [];
+    const groupsList: any[] = Array.isArray(req.body?.class_groups) ? req.body.class_groups : [];
+    const versionId = req.body?.curriculum_version_id || setup.draft.curriculum?.version_id || "cv-kicd-2026";
+    const gradingMode = req.body?.grading_mode || setup.draft.curriculum?.grading_mode || "AUTO";
+
+    setup.draft.structure = {
+      streams: streamsList,
+      class_groups: groupsList,
+      curriculum_version_id: versionId,
+      grading_mode: gradingMode,
+    };
+    setup.draft.curriculum = { version_id: versionId, grading_mode: gradingMode };
+    setup.steps.structure = "done";
+    setup.steps.curriculum = "done";
+    if (setup.status === "PENDING_SETUP") setup.status = "IN_PROGRESS";
+
+    state.curriculumPins.set(tenantId, {
+      pin_id: `pin-${tenantId.slice(0, 6)}`,
+      tenant_id: tenantId,
+      version_id: versionId,
+      grading_mode: gradingMode,
+    });
+
+    // Materialize tenant streams & class groups
+    state.streams = state.streams.filter((x) => x.tenant_id !== tenantId);
+    const streamIdMap = new Map<string, string>();
+    streamsList.forEach((name) => {
+      const sid = `str-${tenantId.slice(0, 6)}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      streamIdMap.set(name, sid);
+      state.streams.push({
+        stream_id: sid,
+        tenant_id: tenantId,
+        name,
+        stream_name: name,
+        code: name.slice(0, 2).toUpperCase(),
+      });
+    });
+    const yearObj = state.academicYears.find((y) => y.tenant_id === tenantId);
+    state.classGroups = state.classGroups.filter((cg) => cg.tenant_id !== tenantId);
+    groupsList.forEach((g) => {
+      const gradeObj = state.grades.find((gr) => gr.grade_id === g.grade_id);
+      const gradeLabel = gradeObj?.grade_label || g.grade_id;
+      const streamName = g.stream_name || "";
+      state.classGroups.push({
+        class_group_id: `cg-${tenantId.slice(0, 6)}-${g.grade_id}-${streamName || "main"}`,
+        tenant_id: tenantId,
+        academic_year_id: yearObj?.year_id || "ay-2026",
+        grade_id: g.grade_id,
+        grade_label: gradeLabel,
+        stream_id: streamName ? streamIdMap.get(streamName) || "" : "",
+        stream_name: streamName,
+        label: streamName ? `${gradeLabel} ${streamName}` : gradeLabel,
+        class_label: streamName ? `${gradeLabel} ${streamName}` : gradeLabel,
+        class_teacher_id: "",
+        learner_count: 0,
+      });
+    });
+
+    if (school) {
+      school.onboarding_status = setup.status;
+      school.onboarding_step = "STRUCTURE";
+      school.updated_at = now();
+    }
+    res.json({ completed: true, structure: setup.draft.structure });
+  });
+  api.post("/platform/tenants/:id/setup/curriculum", requireAuth, (req, res) => {
+    const tenantId = req.params.id;
+    const setup = getOrInitTenantSetup(tenantId);
+    const versionId = req.body?.version_id || "cv-kicd-2026";
+    const gradingMode = req.body?.grading_mode || "AUTO";
+    setup.draft.curriculum = { version_id: versionId, grading_mode: gradingMode };
+    setup.steps.curriculum = "done";
+    state.curriculumPins.set(tenantId, {
+      pin_id: `pin-${tenantId.slice(0, 6)}`,
+      tenant_id: tenantId,
+      version_id: versionId,
+      grading_mode: gradingMode,
+    });
+    res.json({ completed: true, curriculum: setup.draft.curriculum });
+  });
+  api.post("/platform/tenants/:id/setup/finance", requireAuth, (req, res) => {
+    const tenantId = req.params.id;
+    const setup = getOrInitTenantSetup(tenantId);
+    const school = state.schools.find((s) => s.tenant_id === tenantId);
+    setup.draft.finance = req.body;
+    setup.steps.finance = "done";
+    if (setup.status === "PENDING_SETUP") setup.status = "IN_PROGRESS";
+
+    const categories: any[] = Array.isArray(req.body?.categories) ? req.body.categories : [];
+    const structures: any[] = Array.isArray(req.body?.structures) ? req.body.structures : [];
+    const channels: any[] = Array.isArray(req.body?.channels) ? req.body.channels : [];
+    const yearObj = state.academicYears.find((y) => y.tenant_id === tenantId);
+
+    // Sync categories & structures for the target tenant
+    const catMap = new Map<string, any>();
+    categories.forEach((cat) => {
+      const code = String(cat.code || "TUITION").toUpperCase();
+      let existing = state.feeCategories.find((fc) => fc.code === code);
+      if (!existing) {
+        existing = {
+          category_id: `fc-${code.toLowerCase()}-${uid().slice(0, 6)}`,
+          code,
+          name: cat.name || code,
+          description: cat.description || "Configured during school setup",
+          is_tuition: code === "TUITION",
+          is_optional: cat.is_mandatory === false,
+          requires_consent: false,
+          is_active: true,
+          created_at: now(),
+          updated_at: now(),
+        };
+        state.feeCategories.push(existing);
+      }
+      catMap.set(code, existing);
+    });
+
+    state.feeStructures = state.feeStructures.filter((fs) => fs.tenant_id !== tenantId);
+    structures.forEach((st) => {
+      const code = String(st.category_code || categories[0]?.code || "TUITION").toUpperCase();
+      const catObj = catMap.get(code) || categories.find((c) => String(c.code).toUpperCase() === code);
+      const amt = Number(st.amount || 0);
+      state.feeStructures.push({
+        structure_id: `fs-${tenantId.slice(0, 6)}-${uid().slice(0, 6)}`,
+        tenant_id: tenantId,
+        academic_year_id: yearObj?.year_id || "ay-2026",
+        grade_id: st.grade_id,
+        category_id: catObj?.category_id || `fc-${code.toLowerCase()}`,
+        category_code: code,
+        category_name: catObj?.name || code,
+        amount_per_term: amt.toFixed(2),
+        amount_per_year: (amt * 3).toFixed(2),
+        currency: "KES",
+        is_mandatory: catObj?.is_mandatory !== false,
+        payment_frequency: "PER_TERM",
+        due_day: 15,
+        created_at: now(),
+        updated_at: now(),
+      });
+    });
+
+    if (channels.length > 0) {
+      state.paymentChannels = state.paymentChannels.filter((ch) => ch.tenant_id !== tenantId);
+      channels.forEach((ch) => {
+        state.paymentChannels.push({
+          channel_id: `ch-${tenantId.slice(0, 6)}-${uid().slice(0, 6)}`,
+          tenant_id: tenantId,
+          channel_type: ch.channel_type || "PAYBILL",
+          shortcode_or_account: ch.shortcode_or_account,
+          label: ch.label || "School M-Pesa Channel",
+          environment: "SANDBOX",
+          is_default: !!ch.is_default,
+          status: "ACTIVE",
+          reference_format: "ADMISSION_NO",
+          routed_fee_categories: categories.map((c) => String(c.code || "TUITION").toUpperCase()),
+          channel_token: `tok-${uid().slice(0, 8)}`,
+          c2b_registered: true,
+          created_at: now(),
+        });
+      });
+    }
+
+    if (school) {
+      school.onboarding_status = setup.status;
+      school.onboarding_step = "FINANCE";
+      school.updated_at = now();
+    }
+    res.json({ completed: true, finance: setup.draft.finance });
+  });
+  api.post("/platform/tenants/:id/setup/seeds", requireAuth, (req, res) => {
+    const tenantId = req.params.id;
+    const setup = getOrInitTenantSetup(tenantId);
+    const school = state.schools.find((s) => s.tenant_id === tenantId);
+    setup.draft.seeds = req.body;
+    setup.steps.seeds = "done";
+
+    const seededStaff: any[] = Array.isArray(req.body?.staff) ? req.body.staff : [];
+    const seededLearners: any[] = Array.isArray(req.body?.learners) ? req.body.learners : [];
+    const existingAdmin = (setup.staff_access || []).filter((s: any) => s.role === "SCHOOL_ADMIN");
+    const newStaffAccess = seededStaff.map((s) => {
+      const prev = (setup.staff_access || []).find(
+        (x: any) =>
+          (s.email && x.email === s.email) || (s.phone_number && x.phone_number === s.phone_number),
+      );
+      return {
+        user_id: prev?.user_id || `stf-${uid().slice(0, 8)}`,
+        name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || s.email || s.phone_number,
+        role: "TEACHER",
+        phone_number: s.phone_number || "",
+        email: s.email || "",
+        invite_status: prev?.invite_status || "NO_INVITE",
+        invite_expires_at: prev?.invite_expires_at,
+      };
+    });
+    setup.staff_access = [...existingAdmin, ...newStaffAccess];
+
+    if (school && seededLearners.length > 0 && school.learners === 0) {
+      school.learners = seededLearners.length;
+    }
+    res.json({ completed: true, staff_access: setup.staff_access });
+  });
+  api.post("/platform/tenants/:id/setup/clone-from", requireAuth, (req, res) => {
+    const targetId = req.params.id;
+    const sourceId = String(req.body?.source_tenant_id || "").trim();
+    if (!sourceId || sourceId === targetId) {
+      return res.status(400).json({ message: "Select a different source school to copy from" });
+    }
+    const sourceSetup = getOrInitTenantSetup(sourceId);
+    const targetSetup = getOrInitTenantSetup(targetId);
+    const targetSchool = state.schools.find((s) => s.tenant_id === targetId);
+
+    if (sourceSetup.draft.calendar) {
+      targetSetup.draft.calendar = JSON.parse(JSON.stringify(sourceSetup.draft.calendar));
+      targetSetup.steps.calendar = "done";
+      const yearId = `ay-${targetId.slice(0, 6)}-${targetSetup.draft.calendar.year_label || "2026"}`;
+      state.academicYears = state.academicYears.filter((y) => y.tenant_id !== targetId);
+      state.academicYears.push({
+        year_id: yearId,
+        tenant_id: targetId,
+        year_label: String(targetSetup.draft.calendar.year_label || "2026"),
+        start_date: targetSetup.draft.calendar.start_date || "2026-01-06",
+        end_date: targetSetup.draft.calendar.end_date || "2026-10-30",
+        is_current: targetSetup.draft.calendar.set_current !== false,
+      });
+      state.terms = state.terms.filter((t) => t.tenant_id !== targetId);
+      (targetSetup.draft.calendar.terms || []).forEach((t: any, idx: number) => {
+        state.terms.push({
+          term_id: `term-${targetId.slice(0, 6)}-${idx + 1}`,
+          tenant_id: targetId,
+          year_id: yearId,
+          term_number: idx + 1,
+          term_label: t.term_name || `Term ${idx + 1}`,
+          start_date: t.start_date,
+          end_date: t.end_date,
+          midterm_start: "",
+          midterm_end: "",
+          is_current: idx === 0,
+        });
+      });
+    }
+    if (sourceSetup.draft.structure) {
+      targetSetup.draft.structure = JSON.parse(JSON.stringify(sourceSetup.draft.structure));
+      targetSetup.steps.structure = "done";
+    }
+    if (sourceSetup.draft.curriculum) {
+      targetSetup.draft.curriculum = JSON.parse(JSON.stringify(sourceSetup.draft.curriculum));
+      targetSetup.steps.curriculum = "done";
+      state.curriculumPins.set(targetId, {
+        pin_id: `pin-${targetId.slice(0, 6)}`,
+        tenant_id: targetId,
+        version_id: targetSetup.draft.curriculum.version_id || "cv-kicd-2026",
+        grading_mode: targetSetup.draft.curriculum.grading_mode || "AUTO",
+      });
+    }
+    if (sourceSetup.draft.finance) {
+      const clonedFinance = JSON.parse(JSON.stringify(sourceSetup.draft.finance));
+      // Keep payment channels school-specific so we never accidentally copy School 1's Paybill to School 2
+      clonedFinance.channels = targetSetup.draft.finance?.channels || [];
+      targetSetup.draft.finance = clonedFinance;
+      targetSetup.steps.finance = "done";
+    }
+    if (targetSetup.status === "PENDING_SETUP") targetSetup.status = "IN_PROGRESS";
+    if (targetSchool) {
+      targetSchool.onboarding_status = targetSetup.status;
+      targetSchool.updated_at = now();
+    }
+    res.json({ cloned: true, from: sourceId, to: targetId });
+  });
+  api.post("/platform/tenants/:id/setup/staff/:uid/invite", requireAuth, (req, res) => {
+    const setup = getOrInitTenantSetup(req.params.id);
+    const staffRow = (setup.staff_access || []).find((s: any) => s.user_id === req.params.uid);
+    const token = `inv-${uid()}`;
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    if (staffRow) {
+      staffRow.invite_status = "INVITED";
+      staffRow.invite_expires_at = expiresAt;
+    }
+    const baseUrl = `${req.protocol}://${req.get("host") || "localhost:3000"}`;
+    res.json({
+      invite_token: token,
+      invite_url: `${baseUrl}/invite/accept?token=${encodeURIComponent(token)}`,
+      expires_at: expiresAt,
+    });
+  });
+  api.post("/platform/tenants/:id/setup/complete", requireAuth, (req, res) => {
+    const setup = getOrInitTenantSetup(req.params.id);
+    const school = state.schools.find((s) => s.tenant_id === req.params.id);
+    setup.status = "READY_FOR_HANDOFF";
+    if (school) {
+      school.onboarding_status = "READY_FOR_HANDOFF";
+      school.onboarding_step = "REVIEW";
+      school.updated_at = now();
+    }
+    res.json({ completed: true, status: setup.status });
+  });
+  api.post("/platform/tenants/:id/setup/handoff", requireAuth, (req, res) => {
+    const setup = getOrInitTenantSetup(req.params.id);
+    const school = state.schools.find((s) => s.tenant_id === req.params.id);
+    setup.status = "HANDED_OFF";
+    setup.handed_off_at = now();
+    if (school) {
+      school.onboarding_status = "COMPLETED";
+      school.onboarding_step = "HANDOFF";
+      school.updated_at = now();
+    }
+    res.json({ completed: true, status: setup.status, handed_off_at: setup.handed_off_at });
+  });
   api.post("/platform/tenants/:id/setup/:step", requireAuth, (_req, res) => res.json({ completed: true }));
-  api.post("/platform/tenants/:id/setup/staff/:uid/invite", requireAuth, (_req, res) =>
-    res.json({ invite_token: `inv-${uid()}` }),
-  );
   api.get("/platform/plans", requireAuth, (_req, res) => res.json(state.plans));
   api.get("/platform/subscriptions", requireAuth, (_req, res) => res.json(state.subscriptions));
+  api.patch("/platform/subscriptions/:id", requireAuth, (req, res) => {
+    const sub = state.subscriptions.find((s) => s.subscription_id === req.params.id);
+    if (!sub) return res.status(404).json({ message: "Subscription not found" });
+    Object.assign(sub, req.body, { updated_at: now() });
+    const school = state.schools.find((sc) => sc.tenant_id === sub.tenant_id);
+    if (school && req.body?.plan_id) {
+      const plan = state.plans.find((p) => p.plan_id === req.body.plan_id);
+      if (plan) {
+        school.license_tier = plan.plan_code;
+        (school as any).plan_code = plan.plan_code;
+      }
+    }
+    res.json(sub);
+  });
   api.get("/platform/usage", requireAuth, (_req, res) =>
     res.json([
       {
@@ -2582,14 +3662,44 @@ export function createMockApiRouter() {
       { name: "KNEC SBA Submission Bridge", status: "healthy", success_rate: 100, callback_lag: "0.4s" },
     ]),
   );
+  api.post("/platform/integrations/ping", requireAuth, (req, res) => {
+    res.json({
+      name: req.body?.name || "Gateway",
+      status: "healthy",
+      latency_ms: Math.floor(140 + Math.random() * 120),
+      checked_at: now(),
+    });
+  });
   api.get("/platform/audit", requireAuth, (_req, res) => res.json(state.auditLogs));
   api.get("/platform/impersonations", requireAuth, (_req, res) => res.json(state.impersonations));
   api.post("/platform/impersonations", requireAuth, (req, res) => {
-    const imp = { sessionId: uid(), ...req.body, started_at: now(), status: "ACTIVE" };
+    const school = state.schools.find((sc) => sc.tenant_id === req.body?.tenant_id);
+    const sid = uid();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const imp = {
+      session_id: sid,
+      sessionId: sid,
+      tenant_id: req.body?.tenant_id || TENANT_DEMO,
+      school_name: school?.school_name || "Selected School",
+      reason: req.body?.reason || "Platform support review",
+      started_at: now(),
+      expires_at: expiresAt,
+      ended_at: null,
+      status: "ACTIVE",
+    };
     state.impersonations.unshift(imp);
     res.status(201).json(imp);
   });
-  api.post("/platform/impersonations/:id/end", requireAuth, (_req, res) => res.json({ ended: true }));
+  api.post("/platform/impersonations/:id/end", requireAuth, (req, res) => {
+    const imp = state.impersonations.find(
+      (x) => x.session_id === req.params.id || x.sessionId === req.params.id,
+    );
+    if (imp) {
+      imp.status = "ENDED";
+      imp.ended_at = now();
+    }
+    res.json({ ended: true, session_id: req.params.id });
+  });
   api.get("/platform/password-assistance", requireAuth, (_req, res) =>
     res.json({
       requests: state.passwordAssistance,

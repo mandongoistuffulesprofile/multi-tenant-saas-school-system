@@ -7,6 +7,9 @@ import { useToast } from "../components/toast/ToastProvider";
 import ComplianceTabs from "../components/organisms/ComplianceTabs";
 import Dialog from "../components/dialog/Dialog";
 import Button from "../components/atoms/Button";
+import Badge from "../components/atoms/Badge";
+import Input from "../components/atoms/Input";
+import { FormField } from "../components/molecules/FormField";
 import { Plus } from "lucide-react";
 
 type DPIA = {
@@ -53,7 +56,7 @@ export default function DPIAPage() {
   const loadDPIAs = () => {
     api
       .get<DPIA[]>("/compliance/dpia")
-      .then((res) => setDPIAs(res.data || []))
+      .then((res) => setDPIAs(Array.isArray(res.data) ? res.data : []))
       .catch(() => setDPIAs([]))
       .finally(() => setLoading(false));
   };
@@ -67,18 +70,22 @@ export default function DPIAPage() {
     setSaving(true);
     try {
       await api.post("/compliance/dpia", {
-        processing_activity: dpiaForm.processing_activity,
-        description: dpiaForm.description,
+        processing_activity: dpiaForm.processing_activity.trim(),
+        description: dpiaForm.description.trim(),
         risk_level: dpiaForm.risk_level,
-        mitigation_measures: dpiaForm.mitigation_measures || undefined,
+        status: "ACTIVE",
+        mitigation_measures: dpiaForm.mitigation_measures.trim() || undefined,
         review_date: dpiaForm.review_date || undefined,
       });
-      toast("DPIA created", { type: "success" });
+      toast("Impact assessment saved to your school's Kenya Data Protection Act compliance file.", {
+        title: "DPIA recorded",
+        type: "success",
+      });
       setDPIAModal(false);
       resetForm();
       loadDPIAs();
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to create DPIA", { type: "error" });
+      toast(err.response?.data?.message || "Failed to save DPIA.", { type: "error" });
     } finally {
       setSaving(false);
     }
@@ -89,30 +96,26 @@ export default function DPIAPage() {
     setDPIAModal(true);
   };
 
-  const riskBadge = (risk: string) => {
-    const cls =
-      risk === "HIGH"
-        ? "border-red-200 bg-red-50 text-red-800"
-        : risk === "MEDIUM"
-          ? "border-amber-200 bg-amber-50 text-amber-800"
-          : "border-emerald-200 bg-emerald-50 text-emerald-800";
-    return <span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-medium ${cls}`}>{risk}</span>;
-  };
+  const riskBadge = (risk: string) => (
+    <Badge variant={risk === "HIGH" ? "danger" : risk === "MEDIUM" ? "warning" : "success"}>{risk}</Badge>
+  );
 
   const fmtDate = (d: string | null) => {
     if (!d) return "—";
     const dt = new Date(d);
-    return isNaN(dt.getTime()) ? d : dt.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+    return isNaN(dt.getTime())
+      ? d
+      : dt.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
   };
 
   return (
     <ErrorBoundary>
-      <div className="space-y-6">
+      <div className="space-y-6 max-w-6xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-display">Data Protection Impact Assessments</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Document high-risk processing activities, mitigation controls, and review schedules.
+              Document safeguards for high-impact school workflows (e.g. gate RFID/biometrics, health notes, or parent portals) under Kenya DPA Sec. 31.
             </p>
           </div>
           <Button onClick={openCreateModal}>
@@ -130,12 +133,16 @@ export default function DPIAPage() {
             data={dpias}
             searchable
             searchPlaceholder="Search assessments…"
-            emptyMessage="No DPIAs recorded"
+            emptyMessage="No DPIAs recorded yet."
             columns={[
               { key: "processing_activity", header: "Processing Activity" },
               { key: "risk_level", header: "Risk Level", render: (r) => riskBadge(r.risk_level) },
-              { key: "status", header: "Status" },
-              { key: "review_date", header: "Review Date", render: (r) => fmtDate(r.review_date) },
+              {
+                key: "status",
+                header: "Status",
+                render: (r) => <Badge variant="info">{r.status || "ACTIVE"}</Badge>,
+              },
+              { key: "review_date", header: "Next Review", render: (r) => fmtDate(r.review_date) },
               { key: "created_at", header: "Created", render: (r) => fmtDate(r.created_at) },
             ]}
           />
@@ -147,35 +154,36 @@ export default function DPIAPage() {
             setDPIAModal(false);
             resetForm();
           }}
-          title="Add DPIA"
+          title="Add Data Protection Impact Assessment"
           className="max-w-xl"
         >
           <form onSubmit={handleSubmit} className="space-y-4">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700">Processing Activity *</span>
-              <input
-                type="text"
+            <FormField
+              label="Processing Activity"
+              required
+              helper="Name the workflow or tool processing learner or parent personal data."
+            >
+              <Input
                 required
-                className="input-field"
-                placeholder="e.g. Automated learner profiling for admissions"
+                placeholder="e.g. Gate RFID arrival SMS alerts to parents"
                 value={dpiaForm.processing_activity}
                 onChange={(e) => setDPIAForm({ ...dpiaForm, processing_activity: e.target.value })}
               />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700">Description *</span>
+            </FormField>
+
+            <FormField label="Scope & Purpose" required>
               <textarea
                 required
                 rows={4}
                 className="input-field"
-                placeholder="Describe the processing activity, data involved, and purpose..."
+                placeholder="Explain what personal data is collected, who can view it, and why it is necessary for school operations…"
                 value={dpiaForm.description}
                 onChange={(e) => setDPIAForm({ ...dpiaForm, description: e.target.value })}
               />
-            </label>
+            </FormField>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700">Risk Level *</span>
+              <FormField label="Risk Level" required>
                 <select
                   required
                   className="input-field"
@@ -183,30 +191,34 @@ export default function DPIAPage() {
                   onChange={(e) => setDPIAForm({ ...dpiaForm, risk_level: e.target.value })}
                 >
                   {RISK_OPTIONS.map((r) => (
-                    <option key={r} value={r}>{r}</option>
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
                   ))}
                 </select>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700">Review Date (optional)</span>
-                <input
+              </FormField>
+              <FormField label="Scheduled Review Date">
+                <Input
                   type="date"
-                  className="input-field"
                   value={dpiaForm.review_date}
                   onChange={(e) => setDPIAForm({ ...dpiaForm, review_date: e.target.value })}
                 />
-              </label>
+              </FormField>
             </div>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700">Mitigation Measures</span>
+
+            <FormField
+              label="Mitigation Safeguards"
+              helper="How is access restricted, encrypted, or consented to by parents?"
+            >
               <textarea
                 rows={3}
                 className="input-field"
-                placeholder="Technical and organizational measures to reduce risk..."
+                placeholder="e.g. Gate tablets locked to kiosk PIN; parent phone numbers masked; consent notice signed at admission."
                 value={dpiaForm.mitigation_measures}
                 onChange={(e) => setDPIAForm({ ...dpiaForm, mitigation_measures: e.target.value })}
               />
-            </label>
+            </FormField>
+
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <Button
                 type="button"
@@ -219,7 +231,7 @@ export default function DPIAPage() {
                 Cancel
               </Button>
               <Button type="submit" loading={saving}>
-                {saving ? "Saving…" : "Create"}
+                Save DPIA
               </Button>
             </div>
           </form>

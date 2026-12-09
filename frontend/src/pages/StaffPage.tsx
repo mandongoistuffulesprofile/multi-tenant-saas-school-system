@@ -5,36 +5,43 @@ import { api } from "../lib/api";
 import Card from "../components/atoms/Card";
 import Badge from "../components/atoms/Badge";
 import Button from "../components/atoms/Button";
+import Input from "../components/atoms/Input";
+import { FormField } from "../components/molecules/FormField";
 import ViewState from "../components/organisms/ViewState";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
+import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import { StaffRow, StaffCreateRequest } from "../lib/types";
 import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
+import { CONFIGURABLE_ROLES } from "../lib/customizations";
 import { useToast } from "../components/toast/ToastProvider";
 import StaffLoadPanel from "../components/organisms/StaffLoadPanel";
-
-const roles = ["HEAD", "DEPUTY", "BURSAR", "CLERK", "TEACHER"];
 
 export default function StaffPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { roles: userRoles } = useAuthStore();
-  // Listing staff is open to clerks, but POST /staff is limited to school
-  // administrators. Hide the action instead of letting it 403.
-  // The old check tested the role *list* against itself, so it was always true
-  // and every clerk, bursar and teacher saw a button that then 403'd.
   const canManageStaff = userRoles.some((r) => (SCHOOL_ADMIN_ROLES as string[]).includes(r));
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [open, setOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffRow | null>(null);
-  const [form, setForm] = useState<StaffCreateRequest & { first_name: string; last_name: string; membership_id?: string }>({
-    email: "", phone_number: "", role: "TEACHER", subjects: [], employment_date: "",
-    first_name: "", last_name: "",
+  const [form, setForm] = useState<
+    StaffCreateRequest & { first_name: string; last_name: string; membership_id?: string }
+  >({
+    email: "",
+    phone_number: "",
+    role: "TEACHER",
+    subjects: [],
+    employment_date: "",
+    first_name: "",
+    last_name: "",
   });
   const [saving, setSaving] = useState(false);
   const [invite, setInvite] = useState<{ link: string; name: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<StaffRow | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
 
   const loadStaff = async () => {
     const r = await api.get<StaffRow[]>("/staff");
@@ -46,50 +53,72 @@ export default function StaffPage() {
     loadStaff().catch(() => setState("error"));
   }, []);
 
+  const selectedRoleInfo = CONFIGURABLE_ROLES.find((r) => r.code === form.role);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      const fullName = `${form.first_name} ${form.last_name}`.trim();
       if (editingStaff) {
         await api.patch(`/staff/${editingStaff.membership_id}`, form);
-        toast("Staff member updated", { type: "success" });
+        toast(`Updated ${fullName || editingStaff.email} (${selectedRoleInfo?.label || form.role}).`, {
+          title: "Staff profile updated",
+          type: "success",
+        });
       } else {
         const res = await api.post<{ invite_token?: string; invite_url?: string }>("/staff", form);
         const token = res.data?.invite_token;
         const link =
           res.data?.invite_url ||
           (token ? `${window.location.origin}/invite/accept?token=${token}` : "");
-        // The SMS send is fire-and-forget on the server, so its failure cannot be
-        // reported. The link is the reliable delivery path: show it immediately
-        // instead of claiming an SMS arrived.
         if (link) {
-          setInvite({ link, name: `${form.first_name} ${form.last_name}`.trim() });
+          setInvite({ link, name: fullName });
         }
         toast(
           link
-            ? "Staff member added. Share the invite link below."
-            : "Staff member added, but no invite link was returned. Ask them to use Forgot password.",
-          { type: link ? "success" : "error" },
+            ? `${fullName || "Staff member"} has been added. Copy and share their sign-in link from the dialog.`
+            : "Staff member added, but no invite link was returned. Ask them to use Forgot Password on the login screen.",
+          {
+            title: link ? "Staff invite ready" : "Staff added without invite link",
+            type: link ? "success" : "info",
+          },
         );
       }
       setOpen(false);
       setEditingStaff(null);
       await loadStaff();
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save staff", { type: "error" });
+      toast(err.response?.data?.message || "Could not save this staff member. Check email/phone and try again.", {
+        title: "Save failed",
+        type: "error",
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (membershipId: string) => {
-    if (!confirm("Deactivate this staff member? They will lose access to the school.")) return;
+  const handleConfirmDeactivate = async () => {
+    if (!deactivateTarget) return;
+    setDeactivating(true);
     try {
-      await api.delete(`/staff/${membershipId}`);
-      toast("Staff member deactivated", { type: "success" });
+      await api.delete(`/staff/${deactivateTarget.membership_id}`);
+      const fullName =
+        `${deactivateTarget.first_name || ""} ${deactivateTarget.last_name || ""}`.trim() ||
+        deactivateTarget.email;
+      toast(`${fullName} can no longer sign in to this school.`, {
+        title: "Staff member deactivated",
+        type: "success",
+      });
+      setDeactivateTarget(null);
       await loadStaff();
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to deactivate", { type: "error" });
+      toast(err.response?.data?.message || "Failed to deactivate staff member.", {
+        title: "Deactivation failed",
+        type: "error",
+      });
+    } finally {
+      setDeactivating(false);
     }
   };
 
@@ -98,16 +127,30 @@ export default function StaffPage() {
     try {
       await navigator.clipboard.writeText(invite.link);
       setCopied(true);
+      toast("Paste the link into WhatsApp or SMS for the staff member.", {
+        title: "Invite link copied",
+        type: "success",
+      });
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Older browsers or no permission: the field is selectable instead.
-      toast("Copy the link from the field", { type: "error" });
+      toast("Select the text box and press Ctrl+C / Cmd+C to copy the invite link.", {
+        title: "Clipboard blocked",
+        type: "info",
+      });
     }
   };
 
   const openCreate = () => {
     setEditingStaff(null);
-    setForm({ email: "", phone_number: "", role: "TEACHER", subjects: [], employment_date: "", first_name: "", last_name: "" });
+    setForm({
+      email: "",
+      phone_number: "",
+      role: "TEACHER",
+      subjects: [],
+      employment_date: "",
+      first_name: "",
+      last_name: "",
+    });
     setOpen(true);
   };
 
@@ -135,7 +178,9 @@ export default function StaffPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-display">{t("staff")}</h1>
-          <p className="text-body">{t("staff_management.manage_staff_and_roles")}</p>
+          <p className="text-body">
+            Manage teachers, bursars, and office clerks. Fine-grained role permissions can be adjusted under School Settings.
+          </p>
         </div>
         {canManageStaff && (
           <Button variant="primary" onClick={openCreate}>
@@ -149,20 +194,57 @@ export default function StaffPage() {
           data={staff}
           loading={false}
           columns={[
-            { key: "first_name", header: t("first_name"), render: (row) => `${row.first_name || ""} ${row.last_name || ""}`.trim() || "—", sortable: true },
+            {
+              key: "first_name",
+              header: "Name",
+              render: (row) => `${row.first_name || ""} ${row.last_name || ""}`.trim() || "—",
+              sortable: true,
+            },
             { key: "email", header: t("email"), sortable: true },
             { key: "phone_number", header: t("phone"), sortable: true },
-            { key: "role", header: t("role"), sortable: true },
-            { key: "status", header: t("status"), render: (row) => <Badge variant="default">{row.status}</Badge>, sortable: true },
-            { key: "tsc_number", header: "TSC No.", sortable: true },
-            { key: "actions", header: "Actions", sortable: false, render: (row) => canManageStaff ? (
-              <div className="flex gap-2">
-                <button type="button" className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline" onClick={() => openEdit(row)}>Edit</button>
-                {row.status === "ACTIVE" && <button type="button" className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline" onClick={() => handleDelete(row.membership_id)}>Deactivate</button>}
-              </div>
-            ) : (
-              "—"
-            )},
+            {
+              key: "role",
+              header: t("role"),
+              render: (row) => CONFIGURABLE_ROLES.find((r) => r.code === row.role)?.label || row.role,
+              sortable: true,
+            },
+            {
+              key: "status",
+              header: t("status"),
+              render: (row) => (
+                <Badge variant={row.status === "ACTIVE" ? "success" : "warning"}>{row.status}</Badge>
+              ),
+              sortable: true,
+            },
+            { key: "tsc_number", header: "TSC No.", render: (row) => row.tsc_number || "—", sortable: true },
+            {
+              key: "actions",
+              header: "Actions",
+              sortable: false,
+              render: (row) =>
+                canManageStaff ? (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline"
+                      onClick={() => openEdit(row)}
+                    >
+                      Edit
+                    </button>
+                    {row.status === "ACTIVE" && (
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline"
+                        onClick={() => setDeactivateTarget(row)}
+                      >
+                        Deactivate
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  "—"
+                ),
+            },
           ]}
           emptyMessage={t("no_staff")}
         />
@@ -170,107 +252,136 @@ export default function StaffPage() {
 
       <StaffLoadPanel canManage={canManageStaff} />
 
-      <Dialog open={open} onClose={() => { setOpen(false); setEditingStaff(null); }} title={editingStaff ? "Edit Staff" : t("add_staff")} className="max-w-lg">
+      <Dialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          setEditingStaff(null);
+        }}
+        title={editingStaff ? "Edit Staff Member" : t("add_staff")}
+        className="max-w-lg"
+      >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <input
-              id="first_name"
-              type="text"
-              className="input-field"
-              placeholder="First Name"
-              value={form.first_name}
-              onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-              required
-            />
-            <input
-              id="last_name"
-              type="text"
-              className="input-field"
-              placeholder="Last Name"
-              value={form.last_name}
-              onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-              required
-            />
+            <FormField label={t("first_name")} required>
+              <Input
+                id="first_name"
+                placeholder="e.g. Wanjiku"
+                value={form.first_name}
+                onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                required
+              />
+            </FormField>
+            <FormField label={t("last_name")} required>
+              <Input
+                id="last_name"
+                placeholder="e.g. Kamau"
+                value={form.last_name}
+                onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                required
+              />
+            </FormField>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <input
-              id="email"
-              type="email"
-              className="input-field"
-              placeholder={t("email")}
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              required
-            />
-            <input
-              id="phone"
-              type="tel"
-              className="input-field"
-              placeholder={t("phone")}
-              value={form.phone_number}
-              onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
-              required
-            />
+            <FormField label={t("email")} required helper="Used for sign-in and password resets.">
+              <Input
+                id="email"
+                type="email"
+                placeholder="teacher@school.sc.ke"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                required
+              />
+            </FormField>
+            <FormField label="Phone Number" required helper="Kenyan mobile number (07XX or 01XX).">
+              <Input
+                id="phone"
+                type="tel"
+                placeholder="0712 345 678"
+                value={form.phone_number}
+                onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
+                required
+              />
+            </FormField>
           </div>
-          <div>
-            <label className="label">{t("role")}</label>
+          <FormField
+            label={t("role")}
+            required
+            helper={
+              selectedRoleInfo?.summary ||
+              "Select the workspace role. Admins can customise exact capabilities per role in School Settings."
+            }
+          >
             <select
               id="role"
               className="input-field"
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value as any })}
             >
-              {roles.map((r) => (
-                <option key={r} value={r}>{r}</option>
+              {CONFIGURABLE_ROLES.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label} ({r.code})
+                </option>
               ))}
             </select>
+          </FormField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label="TSC Number" helper="Leave blank for BOM or support staff.">
+              <Input
+                id="tsc"
+                placeholder="e.g. 542190"
+                value={form.tsc_number || ""}
+                onChange={(e) => setForm({ ...form, tsc_number: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Employment Date">
+              <Input
+                id="employment_date"
+                type="date"
+                value={form.employment_date}
+                onChange={(e) => setForm({ ...form, employment_date: e.target.value })}
+              />
+            </FormField>
           </div>
-          <div>
-            <label className="label">TSC Number</label>
-            <input
-              id="tsc"
-              type="text"
-              className="input-field"
-              placeholder="TSC number (optional)"
-              value={form.tsc_number || ""}
-              onChange={(e) => setForm({ ...form, tsc_number: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="label">Subjects</label>
-            <input
+          <FormField
+            label="Teaching Subjects / Learning Areas"
+            helper="Comma-separated list for staffroom load reference (e.g. Mathematics, Integrated Science)."
+          >
+            <Input
               id="subjects"
-              type="text"
-              className="input-field"
-              placeholder="Comma-separated, e.g. Mathematics, English"
+              placeholder="e.g. Mathematics, Kiswahili"
               value={(form.subjects || []).join(", ")}
-              onChange={(e) => setForm({
-                ...form,
-                subjects: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-              })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  subjects: e.target.value
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
             />
-          </div>
-          <div>
-            <label className="label">Employment Date</label>
-            <input
-              id="employment_date"
-              type="date"
-              className="input-field"
-              value={form.employment_date}
-              onChange={(e) => setForm({ ...form, employment_date: e.target.value })}
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-4">
-            <Button variant="secondary" onClick={() => { setOpen(false); setEditingStaff(null); }}>{t("cancel")}</Button>
-            <Button variant="primary" type="submit" loading={saving}>{t("save")}</Button>
+          </FormField>
+          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOpen(false);
+                setEditingStaff(null);
+              }}
+            >
+              {t("cancel")}
+            </Button>
+            <Button variant="primary" type="submit" loading={saving}>
+              {editingStaff ? "Update Staff" : "Save & Generate Invite"}
+            </Button>
           </div>
         </form>
       </Dialog>
 
-      <Dialog open={invite !== null} onClose={() => setInvite(null)} title="Invite link" className="max-w-lg">
+      <Dialog open={invite !== null} onClose={() => setInvite(null)} title="Share Staff Invite Link" className="max-w-lg">
         <p className="mb-3 text-sm text-slate-600">
-          Send this link to {invite?.name || "the new staff member"}. It expires in 7 days and works once.
-          An SMS was also attempted; if it did not arrive, copy the link.
+          Send this one-time onboarding link to <strong>{invite?.name || "the new staff member"}</strong> via WhatsApp or SMS so they can set their password. It expires in 7 days.
         </p>
         <input
           readOnly
@@ -279,10 +390,30 @@ export default function StaffPage() {
           onFocus={(e) => e.currentTarget.select()}
         />
         <div className="flex justify-end gap-2 pt-4">
-          <Button variant="secondary" onClick={() => setInvite(null)}>Close</Button>
-          <Button variant="primary" onClick={copyInvite}>{copied ? "Copied" : "Copy link"}</Button>
+          <Button variant="secondary" onClick={() => setInvite(null)}>
+            Close
+          </Button>
+          <Button variant="primary" onClick={copyInvite}>
+            {copied ? "Copied" : "Copy Invite Link"}
+          </Button>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={deactivateTarget !== null}
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={handleConfirmDeactivate}
+        loading={deactivating}
+        variant="danger"
+        title={
+          deactivateTarget
+            ? `Deactivate ${`${deactivateTarget.first_name || ""} ${deactivateTarget.last_name || ""}`.trim() || deactivateTarget.email}?`
+            : "Deactivate staff member?"
+        }
+        description="This staff member will lose access to this school's portal."
+        consequence="They will immediately be signed out and blocked from opening registers, markbooks, or fee screens. Historical marks and audit logs remain intact."
+        confirmLabel="Deactivate Access"
+      />
     </div>
   );
 }

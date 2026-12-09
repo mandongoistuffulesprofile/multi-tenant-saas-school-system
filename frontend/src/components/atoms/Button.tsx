@@ -7,16 +7,19 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-export default function Button({
-  variant = "primary",
-  size = "md",
-  fullWidth = false,
-  loading = false,
-  className = "",
-  disabled,
-  children,
-  ...props
-}: ButtonProps) {
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    size = "md",
+    fullWidth = false,
+    loading = false,
+    className = "",
+    disabled,
+    children,
+    ...props
+  },
+  ref,
+) {
   const base =
     "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0";
   const variants: Record<string, string> = {
@@ -37,6 +40,7 @@ export default function Button({
 
   return (
     <button
+      ref={ref}
       type="button"
       disabled={disabled || loading}
       className={`${base} ${variants[variant]} ${sizes[size]} ${
@@ -63,4 +67,6 @@ export default function Button({
       {children}
     </button>
   );
-}
+});
+
+export default Button;

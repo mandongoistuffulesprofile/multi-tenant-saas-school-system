@@ -21,7 +21,7 @@ export default function Label({ children, required = false, className = "", ...p
 }
 
 interface FieldProps {
-  label?: string;
+  label?: React.ReactNode;
   required?: boolean;
   error?: string;
   helper?: string;

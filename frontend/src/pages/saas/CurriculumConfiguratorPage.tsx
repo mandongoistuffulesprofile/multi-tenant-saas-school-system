@@ -1,39 +1,124 @@
-import { api } from "../../lib/api";
-import { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { api } from "../../lib/api";
+import { useToast } from "../../components/toast/ToastProvider";
 import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
+import Button from "../../components/atoms/Button";
+import Dialog from "../../components/dialog/Dialog";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+import { FormField } from "../../components/molecules/FormField";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 
 export default function SaaSCurriculumPage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [versions, setVersions] = useState<any[]>([]);
+  const [areas, setAreas] = useState<any[]>([]);
+  const [strands, setStrands] = useState<any[]>([]);
 
-  useEffect(() => {
-    let alive = true;
-    // Platform curriculum register: seeded CBC versions, one source of truth
-    // for the school-side Curriculum configurator too.
-    api
-      .get("/curriculum/versions")
-      .then((r) => {
-        if (!alive) return;
-        setVersions(Array.isArray(r.data) ? r.data : []);
-        setState("content");
-      })
-      .catch(() => alive && setState("error"));
-    return () => {
-      alive = false;
-    };
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({ version_label: "", description: "", effective_from: "2026-01-01" });
+  const [saving, setSaving] = useState(false);
+
+  const [inspectVersion, setInspectVersion] = useState<any | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<any | null>(null);
+  const [toggling, setToggling] = useState(false);
+
+  const load = useCallback(async () => {
+    setState("loading");
+    try {
+      const [verRes, areaRes, strandRes] = await Promise.all([
+        api.get("/curriculum/versions"),
+        api.get("/curriculum/areas"),
+        api.get("/curriculum/strands"),
+      ]);
+      setVersions(Array.isArray(verRes.data) ? verRes.data : []);
+      setAreas(Array.isArray(areaRes.data) ? areaRes.data : []);
+      setStrands(Array.isArray(strandRes.data) ? strandRes.data : []);
+      setState("content");
+    } catch {
+      setState("error");
+    }
   }, []);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.post("/curriculum/versions", { ...form, is_published: false });
+      toast(`Created draft curriculum "${form.version_label}". Inspect and publish when ready for schools.`, {
+        title: "Curriculum version added",
+        type: "success",
+      });
+      setCreateOpen(false);
+      setForm({ version_label: "", description: "", effective_from: "2026-01-01" });
+      await load();
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not create curriculum version.", { type: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePublish = async () => {
+    if (!toggleTarget) return;
+    setToggling(true);
+    const nextPublished = !toggleTarget.is_published;
+    try {
+      await api.patch(`/platform/curriculum/versions/${toggleTarget.version_id}`, {
+        is_published: nextPublished,
+      });
+      toast(
+        nextPublished
+          ? `${toggleTarget.version_label} is now published for all schools to select.`
+          : `${toggleTarget.version_label} moved back to draft.`,
+        { title: nextPublished ? "Curriculum published" : "Moved to draft", type: "success" },
+      );
+      setToggleTarget(null);
+      await load();
+    } catch {
+      toast("Failed to update curriculum publication status.", { type: "error" });
+    } finally {
+      setToggling(false);
+    }
+  };
+
   if (state === "loading") return <ViewState state="loading" />;
-  if (state === "error") return <ViewState state="error" message={'Failed to load curriculum versions'} />;
+  if (state === "error") {
+    return (
+      <ViewState
+        state="error"
+        message="Failed to load KICD CBC curriculum versions."
+        onRetry={() => void load()}
+      />
+    );
+  }
+
+  const versionAreas = inspectVersion
+    ? areas.filter((a) => !a.version_id || a.version_id === inspectVersion.version_id)
+    : [];
 
   return (
     <div className="p-4 space-y-4">
-      <h1 className="text-display font-display">{t("saas.curriculum")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-display font-display text-slate-900">{t("saas.curriculum")}</h1>
+          <p className="text-caption mt-1">
+            Manage platform-wide KICD CBC curriculum revisions available to school administrators.
+          </p>
+        </div>
+        <Button size="sm" onClick={() => setCreateOpen(true)}>
+          New CBC Version
+        </Button>
+      </div>
+
       <Card className="p-4">
         <DataTable
           data={versions}
@@ -41,13 +126,132 @@ export default function SaaSCurriculumPage() {
             { key: "version_label", header: t("version") },
             { key: "description", header: t("description") },
             { key: "effective_from", header: t("saas.effective_from") },
-            { key: "is_published", header: t("status"), render: (row: any) => <Badge variant="default">{row.is_published ? t("published") : t("draft")}</Badge> },
-            { key: "actions", header: t("actions"), render: () => <></> },
+            {
+              key: "is_published",
+              header: t("status"),
+              render: (row: any) => (
+                <Badge variant={row.is_published ? "success" : "warning"}>
+                  {row.is_published ? t("published") : t("draft")}
+                </Badge>
+              ),
+            },
+            {
+              key: "actions",
+              header: t("actions"),
+              render: (row: any) => (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => setInspectVersion(row)}>
+                    Inspect Areas
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={row.is_published ? "secondary" : "primary"}
+                    onClick={() => setToggleTarget(row)}
+                  >
+                    {row.is_published ? "Unpublish" : "Publish"}
+                  </Button>
+                </div>
+              ),
+            },
           ]}
-          emptyMessage={'No curriculum versions'}
+          emptyMessage="No curriculum versions registered yet."
           keyField="version_id"
         />
       </Card>
+
+      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title="Create CBC Curriculum Version" className="max-w-md">
+        <form onSubmit={handleCreate} className="space-y-4">
+          <FormField label="Version Title" required helper="Shown to school admins when pinning curriculum.">
+            <input
+              required
+              className="input-field"
+              placeholder="e.g. KICD Rationalised 2026 Rev B"
+              value={form.version_label}
+              onChange={(e) => setForm({ ...form, version_label: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Effective Date" required>
+            <input
+              type="date"
+              required
+              className="input-field"
+              value={form.effective_from}
+              onChange={(e) => setForm({ ...form, effective_from: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Notes / Summary">
+            <textarea
+              rows={2}
+              className="input-field"
+              placeholder="Key updates in strands or learning areas"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </FormField>
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={saving}>
+              Create Draft
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(inspectVersion)}
+        onClose={() => setInspectVersion(null)}
+        title={inspectVersion?.version_label || "Learning Areas"}
+        className="max-w-lg"
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-slate-600">{inspectVersion?.description || "KICD learning areas & strands."}</p>
+          {versionAreas.length === 0 ? (
+            <p className="text-sm text-slate-600 py-4 text-center">No learning areas mapped yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {versionAreas.map((area) => {
+                const areaStrands = strands.filter((s) => s.area_id === area.area_id);
+                return (
+                  <div key={area.area_id} className="p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-slate-900">
+                        {area.name} ({area.code})
+                      </span>
+                      <Badge variant="default">{area.grade_band}</Badge>
+                    </div>
+                    {areaStrands.length > 0 && (
+                      <p className="text-xs text-slate-600 mt-1">
+                        Strands: {areaStrands.map((s) => s.name).join(", ")}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(toggleTarget)}
+        onClose={() => setToggleTarget(null)}
+        onConfirm={handleTogglePublish}
+        loading={toggling}
+        variant={toggleTarget?.is_published ? "warning" : "primary"}
+        title={
+          toggleTarget?.is_published
+            ? `Unpublish ${toggleTarget.version_label}?`
+            : `Publish ${toggleTarget?.version_label}?`
+        }
+        description={
+          toggleTarget?.is_published
+            ? "New schools will no longer see this version during onboarding."
+            : "All schools on the platform will be able to select and pin this KICD curriculum version."
+        }
+        confirmLabel={toggleTarget?.is_published ? "Unpublish Version" : "Publish Version"}
+      />
     </div>
   );
 }

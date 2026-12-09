@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import React, { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 import Dialog from "../components/dialog/Dialog";
+import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import Button from "../components/atoms/Button";
+import Badge from "../components/atoms/Badge";
+import { FormField } from "../components/molecules/FormField";
 
 type FinanceSettings = {
   tenant_id: string;
@@ -33,9 +35,56 @@ type PaymentChannel = {
   created_at: string;
 };
 
+const FINANCE_TOGGLES: Array<{
+  key: keyof Pick<
+    FinanceSettings,
+    | "tuition_invoicing"
+    | "optional_services"
+    | "capitation_tracking"
+    | "arrears_reminders"
+    | "report_withholding"
+    | "gate_arrears_denial"
+  >;
+  label: string;
+  helper: string;
+}> = [
+  {
+    key: "tuition_invoicing",
+    label: "Termly Tuition Invoicing",
+    helper: "Generate standard term tuition invoices from your grade fee structures.",
+  },
+  {
+    key: "optional_services",
+    label: "Optional Services (Lunch & Transport)",
+    helper: "Allow billing optional boarding, hot lunch, and school bus fees per learner.",
+  },
+  {
+    key: "capitation_tracking",
+    label: "MoE Capitation Tracking",
+    helper: "Record government FPE / Junior School capitation disbursements separately.",
+  },
+  {
+    key: "arrears_reminders",
+    label: "Automated Fee Arrears Reminders",
+    helper: "Enable Bursar SMS reminders with Paybill details for overdue balances.",
+  },
+  {
+    key: "report_withholding",
+    label: "Hold Report Cards on Unpaid Balances",
+    helper: "Only enable if Board policy requires fee clearance before parents download reports.",
+  },
+  {
+    key: "gate_arrears_denial",
+    label: "Flag Fee Arrears at Gate Check-In",
+    helper: "Shows a discreet bursar notice on the gate tablet; never locks out learners automatically.",
+  },
+];
+
 export default function IntegrationsPage() {
   const [channels, setChannels] = useState<PaymentChannel[]>([]);
-  const [financeSettings, setFinanceSettings] = useState<FinanceSettings | null>(null);
+  const [financeDraft, setFinanceDraft] = useState<FinanceSettings | null>(null);
+  const [financeDirty, setFinanceDirty] = useState(false);
+  const [categoriesText, setCategoriesText] = useState("");
   const [channelModal, setChannelModal] = useState(false);
   const [channelForm, setChannelForm] = useState({
     channel_type: "PAYBILL",
@@ -44,36 +93,63 @@ export default function IntegrationsPage() {
     environment: "SANDBOX",
     is_default: false,
     status: "ACTIVE",
-    reference_format: "{INVOICE}-{LEARNER}-{DATE}",
+    reference_format: "ADMISSION_NO",
   });
   const [savingChannel, setSavingChannel] = useState(false);
   const [savingFinance, setSavingFinance] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { t } = useTranslation();
+  const [pendingAction, setPendingAction] = useState<{
+    type: "default" | "toggle" | "delete";
+    channel: PaymentChannel;
+  } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const { toast } = useToast();
 
   const load = () => {
-    Promise.all([
-      api.get("/school/integrations/channels"),
-      api.get("/school/finance-settings"),
-    ]).then(([channelsRes, financeRes]) => {
-      setChannels(Array.isArray(channelsRes.data) ? channelsRes.data : []);
-      setFinanceSettings(financeRes.data);
-      setLoading(false);
-    }).catch(() => setLoading(false));
+    setLoading(true);
+    Promise.all([api.get("/school/integrations/channels"), api.get("/school/finance-settings")])
+      .then(([channelsRes, financeRes]) => {
+        setChannels(Array.isArray(channelsRes.data) ? channelsRes.data : []);
+        const fs = financeRes.data as FinanceSettings;
+        setFinanceDraft(fs);
+        setCategoriesText(Array.isArray(fs?.allowed_fee_categories) ? fs.allowed_fee_categories.join(", ") : "");
+        setFinanceDirty(false);
+      })
+      .catch(() => {
+        toast("Could not load M-Pesa channels or finance configuration.", { type: "error" });
+      })
+      .finally(() => setLoading(false));
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const saveFinanceSettings = async (patch: Partial<FinanceSettings>) => {
+  const updateFinanceField = <K extends keyof FinanceSettings>(key: K, value: FinanceSettings[K]) => {
+    setFinanceDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setFinanceDirty(true);
+  };
+
+  const saveFinanceSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!financeDraft) return;
     setSavingFinance(true);
     try {
-      const updated = { ...financeSettings, ...patch };
-      await api.put("/school/finance-settings", updated);
-      toast("Finance settings saved", { type: "success" });
-      load();
+      const allowedCats = categoriesText
+        .split(",")
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      const payload = { ...financeDraft, allowed_fee_categories: allowedCats };
+      const res = await api.put("/school/finance-settings", payload);
+      setFinanceDraft(res.data);
+      setFinanceDirty(false);
+      toast("Your billing rules and M-Pesa automation settings are saved and active for the Bursar.", {
+        title: "Finance rules saved",
+        type: "success",
+      });
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save settings", { type: "error" });
+      toast(err?.response?.data?.message || "Failed to save finance configuration.", { type: "error" });
     } finally {
       setSavingFinance(false);
     }
@@ -84,254 +160,366 @@ export default function IntegrationsPage() {
     setSavingChannel(true);
     try {
       await api.post("/school/integrations/channels", channelForm);
-      toast("Payment channel created", { type: "success" });
+      toast(`${channelForm.label} (${channelForm.shortcode_or_account}) is now linked for M-Pesa fee collection.`, {
+        title: "Payment channel added",
+        type: "success",
+      });
       setChannelModal(false);
-      setChannelForm({ channel_type: "PAYBILL", shortcode_or_account: "", label: "", environment: "SANDBOX", is_default: false, status: "ACTIVE", reference_format: "{INVOICE}-{LEARNER}-{DATE}" });
+      setChannelForm({
+        channel_type: "PAYBILL",
+        shortcode_or_account: "",
+        label: "",
+        environment: "SANDBOX",
+        is_default: false,
+        status: "ACTIVE",
+        reference_format: "ADMISSION_NO",
+      });
       load();
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to create channel", { type: "error" });
+      toast(err?.response?.data?.message || "Failed to add payment channel.", { type: "error" });
     } finally {
       setSavingChannel(false);
     }
   };
 
-  const statusBadge = (status: string) => {
-    const s = String(status || "").toLowerCase();
-    const cls = s === "healthy" || s === "active"
-      ? "bg-green-100 text-green-700"
-      : s === "unconfigured" || s === "degraded"
-        ? "bg-amber-100 text-amber-700"
-        : "bg-gray-100 text-gray-600";
-    return <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>{status}</span>;
+  const executeChannelAction = async () => {
+    if (!pendingAction) return;
+    const { type, channel } = pendingAction;
+    setActionBusy(true);
+    try {
+      if (type === "default") {
+        await api.patch(`/school/integrations/channels/${channel.channel_id}`, { is_default: true });
+        toast(`${channel.label} is now the default channel for parent STK Push fee requests.`, {
+          title: "Default channel updated",
+          type: "success",
+        });
+      } else if (type === "toggle") {
+        const nextStatus = channel.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+        await api.patch(`/school/integrations/channels/${channel.channel_id}`, { status: nextStatus });
+        toast(`${channel.label} is now ${nextStatus === "ACTIVE" ? "Active" : "Paused"}.`, {
+          title: "Channel status updated",
+          type: "info",
+        });
+      } else if (type === "delete") {
+        await api.delete(`/school/integrations/channels/${channel.channel_id}`);
+        toast(`${channel.label} has been removed from payment channels.`, {
+          title: "Channel removed",
+          type: "info",
+        });
+      }
+      setPendingAction(null);
+      load();
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not update payment channel.", { type: "error" });
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const presetOptions = [
-    { value: "CUSTOM", label: "Custom" },
-    { value: "PUBLIC_FREE", label: "Public Free (FPE/FDSE)" },
-    { value: "PRIVATE_FEE", label: "Private Fee Paying" },
+    { value: "PRIVATE_FEE", label: "Private / Academy Fee-Paying" },
+    { value: "PUBLIC_FREE", label: "Public School (MoE FPE/Capitation)" },
+    { value: "CUSTOM", label: "Custom Mixed Rules" },
   ];
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-heading mb-6">Integrations</h2>
-          {loading ? (
-            <Skeleton rows={6} columns={3} />
-          ) : (
-            <>
-              <div className="card p-6 mb-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-body font-semibold text-gray-900">Payment Channels</h3>
-                  <Button size="sm" onClick={() => setChannelModal(true)}>
-                    Add Channel
-                  </Button>
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div>
+          <h1 className="text-heading text-slate-900">M-Pesa Channels & Billing Rules</h1>
+          <p className="text-caption mt-1">
+            Connect Safaricom Paybill, Till, or school bank accounts and set school-wide invoicing behaviour.
+          </p>
+        </div>
+
+        {loading ? (
+          <Skeleton rows={6} columns={3} />
+        ) : (
+          <>
+            {/* Payment Channels Card */}
+            <div className="card p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-subheading text-slate-900">Payment Channels</h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Parents paying via M-Pesa STK Push are routed through the Default active channel below.
+                  </p>
                 </div>
-                {channels.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">No payment channels configured</div>
-                ) : (
-                  <div className="space-y-3">
-                    {channels.map((ch) => (
-                      <div key={ch.channel_id} className="flex justify-between items-center p-4 border border-gray-200 rounded-xl">
-                        <div>
-                          <div className="font-medium text-gray-900">{ch.label || ch.channel_id}</div>
-                          <div className="text-caption">{ch.channel_type} • {ch.shortcode_or_account}</div>
-                          <div className="text-caption text-gray-500">Env: {ch.environment} | Ref: {ch.reference_format}</div>
+                <Button size="sm" onClick={() => setChannelModal(true)}>
+                  Add Payment Channel
+                </Button>
+              </div>
+
+              {channels.length === 0 ? (
+                <div className="text-center py-8 border border-dashed border-slate-200 rounded-lg text-sm text-slate-600">
+                  No payment channels configured yet. Add a Paybill or Till number so M-Pesa fee payments reconcile automatically.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {channels.map((ch) => (
+                    <div
+                      key={ch.channel_id}
+                      className="flex flex-wrap justify-between items-center gap-3 p-4 border border-slate-200 rounded-lg bg-white"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm text-slate-900">{ch.label || ch.channel_id}</span>
+                          <Badge variant={ch.status === "ACTIVE" ? "success" : "warning"}>{ch.status}</Badge>
+                          {ch.is_default && <Badge variant="info">Default STK</Badge>}
                         </div>
-                        <div className="flex items-center gap-2">
-                          {statusBadge(ch.status)}
-                          {ch.is_default && <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">Default</span>}
+                        <div className="text-xs text-slate-600 mt-1 font-mono tabular-nums">
+                          {ch.channel_type} • {ch.shortcode_or_account} • {ch.environment}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          Reference format: <span className="font-mono">{ch.reference_format}</span>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
-              <div className="card p-6 mb-6">
-                <h3 className="text-body font-semibold text-gray-900 mb-4">Finance Configuration</h3>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={financeSettings?.tuition_invoicing}
-                        onChange={(e) => saveFinanceSettings({ tuition_invoicing: e.target.checked })}
-                        disabled={savingFinance}
-                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      />
-                      <span className="text-sm text-gray-700">Tuition Invoicing</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={financeSettings?.optional_services}
-                        onChange={(e) => saveFinanceSettings({ optional_services: e.target.checked })}
-                        disabled={savingFinance}
-                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      />
-                      <span className="text-sm text-gray-700">Optional Services</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={financeSettings?.capitation_tracking}
-                        onChange={(e) => saveFinanceSettings({ capitation_tracking: e.target.checked })}
-                        disabled={savingFinance}
-                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      />
-                      <span className="text-sm text-gray-700">Capitation Tracking</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={financeSettings?.arrears_reminders}
-                        onChange={(e) => saveFinanceSettings({ arrears_reminders: e.target.checked })}
-                        disabled={savingFinance}
-                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      />
-                      <span className="text-sm text-gray-700">Arrears Reminders</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={financeSettings?.report_withholding}
-                        onChange={(e) => saveFinanceSettings({ report_withholding: e.target.checked })}
-                        disabled={savingFinance}
-                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      />
-                      <span className="text-sm text-gray-700">Report Withholding</span>
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={financeSettings?.gate_arrears_denial}
-                        onChange={(e) => saveFinanceSettings({ gate_arrears_denial: e.target.checked })}
-                        disabled={savingFinance}
-                        className="w-4 h-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      />
-                      <span className="text-sm text-gray-700">Gate Arrears Denial</span>
-                    </label>
-                  </div>
-                  <div>
-                    <label className="label">Preset Label</label>
-                    <select
-                      value={financeSettings?.preset_label || "CUSTOM"}
-                      onChange={(e) => saveFinanceSettings({ preset_label: e.target.value })}
-                      disabled={savingFinance}
-                      className="input-field max-w-xs"
-                    >
-                      {presetOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="label">Allowed Fee Categories (comma-separated, empty = all)</label>
-                    <input
-                      type="text"
-                      value={financeSettings?.allowed_fee_categories?.join(", ") || ""}
-                      onChange={(e) => saveFinanceSettings({ allowed_fee_categories: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
-                      disabled={savingFinance}
-                      placeholder="e.g. TUITION, TRANSPORT, UNIFORM"
-                      className="input-field max-w-md"
-                    />
-                  </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!ch.is_default && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setPendingAction({ type: "default", channel: ch })}
+                          >
+                            Set Default
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setPendingAction({ type: "toggle", channel: ch })}
+                        >
+                          {ch.status === "ACTIVE" ? "Pause" : "Activate"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setPendingAction({ type: "delete", channel: ch })}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              )}
+            </div>
+
+            {/* Finance Configuration Form (Draft + Explicit Save) */}
+            <form onSubmit={saveFinanceSettings} className="card p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-subheading text-slate-900">Finance & Billing Automation</h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Adjust switches below and click Save Finance Rules when ready.
+                  </p>
+                </div>
+                {financeDirty && <Badge variant="warning">Unsaved changes</Badge>}
               </div>
 
-              <Dialog open={channelModal} onClose={() => setChannelModal(false)} title="Add Payment Channel" className="max-w-md">
-                <form onSubmit={createChannel} className="space-y-4">
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700">Channel Type *</span>
-                    <select
-                      required
-                      className="input-field"
-                      value={channelForm.channel_type}
-                      onChange={(e) => setChannelForm({ ...channelForm, channel_type: e.target.value })}
-                    >
-                      <option value="PAYBILL">Paybill</option>
-                      <option value="TILL">Till Number</option>
-                      <option value="BANK">Bank</option>
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700">Shortcode / Account *</span>
-                    <input
-                      type="text"
-                      required
-                      className="input-field font-mono"
-                      placeholder="e.g. 522522"
-                      value={channelForm.shortcode_or_account}
-                      onChange={(e) => setChannelForm({ ...channelForm, shortcode_or_account: e.target.value })}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700">Label *</span>
-                    <input
-                      type="text"
-                      required
-                      className="input-field"
-                      placeholder="e.g. Main School Paybill"
-                      value={channelForm.label}
-                      onChange={(e) => setChannelForm({ ...channelForm, label: e.target.value })}
-                    />
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-slate-700">Environment *</span>
-                      <select
-                        required
-                        className="input-field"
-                        value={channelForm.environment}
-                        onChange={(e) => setChannelForm({ ...channelForm, environment: e.target.value })}
-                      >
-                        <option value="SANDBOX">Sandbox</option>
-                        <option value="PRODUCTION">Production</option>
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-slate-700">Status *</span>
-                      <select
-                        required
-                        className="input-field"
-                        value={channelForm.status}
-                        onChange={(e) => setChannelForm({ ...channelForm, status: e.target.value })}
-                      >
-                        <option value="ACTIVE">Active</option>
-                        <option value="INACTIVE">Inactive</option>
-                        <option value="UNCONFIGURED">Unconfigured</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700">Reference Format</span>
-                    <input
-                      type="text"
-                      className="input-field font-mono text-xs"
-                      value={channelForm.reference_format}
-                      onChange={(e) => setChannelForm({ ...channelForm, reference_format: e.target.value })}
-                      placeholder="{INVOICE}-{LEARNER}-{DATE}"
-                    />
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {FINANCE_TOGGLES.map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-slate-300"
+                  >
                     <input
                       type="checkbox"
-                      className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
-                      checked={channelForm.is_default}
-                      onChange={(e) => setChannelForm({ ...channelForm, is_default: e.target.checked })}
+                      checked={Boolean(financeDraft?.[item.key])}
+                      onChange={(e) => updateFinanceField(item.key, e.target.checked)}
+                      disabled={savingFinance}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
                     />
-                    <span>Set as Default</span>
+                    <div>
+                      <span className="text-sm font-medium text-slate-900 block">{item.label}</span>
+                      <span className="text-xs text-slate-600 block mt-0.5 leading-relaxed">{item.helper}</span>
+                    </div>
                   </label>
-                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                    <Button type="button" variant="secondary" onClick={() => setChannelModal(false)}>Cancel</Button>
-                    <Button type="submit" loading={savingChannel}>
-                      {savingChannel ? "Creating…" : "Create Channel"}
-                    </Button>
-                  </div>
-                </form>
-              </Dialog>
-            </>
-          )}
-        </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <FormField
+                  label="School Funding Preset"
+                  helper="Helps align terminology across Bursar statements and MoE reports."
+                >
+                  <select
+                    value={financeDraft?.preset_label || "CUSTOM"}
+                    onChange={(e) => updateFinanceField("preset_label", e.target.value)}
+                    disabled={savingFinance}
+                    className="input-field"
+                  >
+                    {presetOptions.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+
+                <FormField
+                  label="Allowed Fee Category Codes"
+                  helper="Comma-separated codes (e.g. TUITION, LUNCH, TRANSPORT). Leave blank to allow all active categories."
+                >
+                  <input
+                    type="text"
+                    value={categoriesText}
+                    onChange={(e) => {
+                      setCategoriesText(e.target.value);
+                      setFinanceDirty(true);
+                    }}
+                    disabled={savingFinance}
+                    placeholder="e.g. TUITION, LUNCH, TRANSPORT, EXAM_FEE"
+                    className="input-field font-mono"
+                  />
+                </FormField>
+              </div>
+
+              <div className="flex justify-end pt-3 border-t border-slate-100">
+                <Button type="submit" variant="primary" loading={savingFinance} disabled={!financeDirty && !savingFinance}>
+                  Save Finance Rules
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
+
+        {/* Add Payment Channel Dialog */}
+        <Dialog open={channelModal} onClose={() => setChannelModal(false)} title="Add Payment Channel" className="max-w-md">
+          <form onSubmit={createChannel} className="space-y-4">
+            <FormField label="Channel Type" required>
+              <select
+                required
+                className="input-field"
+                value={channelForm.channel_type}
+                onChange={(e) => setChannelForm({ ...channelForm, channel_type: e.target.value })}
+              >
+                <option value="PAYBILL">Safaricom Paybill</option>
+                <option value="TILL">M-Pesa Buy Goods Till</option>
+                <option value="BANK">Direct Bank Account</option>
+              </select>
+            </FormField>
+
+            <FormField label="Shortcode / Account Number" required helper="Enter the Paybill business number or Till number.">
+              <input
+                type="text"
+                required
+                className="input-field font-mono"
+                placeholder="e.g. 522522"
+                value={channelForm.shortcode_or_account}
+                onChange={(e) => setChannelForm({ ...channelForm, shortcode_or_account: e.target.value })}
+              />
+            </FormField>
+
+            <FormField label="Friendly Label" required helper="Shown to parents on fee reminders and STK receipts.">
+              <input
+                type="text"
+                required
+                className="input-field"
+                placeholder="e.g. KCB Paybill — School Fees"
+                value={channelForm.label}
+                onChange={(e) => setChannelForm({ ...channelForm, label: e.target.value })}
+              />
+            </FormField>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label="Environment" required>
+                <select
+                  required
+                  className="input-field"
+                  value={channelForm.environment}
+                  onChange={(e) => setChannelForm({ ...channelForm, environment: e.target.value })}
+                >
+                  <option value="SANDBOX">Sandbox (Testing)</option>
+                  <option value="PRODUCTION">Production (Live)</option>
+                </select>
+              </FormField>
+
+              <FormField label="Status" required>
+                <select
+                  required
+                  className="input-field"
+                  value={channelForm.status}
+                  onChange={(e) => setChannelForm({ ...channelForm, status: e.target.value })}
+                >
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Paused</option>
+                  <option value="UNCONFIGURED">Draft</option>
+                </select>
+              </FormField>
+            </div>
+
+            <FormField label="Account Reference Format" helper="What parents enter when paying at the M-Pesa menu.">
+              <select
+                className="input-field font-mono text-xs"
+                value={channelForm.reference_format}
+                onChange={(e) => setChannelForm({ ...channelForm, reference_format: e.target.value })}
+              >
+                <option value="ADMISSION_NO">ADMISSION_NO (Recommended)</option>
+                <option value="{INVOICE}-{LEARNER}">INVOICE-LEARNER</option>
+                <option value="NEMIS_UPI">NEMIS_UPI</option>
+              </select>
+            </FormField>
+
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                checked={channelForm.is_default}
+                onChange={(e) => setChannelForm({ ...channelForm, is_default: e.target.checked })}
+              />
+              <span>Use as default STK Push channel</span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button type="button" variant="secondary" onClick={() => setChannelModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={savingChannel}>
+                {savingChannel ? "Adding…" : "Add Channel"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+
+        <ConfirmDialog
+          open={Boolean(pendingAction)}
+          onClose={() => setPendingAction(null)}
+          onConfirm={executeChannelAction}
+          loading={actionBusy}
+          variant={pendingAction?.type === "delete" ? "danger" : pendingAction?.type === "toggle" ? "warning" : "primary"}
+          title={
+            pendingAction?.type === "delete"
+              ? `Remove ${pendingAction.channel.label}?`
+              : pendingAction?.type === "default"
+                ? `Set ${pendingAction.channel.label} as default?`
+                : `${pendingAction?.channel.status === "ACTIVE" ? "Pause" : "Activate"} ${pendingAction?.channel.label}?`
+          }
+          description={
+            pendingAction?.type === "delete"
+              ? `Shortcode ${pendingAction.channel.shortcode_or_account} will be removed from this school.`
+              : pendingAction?.type === "default"
+                ? `All new Bursar and Parent Portal STK Push requests will use ${pendingAction.channel.shortcode_or_account}.`
+                : pendingAction?.channel.status === "ACTIVE"
+                  ? "Pausing stops new STK fee prompts on this shortcode while keeping past receipts intact."
+                  : "Activating enables this shortcode for new fee collections."
+          }
+          consequence={
+            pendingAction?.type === "delete"
+              ? "Historical M-Pesa ledger receipts remain untouched, but staff can no longer send STK prompts through this channel."
+              : undefined
+          }
+          confirmLabel={
+            pendingAction?.type === "delete"
+              ? "Remove Channel"
+              : pendingAction?.type === "default"
+                ? "Set Default"
+                : pendingAction?.channel.status === "ACTIVE"
+                  ? "Pause Channel"
+                  : "Activate Channel"
+          }
+        />
       </div>
     </ErrorBoundary>
   );

@@ -48,6 +48,10 @@ import {
 import TopBar from "../organisms/TopBar";
 import Breadcrumb, { useBreadcrumbs } from "../organisms/Breadcrumb";
 import ImpersonationBanner from "./ImpersonationBanner";
+import TenantSwitcher, { formatTermDates, type TenantMembership } from "../molecules/TenantSwitcher";
+import { toast } from "../../lib/toast";
+import { hasRoleCapability, useCustomizationsStore, type RoleCapabilityKey } from "../../lib/customizations";
+import OnboardingTour from "./OnboardingTour";
 
 interface LayoutProps {
   children?: ReactNode;
@@ -115,9 +119,9 @@ const TOP_ITEM: SideItem = { path: "/dashboard", label: "dashboard" };
 const BOTTOM_ITEM: SideItem = { path: "/profile", label: "profile" };
 
 const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
-  "/dashboard": ADMIN_ROLES,
-  "/profile": ["SCHOOL_ADMIN", "TEACHER", "PARENT", "GUARDIAN", "ADMIN"],
-  "/learners": [...ADMIN_ROLES, "TEACHER"],
+  "/dashboard": [...ADMIN_ROLES, "BURSAR"],
+  "/profile": ["SCHOOL_ADMIN", "HEAD", "DEPUTY", "BURSAR", "CLERK", "TEACHER", "PARENT", "GUARDIAN", "ADMIN"],
+  "/learners": [...ADMIN_ROLES, "BURSAR", "TEACHER"],
   "/grades-streams": SCHOOL_ADMIN_ROLES,
   "/teaching-allocation": SCHOOL_ADMIN_ROLES,
   "/staff": ADMIN_ROLES,
@@ -133,13 +137,31 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/assessment": [...ACADEMIC_ROLES, "TEACHER"],
   "/reports": [...ACADEMIC_ROLES, "TEACHER"],
   "/attendance": [...ADMIN_ROLES, "TEACHER"],
-  "/comms": ADMIN_ROLES,
+  "/comms": [...ADMIN_ROLES, "BURSAR"],
   "/compliance": SCHOOL_ADMIN_ROLES,
   "/knec": SCHOOL_ADMIN_ROLES,
   "/school": SCHOOL_ADMIN_ROLES,
   "/integrations": SCHOOL_ADMIN_ROLES,
   "/gate/admin": SCHOOL_ADMIN_ROLES,
   "/gate": ACADEMIC_ROLES,
+};
+
+const ITEM_CAPABILITIES: Partial<Record<string, RoleCapabilityKey>> = {
+  "/learners": "view_learners",
+  "/staff": "manage_staff",
+  "/teaching-allocation": "manage_staff",
+  "/finance/invoices": "manage_fees_and_invoices",
+  "/finance/payments": "manage_fees_and_invoices",
+  "/finance/mpesa": "manage_fees_and_invoices",
+  "/finance/fee-categories": "manage_fees_and_invoices",
+  "/finance/fee-structures": "manage_fees_and_invoices",
+  "/finance/reconciliation": "manage_fees_and_invoices",
+  "/assessment": "enter_marks",
+  "/reports": "publish_reports",
+  "/attendance": "mark_attendance",
+  "/gate/admin": "manage_gate_tags",
+  "/school": "customize_school_settings",
+  "/integrations": "customize_school_settings",
 };
 
 function sectionForPath(path: string): string | null {
@@ -228,6 +250,10 @@ export default function Layout({ children }: LayoutProps) {
   const [palette, setPalette] = useState<PaletteState>({ open: false, query: "" });
   const [badges, setBadges] = useState<Record<string, number | string | null>>({});
   const [showRecoveryHint, setShowRecoveryHint] = useState(false);
+  const [memberships, setMemberships] = useState<TenantMembership[]>([]);
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const rolePermissions = useCustomizationsStore((s) => s.data.role_permissions);
+  const loadCustomizations = useCustomizationsStore((s) => s.load);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -280,7 +306,11 @@ export default function Layout({ children }: LayoutProps) {
   }, []);
 
   useEffect(() => {
-    const numericRoles = ["ADMIN", "SCHOOL_ADMIN", "HEAD", "DEPUTY"];
+    void loadCustomizations(tenantId);
+  }, [tenantId, loadCustomizations]);
+
+  useEffect(() => {
+    const numericRoles = ["ADMIN", "SCHOOL_ADMIN", "HEAD", "DEPUTY", "BURSAR"];
     if (!roles.some((r) => numericRoles.includes(r))) return;
     let alive = true;
     (async () => {
@@ -291,20 +321,22 @@ export default function Layout({ children }: LayoutProps) {
           return null;
         }
       };
-      const [learners, invoices] = await Promise.all([
+      const [learners, invoices, mems] = await Promise.all([
         safe("/learners"),
         safe("/finance/invoices"),
+        safe("/me/memberships"),
       ]);
       if (!alive) return;
       setBadges({
         "/learners": Array.isArray(learners) ? learners.length : null,
         "/finance/invoices": Array.isArray(invoices) ? invoices.length : null,
       });
+      if (Array.isArray(mems)) setMemberships(mems);
     })();
     return () => {
       alive = false;
     };
-  }, [roles]);
+  }, [roles, tenantId]);
 
   const isSaasAdmin = roles.includes("SAAS_ADMIN");
   const navigate = useNavigate();
@@ -343,7 +375,14 @@ export default function Layout({ children }: LayoutProps) {
     ...(roles.includes("PARENT") || roles.includes("GUARDIAN") ? [{ path: "/parent", label: "Parent Portal" }] : []),
   ];
 
-  const allowed = (path: string) => (ALL_ITEM_ROLES[path] || []).some((r) => roles.includes(r));
+  const allowed = (path: string) => {
+    const baseAllowed = (ALL_ITEM_ROLES[path] || []).some((r) => roles.includes(r));
+    const cap = ITEM_CAPABILITIES[path];
+    if (cap && hasRoleCapability(roles, cap, rolePermissions)) {
+      return true;
+    }
+    return baseAllowed;
+  };
   const canSeeItem = (item: SideItem) => allowed(item.path);
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
@@ -410,6 +449,17 @@ export default function Layout({ children }: LayoutProps) {
             <div className="max-h-72 overflow-y-auto text-sm">
               {(() => {
                 const q = palette.query.trim().toLowerCase();
+                const schoolHits =
+                  memberships.length > 1
+                    ? memberships.filter(
+                        (m) =>
+                          !q ||
+                          q.includes("switch") ||
+                          q.includes("school") ||
+                          m.school_name.toLowerCase().includes(q) ||
+                          m.subdomain.toLowerCase().includes(q),
+                      )
+                    : [];
                 const hits = NAV_PAGES.filter(
                   (n) =>
                     !q ||
@@ -432,23 +482,60 @@ export default function Layout({ children }: LayoutProps) {
                     </div>
                   );
                 }
-                if (!hits.length) {
+                if (!hits.length && !schoolHits.length) {
                   return <div className="px-4 py-3 text-xs text-slate-600">No matches</div>;
                 }
-                return hits.slice(0, 8).map((n) => (
-                  <button
-                    key={n.path}
-                    type="button"
-                    onClick={() => {
-                      setPalette({ open: false, query: "" });
-                      navTo(n.path);
-                    }}
-                    className="w-full text-left px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
-                  >
-                    <span className="font-medium text-slate-900">{n.label}</span>
-                    <span className="text-xs font-mono text-slate-500">{n.path}</span>
-                  </button>
-                ));
+                return (
+                  <>
+                    {schoolHits.map((m) => {
+                      const isCur = m.tenant_id === tenantId;
+                      const termTxt = m.active_term?.term_label || "No active term";
+                      const winTxt = formatTermDates(m.active_term);
+                      return (
+                        <button
+                          key={`switch-${m.tenant_id}`}
+                          type="button"
+                          onClick={async () => {
+                            setPalette({ open: false, query: "" });
+                            if (isCur) return;
+                            try {
+                              const { data } = await api.post("/auth/tenant/switch", { tenant_id: m.tenant_id });
+                              const pair = data?.token_pair;
+                              if (pair?.access_token) {
+                                setAuth(pair.access_token, pair.refresh_token, data.user_id, data.tenant_id, data.roles ?? []);
+                                toast(`Switched to ${m.school_name} · ${termTxt}`, { type: "success" });
+                              }
+                            } catch {
+                              toast("Failed to switch workspace", { type: "error" });
+                            }
+                          }}
+                          className="w-full text-left px-4 py-2.5 hover:bg-brand-50/50 border-b border-slate-100 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
+                        >
+                          <span className="font-medium text-slate-900 truncate">
+                            {isCur ? `Active: ${m.school_name}` : `Switch to ${m.school_name}`}
+                          </span>
+                          <span className="text-xs text-emerald-700 font-medium whitespace-nowrap shrink-0 tabular-nums">
+                            {termTxt}{winTxt ? ` · ${winTxt}` : ""}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {hits.slice(0, 8).map((n) => (
+                      <button
+                        key={n.path}
+                        type="button"
+                        onClick={() => {
+                          setPalette({ open: false, query: "" });
+                          navTo(n.path);
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
+                      >
+                        <span className="font-medium text-slate-900">{n.label}</span>
+                        <span className="text-xs font-mono text-slate-500">{n.path}</span>
+                      </button>
+                    ))}
+                  </>
+                );
               })()}
             </div>
           </div>
@@ -476,12 +563,16 @@ export default function Layout({ children }: LayoutProps) {
         }
         center={
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-600 whitespace-nowrap">
-              {t("tenant_id")}:{" "}
-              <span className="font-medium text-slate-900 font-mono">
-                {tenantId || (isSaasAdmin ? "Platform" : "School")}
+            {isSaasAdmin ? (
+              <span className="text-xs text-slate-600 whitespace-nowrap">
+                {t("tenant_id")}:{" "}
+                <span className="font-medium text-slate-900 font-mono">
+                  {tenantId || "Platform"}
+                </span>
               </span>
-            </span>
+            ) : (
+              <TenantSwitcher />
+            )}
             <button
               type="button"
               onClick={() => setPalette({ open: true, query: "" })}
@@ -582,9 +673,7 @@ export default function Layout({ children }: LayoutProps) {
                 </NavLink>
               ))}
               {SECTION_GROUPS.map((group) => {
-                const items = group.items.filter((item) =>
-                  (ALL_ITEM_ROLES[item.path] || []).some((r) => roles.includes(r)),
-                );
+                const items = group.items.filter((item) => allowed(item.path));
                 if (!items.length) return null;
                 const isOpen = !!openSections[group.id];
                 return (
@@ -657,7 +746,10 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
               )}
             </nav>
-            <div className="p-3 border-t border-slate-200 lg:hidden">
+            <div className="p-3 border-t border-slate-200">
+              <div className="px-2 py-1 mb-2 text-[11px] text-slate-500 font-medium">
+                Powered by <span className="text-slate-700 font-semibold">SkulApp Technologies</span>
+              </div>
               <Button variant="ghost" fullWidth onClick={handleLogout} size="sm">
                 {t("sign_out")}
               </Button>
@@ -690,7 +782,8 @@ export default function Layout({ children }: LayoutProps) {
               </div>
             </div>
           )}
-          {children ?? <Outlet />}
+          <React.Fragment key={tenantId || "default"}>{children ?? <Outlet />}</React.Fragment>
+          <OnboardingTour />
         </div>
       </div>
     </div>

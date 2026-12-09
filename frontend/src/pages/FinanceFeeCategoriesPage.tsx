@@ -1,15 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
-import { toast } from "../lib/toast";
 import { FeeCategory, FeeCategoryRequest } from "../lib/types";
 import Card from "../components/atoms/Card";
 import Badge from "../components/atoms/Badge";
 import Button from "../components/atoms/Button";
 import Input from "../components/atoms/Input";
 import Dialog from "../components/dialog/Dialog";
+import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import ViewState from "../components/organisms/ViewState";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
+import { useToast } from "../components/toast/ToastProvider";
 
 const emptyForm: FeeCategoryRequest = {
   code: "",
@@ -21,16 +22,9 @@ const emptyForm: FeeCategoryRequest = {
   is_active: true,
 };
 
-/**
- * Manages the school's own fee types.
- *
- * The eight global categories (tuition, boarding, meals, ...) are available to
- * every school and are read-only. A school can add its own categories — for
- * example a lunch programme levy or a swimming fee — and those are only
- * visible to that school.
- */
 export default function FinanceFeeCategoriesPage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [categories, setCategories] = useState<FeeCategory[]>([]);
   const [templates, setTemplates] = useState<FeeCategoryRequest[]>([]);
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -39,6 +33,8 @@ export default function FinanceFeeCategoriesPage() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<FeeCategoryRequest>(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [deactivateTarget, setDeactivateTarget] = useState<FeeCategory | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -55,7 +51,7 @@ export default function FinanceFeeCategoriesPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const openCreate = () => {
@@ -112,10 +108,16 @@ export default function FinanceFeeCategoriesPage() {
     try {
       if (editing) {
         await api.patch(`/finance/fee-categories/${editing.category_id}`, request);
-        toast(t("updated_at"), { type: "success" });
+        toast(`Updated fee category "${request.name}".`, {
+          title: "Fee category updated",
+          type: "success",
+        });
       } else {
         await api.post("/finance/fee-categories", request);
-        toast(t("success"), { type: "success" });
+        toast(`Added "${request.name}". You can now set termly KES amounts under Fee Structures.`, {
+          title: "Fee category created",
+          type: "success",
+        });
       }
       setOpen(false);
       await load();
@@ -136,22 +138,30 @@ export default function FinanceFeeCategoriesPage() {
     }
   };
 
-  const handleDelete = async (category: FeeCategory) => {
+  const handleConfirmDelete = async () => {
+    if (!deactivateTarget) return;
+    setDeactivating(true);
     try {
-      await api.delete(`/finance/fee-categories/${category.category_id}`);
-      toast(t("success"), { type: "success" });
+      await api.delete(`/finance/fee-categories/${deactivateTarget.category_id}`);
+      toast(`"${deactivateTarget.name}" will no longer be selectable on new fee structures.`, {
+        title: "Category deactivated",
+        type: "success",
+      });
+      setDeactivateTarget(null);
       await load();
     } catch (err: any) {
       toast(err?.response?.data?.message || t("errors.network_error"), {
         type: "error",
         title: t("error"),
       });
+    } finally {
+      setDeactivating(false);
     }
   };
 
   if (state === "loading") return <ViewState state="loading" />;
   if (state === "error") {
-    return <ViewState state="error" onRetry={() => { setState("loading"); load(); }} />;
+    return <ViewState state="error" onRetry={() => { setState("loading"); void load(); }} />;
   }
 
   const globalCategories = categories.filter((c) => !c.is_custom);
@@ -159,115 +169,113 @@ export default function FinanceFeeCategoriesPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-5xl mx-auto space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-heading">{t("fee_categories")}</h2>
-              <p className="text-body">{t("fee_categories_description")}</p>
-            </div>
-            <Button variant="primary" onClick={openCreate}>
-              {t("add_fee_category")}
-            </Button>
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-display">{t("fee_categories")}</h1>
+            <p className="text-body">{t("fee_categories_description")}</p>
           </div>
+          <Button variant="primary" onClick={openCreate}>
+            {t("add_fee_category")}
+          </Button>
+        </div>
 
-          {templates.length > 0 && (
-            <Card title={t("quick_add_templates", { defaultValue: "Quick Add from Templates" })}>
-              <p className="text-sm text-gray-500 mb-4">
-                {t("quick_add_templates_desc", { defaultValue: "Add common Kenyan school fee types with one click. Pre-filled with recommended settings." })}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {templates.map((template) => {
-                  const exists = categories.some(
-                    (c) => c.code === template.code && c.tenant_id
-                  );
-                  return (
-                    <Button
-                      key={template.code}
-                      variant={exists ? "secondary" : "ghost"}
-                      size="sm"
-                      className="h-auto py-3 text-left gap-2"
-                      onClick={() => !exists && openCreateFromTemplate(template)}
-                      disabled={exists}
-                    >
-                      <div className="flex-1">
-                        <div className="font-medium">{template.name}</div>
-                        <div className="text-xs text-gray-500">{template.code}</div>
-                      </div>
-                      {exists && (
-                        <Badge variant="default" className="text-xs">
-                          {t("added", { defaultValue: "Added" })}
-                        </Badge>
-                      )}
-                    </Button>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-
-          <Card title={t("custom_fee_categories")}>
-            {customCategories.length === 0 ? (
-              <p className="text-sm text-gray-500">{t("no_custom_fee_categories")}</p>
-            ) : (
-              <ul className="divide-y divide-gray-200">
-                {customCategories.map((category) => (
-                  <li
-                    key={category.category_id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
+        {templates.length > 0 && (
+          <Card title={t("quick_add_templates", { defaultValue: "Quick Add Kenyan School Levies" })}>
+            <p className="text-sm text-slate-500 mb-4">
+              {t("quick_add_templates_desc", {
+                defaultValue: "Add common Kenyan school fee types with one click, pre-filled with recommended settings.",
+              })}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {templates.map((template) => {
+                const exists = categories.some((c) => c.code === template.code && c.tenant_id);
+                return (
+                  <Button
+                    key={template.code}
+                    variant={exists ? "secondary" : "ghost"}
+                    size="sm"
+                    className="h-auto py-3 text-left gap-2 border border-slate-200"
+                    onClick={() => !exists && openCreateFromTemplate(template)}
+                    disabled={exists}
                   >
-                    <div>
-                      <div className="font-medium">
-                        {category.name}{" "}
-                        <span className="text-xs text-gray-500">({category.code})</span>
-                      </div>
-                      {category.description && (
-                        <p className="text-sm text-gray-500">{category.description}</p>
-                      )}
-                      <div className="mt-1 flex gap-2">
-                        {category.is_tuition && <Badge variant="info">{t("is_tuition")}</Badge>}
-                        {category.is_optional && <Badge variant="default">{t("is_optional")}</Badge>}
-                        {category.requires_consent && (
-                          <Badge variant="warning">{t("requires_consent")}</Badge>
-                        )}
-                      </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium truncate">{template.name}</div>
+                      <div className="text-xs font-mono text-slate-500">{template.code}</div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button variant="secondary" size="sm" onClick={() => openEdit(category)}>
-                        {t("edit")}
-                      </Button>
-                      <Button variant="danger" size="sm" onClick={() => handleDelete(category)}>
-                        {t("deactivate")}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    {exists && (
+                      <Badge variant="default" className="text-xs">
+                        {t("added", { defaultValue: "Added" })}
+                      </Badge>
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
           </Card>
+        )}
 
-          <Card title={t("standard_fee_categories")}>
-            <ul className="divide-y divide-gray-200">
-              {globalCategories.map((category) => (
+        <Card title={t("custom_fee_categories")}>
+          {customCategories.length === 0 ? (
+            <p className="text-sm text-slate-500">{t("no_custom_fee_categories")}</p>
+          ) : (
+            <ul className="divide-y divide-slate-200">
+              {customCategories.map((category) => (
                 <li
                   key={category.category_id}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
                 >
                   <div>
-                    <div className="font-medium">
+                    <div className="font-medium text-slate-900">
                       {category.name}{" "}
-                      <span className="text-xs text-gray-500">({category.code})</span>
+                      <span className="text-xs font-mono text-slate-500">({category.code})</span>
                     </div>
                     {category.description && (
-                      <p className="text-sm text-gray-500">{category.description}</p>
+                      <p className="text-sm text-slate-500">{category.description}</p>
                     )}
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {category.is_tuition && <Badge variant="info">{t("is_tuition")}</Badge>}
+                      {category.is_optional && <Badge variant="default">{t("is_optional")}</Badge>}
+                      {category.requires_consent && (
+                        <Badge variant="warning">{t("requires_consent")}</Badge>
+                      )}
+                    </div>
                   </div>
-                  <Badge variant="default">{t("standard")}</Badge>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => openEdit(category)}>
+                      {t("edit")}
+                    </Button>
+                    <Button variant="danger" size="sm" onClick={() => setDeactivateTarget(category)}>
+                      {t("deactivate")}
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
-          </Card>
-        </div>
+          )}
+        </Card>
+
+        <Card title={t("standard_fee_categories")}>
+          <ul className="divide-y divide-slate-200">
+            {globalCategories.map((category) => (
+              <li
+                key={category.category_id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
+              >
+                <div>
+                  <div className="font-medium text-slate-900">
+                    {category.name}{" "}
+                    <span className="text-xs font-mono text-slate-500">({category.code})</span>
+                  </div>
+                  {category.description && (
+                    <p className="text-sm text-slate-500">{category.description}</p>
+                  )}
+                </div>
+                <Badge variant="default">{t("standard")}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
 
         <Dialog
           open={open}
@@ -280,7 +288,7 @@ export default function FinanceFeeCategoriesPage() {
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value })}
               error={fieldErrors.code}
-              placeholder="SWIMMING"
+              placeholder="e.g. SWIMMING"
               required
             />
             <Input
@@ -296,34 +304,37 @@ export default function FinanceFeeCategoriesPage() {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               error={fieldErrors.description}
+              placeholder="Short note shown to bursars"
             />
 
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={!!form.is_tuition}
-                onChange={(e) => setForm({ ...form, is_tuition: e.target.checked })}
-              />
-              {t("is_tuition")}
-            </label>
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={!!form.is_optional}
-                onChange={(e) => setForm({ ...form, is_optional: e.target.checked })}
-              />
-              {t("is_optional")}
-            </label>
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={!!form.requires_consent}
-                onChange={(e) => setForm({ ...form, requires_consent: e.target.checked })}
-              />
-              {t("requires_consent")}
-            </label>
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!form.is_tuition}
+                  onChange={(e) => setForm({ ...form, is_tuition: e.target.checked })}
+                />
+                {t("is_tuition")}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!form.is_optional}
+                  onChange={(e) => setForm({ ...form, is_optional: e.target.checked })}
+                />
+                {t("is_optional")}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={!!form.requires_consent}
+                  onChange={(e) => setForm({ ...form, requires_consent: e.target.checked })}
+                />
+                {t("requires_consent")}
+              </label>
+            </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                 {t("cancel")}
               </Button>
@@ -333,6 +344,20 @@ export default function FinanceFeeCategoriesPage() {
             </div>
           </form>
         </Dialog>
+
+        <ConfirmDialog
+          open={deactivateTarget !== null}
+          onClose={() => setDeactivateTarget(null)}
+          onConfirm={handleConfirmDelete}
+          loading={deactivating}
+          variant="warning"
+          title={
+            deactivateTarget ? `Deactivate "${deactivateTarget.name}"?` : "Deactivate fee category?"
+          }
+          description="You are hiding this custom fee category from new fee structures."
+          consequence="Existing invoices and payment receipts keep this fee line intact; only future structures stop offering it."
+          confirmLabel="Deactivate Category"
+        />
       </div>
     </ErrorBoundary>
   );

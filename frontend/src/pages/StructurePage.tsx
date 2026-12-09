@@ -1,8 +1,12 @@
-import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { useState, useEffect, useCallback } from "react";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
+import ConfirmDialog from "../components/dialog/ConfirmDialog";
+import Button from "../components/atoms/Button";
+import Badge from "../components/atoms/Badge";
+import Input from "../components/atoms/Input";
+import { FormField } from "../components/molecules/FormField";
 import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
@@ -24,7 +28,14 @@ type ClassGroup = {
   learner_count: number;
   created_at: string;
 };
-type Staff = { membership_id: string; email: string; phone_number: string; role: string };
+type Staff = {
+  membership_id: string;
+  first_name?: string;
+  last_name?: string;
+  email: string;
+  phone_number: string;
+  role: string;
+};
 type Subject = { area_id: string; code: string; name: string };
 type TeachingAssignment = {
   assignment_id: string;
@@ -38,10 +49,14 @@ type TeachingAssignment = {
   created_at: string;
 };
 
+type DeleteIntent =
+  | { kind: "stream"; item: Stream }
+  | { kind: "classgroup"; item: ClassGroup }
+  | { kind: "assignment"; item: TeachingAssignment };
+
 export default function StructurePage() {
   const [activeTab, setActiveTab] = useState<"streams" | "classgroups" | "assignments" | "rollover">("streams");
   const [loading, setLoading] = useState(true);
-  const { t } = useTranslation();
   const { toast } = useToast();
 
   // Streams
@@ -65,7 +80,6 @@ export default function StructurePage() {
   const [assignments, setAssignments] = useState<TeachingAssignment[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [taModalOpen, setTaModalOpen] = useState(false);
-  const [editingTA, setEditingTA] = useState<TeachingAssignment | null>(null);
   const [taForm, setTaForm] = useState({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" });
   const [savingTA, setSavingTA] = useState(false);
 
@@ -75,11 +89,11 @@ export default function StructurePage() {
   const [rolloverGrades, setRolloverGrades] = useState<string[]>([]);
   const [rollingOver, setRollingOver] = useState(false);
 
-  useEffect(() => {
-    loadAll();
-  }, [activeTab]);
+  // Confirmation
+  const [deleteIntent, setDeleteIntent] = useState<DeleteIntent | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
     try {
       const [sRes, yRes, gRes, stRes, cgRes, taRes, subRes] = await Promise.all([
@@ -97,29 +111,64 @@ export default function StructurePage() {
       setStaff(Array.isArray(stRes.data) ? stRes.data : []);
       setClassGroups(Array.isArray(cgRes.data) ? cgRes.data : []);
       setAssignments(Array.isArray(taRes.data) ? taRes.data : []);
-      setSubjects(Array.isArray(subRes.data) ? subRes.data.map((a: any) => ({ area_id: a.area_id, code: a.code, name: a.name })) : []);
+      setSubjects(
+        Array.isArray(subRes.data)
+          ? subRes.data.map((a: any) => ({ area_id: a.area_id, code: a.code, name: a.name }))
+          : [],
+      );
     } catch {
-      toast("Failed to load data", { type: "error" });
+      toast("Could not load school structure data. Please refresh or retry.", {
+        title: "Load failed",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
+  }, [toast]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const currentYear = years.find((y) => y.is_current) || years[0];
+  const teacherOptions = staff.filter((s) => s.role === "TEACHER" || s.role === "HEAD" || s.role === "DEPUTY");
+  const staffDisplayName = (s: Staff) => {
+    const full = `${s.first_name || ""} ${s.last_name || ""}`.trim();
+    return full ? `${full} (${s.role})` : `${s.email || s.phone_number} (${s.role})`;
   };
+  const yearLabelFor = (yearId: string) => years.find((y) => y.year_id === yearId)?.year_label || yearId;
 
   // ---- Streams ----
-  const openCreateStream = () => { setEditingStream(null); setStreamForm({ stream_name: "" }); setStreamModalOpen(true); };
-  const openEditStream = (s: Stream) => { setEditingStream(s); setStreamForm({ stream_name: s.stream_name }); setStreamModalOpen(true); };
+  const openCreateStream = () => {
+    setEditingStream(null);
+    setStreamForm({ stream_name: "" });
+    setStreamModalOpen(true);
+  };
+  const openEditStream = (s: Stream) => {
+    setEditingStream(s);
+    setStreamForm({ stream_name: s.stream_name });
+    setStreamModalOpen(true);
+  };
 
   const handleSaveStream = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!streamForm.stream_name.trim()) { toast("Enter stream name", { type: "error" }); return; }
+    if (!streamForm.stream_name.trim()) {
+      toast("Enter a stream name (for example East, West, or Red).", { type: "error" });
+      return;
+    }
     setSavingStream(true);
     try {
       if (editingStream) {
-        await api.patch(`/structure/streams/${editingStream.stream_id}`, { stream_name: streamForm.stream_name.trim() });
-        toast("Stream updated", { type: "success" });
+        await api.patch(`/structure/streams/${editingStream.stream_id}`, {
+          stream_name: streamForm.stream_name.trim(),
+        });
+        toast(`Renamed stream to ${streamForm.stream_name.trim()}.`, { title: "Stream updated", type: "success" });
       } else {
         await api.post("/structure/streams", { stream_name: streamForm.stream_name.trim() });
-        toast("Stream created", { type: "success" });
+        toast(`Created stream "${streamForm.stream_name.trim()}". You can now pair it with grades under Class Groups.`, {
+          title: "Stream added",
+          type: "success",
+        });
       }
       setStreamModalOpen(false);
       setEditingStream(null);
@@ -127,36 +176,50 @@ export default function StructurePage() {
       const sRes = await api.get("/structure/streams");
       setStreams(Array.isArray(sRes.data) ? sRes.data : []);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save", { type: "error" });
+      toast(err.response?.data?.message || "Failed to save stream.", { type: "error" });
     } finally {
       setSavingStream(false);
     }
   };
 
-  const handleDeleteStream = async (id: string) => {
-    if (!confirm("Delete this stream? Class groups using it will block deletion.")) return;
-    try {
-      await api.delete(`/structure/streams/${id}`);
-      toast("Stream deleted", { type: "success" });
-      const sRes = await api.get("/structure/streams");
-      setStreams(Array.isArray(sRes.data) ? sRes.data : []);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to delete", { type: "error" });
-    }
-  };
-
   // ---- Class Groups ----
-  const openCreateCG = () => { setEditingCG(null); setCgForm({ year_id: "", grade_id: "", stream_id: "", class_teacher_id: "" }); setCgModalOpen(true); };
-  const openEditCG = (cg: ClassGroup) => { setEditingCG(cg); setCgForm({ year_id: cg.year_id, grade_id: cg.grade_id, stream_id: cg.stream_id, class_teacher_id: cg.class_teacher_id }); setCgModalOpen(true); };
+  const openCreateCG = () => {
+    setEditingCG(null);
+    setCgForm({
+      year_id: currentYear?.year_id || "",
+      grade_id: "",
+      stream_id: "",
+      class_teacher_id: "",
+    });
+    setCgModalOpen(true);
+  };
+  const openEditCG = (cg: ClassGroup) => {
+    setEditingCG(cg);
+    setCgForm({
+      year_id: cg.year_id,
+      grade_id: cg.grade_id,
+      stream_id: cg.stream_id,
+      class_teacher_id: cg.class_teacher_id || "",
+    });
+    setCgModalOpen(true);
+  };
 
   const handleSaveCG = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cgForm.year_id || !cgForm.grade_id || !cgForm.stream_id) { toast("Select year, grade and stream", { type: "error" }); return; }
+    if (!cgForm.year_id || !cgForm.grade_id || !cgForm.stream_id) {
+      toast("Select the academic year, grade, and stream.", { type: "error" });
+      return;
+    }
     setSavingCG(true);
     try {
       if (editingCG) {
-        await api.patch(`/structure/class-groups/${editingCG.class_group_id}`, { class_teacher_id: cgForm.class_teacher_id || undefined });
-        toast("Class group updated", { type: "success" });
+        await api.patch(`/structure/class-groups/${editingCG.class_group_id}`, {
+          class_teacher_id: cgForm.class_teacher_id || undefined,
+        });
+        toast(`Updated class teacher for ${editingCG.grade_label} ${editingCG.stream_name}.`, {
+          title: "Class teacher updated",
+          type: "success",
+        });
       } else {
         await api.post("/structure/class-groups", {
           year_id: cgForm.year_id,
@@ -164,7 +227,10 @@ export default function StructurePage() {
           stream_id: cgForm.stream_id,
           class_teacher_id: cgForm.class_teacher_id || undefined,
         });
-        toast("Class group created", { type: "success" });
+        toast("Class group created and ready for learner placement and attendance registers.", {
+          title: "Class group created",
+          type: "success",
+        });
       }
       setCgModalOpen(false);
       setEditingCG(null);
@@ -172,71 +238,96 @@ export default function StructurePage() {
       const cgRes = await api.get("/structure/class-groups");
       setClassGroups(Array.isArray(cgRes.data) ? cgRes.data : []);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save", { type: "error" });
+      toast(err.response?.data?.message || "Failed to save class group.", { type: "error" });
     } finally {
       setSavingCG(false);
     }
   };
 
-  const handleDeleteCG = async (id: string) => {
-    if (!confirm("Delete this class group? Enrolments or assignments will block deletion.")) return;
-    try {
-      await api.delete(`/structure/class-groups/${id}`);
-      toast("Class group deleted", { type: "success" });
-      const cgRes = await api.get("/structure/class-groups");
-      setClassGroups(Array.isArray(cgRes.data) ? cgRes.data : []);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to delete", { type: "error" });
-    }
-  };
-
   // ---- Teaching Assignments ----
-  const openCreateTA = () => { setEditingTA(null); setTaForm({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" }); setTaModalOpen(true); };
+  const openCreateTA = () => {
+    setTaForm({
+      staff_membership_id: "",
+      class_group_id: "",
+      subject_id: "",
+      academic_year_id: currentYear?.year_id || "",
+    });
+    setTaModalOpen(true);
+  };
 
   const handleSaveTA = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!taForm.staff_membership_id || !taForm.class_group_id || !taForm.subject_id || !taForm.academic_year_id) {
-      toast("Fill all required fields", { type: "error" });
+      toast("Select teacher, class group, learning area, and academic year.", { type: "error" });
       return;
     }
     setSavingTA(true);
     try {
-      await api.post("/structure/teaching-assignments", {
-        staff_membership_id: taForm.staff_membership_id,
-        class_group_id: taForm.class_group_id,
-        subject_id: taForm.subject_id,
-        academic_year_id: taForm.academic_year_id,
+      await api.post("/structure/teaching-assignments", taForm);
+      toast("The assigned teacher can now enter CBC marks and download markbooks for this class.", {
+        title: "Teaching assignment created",
+        type: "success",
       });
-      toast("Teaching assignment created", { type: "success" });
       setTaModalOpen(false);
-      setEditingTA(null);
       setTaForm({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" });
       const taRes = await api.get("/structure/teaching-assignments");
       setAssignments(Array.isArray(taRes.data) ? taRes.data : []);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to create", { type: "error" });
+      toast(err.response?.data?.message || "Failed to create assignment.", { type: "error" });
     } finally {
       setSavingTA(false);
     }
   };
 
-  const handleDeleteTA = async (id: string) => {
-    if (!confirm("Delete this teaching assignment?")) return;
+  // ---- Unified Delete Confirmation ----
+  const handleConfirmDelete = async () => {
+    if (!deleteIntent) return;
+    setDeleting(true);
     try {
-      await api.delete(`/structure/teaching-assignments/${id}`);
-      toast("Assignment deleted", { type: "success" });
-      const taRes = await api.get("/structure/teaching-assignments");
-      setAssignments(Array.isArray(taRes.data) ? taRes.data : []);
+      if (deleteIntent.kind === "stream") {
+        await api.delete(`/structure/streams/${deleteIntent.item.stream_id}`);
+        toast(`Removed stream "${deleteIntent.item.stream_name}".`, { title: "Stream deleted", type: "success" });
+        const sRes = await api.get("/structure/streams");
+        setStreams(Array.isArray(sRes.data) ? sRes.data : []);
+      } else if (deleteIntent.kind === "classgroup") {
+        await api.delete(`/structure/class-groups/${deleteIntent.item.class_group_id}`);
+        toast(`Removed ${deleteIntent.item.grade_label} ${deleteIntent.item.stream_name}.`, {
+          title: "Class group deleted",
+          type: "success",
+        });
+        const cgRes = await api.get("/structure/class-groups");
+        setClassGroups(Array.isArray(cgRes.data) ? cgRes.data : []);
+      } else {
+        await api.delete(`/structure/teaching-assignments/${deleteIntent.item.assignment_id}`);
+        toast(`Unassigned ${deleteIntent.item.teacher_name} from ${deleteIntent.item.subject_name}.`, {
+          title: "Assignment deleted",
+          type: "success",
+        });
+        const taRes = await api.get("/structure/teaching-assignments");
+        setAssignments(Array.isArray(taRes.data) ? taRes.data : []);
+      }
+      setDeleteIntent(null);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to delete", { type: "error" });
+      toast(err.response?.data?.message || "Cannot delete this record because it is already referenced.", {
+        title: "Delete blocked",
+        type: "error",
+      });
+    } finally {
+      setDeleting(false);
     }
   };
 
   // ---- Rollover ----
   const handleRollover = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rolloverFromYear || !rolloverToYear) { toast("Select both years", { type: "error" }); return; }
-    if (rolloverFromYear === rolloverToYear) { toast("Years must differ", { type: "error" }); return; }
+    if (!rolloverFromYear || !rolloverToYear) {
+      toast("Select both the source year and target year.", { type: "error" });
+      return;
+    }
+    if (rolloverFromYear === rolloverToYear) {
+      toast("Source and target academic years must differ.", { type: "error" });
+      return;
+    }
     setRollingOver(true);
     try {
       const res = await api.post("/structure/class-groups/rollover", {
@@ -244,148 +335,268 @@ export default function StructurePage() {
         to_year_id: rolloverToYear,
         grade_ids: rolloverGrades.length ? rolloverGrades : undefined,
       });
-      toast(`Rolled over ${res.data.copied} class group(s)`, { type: "success" });
+      toast(`Copied ${res.data.copied} class group(s) into ${yearLabelFor(rolloverToYear)}.`, {
+        title: "Year rollover complete",
+        type: "success",
+      });
       setRolloverFromYear("");
       setRolloverToYear("");
       setRolloverGrades([]);
       const cgRes = await api.get("/structure/class-groups");
       setClassGroups(Array.isArray(cgRes.data) ? cgRes.data : []);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Rollover failed", { type: "error" });
+      toast(err.response?.data?.message || "Rollover failed.", { type: "error" });
     } finally {
       setRollingOver(false);
     }
   };
 
   const handleDryRun = async () => {
-    if (!rolloverFromYear || !rolloverToYear) { toast("Select both years", { type: "error" }); return; }
+    if (!rolloverFromYear || !rolloverToYear) {
+      toast("Select both source and target years to preview.", { type: "error" });
+      return;
+    }
     try {
       const res = await api.post("/structure/class-groups/rollover?dry_run=true", {
         from_year_id: rolloverFromYear,
         to_year_id: rolloverToYear,
         grade_ids: rolloverGrades.length ? rolloverGrades : undefined,
       });
-      toast(`Dry run: ${res.data.count} class group(s) would be copied`, { type: "info" });
+      toast(`${res.data.count} class group(s) match this rollover and would be copied. No changes saved yet.`, {
+        title: "Rollover preview",
+        type: "info",
+      });
     } catch (err: any) {
-      toast(err.response?.data?.message || "Dry run failed", { type: "error" });
+      toast(err.response?.data?.message || "Dry run failed.", { type: "error" });
     }
   };
 
-  const currentYear = years.find(y => y.is_current) || years[0];
+  const toggleRolloverGrade = (gradeId: string) => {
+    setRolloverGrades((prev) => (prev.includes(gradeId) ? prev.filter((id) => id !== gradeId) : [...prev, gradeId]));
+  };
+
+  const confirmDialogConfig = deleteIntent
+    ? deleteIntent.kind === "stream"
+      ? {
+          title: `Delete stream "${deleteIntent.item.stream_name}"?`,
+          description: "You are removing this stream label from your school structure.",
+          consequence:
+            "Streams already linked to an active class group cannot be deleted until those class groups are removed first.",
+        }
+      : deleteIntent.kind === "classgroup"
+        ? {
+            title: `Delete ${deleteIntent.item.grade_label} ${deleteIntent.item.stream_name} (${deleteIntent.item.year_label})?`,
+            description: "This removes the class group slot from the academic year.",
+            consequence:
+              "Any enrolled learners, attendance registers, or teaching assignments linked to this class will block deletion.",
+          }
+        : {
+            title: "Remove teaching assignment?",
+            description: `Unassign ${deleteIntent.item.teacher_name} from ${deleteIntent.item.subject_name} (${deleteIntent.item.class_label}).`,
+            consequence:
+              "The teacher will immediately stop seeing this subject in their class markbook and weekly load panel.",
+          }
+    : null;
 
   return (
     <ErrorBoundary>
-      <div className="space-y-6">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-heading mb-6">School Structure</h2>
+      <div className="space-y-6 max-w-6xl mx-auto">
+        <div>
+          <h1 className="text-display">School Structure</h1>
+          <p className="text-body">
+            Define streams, pair grades into class groups with class teachers, assign learning areas, and roll classes into the next year.
+          </p>
+        </div>
 
-          <div className="flex gap-2 mb-6 border-b border-gray-200" role="tablist">
-            {[
-              { id: "streams", label: "Streams" },
-              { id: "classgroups", label: "Class Groups" },
-              { id: "assignments", label: "Teaching Assignments" },
-              { id: "rollover", label: "Year Rollover" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
-                  activeTab === tab.id
-                    ? "border-brand-800 text-brand-800"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap gap-2 border-b border-slate-200" role="tablist">
+          {[
+            { id: "streams", label: "Streams" },
+            { id: "classgroups", label: "Class Groups" },
+            { id: "assignments", label: "Teaching Assignments" },
+            { id: "rollover", label: "Year Rollover" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${
+                activeTab === tab.id
+                  ? "border-brand-800 text-brand-800"
+                  : "border-transparent text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-          {activeTab === "streams" && (
-            <section>
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-semibold">Streams</h3>
-                <button className="btn-primary" onClick={openCreateStream}>Add Stream</button>
+        {activeTab === "streams" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Streams</h2>
+                <p className="text-xs text-slate-500">Labels used to split large grades (e.g. East, West, North, Red).</p>
               </div>
-              {loading ? <Skeleton rows={5} columns={3} /> : (
-                <DataTable
-                  data={streams}
-                  emptyMessage="No streams configured"
-                  columns={[
-                    { key: "stream_name", header: "Name" },
-                    { key: "created_at", header: "Created", render: (r) => r.created_at ? new Date(r.created_at).toLocaleDateString() : "—" },
-                    { key: "actions", header: "Actions", render: (r) => (
+              <Button variant="primary" onClick={openCreateStream}>
+                Add Stream
+              </Button>
+            </div>
+            {loading ? (
+              <Skeleton rows={5} columns={3} />
+            ) : (
+              <DataTable
+                data={streams}
+                emptyMessage="No streams configured yet. Add a stream like East or West."
+                columns={[
+                  { key: "stream_name", header: "Stream Name" },
+                  {
+                    key: "created_at",
+                    header: "Created",
+                    render: (r) => (r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"),
+                  },
+                  {
+                    key: "actions",
+                    header: "Actions",
+                    render: (r) => (
                       <div className="flex gap-2">
-                        <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditStream(r)}>Edit</button>
-                        <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteStream(r.stream_id)}>Delete</button>
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline"
+                          onClick={() => openEditStream(r)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline"
+                          onClick={() => setDeleteIntent({ kind: "stream", item: r })}
+                        >
+                          Delete
+                        </button>
                       </div>
-                    )},
-                  ]}
-                />
-              )}
-            </section>
-          )}
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </section>
+        )}
 
-          {activeTab === "classgroups" && (
-            <section>
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-semibold">Class Groups</h3>
-                <button className="btn-primary" onClick={openCreateCG}>Add Class Group</button>
+        {activeTab === "classgroups" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Class Groups</h2>
+                <p className="text-xs text-slate-500">Active Grade + Stream rooms for each academic year.</p>
               </div>
-              {loading ? <Skeleton rows={5} columns={6} /> : (
-                <DataTable
-                  data={classGroups}
-                  emptyMessage="No class groups configured"
-                  columns={[
-                    { key: "year_label", header: "Year" },
-                    { key: "grade_label", header: "Grade" },
-                    { key: "stream_name", header: "Stream" },
-                    { key: "class_teacher_name", header: "Class Teacher", render: (r) => r.class_teacher_name || "—" },
-                    { key: "learner_count", header: "Learners" },
-                    { key: "actions", header: "Actions", render: (r) => (
+              <Button variant="primary" onClick={openCreateCG}>
+                Add Class Group
+              </Button>
+            </div>
+            {loading ? (
+              <Skeleton rows={5} columns={6} />
+            ) : (
+              <DataTable
+                data={classGroups}
+                emptyMessage="No class groups configured yet."
+                columns={[
+                  { key: "year_label", header: "Year" },
+                  { key: "grade_label", header: "Grade" },
+                  { key: "stream_name", header: "Stream" },
+                  { key: "class_teacher_name", header: "Class Teacher", render: (r) => r.class_teacher_name || "Unassigned" },
+                  {
+                    key: "learner_count",
+                    header: "Learners",
+                    render: (r) => <span className="tabular-nums font-medium">{r.learner_count ?? 0}</span>,
+                  },
+                  {
+                    key: "actions",
+                    header: "Actions",
+                    render: (r) => (
                       <div className="flex gap-2">
-                        <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openEditCG(r)}>Edit Teacher</button>
-                        <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteCG(r.class_group_id)}>Delete</button>
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 text-sm font-medium text-brand-800 hover:underline"
+                          onClick={() => openEditCG(r)}
+                        >
+                          Edit Teacher
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline"
+                          onClick={() => setDeleteIntent({ kind: "classgroup", item: r })}
+                        >
+                          Delete
+                        </button>
                       </div>
-                    )},
-                  ]}
-                />
-              )}
-            </section>
-          )}
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </section>
+        )}
 
-          {activeTab === "assignments" && (
-            <section>
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-semibold">Teaching Assignments</h3>
-                <button className="btn-primary" onClick={openCreateTA}>Add Assignment</button>
+        {activeTab === "assignments" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Teaching Assignments</h2>
+                <p className="text-xs text-slate-500">
+                  Link teachers to learning areas per class. You can also bulk-allocate an entire class on the Teaching Allocation page.
+                </p>
               </div>
-              {loading ? <Skeleton rows={5} columns={6} /> : (
-                <DataTable
-                  data={assignments}
-                  emptyMessage="No teaching assignments"
-                  columns={[
-                    { key: "teacher_name", header: "Teacher" },
-                    { key: "class_label", header: "Class" },
-                    { key: "subject_name", header: "Subject", render: (r) => r.subject_name || r.subject_id },
-                    { key: "academic_year_id", header: "Year" },
-                    { key: "actions", header: "Actions", render: (r) => (
-                      <button className="px-3 py-1 text-sm text-red-600 hover:underline" onClick={() => handleDeleteTA(r.assignment_id)}>Delete</button>
-                    )},
-                  ]}
-                />
-              )}
-            </section>
-          )}
+              <Button variant="primary" onClick={openCreateTA}>
+                Add Assignment
+              </Button>
+            </div>
+            {loading ? (
+              <Skeleton rows={5} columns={5} />
+            ) : (
+              <DataTable
+                data={assignments}
+                emptyMessage="No teaching assignments yet."
+                columns={[
+                  { key: "teacher_name", header: "Teacher" },
+                  { key: "class_label", header: "Class" },
+                  { key: "subject_name", header: "Learning Area", render: (r) => r.subject_name || r.subject_id },
+                  {
+                    key: "academic_year_id",
+                    header: "Academic Year",
+                    render: (r) => <Badge variant="default">{yearLabelFor(r.academic_year_id)}</Badge>,
+                  },
+                  {
+                    key: "actions",
+                    header: "Actions",
+                    render: (r) => (
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline"
+                        onClick={() => setDeleteIntent({ kind: "assignment", item: r })}
+                      >
+                        Remove
+                      </button>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </section>
+        )}
 
-          {activeTab === "rollover" && (
-            <section>
-              <h3 className="text-lg font-semibold mb-4">Year Rollover</h3>
-              <p className="text-sm text-gray-600 mb-6">Copy class groups from one academic year to the next. Teachers are copied; learners must be re-enrolled.</p>
-              <form onSubmit={handleRollover} className="max-w-md space-y-4">
-                <div>
-                  <label className="label">From Year *</label>
+        {activeTab === "rollover" && (
+          <section className="max-w-xl space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Year Rollover</h2>
+              <p className="text-sm text-slate-600 mt-1">
+                Copy class groups and their class teacher assignments from one academic year into the next. Learner promotions are handled separately so dropouts or transfers are not carried forward blindly.
+              </p>
+            </div>
+            <form onSubmit={handleRollover} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField label="From Year" required>
                   <select
                     className="input-field"
                     value={rolloverFromYear}
@@ -393,11 +604,14 @@ export default function StructurePage() {
                     required
                   >
                     <option value="">Select source year…</option>
-                    {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
+                    {years.map((y) => (
+                      <option key={y.year_id} value={y.year_id}>
+                        {y.year_label} {y.is_current ? "(current)" : ""}
+                      </option>
+                    ))}
                   </select>
-                </div>
-                <div>
-                  <label className="label">To Year *</label>
+                </FormField>
+                <FormField label="To Year" required>
                   <select
                     className="input-field"
                     value={rolloverToYear}
@@ -405,175 +619,296 @@ export default function StructurePage() {
                     required
                   >
                     <option value="">Select target year…</option>
-                    {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
+                    {years.map((y) => (
+                      <option key={y.year_id} value={y.year_id}>
+                        {y.year_label} {y.is_current ? "(current)" : ""}
+                      </option>
+                    ))}
                   </select>
+                </FormField>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="label">Limit to specific grades (optional)</span>
+                  {rolloverGrades.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-brand-800 hover:underline"
+                      onClick={() => setRolloverGrades([])}
+                    >
+                      Clear ({rolloverGrades.length})
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <label className="label">Grades (optional)</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-lg border border-slate-200 p-3 bg-slate-50/50">
+                  {grades.map((g) => (
+                    <label key={g.grade_id} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rolloverGrades.includes(g.grade_id)}
+                        onChange={() => toggleRolloverGrade(g.grade_id)}
+                        className="rounded border-slate-300 text-brand-800 focus:ring-brand-700"
+                      />
+                      <span>{g.grade_label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500">Leave all unchecked to copy every grade's class groups.</p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                <Button type="button" variant="secondary" onClick={handleDryRun} disabled={rollingOver}>
+                  Preview Count (Dry Run)
+                </Button>
+                <Button type="submit" variant="primary" loading={rollingOver}>
+                  Run Year Rollover
+                </Button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {/* Stream Modal */}
+        <Dialog
+          open={streamModalOpen}
+          onClose={() => {
+            setStreamModalOpen(false);
+            setEditingStream(null);
+            setStreamForm({ stream_name: "" });
+          }}
+          title={editingStream ? "Edit Stream" : "Add Stream"}
+          className="max-w-md"
+        >
+          <form onSubmit={handleSaveStream} className="space-y-4">
+            <FormField
+              label={
+                <span className="inline-flex items-center gap-1">
+                  Stream Name
+                  <HelpTip text="Short label such as East, West, North, Red, or Blue." />
+                </span>
+              }
+              required
+              helper="Appears alongside each grade (e.g. Grade 4 East)."
+            >
+              <Input
+                required
+                placeholder="e.g. East"
+                value={streamForm.stream_name}
+                onChange={(e) => setStreamForm({ ...streamForm, stream_name: e.target.value })}
+              />
+            </FormField>
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setStreamModalOpen(false);
+                  setEditingStream(null);
+                  setStreamForm({ stream_name: "" });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={savingStream}>
+                {editingStream ? "Update Stream" : "Create Stream"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+
+        {/* Class Group Modal */}
+        <Dialog
+          open={cgModalOpen}
+          onClose={() => {
+            setCgModalOpen(false);
+            setEditingCG(null);
+            setCgForm({ year_id: "", grade_id: "", stream_id: "", class_teacher_id: "" });
+          }}
+          title={editingCG ? `Assign Class Teacher · ${editingCG.grade_label} ${editingCG.stream_name}` : "Add Class Group"}
+          className="max-w-md"
+        >
+          <form onSubmit={handleSaveCG} className="space-y-4">
+            {!editingCG && (
+              <>
+                <FormField label="Academic Year" required>
                   <select
+                    required
                     className="input-field"
-                    multiple
-                    value={rolloverGrades}
-                    onChange={(e) => {
-                      const selected = Array.from(e.target.selectedOptions).map(o => o.value);
-                      setRolloverGrades(selected);
-                    }}
+                    value={cgForm.year_id}
+                    onChange={(e) => setCgForm({ ...cgForm, year_id: e.target.value })}
                   >
-                    {grades.map(g => <option key={g.grade_id} value={g.grade_id}>{g.grade_label}</option>)}
+                    <option value="">Select year…</option>
+                    {years.map((y) => (
+                      <option key={y.year_id} value={y.year_id}>
+                        {y.year_label} {y.is_current ? "(current)" : ""}
+                      </option>
+                    ))}
                   </select>
-                  <p className="text-xs text-gray-500 mt-1">Leave empty to roll over all grades.</p>
-                </div>
-                <div className="flex gap-2 pt-2">
-                  <button type="button" className="btn-secondary" onClick={handleDryRun} disabled={rollingOver}>Dry Run</button>
-                  <button type="submit" className="btn-primary" disabled={rollingOver}>{rollingOver ? "Rolling Over…" : "Roll Over"}</button>
-                </div>
-              </form>
-            </section>
-          )}
+                </FormField>
+                <FormField label="Grade" required>
+                  <select
+                    required
+                    className="input-field"
+                    value={cgForm.grade_id}
+                    onChange={(e) => setCgForm({ ...cgForm, grade_id: e.target.value })}
+                  >
+                    <option value="">Select grade…</option>
+                    {grades.map((g) => (
+                      <option key={g.grade_id} value={g.grade_id}>
+                        {g.grade_label}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="Stream" required>
+                  <select
+                    required
+                    className="input-field"
+                    value={cgForm.stream_id}
+                    onChange={(e) => setCgForm({ ...cgForm, stream_id: e.target.value })}
+                  >
+                    <option value="">Select stream…</option>
+                    {streams.map((s) => (
+                      <option key={s.stream_id} value={s.stream_id}>
+                        {s.stream_name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              </>
+            )}
+            <FormField
+              label="Class Teacher"
+              helper="Class teachers see this room first when taking daily roll call and compiling end-of-term comments."
+            >
+              <select
+                className="input-field"
+                value={cgForm.class_teacher_id}
+                onChange={(e) => setCgForm({ ...cgForm, class_teacher_id: e.target.value })}
+              >
+                <option value="">No class teacher assigned yet</option>
+                {teacherOptions.map((s) => (
+                  <option key={s.membership_id} value={s.membership_id}>
+                    {staffDisplayName(s)}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setCgModalOpen(false);
+                  setEditingCG(null);
+                  setCgForm({ year_id: "", grade_id: "", stream_id: "", class_teacher_id: "" });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={savingCG}>
+                {editingCG ? "Update Teacher" : "Create Class Group"}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
 
-          {/* Stream Modal */}
-          <Dialog open={streamModalOpen} onClose={() => { setStreamModalOpen(false); setEditingStream(null); setStreamForm({ stream_name: "" }); }} title={editingStream ? "Edit Stream" : "Add Stream"} className="max-w-md">
-            <form onSubmit={handleSaveStream}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Stream Name<HelpTip text="e.g. East, West, Red, Blue" /></span>
-                <input
-                  type="text"
-                  required
-                  value={streamForm.stream_name}
-                  onChange={(e) => setStreamForm({ ...streamForm, stream_name: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                />
-              </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => { setStreamModalOpen(false); setEditingStream(null); setStreamForm({ stream_name: "" }); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={savingStream}>{savingStream ? "Saving…" : editingStream ? "Update" : "Create"}</button>
-              </div>
-            </form>
-          </Dialog>
+        {/* Teaching Assignment Modal */}
+        <Dialog
+          open={taModalOpen}
+          onClose={() => {
+            setTaModalOpen(false);
+            setTaForm({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" });
+          }}
+          title="Add Teaching Assignment"
+          className="max-w-md"
+        >
+          <form onSubmit={handleSaveTA} className="space-y-4">
+            <FormField label="Teacher" required>
+              <select
+                required
+                className="input-field"
+                value={taForm.staff_membership_id}
+                onChange={(e) => setTaForm({ ...taForm, staff_membership_id: e.target.value })}
+              >
+                <option value="">Select teacher…</option>
+                {teacherOptions.map((s) => (
+                  <option key={s.membership_id} value={s.membership_id}>
+                    {staffDisplayName(s)}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Class Group" required>
+              <select
+                required
+                className="input-field"
+                value={taForm.class_group_id}
+                onChange={(e) => setTaForm({ ...taForm, class_group_id: e.target.value })}
+              >
+                <option value="">Select class…</option>
+                {classGroups.map((cg) => (
+                  <option key={cg.class_group_id} value={cg.class_group_id}>
+                    {cg.year_label} — {cg.grade_label} {cg.stream_name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Learning Area / Subject" required>
+              <select
+                required
+                className="input-field"
+                value={taForm.subject_id}
+                onChange={(e) => setTaForm({ ...taForm, subject_id: e.target.value })}
+              >
+                <option value="">Select learning area…</option>
+                {subjects.map((s) => (
+                  <option key={s.area_id} value={s.area_id}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Academic Year" required>
+              <select
+                required
+                className="input-field"
+                value={taForm.academic_year_id}
+                onChange={(e) => setTaForm({ ...taForm, academic_year_id: e.target.value })}
+              >
+                <option value="">Select year…</option>
+                {years.map((y) => (
+                  <option key={y.year_id} value={y.year_id}>
+                    {y.year_label} {y.is_current ? "(current)" : ""}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setTaModalOpen(false);
+                  setTaForm({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={savingTA}>
+                Create Assignment
+              </Button>
+            </div>
+          </form>
+        </Dialog>
 
-          {/* Class Group Modal */}
-          <Dialog open={cgModalOpen} onClose={() => { setCgModalOpen(false); setEditingCG(null); setCgForm({ year_id: "", grade_id: "", stream_id: "", class_teacher_id: "" }); }} title={editingCG ? "Edit Class Teacher" : "Add Class Group"} className="max-w-md">
-            <form onSubmit={handleSaveCG}>
-              {!editingCG && (
-                <>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Academic Year *</span>
-                    <select
-                      required
-                      value={cgForm.year_id}
-                      onChange={(e) => setCgForm({ ...cgForm, year_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">Select year…</option>
-                      {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Grade *</span>
-                    <select
-                      required
-                      value={cgForm.grade_id}
-                      onChange={(e) => setCgForm({ ...cgForm, grade_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">Select grade…</option>
-                      {grades.map(g => <option key={g.grade_id} value={g.grade_id}>{g.grade_label}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Stream *</span>
-                    <select
-                      required
-                      value={cgForm.stream_id}
-                      onChange={(e) => setCgForm({ ...cgForm, stream_id: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                    >
-                      <option value="">Select stream…</option>
-                      {streams.map(s => <option key={s.stream_id} value={s.stream_id}>{s.stream_name}</option>)}
-                    </select>
-                  </label>
-                </>
-              )}
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Class Teacher (optional)</span>
-                <select
-                  value={cgForm.class_teacher_id}
-                  onChange={(e) => setCgForm({ ...cgForm, class_teacher_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">No teacher assigned</option>
-                  {staff.filter(s => s.role === "TEACHER" || s.role === "HEAD" || s.role === "DEPUTY").map(s => (
-                    <option key={s.membership_id} value={s.membership_id}>{s.email || s.phone_number} ({s.role})</option>
-                  ))}
-                </select>
-              </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => { setCgModalOpen(false); setEditingCG(null); setCgForm({ year_id: "", grade_id: "", stream_id: "", class_teacher_id: "" }); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={savingCG}>{savingCG ? "Saving…" : editingCG ? "Update" : "Create"}</button>
-              </div>
-            </form>
-          </Dialog>
-
-          {/* Teaching Assignment Modal */}
-          <Dialog open={taModalOpen} onClose={() => { setTaModalOpen(false); setEditingTA(null); setTaForm({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" }); }} title="Add Teaching Assignment" className="max-w-md">
-            <form onSubmit={handleSaveTA}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Teacher *</span>
-                <select
-                  required
-                  value={taForm.staff_membership_id}
-                  onChange={(e) => setTaForm({ ...taForm, staff_membership_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select teacher…</option>
-                  {staff.filter(s => s.role === "TEACHER" || s.role === "HEAD" || s.role === "DEPUTY").map(s => (
-                    <option key={s.membership_id} value={s.membership_id}>{s.email || s.phone_number} ({s.role})</option>
-                  ))}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Class Group *</span>
-                <select
-                  required
-                  value={taForm.class_group_id}
-                  onChange={(e) => setTaForm({ ...taForm, class_group_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select class…</option>
-                  {classGroups.map(cg => <option key={cg.class_group_id} value={cg.class_group_id}>{cg.year_label} — {cg.grade_label} {cg.stream_name}</option>)}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Subject *</span>
-                <select
-                  required
-                  value={taForm.subject_id}
-                  onChange={(e) => setTaForm({ ...taForm, subject_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select subject…</option>
-                  {subjects.map(s => <option key={s.area_id} value={s.area_id}>{s.name} ({s.code})</option>)}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Academic Year *</span>
-                <select
-                  required
-                  value={taForm.academic_year_id}
-                  onChange={(e) => setTaForm({ ...taForm, academic_year_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select year…</option>
-                  {years.map(y => <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>)}
-                </select>
-              </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => { setTaModalOpen(false); setEditingTA(null); setTaForm({ staff_membership_id: "", class_group_id: "", subject_id: "", academic_year_id: "" }); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={savingTA}>{savingTA ? "Creating…" : "Create"}</button>
-              </div>
-            </form>
-          </Dialog>
-        </div>
+        <ConfirmDialog
+          open={deleteIntent !== null}
+          onClose={() => setDeleteIntent(null)}
+          onConfirm={handleConfirmDelete}
+          loading={deleting}
+          variant="danger"
+          title={confirmDialogConfig?.title || "Delete item?"}
+          description={confirmDialogConfig?.description || ""}
+          consequence={confirmDialogConfig?.consequence}
+          confirmLabel="Delete"
+        />
       </div>
     </ErrorBoundary>
   );

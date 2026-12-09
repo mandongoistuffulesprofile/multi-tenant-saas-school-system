@@ -17,6 +17,7 @@ import {
 import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
+import TenantSwitcher from "../molecules/TenantSwitcher";
 
 interface RoleTab extends Tab {
   roles: string[];
@@ -47,7 +48,7 @@ interface TeacherLayoutProps {
 
 export default function TeacherLayout({ children }: TeacherLayoutProps) {
   const { t, i18n } = useTranslation();
-  const { roles, clearAuth } = useAuthStore();
+  const { roles, tenantId, clearAuth } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -125,6 +126,9 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:block">
+            <TenantSwitcher compact />
+          </div>
           <button
             type="button"
             onClick={toggleLang}
@@ -145,7 +149,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto pb-24">{children}</main>
+      <main key={tenantId || "default"} className="flex-1 overflow-y-auto pb-24">{children}</main>
 
       <TabBar tabs={visibleTabs} currentPath={location.pathname} onNavigate={() => setMenuOpen(false)} />
 

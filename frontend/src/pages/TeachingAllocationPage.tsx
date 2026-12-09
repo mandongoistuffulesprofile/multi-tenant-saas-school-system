@@ -5,6 +5,7 @@ import Card from "../components/atoms/Card";
 import Badge from "../components/atoms/Badge";
 import Button from "../components/atoms/Button";
 import ViewState from "../components/organisms/ViewState";
+import { FormField } from "../components/molecules/FormField";
 import { LearningArea } from "../lib/types";
 import { useToast } from "../components/toast/ToastProvider";
 
@@ -27,6 +28,8 @@ interface TeachingAssignmentRow {
 interface TeacherRow {
   membership_id: string;
   user_id: string;
+  first_name?: string;
+  last_name?: string;
   email: string;
   phone_number: string;
   role: string;
@@ -45,30 +48,38 @@ export default function TeachingAllocationPage() {
   const [allocation, setAllocation] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    Promise.all([
-      api.get("/staff"),
-      api.get<LearningArea[]>("/curriculum/areas"),
-      api.get<ClassGroupRow[]>("/structure/class-groups"),
-    ])
-      .then(([staffRes, areasRes, groupsRes]) => {
-        const staff = Array.isArray(staffRes.data) ? staffRes.data : [];
-        setTeachers(
-          staff
-            .filter((s: TeacherRow) => ["TEACHER", "HEAD", "DEPUTY", "SCHOOL_ADMIN"].includes((s.role || "").toUpperCase()))
-            .map((s: TeacherRow) => ({ ...s })),
-        );
-        setAreas(Array.isArray(areasRes.data) ? areasRes.data : []);
-        const groups = Array.isArray(groupsRes.data) ? groupsRes.data : [];
-        setClassGroups(groups);
-        if (groups.length > 0) {
-          setYearId(groups[0].year_id);
-          setClassGroupId(groups[0].class_group_id);
-        }
-        setState("content");
-      })
-      .catch(() => setState("error"));
+  const loadInitial = useCallback(async () => {
+    setState("loading");
+    try {
+      const [staffRes, areasRes, groupsRes] = await Promise.all([
+        api.get("/staff"),
+        api.get<LearningArea[]>("/curriculum/areas"),
+        api.get<ClassGroupRow[]>("/structure/class-groups"),
+      ]);
+      const staff = Array.isArray(staffRes.data) ? staffRes.data : [];
+      setTeachers(
+        staff
+          .filter((s: TeacherRow) =>
+            ["TEACHER", "HEAD", "DEPUTY", "SCHOOL_ADMIN"].includes((s.role || "").toUpperCase()),
+          )
+          .map((s: TeacherRow) => ({ ...s })),
+      );
+      setAreas(Array.isArray(areasRes.data) ? areasRes.data : []);
+      const groups = Array.isArray(groupsRes.data) ? groupsRes.data : [];
+      setClassGroups(groups);
+      if (groups.length > 0) {
+        setYearId((prev) => prev || groups[0].year_id);
+        setClassGroupId((prev) => prev || groups[0].class_group_id);
+      }
+      setState("content");
+    } catch {
+      setState("error");
+    }
   }, []);
+
+  useEffect(() => {
+    void loadInitial();
+  }, [loadInitial]);
 
   const loadAssignments = useCallback(async (groupId: string) => {
     if (!groupId) {
@@ -99,15 +110,22 @@ export default function TeachingAllocationPage() {
     new Map(classGroups.map((g) => [g.year_id, g.year_label || g.year_id])).entries(),
   );
   const groupsForYear = classGroups.filter((g) => !yearId || g.year_id === yearId);
+  const activeClass = classGroups.find((g) => g.class_group_id === classGroupId);
 
-  const teacherName = (membershipId: string) => {
-    const teacher = teachers.find((item) => item.membership_id === membershipId);
-    return teacher?.email || teacher?.phone_number || membershipId;
+  const teacherDisplayName = (teacher: TeacherRow) => {
+    const full = `${teacher.first_name || ""} ${teacher.last_name || ""}`.trim();
+    if (full) return `${full} (${teacher.role})`;
+    return `${teacher.email || teacher.phone_number} (${teacher.role})`;
   };
+
+  const assignedCount = areas.filter((a) => Boolean(allocation[a.area_id])).length;
 
   const handleSave = async () => {
     if (!classGroupId || !yearId) {
-      toast("Choose an academic year and class first.", { type: "error" });
+      toast("Choose an academic year and class first before saving allocations.", {
+        title: "Select a class",
+        type: "error",
+      });
       return;
     }
     setSaving(true);
@@ -129,31 +147,44 @@ export default function TeachingAllocationPage() {
           academic_year_id: yearId,
         });
       }
-      toast("Teaching allocations saved!", { type: "success" });
+      toast(
+        `Saved ${assignedCount} of ${areas.length} learning areas for ${activeClass ? `${activeClass.grade_label} ${activeClass.stream_name}` : "this class"}. Teachers can now see these subjects in their markbooks.`,
+        {
+          title: "Teaching allocations saved",
+          type: "success",
+        },
+      );
       await loadAssignments(classGroupId);
     } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save allocation", { type: "error" });
+      toast(err.response?.data?.message || "Failed to save teaching allocations.", {
+        title: "Save failed",
+        type: "error",
+      });
     } finally {
       setSaving(false);
     }
   };
 
   if (state === "loading") return <ViewState state="loading" />;
-  if (state === "error") return <ViewState state="error" onRetry={() => setState("loading")} />;
+  if (state === "error") return <ViewState state="error" onRetry={() => void loadInitial()} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-display">{t("teaching_allocation")}</h1>
-          <p className="text-body">{t("assign_teachers_to_learning_areas")}</p>
+          <p className="text-body">
+            Assign a responsible teacher to each CBC learning area per class so staff only see their subjects when recording assessments.
+          </p>
+        </div>
+        <div className="text-sm text-slate-600 tabular-nums">
+          <span className="font-semibold text-slate-900">{assignedCount}</span> / {areas.length} learning areas allocated
         </div>
       </div>
 
       <Card>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className="label">{t("academic_year")}</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+          <FormField label={t("academic_year")}>
             <select
               className="input-field"
               value={yearId}
@@ -165,13 +196,18 @@ export default function TeachingAllocationPage() {
             >
               <option value="">{t("select", { defaultValue: "Select" })}</option>
               {years.map(([id, label]) => (
-                <option key={id} value={id}>{label}</option>
+                <option key={id} value={id}>
+                  {label}
+                </option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="label">{t("class_group", { defaultValue: "Class" })}</label>
-            <select className="input-field" value={classGroupId} onChange={(e) => setClassGroupId(e.target.value)}>
+          </FormField>
+          <FormField label={t("class_group", { defaultValue: "Class" })} helper="Changes apply to the selected class when you click Save Allocations.">
+            <select
+              className="input-field"
+              value={classGroupId}
+              onChange={(e) => setClassGroupId(e.target.value)}
+            >
               <option value="">{t("select", { defaultValue: "Select" })}</option>
               {groupsForYear.map((g) => (
                 <option key={g.class_group_id} value={g.class_group_id}>
@@ -179,30 +215,31 @@ export default function TeachingAllocationPage() {
                 </option>
               ))}
             </select>
-          </div>
+          </FormField>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left min-w-[700px]">
-            <thead className="bg-gray-50 border-b border-gray-200">
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full text-left min-w-[640px]">
+            <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">{t("learning_area")}</th>
-                <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">{t("teacher_label")}</th>
-                <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">{t("status")}</th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase">{t("learning_area")}</th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase">{t("teacher_label")}</th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase">{t("status")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {areas.map((area) => {
                 const assigned = allocation[area.area_id];
                 return (
-                  <tr key={area.area_id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 text-sm text-gray-900">
+                  <tr key={area.area_id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-5 py-3.5 text-sm text-slate-900">
                       <div className="font-medium">{area.name}</div>
-                      <div className="text-caption text-gray-500">{area.code}</div>
+                      <div className="text-xs font-mono text-slate-500">{area.code}</div>
                     </td>
-                    <td className="px-6 py-4 text-sm">
+                    <td className="px-5 py-3.5 text-sm">
                       <select
                         className="input-field w-full max-w-xs"
+                        aria-label={`Teacher for ${area.name}`}
                         value={assigned || ""}
                         onChange={(e) => {
                           const value = e.target.value;
@@ -217,16 +254,16 @@ export default function TeachingAllocationPage() {
                         <option value="">{t("unassigned")}</option>
                         {teachers.map((teacher) => (
                           <option key={teacher.membership_id} value={teacher.membership_id}>
-                            {teacher.email || teacher.phone_number || teacher.membership_id}
+                            {teacherDisplayName(teacher)}
                           </option>
                         ))}
                       </select>
                     </td>
-                    <td className="px-6 py-4 text-sm">
+                    <td className="px-5 py-3.5 text-sm">
                       {!assigned ? (
-                        <Badge variant="danger">{t("unassigned")}</Badge>
+                        <Badge variant="warning">{t("unassigned")}</Badge>
                       ) : (
-                        <Badge variant="success">{teacherName(assigned)}</Badge>
+                        <Badge variant="success">Assigned</Badge>
                       )}
                     </td>
                   </tr>
@@ -234,16 +271,20 @@ export default function TeachingAllocationPage() {
               })}
               {areas.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="px-6 py-12 text-center text-gray-500">{t("no_learning_areas")}</td>
+                  <td colSpan={3} className="px-5 py-12 text-center text-slate-500">
+                    {t("no_learning_areas")}
+                  </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between mt-4">
-          <p className="text-caption text-muted">{t("unassigned_warning")}</p>
-          <Button variant="primary" onClick={handleSave} disabled={saving || !classGroupId}>
-            {saving ? "Saving…" : t("save", { defaultValue: "Save allocations" })}
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+          <p className="text-xs text-slate-500">
+            Unassigned learning areas still allow Head Teachers / School Admins to enter marks, but regular teachers will only see subjects assigned here.
+          </p>
+          <Button variant="primary" onClick={handleSave} loading={saving} disabled={!classGroupId}>
+            Save Allocations
           </Button>
         </div>
       </Card>

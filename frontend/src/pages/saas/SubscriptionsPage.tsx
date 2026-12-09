@@ -1,76 +1,298 @@
-import { api } from "../../lib/api";
-import { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Card from "../../components/atoms/Card";
-import { KPIStatCard } from "../../components/atoms/Card";
+import { api } from "../../lib/api";
+import { useToast } from "../../components/toast/ToastProvider";
+import Card, { KPIStatCard } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
+import Button from "../../components/atoms/Button";
+import Dialog from "../../components/dialog/Dialog";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+import { FormField } from "../../components/molecules/FormField";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { Plan, Subscription } from "../../lib/types";
 
 export default function SubscriptionsPage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subs, setSubs] = useState<Subscription[]>([]);
+  const [tenants, setTenants] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-  
-  useEffect(() => {
-    Promise.all([
-      api.get("/platform/subscriptions").then(r => Array.isArray(r.data) ? r.data : []).catch(() => []),
-      api.get("/platform/plans").then(r => Array.isArray(r.data) ? r.data : []).catch(() => [])
-    ]).then(([s, p]) => {
-      setSubs(s);
-      setPlans(p);
+  const [editing, setEditing] = useState<Subscription | null>(null);
+  const [editForm, setEditForm] = useState({ plan_id: "", status: "ACTIVE", auto_renew: true });
+  const [saving, setSaving] = useState(false);
+  const [confirmSuspend, setConfirmSuspend] = useState(false);
+
+  const load = useCallback(async () => {
+    setState("loading");
+    try {
+      const [sRes, pRes, tRes] = await Promise.all([
+        api.get("/platform/subscriptions"),
+        api.get("/platform/plans"),
+        api.get("/platform/tenants"),
+      ]);
+      setSubs(Array.isArray(sRes.data) ? sRes.data : []);
+      setPlans(Array.isArray(pRes.data) ? pRes.data : []);
+      setTenants(Array.isArray(tRes.data) ? tRes.data : []);
       setState("content");
-    });
-    // Safety net: never wedge in a permanent spinner.
-    const safety = setTimeout(() => setState((s) => (s === "loading" ? "content" : s)), 2500);
-    return () => clearTimeout(safety);
+    } catch {
+      setState("error");
+    }
   }, []);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openManage = (row: Subscription) => {
+    setEditing(row);
+    setEditForm({
+      plan_id: row.plan_id,
+      status: row.status,
+      auto_renew: Boolean(row.auto_renew),
+    });
+    setConfirmSuspend(false);
+  };
+
+  const applySave = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      await api.patch(`/platform/subscriptions/${editing.subscription_id}`, editForm);
+      const school = tenants.find((item) => item.tenant_id === editing.tenant_id);
+      toast(`Updated subscription plan and billing status for ${school?.school_name || editing.tenant_id}.`, {
+        title: "Subscription updated",
+        type: "success",
+      });
+      setEditing(null);
+      setConfirmSuspend(false);
+      await load();
+    } catch {
+      toast("Failed to update subscription.", { type: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editForm.status === "SUSPENDED" || editForm.status === "CANCELLED") {
+      setConfirmSuspend(true);
+      return;
+    }
+    void applySave();
+  };
 
   if (state === "loading") return <ViewState state="loading" />;
+  if (state === "error") {
+    return (
+      <ViewState
+        state="error"
+        message="Unable to load platform subscriptions."
+        onRetry={() => void load()}
+      />
+    );
+  }
 
-  const mrr = subs.reduce((t, sub) => {
+  const mrr = subs.reduce((acc, sub) => {
     const plan = plans.find((p) => p.plan_id === sub.plan_id);
-    return t + (sub.status === "CANCELLED" ? 0 : plan?.price_monthly ?? 0);
+    return acc + (sub.status === "CANCELLED" ? 0 : plan?.price_monthly ?? 0);
   }, 0);
+
+  const enrichedSubs = subs.map((s) => {
+    const school = tenants.find((ten) => ten.tenant_id === s.tenant_id);
+    const plan = plans.find((p) => p.plan_id === s.plan_id);
+    return {
+      ...s,
+      school_name: (s as any).school_name || school?.school_name || s.tenant_id,
+      subdomain: (s as any).subdomain || school?.subdomain || "",
+      plan_name: plan?.name || s.plan_id,
+    };
+  });
+
+  const filteredSubs = enrichedSubs.filter((row) => {
+    const matchesSearch =
+      !search.trim() ||
+      row.school_name.toLowerCase().includes(search.toLowerCase()) ||
+      row.subdomain.toLowerCase().includes(search.toLowerCase());
+    const matchesStatus = statusFilter === "ALL" || row.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <div className="p-4 space-y-6">
-      <h1 className="text-display font-display">{t("saas.subscriptions")}</h1>
+      <div>
+        <h1 className="text-display font-display text-slate-900">{t("saas.subscriptions")}</h1>
+        <p className="text-caption mt-1">Manage school billing tiers, renewal preferences, and overdue plans.</p>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPIStatCard title={t("saas.total_plans", { defaultValue: "Total Plans" })} value={plans.length} />
-        <KPIStatCard title={t("saas.active_subs", { defaultValue: "Active Subscriptions" })} value={subs.filter((s) => s.status === "ACTIVE").length} />
-        <KPIStatCard title={t("saas.mrr", { defaultValue: "MRR" })} value={`KES ${mrr}`} />
-        <KPIStatCard title={t("saas.arrears", { defaultValue: "Arrears" })} value={subs.filter((s) => s.status === "PAST_DUE").length} />
+        <KPIStatCard
+          title={t("saas.active_subs", { defaultValue: "Active Subscriptions" })}
+          value={subs.filter((s) => s.status === "ACTIVE").length}
+        />
+        <KPIStatCard
+          title={t("saas.mrr", { defaultValue: "MRR" })}
+          value={`KES ${mrr.toLocaleString()}`}
+        />
+        <KPIStatCard
+          title={t("saas.arrears", { defaultValue: "Past Due" })}
+          value={subs.filter((s) => s.status === "PAST_DUE").length}
+        />
       </div>
-      <Card className="p-4">
-        <h3 className="text-heading mb-3">{t("saas.subscription_list", { defaultValue: "Subscriptions" })}</h3>
+
+      <Card className="p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input
+            type="text"
+            className="input-field max-w-xs"
+            placeholder="Search by school or subdomain…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {["ALL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md border ${
+                  statusFilter === st
+                    ? "bg-brand-800 text-white border-brand-800"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <DataTable
-          data={subs}
+          data={filteredSubs}
           columns={[
-            { key: "school_name", header: "School / Subdomain", render: (row: any) => (
-              <span>
-                <b>{row.school_name || row.tenant_id}</b>
-                {row.subdomain ? <span className="block text-[10px] text-slate-400 font-mono">{row.subdomain}</span> : null}
-              </span>
-            ) },
-            { key: "plan_id", header: t("saas.plan") },
-            { key: "status", header: t("status"), render: (row: any) => <BadgeVariant row={row} /> },
-            { key: "started_at", header: t("saas.started_at") },
-            { key: "ends_at", header: t("saas.ends_at") },
-            { key: "auto_renew", header: t("saas.auto_renew"), render: (row: any) => row.auto_renew ? t("yes") : t("no") },
+            {
+              key: "school_name",
+              header: "School",
+              render: (row: any) => (
+                <div>
+                  <span className="font-semibold text-slate-900 block">{row.school_name}</span>
+                  {row.subdomain && <span className="text-xs text-slate-500 font-mono">{row.subdomain}.skulapp.co.ke</span>}
+                </div>
+              ),
+            },
+            { key: "plan_name", header: t("saas.plan") },
+            {
+              key: "status",
+              header: t("status"),
+              render: (row: any) => (
+                <Badge
+                  variant={
+                    row.status === "ACTIVE"
+                      ? "success"
+                      : row.status === "PAST_DUE"
+                        ? "warning"
+                        : row.status === "SUSPENDED"
+                          ? "danger"
+                          : "default"
+                  }
+                >
+                  {row.status}
+                </Badge>
+              ),
+            },
+            {
+              key: "started_at",
+              header: t("saas.started_at"),
+              render: (row: any) => (row.started_at ? new Date(row.started_at).toLocaleDateString() : "—"),
+            },
+            {
+              key: "auto_renew",
+              header: t("saas.auto_renew"),
+              render: (row: any) => (row.auto_renew ? t("yes") : t("no")),
+            },
+            {
+              key: "actions",
+              header: t("actions"),
+              render: (row: any) => (
+                <Button size="sm" variant="secondary" onClick={() => openManage(row)}>
+                  Manage Plan
+                </Button>
+              ),
+            },
           ]}
-          emptyMessage={t("no_subscriptions", { defaultValue: "No subscriptions" })}
+          emptyMessage={t("no_subscriptions", { defaultValue: "No matching subscriptions." })}
           keyField="subscription_id"
         />
       </Card>
+
+      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title="Manage School Subscription" className="max-w-md">
+        <form onSubmit={handleFormSubmit} className="space-y-4">
+          <FormField label="Subscription Plan" required>
+            <select
+              className="input-field"
+              value={editForm.plan_id}
+              onChange={(e) => setEditForm({ ...editForm, plan_id: e.target.value })}
+              required
+            >
+              {plans.map((p) => (
+                <option key={p.plan_id} value={p.plan_id}>
+                  {p.name} — KES {Number(p.price_monthly).toLocaleString()}/mo
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label="Billing Status" required>
+            <select
+              className="input-field"
+              value={editForm.status}
+              onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+              required
+            >
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="PAST_DUE">PAST_DUE (Grace warning)</option>
+              <option value="SUSPENDED">SUSPENDED (Lock access)</option>
+              <option value="CANCELLED">CANCELLED</option>
+            </select>
+          </FormField>
+
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+              checked={editForm.auto_renew}
+              onChange={(e) => setEditForm({ ...editForm, auto_renew: e.target.checked })}
+            />
+            <span>Auto-renew subscription each billing cycle</span>
+          </label>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={saving}>
+              Save Subscription
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmSuspend}
+        onClose={() => setConfirmSuspend(false)}
+        onConfirm={applySave}
+        loading={saving}
+        variant="danger"
+        title={`Confirm ${editForm.status} status?`}
+        description="Marking a school subscription as Suspended or Cancelled disables access for school users until settled."
+        confirmLabel="Confirm Status Change"
+      />
     </div>
   );
-}
-
-function BadgeVariant({ row }: { row: any }) {
-  const colors: Record<string, string> = { ACTIVE: "bg-emerald-100 text-emerald-800 border-emerald-200", PAST_DUE: "bg-amber-100 text-amber-700", SUSPENDED: "bg-red-100 text-red-700", CANCELLED: "bg-gray-100 text-gray-700" };
-  return <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[row.status] || "bg-gray-100 text-gray-700"}`}>{row.status}</span>;
 }

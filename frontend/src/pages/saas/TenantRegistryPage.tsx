@@ -1,8 +1,11 @@
-import { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/toast/ToastProvider";
 import Card from "../../components/atoms/Card";
+import Badge from "../../components/atoms/Badge";
+import Button from "../../components/atoms/Button";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { api } from "../../lib/api";
@@ -13,140 +16,227 @@ export default function TenantRegistryPage() {
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [tenants, setTenants] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
+  const [pendingAction, setPendingAction] = useState<{
+    tenantId: string;
+    schoolName: string;
+    currentStatus: string;
+    nextStatus: "ACTIVE" | "SUSPENDED";
+  } | null>(null);
+  const [updating, setUpdating] = useState(false);
 
   const fetchTenants = () => {
-    api.get("/platform/tenants")
+    setState("loading");
+    api
+      .get("/platform/tenants")
       .then((res) => {
-        const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+        const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
         setTenants(list);
         setState("content");
       })
       .catch(() => {
-        // Fallback gracefully if zero
-        setTenants([]);
-        setState("content");
+        setState("error");
       });
   };
 
   useEffect(() => {
     fetchTenants();
-    // Safety net: the registry must never wedge in a permanent spinner
-    // (e.g. stale module/HTTP-cache races during dev-server restarts).
-    const safety = setTimeout(() => setState((s) => (s === "loading" ? "content" : s)), 2500);
-    return () => clearTimeout(safety);
   }, []);
 
-  const handleToggleStatus = async (tenantId: string, currentStatus: string) => {
-    const nextStatus = currentStatus === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+  const handleConfirmToggle = async () => {
+    if (!pendingAction) return;
+    setUpdating(true);
     try {
-      await api.put(`/platform/tenants/${tenantId}/status`, { status: nextStatus });
-      toast(nextStatus === "SUSPENDED" ? "Tenant suspended" : "Tenant activated", { type: "success" });
+      await api.put(`/platform/tenants/${pendingAction.tenantId}/status`, { status: pendingAction.nextStatus });
+      toast(
+        pendingAction.nextStatus === "SUSPENDED"
+          ? `${pendingAction.schoolName} has been suspended.`
+          : `${pendingAction.schoolName} is now active.`,
+        {
+          title: pendingAction.nextStatus === "SUSPENDED" ? "School suspended" : "School activated",
+          type: pendingAction.nextStatus === "SUSPENDED" ? "warning" : "success",
+        },
+      );
+      setPendingAction(null);
       fetchTenants();
-    } catch (err) {
-      toast("Failed to update tenant status", { type: "error" });
+    } catch {
+      toast("Failed to update school status.", { type: "error" });
     } finally {
-      setPending(null);
+      setUpdating(false);
     }
   };
 
-  // Suspending a school locks out its whole community — require explicit
-  // confirmation with the school name spelled out.
-  const [pending, setPending] = useState<{ tenantId: string; schoolName: string } | null>(null);
-  const requestToggle = (row: any) => {
-    if (row.status === "SUSPENDED") return handleToggleStatus(row.tenant_id, row.status);
-    setPending({ tenantId: row.tenant_id, schoolName: row.school_name || row.subdomain || "this school" });
-  };
-
   if (state === "loading") return <ViewState state="loading" />;
+  if (state === "error") {
+    return (
+      <ViewState
+        state="error"
+        message="Unable to load registered schools."
+        onRetry={fetchTenants}
+      />
+    );
+  }
+
+  const filtered = tenants.filter((row) => {
+    const matchesSearch =
+      !search.trim() ||
+      String(row.school_name || "").toLowerCase().includes(search.toLowerCase()) ||
+      String(row.subdomain || "").toLowerCase().includes(search.toLowerCase()) ||
+      String(row.county || "").toLowerCase().includes(search.toLowerCase());
+    const st = String(row.status || "ACTIVE").toUpperCase();
+    const matchesStatus = statusFilter === "ALL" || st === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <div className="p-4 space-y-4">
-      <h1 className="text-display font-display">{t("saas.tenants")}</h1>
-      <Card className="p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-display font-display text-slate-900">{t("saas.tenants")}</h1>
+          <p className="text-caption mt-1">
+            Review onboarding progress, launch school setup, or suspend/reinstate licences.
+          </p>
+        </div>
+        <Button size="sm" onClick={() => navigate("/platform/tenants/onboarding")}>
+          Onboard New School
+        </Button>
+      </div>
+
+      <Card className="p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input
+            type="text"
+            className="input-field max-w-xs"
+            placeholder="Search by school, subdomain, or county…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className="flex items-center gap-1.5">
+            {(["ALL", "ACTIVE", "SUSPENDED"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md border ${
+                  statusFilter === st
+                    ? "bg-brand-800 text-white border-brand-800"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <DataTable
-          data={tenants}
+          data={filtered}
           columns={[
-            { key: "school_name", header: 'School' },
-            { key: "subdomain", header: t("subdomain") },
-            { key: "learners", header: 'Learners' },
-            { key: "onboarding_status", header: 'Setup', render: (row: any) => <span className="text-xs">{row.onboarding_status || "—"}{row.onboarding_step ? ` (${row.onboarding_step})` : ""}</span> },
-            { key: "status", header: t("status"), render: (row: any) => <BadgeVariant status={row.status || "ACTIVE"} /> },
             {
-              key: "actions",
-              header: t("actions"),
+              key: "school_name",
+              header: "School",
               render: (row: any) => (
-                <div className="flex gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/platform/tenants/${row.tenant_id}/setup`)}
-                    className="px-2.5 py-1 text-xs border rounded-lg font-medium text-brand-800 hover:bg-brand-50 transition"
-                  >
-                    Setup
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => requestToggle(row)}
-                    className="px-2.5 py-1 text-xs border rounded-lg font-medium text-gray-700 hover:bg-gray-100 transition"
-                  >
-                    {row.status === "SUSPENDED" ? "Activate" : "Suspend"}
-                  </button>
+                <div>
+                  <span className="font-medium text-slate-900 block">{row.school_name}</span>
+                  <span className="text-xs text-slate-500">{row.county || "Kenya"}</span>
                 </div>
               ),
             },
+            {
+              key: "subdomain",
+              header: t("subdomain"),
+              render: (row: any) => <span className="font-mono text-xs">{row.subdomain}.skulapp.co.ke</span>,
+            },
+            {
+              key: "learners",
+              header: "Learners",
+              render: (row: any) => <span className="font-mono tabular-nums">{row.learners ?? 0}</span>,
+            },
+            {
+              key: "onboarding_status",
+              header: "Setup",
+              render: (row: any) => (
+                <span className="text-xs text-slate-600">
+                  {row.onboarding_status || "ACTIVE"}
+                  {row.onboarding_step ? ` · ${row.onboarding_step}` : ""}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              header: t("status"),
+              render: (row: any) => {
+                const st = row.status || "ACTIVE";
+                return (
+                  <Badge variant={st === "ACTIVE" ? "success" : st === "SUSPENDED" ? "danger" : "warning"}>
+                    {st}
+                  </Badge>
+                );
+              },
+            },
+            {
+              key: "actions",
+              header: t("actions"),
+              render: (row: any) => {
+                const st = row.status || "ACTIVE";
+                const nextStatus = st === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+                return (
+                  <div className="flex gap-2 flex-wrap">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => navigate(`/platform/tenants/${row.tenant_id}/setup`)}
+                    >
+                      Setup
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={nextStatus === "SUSPENDED" ? "danger" : "primary"}
+                      onClick={() =>
+                        setPendingAction({
+                          tenantId: row.tenant_id,
+                          schoolName: row.school_name || row.subdomain,
+                          currentStatus: st,
+                          nextStatus,
+                        })
+                      }
+                    >
+                      {st === "SUSPENDED" ? "Activate" : "Suspend"}
+                    </Button>
+                  </div>
+                );
+              },
+            },
           ]}
-          emptyMessage={'No tenants registered yet.'}
+          emptyMessage="No schools match the current search or filter."
           keyField="tenant_id"
         />
       </Card>
 
-      {pending && (
-        <div
-          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => e.target === e.currentTarget && setPending(null)}
-        >
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
-            <div>
-              <h3 className="text-heading font-display">Suspend {pending.schoolName}?</h3>
-              <p className="text-body text-gray-600 mt-2">
-                Every user at this school — admins, teachers, BOM and parents — will be locked out until
-                the tenant is reactivated. Existing data is preserved.
-              </p>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPending(null)}
-                className="px-4 py-2 text-sm border rounded-lg font-medium text-gray-700 hover:bg-gray-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleStatus(pending.tenantId, "ACTIVE")}
-                className="px-4 py-2 text-sm rounded-lg font-semibold bg-slate-900 text-white hover:bg-slate-900"
-              >
-                Suspend school
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        onClose={() => setPendingAction(null)}
+        onConfirm={handleConfirmToggle}
+        loading={updating}
+        variant={pendingAction?.nextStatus === "SUSPENDED" ? "danger" : "primary"}
+        title={
+          pendingAction?.nextStatus === "SUSPENDED"
+            ? `Suspend ${pendingAction.schoolName}?`
+            : `Activate ${pendingAction?.schoolName}?`
+        }
+        description={
+          pendingAction?.nextStatus === "SUSPENDED"
+            ? "Every user at this school — head teacher, teachers, bursar, and parents — will be locked out until reactivated."
+            : "This restores sign-in access for all staff and parents at this school."
+        }
+        consequence={
+          pendingAction?.nextStatus === "SUSPENDED"
+            ? "Existing learner, fee, and assessment records remain safely stored."
+            : undefined
+        }
+        confirmLabel={pendingAction?.nextStatus === "SUSPENDED" ? "Suspend School" : "Activate School"}
+      />
     </div>
-  );
-}
-
-function BadgeVariant({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    ACTIVE: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    PAST_DUE: "bg-amber-100 text-amber-700",
-    SUSPENDED: "bg-red-100 text-red-700",
-    CANCELLED: "bg-gray-100 text-gray-700",
-  };
-  return (
-    <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${colors[status] || "bg-gray-100 text-gray-700"}`}>
-      {status}
-    </span>
   );
 }

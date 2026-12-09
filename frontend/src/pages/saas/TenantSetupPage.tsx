@@ -26,13 +26,13 @@ const STEPS = [
   },
   {
     key: "structure",
-    title: "Academic structure",
-    blurb: "Pick the grades the school teaches, then name its streams.",
+    title: "CBC curriculum & streams",
+    blurb: "Pin the KICD CBC curriculum, select grades, and apply stream presets.",
   },
   {
     key: "finance",
-    title: "Finance baseline",
-    blurb: "One fee category and a per-term amount. The school refines this after handoff.",
+    title: "Fee schedule baseline",
+    blurb: "Configure Kenyan term fee categories across CBC bands plus M-PESA channels.",
   },
   {
     key: "seeds",
@@ -52,7 +52,7 @@ type StepKey = (typeof STEPS)[number]["key"];
 const STEP_CHECKS: Record<StepKey, string[]> = {
   profile: [],
   calendar: ["academic_year", "current_year", "terms"],
-  structure: ["structure"],
+  structure: ["structure", "curriculum"],
   finance: ["finance", "payment_channels"],
   seeds: ["staff_signin"],
   review: ["school_admin"],
@@ -138,10 +138,57 @@ type Calendar = {
   terms: Term[];
 };
 
+type LevelBand = "ECDE" | "LOWER_PRIMARY" | "UPPER_PRIMARY" | "JUNIOR_SCHOOL";
+
+const BAND_META: { key: LevelBand; label: string; shortLabel: string }[] = [
+  { key: "ECDE", label: "Pre-Primary (PP1–PP2)", shortLabel: "PP1–PP2" },
+  { key: "LOWER_PRIMARY", label: "Lower Primary (G1–G3)", shortLabel: "G1–G3" },
+  { key: "UPPER_PRIMARY", label: "Upper Primary (G4–G6)", shortLabel: "G4–G6" },
+  { key: "JUNIOR_SCHOOL", label: "Junior School (G7–G9)", shortLabel: "G7–G9" },
+];
+
+const GRADING_MODES = [
+  { value: "AUTO", label: "KICD Auto (4-level PP1–G3 · 8-level G4–G9)" },
+  { value: "EIGHT_POINT", label: "8-Point Rubric (EE1–BE2 across all grades)" },
+  { value: "FOUR_POINT", label: "4-Point Rubric (EE / ME / AE / BE)" },
+];
+
+const KENYA_CALENDAR_PRESETS: Record<
+  "2026" | "2027",
+  { year_label: string; start_date: string; end_date: string; terms: Term[] }
+> = {
+  "2026": {
+    year_label: "2026",
+    start_date: "06/01/2026",
+    end_date: "30/10/2026",
+    terms: [
+      { term_name: "Term 1 2026", start_date: "06/01/2026", end_date: "03/04/2026" },
+      { term_name: "Term 2 2026", start_date: "27/04/2026", end_date: "31/07/2026" },
+      { term_name: "Term 3 2026", start_date: "24/08/2026", end_date: "30/10/2026" },
+    ],
+  },
+  "2027": {
+    year_label: "2027",
+    start_date: "04/01/2027",
+    end_date: "29/10/2027",
+    terms: [
+      { term_name: "Term 1 2027", start_date: "04/01/2027", end_date: "02/04/2027" },
+      { term_name: "Term 2 2027", start_date: "26/04/2027", end_date: "30/07/2027" },
+      { term_name: "Term 3 2027", start_date: "23/08/2027", end_date: "29/10/2027" },
+    ],
+  },
+};
+
+type FeeLineItem = {
+  id: string;
+  name: string;
+  code: string;
+  is_mandatory: boolean;
+  amounts: Record<LevelBand, string>;
+};
+
 type Finance = {
-  category_name: string;
-  category_code: string;
-  amount: string;
+  items: FeeLineItem[];
   grade_ids: string[];
   paybill: string;
   till: string;
@@ -151,6 +198,45 @@ const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+const makeFeeItem = (
+  name: string,
+  code: string,
+  is_mandatory: boolean,
+  amounts: Partial<Record<LevelBand, string | number>> = {},
+): FeeLineItem => ({
+  id: newId(),
+  name,
+  code,
+  is_mandatory,
+  amounts: {
+    ECDE: String(amounts.ECDE ?? ""),
+    LOWER_PRIMARY: String(amounts.LOWER_PRIMARY ?? ""),
+    UPPER_PRIMARY: String(amounts.UPPER_PRIMARY ?? ""),
+    JUNIOR_SCHOOL: String(amounts.JUNIOR_SCHOOL ?? ""),
+  },
+});
+
+const defaultFinanceItems = (): FeeLineItem[] => [
+  makeFeeItem("Tuition Fee", "TUITION", true, {
+    ECDE: "14500",
+    LOWER_PRIMARY: "18000",
+    UPPER_PRIMARY: "21500",
+    JUNIOR_SCHOOL: "26000",
+  }),
+  makeFeeItem("School Feeding / Lunch", "LUNCH", false, {
+    ECDE: "5500",
+    LOWER_PRIMARY: "6500",
+    UPPER_PRIMARY: "6500",
+    JUNIOR_SCHOOL: "7000",
+  }),
+  makeFeeItem("Assessment & KNEC Materials", "EXAM_FEE", true, {
+    ECDE: "1000",
+    LOWER_PRIMARY: "1200",
+    UPPER_PRIMARY: "1500",
+    JUNIOR_SCHOOL: "2000",
+  }),
+];
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -325,14 +411,16 @@ export default function TenantSetupPage() {
   const [streams, setStreams] = useState<string[]>([]);
   const [streamInput, setStreamInput] = useState("");
   const [gradeStreams, setGradeStreams] = useState<Record<string, string[]>>({});
+  const [curriculumVersionId, setCurriculumVersionId] = useState<string>("cv-kicd-2026");
+  const [gradingMode, setGradingMode] = useState<string>("AUTO");
   const [finance, setFinance] = useState<Finance>({
-    category_name: "Tuition",
-    category_code: "TUITION",
-    amount: "",
+    items: defaultFinanceItems(),
     grade_ids: [],
     paybill: "",
     till: "",
   });
+  const [cloneSourceId, setCloneSourceId] = useState<string>("");
+  const [cloning, setCloning] = useState(false);
   const [staffRows, setStaffRows] = useState<StaffRow[]>([emptyStaffRow()]);
   const [learnerRows, setLearnerRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
   const [handoffAck, setHandoffAck] = useState(false);
@@ -347,6 +435,7 @@ export default function TenantSetupPage() {
 
   const hydrate = (payload: any) => {
     const school = payload?.school || {};
+    const gradeList: Grade[] = Array.isArray(payload?.grades) ? payload.grades : [];
     setProfile({
       school_name: school.school_name || "",
       county: school.county || "",
@@ -395,19 +484,57 @@ export default function TenantSetupPage() {
         }
       }
       setGradeStreams(map);
+      if (structure.curriculum_version_id) setCurriculumVersionId(structure.curriculum_version_id);
+      if (structure.grading_mode) setGradingMode(structure.grading_mode);
+    }
+
+    if (draft.curriculum && typeof draft.curriculum === "object") {
+      if (draft.curriculum.version_id) setCurriculumVersionId(draft.curriculum.version_id);
+      if (draft.curriculum.grading_mode) setGradingMode(draft.curriculum.grading_mode);
     }
 
     const fin = draft.finance;
     if (fin && typeof fin === "object") {
-      const cat = Array.isArray(fin.categories) ? fin.categories[0] : null;
+      const cats: any[] = Array.isArray(fin.categories) ? fin.categories : [];
       const structures: any[] = Array.isArray(fin.structures) ? fin.structures : [];
       const channels: any[] = Array.isArray(fin.channels) ? fin.channels : [];
       const paybill = channels.find((c) => String(c.channel_type).toUpperCase() === "PAYBILL");
       const till = channels.find((c) => String(c.channel_type).toUpperCase() === "TILL");
+
+      const bandByGrade = new Map<string, LevelBand>();
+      for (const g of gradeList) {
+        if (g.grade_id && g.level_band) bandByGrade.set(g.grade_id, g.level_band as LevelBand);
+      }
+
+      const items: FeeLineItem[] =
+        cats.length > 0
+          ? cats.map((cat) => {
+              const code = String(cat.code || "TUITION").toUpperCase();
+              const amounts: Record<LevelBand, string> = {
+                ECDE: "",
+                LOWER_PRIMARY: "",
+                UPPER_PRIMARY: "",
+                JUNIOR_SCHOOL: "",
+              };
+              for (const st of structures) {
+                const stCode = String(st.category_code || cats[0]?.code || "TUITION").toUpperCase();
+                if (stCode !== code) continue;
+                const band = bandByGrade.get(st.grade_id);
+                if (band && !amounts[band] && st.amount !== undefined && st.amount !== null) {
+                  amounts[band] = String(st.amount);
+                } else if (!band && st.amount !== undefined && !amounts.UPPER_PRIMARY) {
+                  amounts.ECDE = String(st.amount);
+                  amounts.LOWER_PRIMARY = String(st.amount);
+                  amounts.UPPER_PRIMARY = String(st.amount);
+                  amounts.JUNIOR_SCHOOL = String(st.amount);
+                }
+              }
+              return makeFeeItem(cat.name || code, code, cat.is_mandatory !== false, amounts);
+            })
+          : defaultFinanceItems();
+
       setFinance({
-        category_name: cat?.name || "Tuition",
-        category_code: cat?.code || "TUITION",
-        amount: structures[0]?.amount ? String(structures[0].amount) : "",
+        items,
         grade_ids: Array.from(new Set(structures.map((s) => s.grade_id).filter(Boolean))) as string[],
         paybill: paybill?.shortcode_or_account || "",
         till: till?.shortcode_or_account || "",
@@ -742,6 +869,141 @@ export default function TenantSetupPage() {
     if (ok) nextStep();
   };
 
+  const applyCalendarPreset = (yearKey: "2026" | "2027") => {
+    const preset = KENYA_CALENDAR_PRESETS[yearKey];
+    setCalendar({
+      year_label: preset.year_label,
+      start_date: preset.start_date,
+      end_date: preset.end_date,
+      set_current: true,
+      terms: preset.terms.map((t) => ({ ...t })),
+    });
+    touch("calendar");
+  };
+
+  const applyStreamPreset = (presetStreams: string[]) => {
+    setStreams([...presetStreams]);
+    setGradeStreams((prev) => {
+      const next: Record<string, string[]> = {};
+      for (const gradeId of Object.keys(prev)) {
+        next[gradeId] = [...presetStreams];
+      }
+      return next;
+    });
+    touch("structure");
+  };
+
+  const applyGradePreset = (bands: LevelBand[]) => {
+    const targetGrades = grades.filter((g) => bands.includes(g.level_band as LevelBand));
+    const next: Record<string, string[]> = {};
+    for (const g of targetGrades) {
+      next[g.grade_id] = [...streams];
+    }
+    setGradeStreams(next);
+    touch("structure");
+  };
+
+  const applyFeePreset = (preset: "private_cbc" | "public_capitation" | "simple") => {
+    if (preset === "private_cbc") {
+      setFinance((prev) => ({
+        ...prev,
+        items: [
+          makeFeeItem("Tuition Fee", "TUITION", true, {
+            ECDE: "14500",
+            LOWER_PRIMARY: "18000",
+            UPPER_PRIMARY: "21500",
+            JUNIOR_SCHOOL: "26000",
+          }),
+          makeFeeItem("School Feeding / Lunch", "LUNCH", false, {
+            ECDE: "5500",
+            LOWER_PRIMARY: "6500",
+            UPPER_PRIMARY: "6500",
+            JUNIOR_SCHOOL: "7000",
+          }),
+          makeFeeItem("Assessment & KNEC Materials", "EXAM_FEE", true, {
+            ECDE: "1000",
+            LOWER_PRIMARY: "1200",
+            UPPER_PRIMARY: "1500",
+            JUNIOR_SCHOOL: "2000",
+          }),
+          makeFeeItem("Co-Curricular & Activity", "ACTIVITY", true, {
+            ECDE: "800",
+            LOWER_PRIMARY: "1000",
+            UPPER_PRIMARY: "1200",
+            JUNIOR_SCHOOL: "1500",
+          }),
+        ],
+      }));
+    } else if (preset === "public_capitation") {
+      setFinance((prev) => ({
+        ...prev,
+        items: [
+          makeFeeItem("Tuition (FPE / Capitation)", "TUITION", true, {
+            ECDE: "2500",
+            LOWER_PRIMARY: "0",
+            UPPER_PRIMARY: "0",
+            JUNIOR_SCHOOL: "0",
+          }),
+          makeFeeItem("School Feeding Programme", "LUNCH", false, {
+            ECDE: "3500",
+            LOWER_PRIMARY: "4500",
+            UPPER_PRIMARY: "4500",
+            JUNIOR_SCHOOL: "5000",
+          }),
+          makeFeeItem("Assessment & KNEC SBA", "EXAM_FEE", true, {
+            ECDE: "600",
+            LOWER_PRIMARY: "800",
+            UPPER_PRIMARY: "1000",
+            JUNIOR_SCHOOL: "1500",
+          }),
+          makeFeeItem("Activity & Sports", "ACTIVITY", true, {
+            ECDE: "500",
+            LOWER_PRIMARY: "800",
+            UPPER_PRIMARY: "1000",
+            JUNIOR_SCHOOL: "1200",
+          }),
+        ],
+      }));
+    } else {
+      setFinance((prev) => ({
+        ...prev,
+        items: [
+          makeFeeItem("Tuition Fee", "TUITION", true, {
+            ECDE: "12000",
+            LOWER_PRIMARY: "12000",
+            UPPER_PRIMARY: "12000",
+            JUNIOR_SCHOOL: "15000",
+          }),
+        ],
+      }));
+    }
+    touch("finance");
+  };
+
+  const cloneFromSchool = async () => {
+    if (!cloneSourceId) return;
+    setCloning(true);
+    setError(null);
+    try {
+      await api.post(`/platform/tenants/${encodeURIComponent(tenantId)}/setup/clone-from`, {
+        source_tenant_id: cloneSourceId,
+      });
+      initializedRef.current = false;
+      await load();
+      setSavedAt((s) => ({
+        ...s,
+        calendar: nowTime(),
+        structure: nowTime(),
+        finance: nowTime(),
+      }));
+      setDirty((d) => ({ ...d, calendar: false, structure: false, finance: false }));
+    } catch (e: any) {
+      setError(e?.response?.data?.message || "Failed to copy configuration from selected school");
+    } finally {
+      setCloning(false);
+    }
+  };
+
   const saveStructure = async () => {
     if (selectedGrades.length === 0) {
       setStepErrors((e) => ({ ...e, structure: "Select at least one grade" }));
@@ -756,33 +1018,55 @@ export default function TenantSetupPage() {
       await api.post(`/platform/tenants/${encodeURIComponent(tenantId)}/setup/structure`, {
         streams,
         class_groups,
+        curriculum_version_id: curriculumVersionId,
+        grading_mode: gradingMode,
       });
     });
     if (ok) nextStep();
   };
 
   const saveFinance = async () => {
-    const amount = Number(finance.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setStepErrors((e) => ({ ...e, finance: "Enter the fee amount per term (greater than zero)" }));
-      return;
-    }
-    if (!finance.category_name.trim() || !finance.category_code.trim()) {
-      setStepErrors((e) => ({ ...e, finance: "Give the fee category a name and a code" }));
+    const validItems = finance.items.filter((it) => it.name.trim() && it.code.trim());
+    if (validItems.length === 0) {
+      setStepErrors((e) => ({ ...e, finance: "Add at least one fee category with a name and code" }));
       return;
     }
     if (financeGradeIds.length === 0) {
-      setStepErrors((e) => ({ ...e, finance: "Select at least one grade for this fee amount" }));
+      setStepErrors((e) => ({ ...e, finance: "Select at least one grade for this fee schedule" }));
       return;
     }
     if (finance.paybill.trim() && !/^\d{5,10}$/.test(finance.paybill.trim())) {
-      setStepErrors((e) => ({ ...e, finance: "Paybill number should be digits only" }));
+      setStepErrors((e) => ({ ...e, finance: "Paybill number should be digits only (5–10 digits)" }));
       return;
     }
     if (finance.till.trim() && !/^\d{5,10}$/.test(finance.till.trim())) {
-      setStepErrors((e) => ({ ...e, finance: "Till number should be digits only" }));
+      setStepErrors((e) => ({ ...e, finance: "Till number should be digits only (5–10 digits)" }));
       return;
     }
+
+    const gradeMap = new Map(grades.map((g) => [g.grade_id, g]));
+    const structures: { grade_id: string; category_code: string; amount: number }[] = [];
+    for (const item of validItems) {
+      const code = item.code.trim().toUpperCase();
+      for (const gradeId of financeGradeIds) {
+        const gradeObj = gradeMap.get(gradeId);
+        const band = (gradeObj?.level_band as LevelBand) || "UPPER_PRIMARY";
+        const raw = item.amounts[band] ?? "";
+        const amount = Number(raw);
+        if (Number.isFinite(amount) && amount > 0) {
+          structures.push({ grade_id: gradeId, category_code: code, amount });
+        }
+      }
+    }
+
+    if (structures.length === 0) {
+      setStepErrors((e) => ({
+        ...e,
+        finance: "Enter at least one non-zero fee amount across your active grade bands",
+      }));
+      return;
+    }
+
     const channels: any[] = [];
     if (finance.paybill.trim()) {
       channels.push({
@@ -802,10 +1086,12 @@ export default function TenantSetupPage() {
     }
     const ok = await run("finance", async () => {
       await api.post(`/platform/tenants/${encodeURIComponent(tenantId)}/setup/finance`, {
-        categories: [
-          { name: finance.category_name.trim(), code: finance.category_code.trim().toUpperCase(), is_mandatory: true },
-        ],
-        structures: financeGradeIds.map((grade_id) => ({ grade_id, amount })),
+        categories: validItems.map((it) => ({
+          name: it.name.trim(),
+          code: it.code.trim().toUpperCase(),
+          is_mandatory: it.is_mandatory,
+        })),
+        structures,
         channels,
       });
     });
@@ -1007,6 +1293,29 @@ export default function TenantSetupPage() {
       case "calendar":
         return (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="text-xs text-slate-700">
+                <span className="font-semibold text-slate-900">Kenya MoE calendar presets:</span>{" "}
+                pre-fill official 3-term dates, then adjust if this school differs.
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => applyCalendarPreset("2026")}
+                >
+                  Apply 2026 3-Term Dates
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => applyCalendarPreset("2027")}
+                >
+                  Apply 2027 3-Term Dates
+                </Button>
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 label="Year label"
@@ -1120,20 +1429,105 @@ export default function TenantSetupPage() {
           </div>
         );
 
-      case "structure":
+      case "structure": {
+        const curriculumVersions: { version_id: string; version_label: string }[] = Array.isArray(
+          data?.curriculum_versions,
+        )
+          ? data.curriculum_versions
+          : [{ version_id: "cv-kicd-2026", version_label: "KICD CBC Rationalised 2024/2026" }];
+        const classGroupTotal = selectedGrades.reduce(
+          (sum, gid) => sum + Math.max(1, (gradeStreams[gid] || []).length),
+          0,
+        );
         return (
           <div className="space-y-5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">KICD CBC Curriculum & Grading</h3>
+                <span className="text-xs font-medium text-brand-800">Pinned on save</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SelectField
+                  label="CBC Curriculum version"
+                  value={curriculumVersionId}
+                  options={curriculumVersions.map((cv) => ({
+                    value: cv.version_id,
+                    label: cv.version_label,
+                  }))}
+                  onChange={(v) => {
+                    setCurriculumVersionId(v);
+                    touch("structure");
+                  }}
+                />
+                <SelectField
+                  label="Assessment rubric scale"
+                  value={gradingMode}
+                  options={GRADING_MODES}
+                  onChange={(v) => {
+                    setGradingMode(v);
+                    touch("structure");
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="label mb-0">Quick school level &amp; stream presets</label>
+                <span className="text-xs text-slate-600 tabular-nums">
+                  {selectedGrades.length} grade(s) · {classGroupTotal} class group(s)
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => applyGradePreset(["ECDE", "LOWER_PRIMARY", "UPPER_PRIMARY"])}
+                >
+                  Primary (PP1–G6)
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => applyGradePreset(["JUNIOR_SCHOOL"])}
+                >
+                  Junior School (G7–G9)
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => applyGradePreset(["ECDE", "LOWER_PRIMARY", "UPPER_PRIMARY", "JUNIOR_SCHOOL"])}
+                >
+                  Comprehensive (PP1–G9)
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button variant="ghost" size="sm" onClick={() => applyStreamPreset([])}>
+                  Single Stream
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => applyStreamPreset(["East", "West"])}>
+                  Streams: East / West
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => applyStreamPreset(["North", "South"])}>
+                  Streams: North / South
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => applyStreamPreset(["A", "B", "C"])}>
+                  Streams: A / B / C
+                </Button>
+              </div>
+            </div>
+
             <div>
               <label className="label">Streams</label>
               <p className="mb-2 text-[13px] text-gray-600">
-                Add each stream once, e.g. A, B or Blue, Red. Leave empty for single-stream grades.
+                Add each stream once, e.g. East, West or A, B. Leave empty for single-stream grades.
               </p>
               <div className="flex flex-wrap gap-2">
-                {streams.length === 0 && <span className="text-sm text-gray-500">No streams added yet.</span>}
+                {streams.length === 0 && <span className="text-sm text-gray-500">Single stream per grade.</span>}
                 {streams.map((stream) => (
                   <span
                     key={stream}
-                    className="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800"
+                    className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-800"
                   >
                     {stream}
                     <button
@@ -1180,7 +1574,7 @@ export default function TenantSetupPage() {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleGrade(grade.grade_id)}
-                        className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                        className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
                           selected
                             ? "border-brand-800 bg-brand-50 text-brand-800"
                             : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
@@ -1198,7 +1592,7 @@ export default function TenantSetupPage() {
             {selectedGrades.length > 0 && (
               <div className="rounded-xl border border-gray-200">
                 <div className="border-b border-gray-200 bg-gray-50 px-3 py-2 text-[13px] font-medium text-gray-700">
-                  Class groups to create
+                  Class groups to create ({classGroupTotal})
                 </div>
                 <div className="divide-y divide-gray-100">
                   {selectedGrades.map((gradeId) => (
@@ -1216,9 +1610,9 @@ export default function TenantSetupPage() {
                                 type="button"
                                 aria-pressed={on}
                                 onClick={() => toggleGradeStream(gradeId, stream)}
-                                className={`rounded-full border px-2.5 py-1 text-[13px] ${
+                                className={`rounded-md border px-2.5 py-1 text-[13px] ${
                                   on
-                                    ? "border-gray-900 bg-gray-900 text-white"
+                                    ? "border-slate-900 bg-slate-900 text-white"
                                     : "border-gray-300 bg-white text-gray-600"
                                 }`}
                               >
@@ -1237,52 +1631,203 @@ export default function TenantSetupPage() {
               </div>
             )}
             <p className="text-[13px] text-gray-600">
-              Class groups are created in the current academic year. Save the calendar step first.
+              Class groups and CBC learning areas attach to the current academic year.
             </p>
           </div>
         );
+      }
 
-      case "finance":
+      case "finance": {
+        const activeBands = Array.from(
+          new Set(
+            financeGradeIds
+              .map((gid) => grades.find((g) => g.grade_id === gid)?.level_band as LevelBand | undefined)
+              .filter(Boolean) as LevelBand[],
+          ),
+        );
+        const visibleBands = BAND_META.filter(
+          (b) => activeBands.length === 0 || activeBands.includes(b.key),
+        );
+
+        const totalByBand = (band: LevelBand, mandatoryOnly: boolean) =>
+          finance.items.reduce((sum, item) => {
+            if (mandatoryOnly && !item.is_mandatory) return sum;
+            const n = Number(item.amounts[band] || 0);
+            return sum + (Number.isFinite(n) && n > 0 ? n : 0);
+          }, 0);
+
         return (
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Fee category name"
-                value={finance.category_name}
-                placeholder="e.g. Tuition"
-                onChange={(e: any) => {
-                  setFinance({ ...finance, category_name: e.target.value });
-                  touch("finance");
-                }}
-              />
-              <Input
-                label="Category code"
-                value={finance.category_code}
-                placeholder="e.g. TUITION"
-                onChange={(e: any) => {
-                  setFinance({ ...finance, category_code: e.target.value.toUpperCase() });
-                  touch("finance");
-                }}
-              />
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="text-xs text-slate-700">
+                <span className="font-semibold text-slate-900">Kenyan fee schedule templates:</span>{" "}
+                apply a baseline matrix and refine per band.
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => applyFeePreset("private_cbc")}>
+                  Private Day CBC
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => applyFeePreset("public_capitation")}>
+                  Public / Capitation
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => applyFeePreset("simple")}>
+                  Tuition Only
+                </Button>
+              </div>
             </div>
-            <div>
-              <Input
-                label="Amount per term (KES)"
-                type="number"
-                min={0}
-                value={finance.amount}
-                placeholder="e.g. 7500"
-                onChange={(e: any) => {
-                  setFinance({ ...finance, amount: e.target.value });
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="px-3 py-2.5 font-semibold">Category</th>
+                    <th className="px-3 py-2.5 font-semibold">Code</th>
+                    <th className="px-3 py-2.5 font-semibold">Type</th>
+                    {visibleBands.map((b) => (
+                      <th key={b.key} className="px-3 py-2.5 font-semibold text-right whitespace-nowrap">
+                        {b.shortLabel} (KES)
+                      </th>
+                    ))}
+                    <th className="px-2 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {finance.items.map((item, idx) => (
+                    <tr key={item.id} className="bg-white">
+                      <td className="px-3 py-2 min-w-[160px]">
+                        <input
+                          aria-label={`Category ${idx + 1} name`}
+                          className="input-field py-1.5 text-xs"
+                          value={item.name}
+                          placeholder="e.g. Tuition Fee"
+                          onChange={(e) => {
+                            const items = [...finance.items];
+                            items[idx] = { ...item, name: e.target.value };
+                            setFinance({ ...finance, items });
+                            touch("finance");
+                          }}
+                        />
+                      </td>
+                      <td className="px-3 py-2 min-w-[100px]">
+                        <input
+                          aria-label={`Category ${idx + 1} code`}
+                          className="input-field py-1.5 text-xs font-mono uppercase"
+                          value={item.code}
+                          placeholder="TUITION"
+                          onChange={(e) => {
+                            const items = [...finance.items];
+                            items[idx] = { ...item, code: e.target.value.toUpperCase() };
+                            setFinance({ ...finance, items });
+                            touch("finance");
+                          }}
+                        />
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const items = [...finance.items];
+                            items[idx] = { ...item, is_mandatory: !item.is_mandatory };
+                            setFinance({ ...finance, items });
+                            touch("finance");
+                          }}
+                          className={`rounded-md border px-2 py-1 text-xs font-medium ${
+                            item.is_mandatory
+                              ? "border-slate-300 bg-slate-100 text-slate-800"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {item.is_mandatory ? "Mandatory" : "Optional"}
+                        </button>
+                      </td>
+                      {visibleBands.map((b) => (
+                        <td key={b.key} className="px-3 py-2 min-w-[104px]">
+                          <input
+                            aria-label={`${item.name || "Category"} ${b.shortLabel} amount`}
+                            type="number"
+                            min={0}
+                            className="input-field py-1.5 text-xs text-right font-mono tabular-nums"
+                            value={item.amounts[b.key]}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const items = [...finance.items];
+                              items[idx] = {
+                                ...item,
+                                amounts: { ...item.amounts, [b.key]: e.target.value },
+                              };
+                              setFinance({ ...finance, items });
+                              touch("finance");
+                            }}
+                          />
+                        </td>
+                      ))}
+                      <td className="px-2 py-2 text-right">
+                        {finance.items.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Remove ${item.name || "category"}`}
+                            className="text-xs text-slate-500 hover:text-red-700 px-1.5 py-1"
+                            onClick={() => {
+                              setFinance({
+                                ...finance,
+                                items: finance.items.filter((x) => x.id !== item.id),
+                              });
+                              touch("finance");
+                            }}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-slate-50 border-t border-slate-200 text-xs">
+                  <tr>
+                    <td colSpan={3} className="px-3 py-2 font-semibold text-slate-700">
+                      Mandatory total / term
+                    </td>
+                    {visibleBands.map((b) => (
+                      <td key={b.key} className="px-3 py-2 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                        {totalByBand(b.key, true).toLocaleString("en-KE")}
+                      </td>
+                    ))}
+                    <td />
+                  </tr>
+                  <tr className="border-t border-slate-100">
+                    <td colSpan={3} className="px-3 py-2 font-medium text-slate-600">
+                      Total incl. optional / term
+                    </td>
+                    {visibleBands.map((b) => (
+                      <td key={b.key} className="px-3 py-2 text-right font-mono text-slate-700 tabular-nums">
+                        {totalByBand(b.key, false).toLocaleString("en-KE")}
+                      </td>
+                    ))}
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setFinance({
+                    ...finance,
+                    items: [...finance.items, makeFeeItem("Uniform / Levies", "LEVY", false)],
+                  });
                   touch("finance");
                 }}
-              />
-              <p className="mt-1 text-[13px] text-gray-600">
-                Enter a real amount — a zero fee structure is not useful to the school.
-              </p>
+              >
+                + Add fee category
+              </Button>
+              <span className="text-xs text-slate-500">All amounts per Kenyan academic term (KES)</span>
             </div>
+
             <div>
-              <label className="label">Apply to grades</label>
+              <label className="label">Apply schedule to grades</label>
               {grades.length === 0 ? (
                 <p className="text-sm text-gray-600">No grades configured.</p>
               ) : (
@@ -1295,7 +1840,7 @@ export default function TenantSetupPage() {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleFinanceGrade(grade.grade_id)}
-                        className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
+                        className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
                           selected
                             ? "border-brand-800 bg-brand-50 text-brand-800"
                             : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
@@ -1309,9 +1854,10 @@ export default function TenantSetupPage() {
                 </div>
               )}
               <p className="mt-2 text-[13px] text-gray-600">
-                Defaults to the grades selected in the structure step. The school can refine per grade and term later.
+                Defaults to grades selected in Step 3. Band columns automatically filter to your selected grades.
               </p>
             </div>
+
             <div className="rounded-xl border border-gray-200 p-3">
               <p className="text-sm font-medium text-gray-900">M-PESA collection (optional)</p>
               <p className="mt-1 text-[13px] text-gray-600">
@@ -1321,7 +1867,7 @@ export default function TenantSetupPage() {
                 <Input
                   label="Paybill number"
                   value={finance.paybill}
-                  placeholder="Optional"
+                  placeholder="Optional (e.g. 522522)"
                   inputMode="numeric"
                   onChange={(e: any) => {
                     setFinance({ ...finance, paybill: e.target.value });
@@ -1342,6 +1888,7 @@ export default function TenantSetupPage() {
             </div>
           </div>
         );
+      }
 
       case "seeds":
         return (
@@ -1695,26 +2242,26 @@ export default function TenantSetupPage() {
                 }
               />
               <SummaryRow
-                title="Academic structure"
+                title="CBC curriculum & streams"
                 state={stepDone.structure ? "done" : "pending"}
                 body={
                   selectedGrades.length === 0
                     ? "No grades selected"
-                    : `${selectedGrades.length} grade(s), ${streams.length} stream(s) · ${selectedGrades
+                    : `${curriculumVersionId} (${gradingMode}) · ${selectedGrades.length} grade(s), ${streams.length} stream(s) · ${selectedGrades
                         .map((g) => gradeLabel(g))
                         .join(", ")}`
                 }
               />
               <SummaryRow
-                title="Finance baseline"
+                title="Fee schedule baseline"
                 state={stepDone.finance ? "done" : "pending"}
                 body={
                   <>
-                    {finance.category_name || "Category"} ({finance.category_code || "—"}) · KES{" "}
-                    {finance.amount ? Number(finance.amount).toLocaleString("en-KE") : "0"} per term ·{" "}
-                    {financeGradeIds.length} grade(s) ·{" "}
-                    {[finance.paybill ? "Paybill" : "", finance.till ? "Till" : ""].filter(Boolean).join(" + ") ||
-                      "No M-PESA channel"}
+                    {finance.items.map((it) => it.name || it.code).join(", ")} ({finance.items.length} categor
+                    {finance.items.length === 1 ? "y" : "ies"}) · {financeGradeIds.length} grade(s) ·{" "}
+                    {[finance.paybill ? `Paybill ${finance.paybill}` : "", finance.till ? `Till ${finance.till}` : ""]
+                      .filter(Boolean)
+                      .join(" + ") || "No M-PESA channel yet"}
                   </>
                 }
               />
@@ -1827,6 +2374,45 @@ export default function TenantSetupPage() {
           {error}
         </div>
       )}
+
+      {Array.isArray(data?.other_schools) &&
+        data.other_schools.some((s: any) => s.has_structure || s.has_finance) &&
+        !handedOff && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900">Bootstrap from an existing pilot school</p>
+              <p className="text-xs text-slate-600">
+                Copy 3-term dates, KICD CBC stream setup, and fee categories from a configured school, then adjust School-specific Paybill and fees.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Source school to copy from"
+                className="input-field py-1.5 text-xs min-w-[220px]"
+                value={cloneSourceId}
+                onChange={(e) => setCloneSourceId(e.target.value)}
+              >
+                <option value="">Select source school…</option>
+                {data.other_schools
+                  .filter((s: any) => s.has_structure || s.has_finance || s.has_calendar)
+                  .map((s: any) => (
+                    <option key={s.tenant_id} value={s.tenant_id}>
+                      {s.school_name} ({s.county || s.subdomain})
+                    </option>
+                  ))}
+              </select>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={cloning}
+                disabled={!cloneSourceId}
+                onClick={cloneFromSchool}
+              >
+                Copy setup template
+              </Button>
+            </div>
+          </div>
+        )}
 
       <div className="mt-5 grid gap-6 pb-24 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start">
         <aside className="lg:sticky lg:top-4">

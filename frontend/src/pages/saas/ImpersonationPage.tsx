@@ -1,62 +1,281 @@
-import { api } from "../../lib/api";
-import { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import Card from "../../components/atoms/Card";
-import Input from "../../components/atoms/Input";
-import Button from "../../components/atoms/Button";
-import ViewState from "../../components/organisms/ViewState";
 import { Theater } from "lucide-react";
+import { api } from "../../lib/api";
+import { useToast } from "../../components/toast/ToastProvider";
+import Card from "../../components/atoms/Card";
+import Button from "../../components/atoms/Button";
+import Badge from "../../components/atoms/Badge";
+import DataTable from "../../components/organisms/DataTable";
+import { FormField } from "../../components/molecules/FormField";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+
+interface ImpersonationRecord {
+  session_id: string;
+  sessionId?: string;
+  tenant_id: string;
+  school_name?: string;
+  reason: string;
+  started_at: string;
+  expires_at?: string;
+  ended_at?: string | null;
+  status: string;
+}
+
+function formatRemaining(expiresAt: string | undefined, nowMs: number): string {
+  if (!expiresAt) return "60:00";
+  const diffSec = Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000));
+  const m = Math.floor(diffSec / 60);
+  const s = diffSec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 
 export default function ImpersonationPage() {
   const { t } = useTranslation();
-  const [tenant, setTenant] = useState("");
+  const { toast } = useToast();
+  const navigate = useNavigate();
+
+  const [tenants, setTenants] = useState<any[]>([]);
+  const [sessions, setSessions] = useState<ImpersonationRecord[]>([]);
+  const [selectedTenantId, setSelectedTenantId] = useState("");
   const [reason, setReason] = useState("");
   const [duration, setDuration] = useState("30");
   const [processing, setProcessing] = useState(false);
-  const [active, setActive] = useState(false);
+  const [activeSession, setActiveSession] = useState<ImpersonationRecord | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState<ImpersonationRecord | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const loadData = useCallback(async () => {
+    try {
+      const [tenRes, impRes] = await Promise.all([
+        api.get("/platform/tenants"),
+        api.get("/platform/impersonations"),
+      ]);
+      const tList = Array.isArray(tenRes.data) ? tenRes.data : [];
+      const sList = Array.isArray(impRes.data) ? impRes.data : [];
+      setTenants(tList);
+      setSessions(sList);
+      if (!selectedTenantId && tList.length > 0) {
+        setSelectedTenantId(tList[0].tenant_id);
+      }
+      const live = sList.find((item: ImpersonationRecord) => item.status === "ACTIVE");
+      if (live) setActiveSession(live);
+    } catch {
+      toast("Could not load school list or active support sessions.", { type: "error" });
+    }
+  }, [selectedTenantId, toast]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    const iv = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, []);
 
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedTenantId) {
+      toast("Select a target school first.", { type: "warning" });
+      return;
+    }
+    if (reason.trim().length < 10) {
+      toast("Provide at least 10 characters explaining the audit or support ticket.", {
+        title: "Audit reason required",
+        type: "warning",
+      });
+      return;
+    }
     setProcessing(true);
-    await api.post("/platform/impersonations", { tenant_id: tenant, reason: reason || "Administrative audit" });
-    setProcessing(false);
-    setActive(true);
+    try {
+      const res = await api.post("/platform/impersonations", {
+        tenant_id: selectedTenantId,
+        reason: reason.trim(),
+        duration_minutes: Math.min(60, Math.max(5, Number(duration) || 30)),
+      });
+      const rec = res.data as ImpersonationRecord;
+      const sid = rec.session_id || rec.sessionId || "";
+      sessionStorage.setItem("imp_school", rec.school_name || "Selected School");
+      sessionStorage.setItem("imp_session_id", sid);
+      if (rec.expires_at) sessionStorage.setItem("imp_expires_at", rec.expires_at);
+      setActiveSession(rec);
+      setReason("");
+      toast(`Support session started for ${rec.school_name}. All actions are recorded in the audit log.`, {
+        title: "Impersonation active",
+        type: "info",
+      });
+      await loadData();
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Failed to start support session.", { type: "error" });
+    } finally {
+      setProcessing(false);
+    }
   };
 
-  if (active) {
-    return (
-      <div className="p-6 text-center">
-        <Card className="p-8 mx-auto max-w-md">
-          <Theater className="w-12 h-12 mx-auto mb-3 stroke-[1.5] text-slate-500" />
-          <h2 className="text-heading mb-2">{t("saas.impersonating", { defaultValue: "Impersonation Active" })}</h2>
-          <p className="text-body">{t("saas.readonly_mode", { defaultValue: "Read-only mode — all actions audited" })}</p>
-          <div className="mt-4 p-4 rounded-xl bg-brand-50 border border-brand-200 text-brand-800 text-sm font-medium">
-            {t("saas.session_expires", { defaultValue: "Session expires in" })} <span className="font-mono">59:42</span>
-          </div>
-          <Button variant="primary" onClick={() => setActive(false)} fullWidth>{t("saas.end_session")}</Button>
-        </Card>
-      </div>
-    );
-  }
+  const handleEndSession = async () => {
+    if (!confirmEnd) return;
+    const sid = confirmEnd.session_id || confirmEnd.sessionId || "";
+    setEnding(true);
+    try {
+      await api.post(`/platform/impersonations/${sid}/end`);
+      sessionStorage.removeItem("imp_school");
+      sessionStorage.removeItem("imp_session_id");
+      sessionStorage.removeItem("imp_expires_at");
+      setActiveSession(null);
+      setConfirmEnd(null);
+      toast("Support session ended and closed in the audit trail.", { title: "Session ended", type: "success" });
+      await loadData();
+    } catch {
+      toast("Failed to close impersonation session.", { type: "error" });
+    } finally {
+      setEnding(false);
+    }
+  };
 
   return (
     <div className="p-4 space-y-6">
-      <h1 className="text-display font-display">{t("saas.impersonate")}</h1>
-      <Card className="p-6">
-        <p className="text-body mb-6">{t("saas.impersonate_desc", { defaultValue: "Time-boxed read-only access to a tenant (max 60 min). All actions logged." })}</p>
-        <form onSubmit={handleStart} className="space-y-4">
-          <Input label={t("tenant_id")} placeholder="nairobiacademy" value={tenant} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTenant(e.target.value)} required />
-          <Input label={t("reason")} placeholder="Investigate fee discrepancy" value={reason} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReason(e.target.value)} required />
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <label className="label block">{t("saas.duration_min")}</label>
-              <Input type="number" value={duration} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDuration(e.target.value)} />
+      <div>
+        <h1 className="text-display font-display text-slate-900">{t("saas.impersonate")}</h1>
+        <p className="text-caption mt-1">
+          Open a time-boxed support window into a school workspace. Every action is attributed to your platform operator ID.
+        </p>
+      </div>
+
+      {activeSession && (
+        <Card className="p-6 border-brand-300 bg-brand-50/40">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Theater className="w-8 h-8 text-brand-800 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-heading text-slate-900">{activeSession.school_name || activeSession.tenant_id}</h2>
+                  <Badge variant="info">Active Support Session</Badge>
+                </div>
+                <p className="text-xs text-slate-700 mt-1">Reason: {activeSession.reason}</p>
+                <p className="text-xs text-brand-900 font-medium mt-1 font-mono tabular-nums">
+                  Time remaining: {formatRemaining(activeSession.expires_at, nowMs)}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" size="sm" onClick={() => navigate("/dashboard")}>
+                Open School Dashboard
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => setConfirmEnd(activeSession)}>
+                End Session
+              </Button>
             </div>
           </div>
-          <p className="text-caption text-muted">{t("saas.max_60min", { defaultValue: "Maximum session: 60 minutes" })}</p>
-          <Button variant="primary" type="submit" loading={processing} disabled={processing}>{t("saas.start_session")}</Button>
+        </Card>
+      )}
+
+      <Card className="p-6 max-w-2xl">
+        <h2 className="text-subheading text-slate-900 mb-1">Start Audited Support Session</h2>
+        <p className="text-xs text-slate-600 mb-4">Maximum duration is 60 minutes. Sessions auto-expire when time runs out.</p>
+        <form onSubmit={handleStart} className="space-y-4">
+          <FormField label="Target School" required helper="Pick the school that requested assistance.">
+            <select
+              className="input-field"
+              value={selectedTenantId}
+              onChange={(e) => setSelectedTenantId(e.target.value)}
+              required
+            >
+              <option value="">Select school…</option>
+              {tenants.map((ten) => (
+                <option key={ten.tenant_id} value={ten.tenant_id}>
+                  {ten.school_name} ({ten.subdomain}.skulapp.co.ke)
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField
+            label={t("reason")}
+            required
+            helper="Recorded permanently in Platform Audit (minimum 10 characters)."
+          >
+            <input
+              className="input-field"
+              placeholder="e.g. Ticket #412 — Verify Grade 5 term fee allocation"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              required
+            />
+          </FormField>
+
+          <FormField label="Duration (Minutes, max 60)">
+            <input
+              type="number"
+              min={5}
+              max={60}
+              className="input-field max-w-[140px] tabular-nums"
+              value={duration}
+              onChange={(e) => setDuration(e.target.value)}
+            />
+          </FormField>
+
+          <Button variant="primary" type="submit" loading={processing} disabled={processing}>
+            {t("saas.start_session")}
+          </Button>
         </form>
       </Card>
+
+      <Card className="p-4">
+        <h2 className="text-subheading text-slate-900 mb-3">Recent Support Sessions</h2>
+        <DataTable
+          data={sessions as any[]}
+          columns={[
+            {
+              key: "school_name",
+              header: "School",
+              render: (row: ImpersonationRecord) => row.school_name || row.tenant_id,
+            },
+            { key: "reason", header: "Audit Reason" },
+            {
+              key: "started_at",
+              header: "Started",
+              render: (row: ImpersonationRecord) => new Date(row.started_at).toLocaleString(),
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (row: ImpersonationRecord) => (
+                <Badge variant={row.status === "ACTIVE" ? "info" : "default"}>{row.status}</Badge>
+              ),
+            },
+            {
+              key: "action",
+              header: "",
+              render: (row: ImpersonationRecord) =>
+                row.status === "ACTIVE" ? (
+                  <Button size="sm" variant="secondary" onClick={() => setConfirmEnd(row)}>
+                    End Session
+                  </Button>
+                ) : (
+                  <span className="text-xs text-slate-500">
+                    {row.ended_at ? `Closed ${new Date(row.ended_at).toLocaleTimeString()}` : "Closed"}
+                  </span>
+                ),
+            },
+          ]}
+          emptyMessage="No support sessions recorded yet."
+          keyField="session_id"
+        />
+      </Card>
+
+      <ConfirmDialog
+        open={Boolean(confirmEnd)}
+        onClose={() => setConfirmEnd(null)}
+        onConfirm={handleEndSession}
+        loading={ending}
+        variant="warning"
+        title="End support session now?"
+        description={`This closes your impersonation session for ${confirmEnd?.school_name || confirmEnd?.tenant_id}.`}
+        confirmLabel="End Session"
+      />
     </div>
   );
 }

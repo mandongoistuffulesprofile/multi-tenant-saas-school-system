@@ -6,16 +6,11 @@ import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
 import { useToast } from "../components/toast/ToastProvider";
 import RoleCard from "../components/atoms/RoleCard";
+import { formatTermDates, type TenantMembership } from "../components/molecules/TenantSwitcher";
 
 type Stage = "login" | "pick-school";
 
-interface Membership {
-  tenant_id: string;
-  school_name: string;
-  subdomain: string;
-  role: string;
-  status: string;
-}
+type Membership = TenantMembership;
 
 export default function LoginPage() {
   const [stage, setStage] = useState<Stage>("login");
@@ -214,13 +209,19 @@ export default function LoginPage() {
             Select the workspace you want to open for this session.
           </p>
           <div className="space-y-3">
-            {schools.map((school) => (
+            {schools.map((school, idx) => (
               <RoleCard
                 key={school.tenant_id}
                 schoolName={school.school_name}
                 subdomain={school.subdomain}
+                county={school.county}
+                schoolType={school.school_type}
                 role={school.role}
                 status={school.status}
+                learnerCount={school.learner_count}
+                activeTermLabel={school.active_term?.term_label || null}
+                activeTermWindow={formatTermDates(school.active_term)}
+                shortcutHint={idx < 9 ? `${idx + 1}` : undefined}
                 disabled={switching !== null}
                 onClick={() => handleSelect(school.tenant_id)}
               />

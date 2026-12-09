@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
+import Button from "../components/atoms/Button";
+import Badge from "../components/atoms/Badge";
+import Input from "../components/atoms/Input";
+import { FormField } from "../components/molecules/FormField";
+import { useToast } from "../components/toast/ToastProvider";
 
 interface CatalogQuestion {
   id: number;
@@ -9,10 +15,15 @@ interface CatalogQuestion {
 }
 
 export default function ProfilePage() {
-  const [locale, setLocale] = useState("en");
+  const { i18n, t } = useTranslation();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [locale, setLocale] = useState(
+    () => localStorage.getItem("app_lang") || localStorage.getItem("locale") || i18n.language || "en",
+  );
   const [loading, setLoading] = useState(false);
   const { tenantId, roles, userId, clearAuth } = useAuthStore();
-  const { t } = useTranslation();
+  const [schoolName, setSchoolName] = useState<string>("");
 
   const [catalog, setCatalog] = useState<CatalogQuestion[]>([]);
   const [configured, setConfigured] = useState(false);
@@ -25,6 +36,14 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let alive = true;
+    api
+      .get("/school")
+      .then((r) => {
+        if (alive && r.data) {
+          setSchoolName(r.data.school_name || r.data.name || "");
+        }
+      })
+      .catch(() => {});
     api
       .get("/auth/recovery/questions")
       .then((r) => {
@@ -52,9 +71,23 @@ export default function ProfilePage() {
     setLoading(true);
     try {
       await api.patch("/me", { locale });
+      localStorage.setItem("app_lang", locale);
       localStorage.setItem("locale", locale);
-    } catch {
-      // Handle error
+      await i18n.changeLanguage(locale);
+      toast(
+        locale === "sw"
+          ? "Lugha ya mfumo imebadilishwa kuwa Kiswahili."
+          : "Display language saved as English across your sessions.",
+        {
+          title: "Preferences saved",
+          type: "success",
+        },
+      );
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not save your language preference.", {
+        title: "Save failed",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -87,7 +120,13 @@ export default function ProfilePage() {
       });
       setConfigured(true);
       setCurrentPassword("");
-      setRecoveryMessage("Recovery questions saved. You can now reset your password without SMS or email.");
+      setRecoveryMessage(
+        "Recovery questions saved. You can now reset your password without waiting for SMS or email.",
+      );
+      toast("Your account recovery questions are active.", {
+        title: "Recovery configured",
+        type: "success",
+      });
     } catch (err: any) {
       setRecoveryError(err.response?.data?.message || "Could not save recovery questions.");
     } finally {
@@ -104,138 +143,146 @@ export default function ProfilePage() {
     } finally {
       clearAuth();
       setLoading(false);
-      window.location.href = "/login";
+      navigate("/login");
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-6">My Profile</h2>
+    <div className="max-w-2xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-display">My Profile &amp; Security</h1>
+        <p className="text-body">
+          Manage your display language, active school access, and self-service password recovery questions.
+        </p>
+      </div>
 
-          <form onSubmit={handleSave} className="space-y-6">
-            <div>
-              <label className="label">{t("language")}</label>
+      <div className="card p-6 space-y-6">
+        <form onSubmit={handleSave} className="space-y-5">
+          <FormField
+            label={t("language")}
+            helper="Applies immediately across navigation, menus, and parent/teacher screens."
+          >
+            <select
+              className="input-field"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value)}
+            >
+              <option value="en">English</option>
+              <option value="sw">Kiswahili</option>
+            </select>
+          </FormField>
+
+          <div className="pt-4 border-t border-slate-200 space-y-2 text-sm">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Active Workspace
+            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">School</span>
+              <span className="font-medium text-slate-900">
+                {schoolName || (tenantId ? `Workspace ${tenantId.slice(0, 8)}…` : "Platform Console")}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">Assigned Roles</span>
+              <span className="font-medium text-slate-900">{roles.join(", ") || "—"}</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">Account ID</span>
+              <span className="font-mono text-xs text-slate-500">{userId || "—"}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <Button type="button" variant="secondary" onClick={handleLogout}>
+              Sign Out
+            </Button>
+            <Button type="submit" variant="primary" loading={loading}>
+              Save Preferences
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      <div className="card p-6 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Account Recovery Questions</h2>
+            <p className="text-sm text-slate-600 mt-1">
+              Answer three memorable questions so you can reset a forgotten password even when SMS is delayed.
+            </p>
+          </div>
+          <Badge variant={configured ? "success" : "warning"}>
+            {configured ? "Configured" : "Not Set Up"}
+          </Badge>
+        </div>
+
+        <form onSubmit={handleRecoverySave} className="space-y-4" noValidate>
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 className="input-field"
-                value={locale}
-                onChange={(e) => setLocale(e.target.value)}
+                aria-label={`Security question ${index + 1}`}
+                value={selected[index]}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  setSelected((prev) => prev.map((id, i) => (i === index ? value : id)));
+                }}
+                required
               >
-                <option value="en">English</option>
-                <option value="sw">Kiswahili</option>
+                <option value={0}>Choose question {index + 1}…</option>
+                {catalog
+                  .filter((q) => q.id === selected[index] || !selected.includes(q.id))
+                  .map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.label}
+                    </option>
+                  ))}
               </select>
-            </div>
-
-            <div className="pt-4 border-t border-gray-200">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Account</h3>
-              <p className="text-sm text-gray-600">User ID: {userId}</p>
-              <p className="text-sm text-gray-600">Tenant: {tenantId}</p>
-              <p className="text-sm text-gray-600">Roles: {roles.join(", ")}</p>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="mt-4 font-medium text-brand-800 hover:underline text-sm"
-              >
-                Sign Out
-              </button>
-            </div>
-
-            <button type="submit" className="btn-primary w-full" disabled={loading}>
-              {loading ? t("loading") : t("save")}
-            </button>
-          </form>
-        </div>
-
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-          <div className="flex items-start justify-between gap-4 mb-2">
-            <h2 className="text-xl font-bold text-gray-900">Account recovery</h2>
-            <span
-              className={`text-xs font-semibold px-3 py-1 rounded-md border ${
-                configured
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-amber-50 text-amber-800 border-amber-200"
-              }`}
-            >
-              {configured ? "Set up" : "Not set up"}
-            </span>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">
-            Answer three security questions to reset your password without SMS or email. Pick
-            questions whose answers will not change and that others cannot easily guess.
-          </p>
-
-          <form onSubmit={handleRecoverySave} className="space-y-4" noValidate>
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  className="input-field"
-                  aria-label={`Security question ${index + 1}`}
-                  value={selected[index]}
-                  onChange={(e) => {
-                    const value = Number(e.target.value);
-                    setSelected((prev) => prev.map((id, i) => (i === index ? value : id)));
-                  }}
-                  required
-                >
-                  <option value={0}>Choose a question…</option>
-                  {catalog
-                    .filter((q) => q.id === selected[index] || !selected.includes(q.id))
-                    .map((q) => (
-                      <option key={q.id} value={q.id}>
-                        {q.label}
-                      </option>
-                    ))}
-                </select>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="Your answer"
-                  aria-label={`Answer ${index + 1}`}
-                  value={answers[index]}
-                  onChange={(e) =>
-                    setAnswers((prev) => prev.map((a, i) => (i === index ? e.target.value : a)))
-                  }
-                  autoComplete="off"
-                  required
-                />
-              </div>
-            ))}
-
-            <div>
-              <label className="label" htmlFor="recovery-current-password">
-                Current password
-              </label>
-              <input
-                id="recovery-current-password"
-                type="password"
-                className="input-field"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                autoComplete="current-password"
+              <Input
+                placeholder="Your answer"
+                aria-label={`Answer ${index + 1}`}
+                value={answers[index]}
+                onChange={(e) =>
+                  setAnswers((prev) => prev.map((a, i) => (i === index ? e.target.value : a)))
+                }
+                autoComplete="off"
                 required
               />
-              <p className="text-xs text-gray-500 mt-1">
-                Required so someone using a borrowed session cannot change your recovery questions.
-              </p>
             </div>
+          ))}
 
-            {recoveryError && (
-              <p className="text-sm text-red-600" role="alert">
-                {recoveryError}
-              </p>
-            )}
-            {recoveryMessage && (
-              <p className="text-sm text-emerald-700" role="status">
-                {recoveryMessage}
-              </p>
-            )}
+          <FormField
+            label="Current Password"
+            required
+            helper="Required so someone using a borrowed tablet cannot overwrite your recovery questions."
+          >
+            <Input
+              id="recovery-current-password"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </FormField>
 
-            <button type="submit" className="btn-primary w-full" disabled={recoveryLoading}>
-              {recoveryLoading ? "Saving…" : "Save recovery questions"}
-            </button>
-          </form>
-        </div>
+          {recoveryError && (
+            <p className="text-sm text-red-700" role="alert">
+              {recoveryError}
+            </p>
+          )}
+          {recoveryMessage && (
+            <p className="text-sm text-emerald-700" role="status">
+              {recoveryMessage}
+            </p>
+          )}
+
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" loading={recoveryLoading}>
+              Save Recovery Questions
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -1,10 +1,14 @@
-import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
+import Button from "../components/atoms/Button";
+import Badge from "../components/atoms/Badge";
 import Skeleton from "../components/atoms/Skeleton";
+import { FormField } from "../components/molecules/FormField";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { formatMoney } from "../lib/money";
 
 type Learner = {
   learner_id: string;
@@ -14,150 +18,247 @@ type Learner = {
 };
 
 export default function FinanceLearnerStatementPage() {
+  const [searchParams] = useSearchParams();
   const [learners, setLearners] = useState<Learner[]>([]);
-  const [selectedLearner, setSelectedLearner] = useState<string>("");
+  const [selectedLearner, setSelectedLearner] = useState<string>(() => searchParams.get("learner") || "");
   const [statement, setStatement] = useState<any>(null);
   const [loading, setLoading] = useState(false);
-  const { t } = useTranslation();
   const { toast } = useToast();
 
+  const loadStatement = useCallback(
+    async (learnerId: string) => {
+      setLoading(true);
+      try {
+        const res = await api.get(`/finance/learners/${learnerId}/statement`);
+        setStatement(res.data);
+      } catch (err: any) {
+        toast(err.response?.data?.message || "Failed to load learner fee statement.", { type: "error" });
+        setStatement(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [toast],
+  );
+
   useEffect(() => {
-    api.get("/learners").then((res) => {
-      const rows: any[] = Array.isArray(res.data) ? res.data : [];
-      setLearners(rows.map((l) => ({
-        learner_id: l.learner_id,
-        admission_number: l.admission_number,
-        first_name: l.first_name,
-        last_name: l.last_name,
-      })));
-    }).catch(() => {});
-  }, []);
+    api
+      .get("/learners")
+      .then((res) => {
+        const rows: any[] = Array.isArray(res.data) ? res.data : [];
+        const mapped = rows.map((l) => ({
+          learner_id: l.learner_id,
+          admission_number: l.admission_number,
+          first_name: l.first_name,
+          last_name: l.last_name,
+        }));
+        setLearners(mapped);
+        const paramId = searchParams.get("learner");
+        if (paramId) {
+          setSelectedLearner(paramId);
+          void loadStatement(paramId);
+        }
+      })
+      .catch(() => {});
+  }, [searchParams, loadStatement]);
 
-  const loadStatement = async (learnerId: string) => {
-    setLoading(true);
-    try {
-      const res = await api.get(`/finance/learners/${learnerId}/statement`);
-      setStatement(res.data);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to load statement", { type: "error" });
-      setStatement(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const learnerLabel = (l: Learner) =>
+    `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() ||
+    l.learner_id;
 
-  const learnerLabel = (l: Learner) => `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id;
-
-  const formatAmount = (amt: number | undefined) => amt != null ? `KES ${amt.toLocaleString()}` : "—";
+  const formatAmount = (amt: number | undefined | null) =>
+    amt != null ? `KES ${formatMoney(amt)}` : "—";
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-heading mb-6">Learner Statement</h2>
-
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Select Learner</label>
-            <select
-              value={selectedLearner}
-              onChange={(e) => { setSelectedLearner(e.target.value); if (e.target.value) loadStatement(e.target.value); }}
-              className="input-field max-w-md"
-            >
-              <option value="">Select a learner…</option>
-              {learners.map((l) => (
-                <option key={l.learner_id} value={l.learner_id}>{learnerLabel(l)}</option>
-              ))}
-            </select>
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div>
+            <h1 className="text-display">Learner Fee Statement</h1>
+            <p className="text-body">
+              View a learner's complete fee ledger—invoices, M-Pesa/bank payments, and bursary credits—and print a copy for parents.
+            </p>
           </div>
-
-          {selectedLearner && !statement && !loading && (
-            <p className="text-gray-500">Select a learner to view their statement.</p>
-          )}
-
-          {loading && <Skeleton rows={10} columns={4} />}
-
           {statement && (
-            <div className="space-y-8">
-              {/* Header */}
-              <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <p className="text-sm text-gray-500">Learner</p>
-                    <p className="font-semibold text-lg">{statement.learner_name}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Admission No.</p>
-                    <p className="font-semibold">{statement.admission_number}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-500">Total Outstanding</p>
-                    <p className="font-semibold text-lg text-red-600">{formatAmount(statement.total_outstanding)}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Invoices */}
-              <section>
-                <h3 className="text-lg font-semibold mb-3">Invoices</h3>
-                {statement.invoices && statement.invoices.length > 0 ? (
-                  <DataTable
-                    data={statement.invoices}
-                    emptyMessage="No invoices"
-                    columns={[
-                      { key: "invoice_number", header: "Invoice No." },
-                      { key: "status", header: "Status" },
-                      { key: "total_amount", header: "Total", render: (r) => formatAmount(r.total_amount) },
-                      { key: "amount_paid", header: "Paid", render: (r) => formatAmount(r.amount_paid) },
-                      { key: "amount_outstanding", header: "Outstanding", render: (r) => formatAmount(r.amount_outstanding) },
-                      { key: "due_date", header: "Due Date", render: (r) => r.due_date ? new Date(r.due_date).toLocaleDateString() : "—" },
-                    ]}
-                  />
-                ) : (
-                  <p className="text-gray-500">No invoices found.</p>
-                )}
-              </section>
-
-              {/* Payments */}
-              <section>
-                <h3 className="text-lg font-semibold mb-3">Payments</h3>
-                {statement.payments && statement.payments.length > 0 ? (
-                  <DataTable
-                    data={statement.payments}
-                    emptyMessage="No payments"
-                    columns={[
-                      { key: "payment_reference", header: "Reference" },
-                      { key: "source", header: "Method" },
-                      { key: "amount", header: "Amount", render: (r) => formatAmount(r.amount) },
-                      { key: "status", header: "Status" },
-                      { key: "received_at", header: "Received", render: (r) => r.received_at ? new Date(r.received_at).toLocaleDateString() : "—" },
-                    ]}
-                  />
-                ) : (
-                  <p className="text-gray-500">No payments found.</p>
-                )}
-              </section>
-
-              {/* Adjustments */}
-              <section>
-                <h3 className="text-lg font-semibold mb-3">Adjustments</h3>
-                {statement.adjustments && statement.adjustments.length > 0 ? (
-                  <DataTable
-                    data={statement.adjustments}
-                    emptyMessage="No adjustments"
-                    columns={[
-                      { key: "adjustment_type", header: "Type" },
-                      { key: "amount", header: "Amount", render: (r) => formatAmount(r.amount) },
-                      { key: "reason", header: "Reason" },
-                      { key: "created_at", header: "Date", render: (r) => r.created_at ? new Date(r.created_at).toLocaleDateString() : "—" },
-                    ]}
-                  />
-                ) : (
-                  <p className="text-gray-500">No adjustments found.</p>
-                )}
-              </section>
-            </div>
+            <Button variant="secondary" onClick={() => window.print()}>
+              Print Statement
+            </Button>
           )}
         </div>
+
+        <div className="max-w-md print:hidden">
+          <FormField label="Select Learner" helper="Shows all term invoices, receipts, and balance due.">
+            <select
+              value={selectedLearner}
+              onChange={(e) => {
+                setSelectedLearner(e.target.value);
+                if (e.target.value) void loadStatement(e.target.value);
+                else setStatement(null);
+              }}
+              className="input-field"
+            >
+              <option value="">Choose a learner…</option>
+              {learners.map((l) => (
+                <option key={l.learner_id} value={l.learner_id}>
+                  {learnerLabel(l)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        </div>
+
+        {!selectedLearner && !loading && (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            Select a learner above to view or print their official fee statement.
+          </div>
+        )}
+
+        {loading && <Skeleton rows={8} columns={4} />}
+
+        {statement && !loading && (
+          <div className="space-y-6">
+            <div className="card p-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Learner</p>
+                  <p className="font-semibold text-lg text-slate-900 mt-0.5">{statement.learner_name}</p>
+                  {statement.grade_label && (
+                    <p className="text-xs text-slate-500">
+                      {statement.grade_label} {statement.stream_name || ""}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Admission No.</p>
+                  <p className="font-mono font-semibold text-slate-900 mt-0.5">
+                    {statement.admission_number || "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Net Balance Due</p>
+                  <p
+                    className={`font-bold text-2xl tabular-nums mt-0.5 ${
+                      Number(statement.total_outstanding || 0) > 0 ? "text-red-700" : "text-emerald-700"
+                    }`}
+                  >
+                    {formatAmount(statement.total_outstanding)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold text-slate-900">Invoices</h2>
+              {statement.invoices && statement.invoices.length > 0 ? (
+                <DataTable
+                  data={statement.invoices}
+                  emptyMessage="No invoices"
+                  columns={[
+                    {
+                      key: "invoice_number",
+                      header: "Invoice No.",
+                      render: (r) => <span className="font-mono text-xs">{r.invoice_number}</span>,
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (r) => (
+                        <Badge variant={r.status === "PAID" ? "success" : "warning"}>{r.status}</Badge>
+                      ),
+                    },
+                    {
+                      key: "total_amount",
+                      header: "Total",
+                      render: (r) => <span className="tabular-nums">{formatAmount(r.total_amount)}</span>,
+                    },
+                    {
+                      key: "amount_paid",
+                      header: "Paid",
+                      render: (r) => <span className="tabular-nums">{formatAmount(r.amount_paid)}</span>,
+                    },
+                    {
+                      key: "amount_outstanding",
+                      header: "Balance",
+                      render: (r) => (
+                        <span className="tabular-nums font-medium">{formatAmount(r.amount_outstanding)}</span>
+                      ),
+                    },
+                    {
+                      key: "due_date",
+                      header: "Due Date",
+                      render: (r) => (r.due_date ? new Date(r.due_date).toLocaleDateString() : "—"),
+                    },
+                  ]}
+                />
+              ) : (
+                <p className="text-sm text-slate-500">No invoices billed for this learner yet.</p>
+              )}
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold text-slate-900">Payments Received</h2>
+              {statement.payments && statement.payments.length > 0 ? (
+                <DataTable
+                  data={statement.payments}
+                  emptyMessage="No payments"
+                  columns={[
+                    {
+                      key: "payment_reference",
+                      header: "Receipt / M-Pesa Ref",
+                      render: (r) => <span className="font-mono text-xs">{r.payment_reference}</span>,
+                    },
+                    { key: "source", header: "Method" },
+                    {
+                      key: "amount",
+                      header: "Amount",
+                      render: (r) => <span className="tabular-nums font-medium">{formatAmount(r.amount)}</span>,
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (r) => (
+                        <Badge variant={r.status === "COMPLETED" ? "success" : "warning"}>{r.status}</Badge>
+                      ),
+                    },
+                    {
+                      key: "received_at",
+                      header: "Received",
+                      render: (r) => (r.received_at ? new Date(r.received_at).toLocaleDateString() : "—"),
+                    },
+                  ]}
+                />
+              ) : (
+                <p className="text-sm text-slate-500">No payments recorded yet.</p>
+              )}
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold text-slate-900">Credit Notes &amp; Adjustments</h2>
+              {statement.adjustments && statement.adjustments.length > 0 ? (
+                <DataTable
+                  data={statement.adjustments}
+                  emptyMessage="No adjustments"
+                  columns={[
+                    { key: "adjustment_type", header: "Type" },
+                    {
+                      key: "amount",
+                      header: "Amount",
+                      render: (r) => <span className="tabular-nums">{formatAmount(r.amount)}</span>,
+                    },
+                    { key: "reason", header: "Reason" },
+                    {
+                      key: "created_at",
+                      header: "Date",
+                      render: (r) => (r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"),
+                    },
+                  ]}
+                />
+              ) : (
+                <p className="text-sm text-slate-500">No waivers or adjustments recorded.</p>
+              )}
+            </section>
+          </div>
+        )}
       </div>
     </ErrorBoundary>
   );
