@@ -109,20 +109,39 @@ them:
 This was not reproducible locally: the harness needs Google Chrome, and this
 machine has none.
 
-## 6. A green `Deploy` run that deploys nothing
+## 6. Fixed: a green `Deploy` run that deploys nothing
 
-Run 48405826181 (`Deploy`, commit `9d9fc32`) reports **success**, but only the
-`notify` job ran. The `staging` and `production` jobs are `skipped`, because
-their condition is
+Run 48405826181 (`Deploy`, commit `9d9fc32`) reported **success**, but only the
+`notify` job ran. `staging` and `production` were `skipped` because their
+condition required `github.event.workflow_run.conclusion == 'success'`, and a
+`workflow_run` whose jobs are all skipped still concludes `success`. The badge
+and the Slack message said the deploy worked while nothing shipped.
+
+`deploy.yml` now starts with a `gate` job that always runs. On a `workflow_run`
+it reads the CI conclusion and **fails** unless it is `success`, so a red CI run
+produces a red Deploy run that says nothing deployed. `staging` and `production`
+both `needs: [gate]`: when the gate fails they are skipped, not run. `notify`
+now also lists the gate result and reports "nothing deployed" when no
+environment ran.
 
 ```yaml
-if: |
-  (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' ...)
+gate:
+  name: CI result
+  steps:
+    - name: Require a green CI run
+      run: |
+        if [ "$CONCLUSION" != "success" ]; then
+          echo "::error::CI concluded '$CONCLUSION' ... Nothing was deployed."
+          exit 1
+        fi
 ```
 
-A `workflow_run` whose jobs are all skipped still concludes `success`. So the
-badge and the Slack message say the deploy worked while nothing shipped. Read
-the job list, not the run status, before trusting a deploy.
+A green `Deploy` now means one of these:
+
+- `workflow_run` on `main` with CI green: `staging` deployed and passed its
+  `/health/ready` smoke test;
+- `v*` tag or a manual `production` dispatch: `production` deployed and passed
+  the same check, or is waiting for the environment reviewer.
 
 ## 7. Reproduce locally
 
@@ -138,8 +157,5 @@ cd backend && go build ./... && go vet ./... && go test ./... -count=1
 ## 8. Order to fix
 
 1. Section 5: read the `screenshot-smoke-run` artifact and fix the first failing
-   check in `scripts/ci/screenshot-smoke.sh`.
-2. Section 6: make the deploy job's status honest. Either let `staging` and
-   `production` report `skipped` as a neutral result in the run summary, or add
-   a step that fails the run when CI was red, so a green `Deploy` means something.
-3. After that, `CI` should be fully green and `Deploy` should actually deploy.
+   check in `scripts/ci/screenshot-smoke.sh`. This is the last red CI job.
+2. After that, `CI` should be fully green and `Deploy` should actually deploy.

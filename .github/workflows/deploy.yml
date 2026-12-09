@@ -32,12 +32,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A workflow_run whose jobs are all skipped still concludes success, which is
+  # how a red CI run used to produce a green Deploy that shipped nothing. This
+  # job always runs and fails when CI was not green, so the run status is true.
+  gate:
+    name: CI result
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require a green CI run
+        env:
+          EVENT: ${{ github.event_name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "workflow_run" ]; then
+            echo "triggered by $EVENT; no CI result gates this run"
+            exit 0
+          fi
+          echo "CI on ${HEAD_BRANCH} at ${HEAD_SHA:0:12} concluded: ${CONCLUSION:-unknown}"
+          if [ "$CONCLUSION" != "success" ]; then
+            echo "::error::CI concluded '${CONCLUSION:-unknown}' for ${HEAD_SHA:0:12}. Nothing was deployed. Fix CI and push again."
+            exit 1
+          fi
+          echo "CI was green; staging may deploy."
+
   staging:
     name: staging
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    needs: [gate]
     if: |
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+      (github.event_name == 'workflow_run'
         && github.event.workflow_run.head_branch == 'main')
       || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
     environment:
@@ -91,6 +120,7 @@ jobs:
     name: production
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    needs: [gate]
     # Tags do not deploy to staging first; the release tag plus the required
     # reviewer on this environment is the gate.
     if: |
@@ -154,12 +184,13 @@ jobs:
     name: notify
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [staging, production]
+    needs: [gate, staging, production]
     if: always()
     steps:
       - name: Slack result
         env:
           WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          GATE: ${{ needs.gate.result }}
           STAGING: ${{ needs.staging.result }}
           PRODUCTION: ${{ needs.production.result }}
           REF: ${{ github.ref_name }}
@@ -169,11 +200,15 @@ jobs:
           set -euo pipefail
           [ -n "${WEBHOOK:-}" ] || { echo "SLACK_WEBHOOK_URL not set; skipping"; exit 0; }
           failed=""
-          [ "$STAGING" = "failure" ] && failed="staging"
+          [ "$GATE" = "failure" ] && failed="CI gate (nothing deployed)"
+          [ "$STAGING" = "failure" ] && failed="${failed:+$failed, }staging"
           [ "$PRODUCTION" = "failure" ] && failed="${failed:+$failed, }production"
           status="success"; [ -n "$failed" ] && status="failure"
-          text="deploy ${status} · ref ${REF} · staging=${STAGING} production=${PRODUCTION}"
+          text="deploy ${status} · ref ${REF} · ci-gate=${GATE} staging=${STAGING} production=${PRODUCTION}"
           [ -n "$failed" ] && text="$text · failed stage: ${failed}"
+          if [ "$GATE" = "success" ] && [ "$STAGING" != "success" ] && [ "$PRODUCTION" != "success" ]; then
+            text="$text · nothing deployed"
+          fi
           curl -fsS -X POST -H 'Content-Type: application/json' \
             -d "$(printf '{"text":%s}' "$(printf '%s' "$text · by ${ACTOR} · ${RUN_URL}" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')")" \
             "$WEBHOOK" >/dev/null || { echo "::warning::Slack notification failed"; exit 0; }
