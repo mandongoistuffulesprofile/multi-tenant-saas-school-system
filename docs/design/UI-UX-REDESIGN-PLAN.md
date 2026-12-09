@@ -38,7 +38,7 @@ box stays unticked and the item says `pending check`.
 | 1.5 | Add radius and motion tokens (`--radius-*`, `--motion-*`, `--ease-out`) | [x] | styles/index.css |
 | 1.6 | Add a `.tnum` utility for tabular numerals | [x] | styles/index.css |
 | 1.7 | Contrast test over the approved pairs (fails the build if one drops) | [x] | lib/contrast.test.ts (6 tests), reads tokens from index.css |
-| 1.8 | Mark `kenyan-*` aliases deprecated in a comment and count usages | [ ] | not started |
+| 1.8 | Mark `kenyan-*` aliases deprecated in a comment and count usages | [x] | zero usages found in `src`; aliases removed (also 6.1) |
 
 ## Phase 2 — Primitives
 
@@ -96,8 +96,8 @@ underscored status; every KPI linked or reclassified; `tsc` and `build` green.
 
 | # | Task | State | Evidence |
 |---|---|---|---|
-| 6.1 | Remove `kenyan-*` aliases once usages reach zero | [ ] | not started |
-| 6.2 | Sweep remaining enum strings and placeholder numbers | [ ] | not started |
+| 6.1 | Remove `kenyan-*` aliases once usages reach zero | [x] | removed from index.css and tailwind.config.js; search shows no usage |
+| 6.2 | Sweep remaining enum strings | [ ] | 11 render sites now use `formatStatus`; ~15 remain (subs, integrations, parent, teacher, import) |
 | 6.3 | Manual keyboard and 200% zoom pass | [ ] | cannot run in this VM |
 
 ## Known blockers (verified, not yet fixed)
@@ -126,6 +126,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 6.1 + status sweep part 1; aliases deleted | `tsc` 0, build ok | see `git log` |
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |

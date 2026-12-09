@@ -12,6 +12,7 @@ import { FormField } from "../components/molecules/FormField";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { formatStatus } from "../lib/status";
 
 type ClassGroup = {
   class_group_id: string;
@@ -265,14 +266,14 @@ export default function AttendancePage() {
               {
                 key: "session_type",
                 header: "Session",
-                render: (r) => String(r.session_type || "").replace(/_/g, " "),
+                render: (r) => formatStatus(r.session_type),
               },
               { key: "term_id", header: "Term", render: (r) => termLabel(r.term_id) },
               {
                 key: "status",
                 header: "Status",
                 render: (r) => (
-                  <Badge variant={r.status === "OPEN" ? "success" : "default"}>{r.status}</Badge>
+                  <Badge variant={r.status === "OPEN" ? "success" : "default"}>{formatStatus(r.status)}</Badge>
                 ),
               },
               {
@@ -326,7 +327,7 @@ export default function AttendancePage() {
                 {
                   key: "session_type",
                   header: "Session",
-                  render: (r) => String(r.session_type || "").replace(/_/g, " "),
+                  render: (r) => formatStatus(r.session_type),
                 },
                 {
                   key: "status",
@@ -341,7 +342,7 @@ export default function AttendancePage() {
                             : "warning"
                       }
                     >
-                      {r.status}
+                      {formatStatus(r.status)}
                     </Badge>
                   ),
                 },

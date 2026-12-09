@@ -125,10 +125,6 @@
   }
 
   /* Legacy helper classes mapped safely to unified institutional tokens */
-  .text-kenyan-red { color: var(--brand-800); }
-  .text-kenyan-green { color: var(--color-success); }
-  .bg-kenyan-red { background-color: var(--brand-800); }
-  .bg-kenyan-green { background-color: var(--color-success); }
 }
 
 @layer utilities {

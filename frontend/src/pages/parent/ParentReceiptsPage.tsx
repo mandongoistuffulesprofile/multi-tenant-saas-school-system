@@ -6,6 +6,7 @@ import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { Download } from "lucide-react";
+import { formatStatus } from "../../lib/status";
 
 interface Receipt {
   receipt_id: string;
@@ -99,7 +100,7 @@ function BadgeVariant({ row }: { row: any }) {
   };
   return (
     <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${colors[row.status] || "bg-slate-100 text-slate-700 border-slate-200"}`}>
-      {row.status}
+      {formatStatus(row.status, "payment")}
     </span>
   );
 }

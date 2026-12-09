@@ -8,6 +8,7 @@ import DataTable from "../../components/organisms/DataTable";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { useToast } from "../../components/toast/ToastProvider";
 import { api } from "../../lib/api";
+import { formatStatus } from "../../lib/status";
 import { Tenant, TenantUsage, Plan, Subscription } from "../../lib/types";
 import { SharpShield } from "../../components/icons";
 
@@ -359,7 +360,7 @@ export default function OperationsCentrePage() {
               key: "status",
               header: t("status"),
               render: (row: AssistanceRequest) => (
-                <Badge variant={row.status === "PENDING" ? "warning" : "success"}>{row.status}</Badge>
+                <Badge variant={row.status === "PENDING" ? "warning" : "success"}>{formatStatus(row.status, "tenant")}</Badge>
               ),
             },
             {
@@ -415,7 +416,7 @@ export default function OperationsCentrePage() {
                     row.status === "healthy" ? "success" : row.status === "degraded" ? "warning" : "danger"
                   }
                 >
-                  {row.status}
+                  {formatStatus(row.status)}
                 </Badge>
               ),
             },

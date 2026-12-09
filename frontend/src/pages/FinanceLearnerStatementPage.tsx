@@ -9,6 +9,7 @@ import { FormField } from "../components/molecules/FormField";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 import { formatMoney } from "../lib/money";
+import { formatStatus } from "../lib/status";
 
 type Learner = {
   learner_id: string;
@@ -163,7 +164,7 @@ export default function FinanceLearnerStatementPage() {
                       key: "status",
                       header: "Status",
                       render: (r) => (
-                        <Badge variant={r.status === "PAID" ? "success" : "warning"}>{r.status}</Badge>
+                        <Badge variant={r.status === "PAID" ? "success" : "warning"}>{formatStatus(r.status, "invoice")}</Badge>
                       ),
                     },
                     {
@@ -217,7 +218,7 @@ export default function FinanceLearnerStatementPage() {
                       key: "status",
                       header: "Status",
                       render: (r) => (
-                        <Badge variant={r.status === "COMPLETED" ? "success" : "warning"}>{r.status}</Badge>
+                        <Badge variant={r.status === "COMPLETED" ? "success" : "warning"}>{formatStatus(r.status, "payment")}</Badge>
                       ),
                     },
                     {

@@ -14,6 +14,7 @@ import { FormField } from "../components/molecules/FormField";
 import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
+import { formatStatus } from "../lib/status";
 import { useToast } from "../components/toast/ToastProvider";
 
 type ReportTemplate = {
@@ -581,7 +582,7 @@ export default function ReportsPage() {
                     header: "Status",
                     render: (r) => (
                       <Badge variant={r.status === "PUBLISHED" ? "success" : "default"}>
-                        {r.status}
+                        {formatStatus(r.status)}
                       </Badge>
                     ),
                   },

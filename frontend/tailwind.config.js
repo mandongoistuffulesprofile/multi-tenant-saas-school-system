@@ -32,12 +32,6 @@ export default {
         danger: "#B91C1C",
         "danger-50": "#F6EBEB",
         // Legacy keys retained for backwards compatibility during incremental cleanup
-        kenyan: {
-          red: "#16283A",
-          green: "#2E6B57",
-          black: "#0F1F2E",
-          masai: "#A67C52",
-        },
       },
       fontFamily: {
         sans: ['"DM Sans"', "system-ui", "sans-serif"],
