@@ -123,7 +123,7 @@ echo "   API ready on :$API_PORT (pid $API_PID)"
 echo "== starting the frontend build on :$PREVIEW_PORT"
 # exec so the recorded PID is vite itself: killing a wrapper subshell would
 # leave the server holding the port and poison the next run.
-(cd "$ROOT/frontend" && exec ./node_modules/.bin/vite preview --port "$PREVIEW_PORT" --strictPort --host 127.0.0.1 >"$PREVIEW_LOG" 2>&1) &
+(cd "$ROOT/frontend" && exec "$ROOT/node_modules/.bin/vite" preview --port "$PREVIEW_PORT" --strictPort --host 127.0.0.1 >"$PREVIEW_LOG" 2>&1) &
 PREVIEW_PID=$!
 wait_for "http://127.0.0.1:$PREVIEW_PORT/" "frontend preview" "$PREVIEW_PID" "$PREVIEW_LOG"
 

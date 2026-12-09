@@ -86,7 +86,7 @@ behind_count() {
   local b; b="$(git_branch)"
   git -C "$ROOT" rev-list --count "HEAD..origin/$b" 2>/dev/null || echo 0
 }
-lockfile_sha() { sha256sum "$FRONTEND/package-lock.json" 2>/dev/null | awk '{print $1}'; }
+lockfile_sha() { sha256sum "$ROOT/package-lock.json" 2>/dev/null | awk '{print $1}'; }
 gosum_sha()    { sha256sum "$BACKEND/go.sum" 2>/dev/null | awk '{print $1}'; }
 migration_head() {
   psql "$DB_URL" -tAc "select coalesce(max(filename), '(none)') from schema_migrations" 2>/dev/null | tr -d ' '
@@ -219,7 +219,7 @@ do_check() {
     "$API_PORT" "$(port_open "$API_PORT" && echo BUSY || echo free)" \
     "$WEB_PORT" "$(port_open "$WEB_PORT" && echo BUSY || echo free)"
   printf '  deps      : node_modules %s | package-lock %s | go.sum %s\n' \
-    "$([ -d "$FRONTEND/node_modules" ] && echo present || echo missing)" \
+    "$([ -d "$ROOT/node_modules" ] && echo present || echo missing)" \
     "$([ "$(lockfile_sha)" = "$(state_get lockfile_sha)" ] && echo unchanged || echo 'changed/new')" \
     "$([ "$(gosum_sha)" = "$(state_get gosum_sha)" ] && echo unchanged || echo 'changed/new')"
   printf '  would run : ensure PostgreSQL/Redis -> snapshot -> migrate%s -> demo users -> API :%s -> Vite :%s\n' \
@@ -248,8 +248,8 @@ do_update() {
   fi
   if [ "$(lockfile_sha)" != "$(state_get lockfile_sha)" ]; then
     say "package-lock.json changed since the last run; npm ci"
-    ( cd "$FRONTEND" && logrun npm ci --no-audit --no-fund ) || die "npm ci failed; node_modules may be half-installed — rerun ./launch_all.sh --update" 2
-    ok "frontend dependencies reinstalled"
+    ( cd "$ROOT" && logrun npm ci --no-audit --no-fund ) || die "npm ci failed; node_modules may be half-installed — rerun ./launch_all.sh --update" 2
+    ok "workspace dependencies reinstalled (root lockfile)"
   else
     ok "package-lock.json unchanged; node_modules left alone"
   fi
@@ -537,9 +537,9 @@ if web_healthy; then
 elif port_open "$WEB_PORT"; then
   die "Port ${WEB_PORT} is in use by a process that is not our frontend. Stop it and re-run." 4
 else
-  if [ ! -d "$FRONTEND/node_modules" ]; then
-    say "Installing frontend dependencies (first run only)..."
-    ( cd "$FRONTEND" && npm ci )
+  if [ ! -d "$ROOT/node_modules" ]; then
+    say "Installing dependencies from the root lockfile (first run only)..."
+    ( cd "$ROOT" && npm ci --no-audit --no-fund )
   fi
   if [ "$PWA" = "1" ]; then
     say "Building the frontend (PWA mode)..."
@@ -547,13 +547,15 @@ else
     say "Starting the production frontend on :${WEB_PORT}..."
     (
       cd "$FRONTEND"
-      exec ./node_modules/.bin/vite preview --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+      # Dependencies live in the root node_modules (npm workspace).
+      exec "$ROOT/node_modules/.bin/vite" preview --host 127.0.0.1 --port "$WEB_PORT" --strictPort
     ) >"$LOG_DIR/frontend.log" 2>&1 &
   else
     say "Starting the frontend on :${WEB_PORT}..."
     (
       cd "$FRONTEND"
-      exec ./node_modules/.bin/vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+      # Dependencies live in the root node_modules (npm workspace).
+      exec "$ROOT/node_modules/.bin/vite" --host 127.0.0.1 --port "$WEB_PORT" --strictPort
     ) >"$LOG_DIR/frontend.log" 2>&1 &
   fi
   WEB_PID=$!

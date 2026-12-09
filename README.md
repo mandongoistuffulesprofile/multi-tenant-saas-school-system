@@ -104,10 +104,15 @@ TEST_DATABASE_URL="$DATABASE_URL" go test ./internal/db -run TestTenantRLS -v
 
 ### Frontend
 
+The workspace has one lockfile: `package-lock.json` at the repository root. It
+covers the preview server and the `frontend` workspace, so install from the root
+and never run `npm install` inside `frontend/` (that would create a second
+lockfile that drifts).
+
 ```bash
+npm ci                     # from the repository root, from package-lock.json
 cd frontend
 cp .env.example .env       # VITE_API_BASE=/api/v1
-npm install
 npm run dev                # http://localhost:5173, proxies /api to :8080
 npm run build
 npx tsc --noEmit           # type check

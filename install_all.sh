@@ -208,8 +208,8 @@ if [ -r /etc/os-release ]; then
 fi
 ok "host: ${OS_ID} ${OS_LIKE} ${ARCH}, ${SUDO_NOTE}"
 [ -f "$BACKEND/go.mod" ] || die "backend/go.mod is missing — run this from the repository root."
-[ -f "$FRONTEND/package-lock.json" ] || die "frontend/package-lock.json is missing — a fresh clone must have it committed."
-ok "repository layout looks right (backend/go.mod, frontend/package-lock.json)"
+[ -f "$ROOT/package-lock.json" ] || die "package-lock.json is missing — a fresh clone must have it committed."
+ok "repository layout looks right (backend/go.mod, package-lock.json)"
 case "$ARCH" in
   x86_64|amd64)  GOARCH=amd64 ;;
   aarch64|arm64) GOARCH=arm64 ;;
@@ -534,15 +534,15 @@ fi
 step=$((step + 1)); say "repository dependencies"
 # =============================================================================
 if [ "$CHECK_ONLY" -eq 1 ]; then
-  [ -d "$FRONTEND/node_modules" ] && ok "frontend/node_modules present" || plan "run npm ci in frontend/"
+  [ -d "$ROOT/node_modules" ] && ok "node_modules present" || plan "run npm ci at the repository root"
   plan "run go mod download in backend/"
 else
   why "backend: go mod download (go.sum is the source of truth)"
   ( cd "$BACKEND" && go mod download ) || die "go mod download failed — if it mentions a checksum mismatch, the proxy and go.sum disagree; do not edit go.sum blindly, check sum.golang.org"
   ok "Go modules cached"
-  why "frontend: npm ci from package-lock.json (never npm install: it would rewrite the lockfile)"
-  ( cd "$FRONTEND" && npm ci --no-audit --no-fund ) || die "npm ci failed — delete frontend/node_modules and rerun; do not commit a changed lockfile without a reason"
-  ok "frontend/node_modules ready"
+  why "node: npm ci from the root workspace package-lock.json (never npm install: it would rewrite the lockfile)"
+  ( cd "$ROOT" && npm ci --no-audit --no-fund ) || die "npm ci failed — delete node_modules and rerun; do not commit a changed lockfile without a reason"
+  ok "node_modules ready (root workspace lock: server, frontend and its tooling)"
 fi
 
 # =============================================================================
