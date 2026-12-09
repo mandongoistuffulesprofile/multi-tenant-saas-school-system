@@ -23,7 +23,8 @@ const distDir = path.join(frontendDir, "dist");
 // serve the whole app from one process: `npm run dev` (Vite + demo API) or
 // `npm start` (frontend/dist + the API on :8080). It has no TLS, no database
 // container and no health-gated rollout, so it must not face the internet.
-const PORT = 3000;
+// PORT is overridable so the proxy tests can run several servers at once.
+const PORT = Number(process.env.PORT ?? 3000);
 const HOST = "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
 

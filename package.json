@@ -13,6 +13,7 @@
     "dev": "tsx server.ts",
     "build": "npm --prefix frontend run build",
     "start": "NODE_ENV=production tsx server.ts",
+    "test": "node --import tsx/esm --test server/*.test.ts",
     "lint": "npm --prefix frontend run typecheck"
   },
   "dependencies": {
