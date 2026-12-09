@@ -416,6 +416,7 @@ export const SaaSAdminDesk: React.FC = () => {
                 className={`text-xs font-medium ${now - lastLoadedAt > 60_000 ? "text-amber-700" : "text-slate-500"}`}
               >
                 {t("saas_desk.read_prefix")} {describeRegistryAge(now - lastLoadedAt, t)}
+                {now - lastLoadedAt > 60_000 ? ` ${t("saas_desk.stale")}` : ""}
               </span>
             )}
             <Button

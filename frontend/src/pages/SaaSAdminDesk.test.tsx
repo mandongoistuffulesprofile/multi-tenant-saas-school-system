@@ -59,6 +59,7 @@ beforeEach(async () => {
   // translations rather than the English default.
   await i18n.changeLanguage("sw");
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  toastMock.mockReset();
   harness.get.mockResolvedValue({ data: tenants });
   harness.post.mockResolvedValue({ data: {} });
   harness.put.mockResolvedValue({ data: {} });
@@ -88,6 +89,24 @@ function SetupStub() {
   return <p>Setup wizard for {tenantId}</p>;
 }
 
+/**
+ * A licence chip does not write on its own: the desk asks for confirmation
+ * first, and the change only leaves the browser when the operator accepts it.
+ */
+async function confirmLicence(label: "Suspend School" | "Reinstate School") {
+  const button = Array.from(container.querySelectorAll('[role="dialog"] button')).find(
+    (b) => (b.textContent || "").trim() === label,
+  ) as HTMLButtonElement | undefined;
+  expect(button).toBeDefined();
+  await act(async () => {
+    button!.click();
+  });
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 async function renderAtDeskWithSetupRoute() {
   await act(async () => {
     root.render(
@@ -95,6 +114,7 @@ async function renderAtDeskWithSetupRoute() {
         <Routes>
           <Route path="/platform/desk" element={<SaaSAdminDesk />} />
           <Route path="/platform/tenants/:tenantId/setup" element={<SetupStub />} />
+          <Route path="/dashboard" element={<p>School home</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -238,8 +258,8 @@ describe("platform admin desk", () => {
     await act(async () => {
       type('Mfano: MANDONGOI COMPREHENSIVE SCHOOL', 'Mandongo I Primary');
       type('Mfano: Joel Maundu', 'Joel Maundu');
-      type('0712345678', '0712 345 678');
-      type('admin@newschool.ac.ke', 'Admin@MandongoI.ac.ke');
+      type('0712 345 678', '0712 345 678');
+      type('head@school.ac.ke', 'Admin@MandongoI.ac.ke');
     });
 
     await act(async () => {
@@ -287,9 +307,7 @@ describe("platform admin desk", () => {
     await act(async () => {
       suspend!.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await confirmLicence("Suspend School");
 
     expect(harness.put).toHaveBeenCalledWith("/platform/tenants/t-1/status", {
       status: "SUSPENDED",
@@ -302,9 +320,7 @@ describe("platform admin desk", () => {
     await act(async () => {
       chip("Imesimamishwa")!.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await confirmLicence("Reinstate School");
 
     expect(harness.put).toHaveBeenLastCalledWith("/platform/tenants/t-1/status", {
       status: "ACTIVE",
@@ -334,11 +350,7 @@ describe("platform admin desk", () => {
     await act(async () => {
       chip("Leseni Hai")!.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await confirmLicence("Suspend School");
 
     expect(harness.put).toHaveBeenCalledWith("/platform/tenants/t-1/status", {
       status: "SUSPENDED",
@@ -413,7 +425,7 @@ describe("platform admin desk", () => {
         },
       });
 
-      await render();
+      await renderAtDeskWithSetupRoute();
       // Opening the school asks first, rather than prompting the browser.
       await act(async () => {
         loginAs().click();
@@ -439,8 +451,14 @@ describe("platform admin desk", () => {
       expect(sessionStorage.getItem("imp_school")).toBe("Kitui Central Primary");
       expect(sessionStorage.getItem("imp_session_id")).toBe("imp-session-1");
       expect(sessionStorage.getItem("imp_expires_at")).toBe("2026-11-15T11:00:00Z");
-      expect(container.textContent || "").toContain("Session ya ukaguzi");
-      expect(window.location.href).toBe("/dashboard");
+      // The operator lands on the school console, which is what proves the
+      // session was opened and the navigation happened.
+      expect(container.textContent || "").toContain("School home");
+      expect(window.location.href).toBe("/platform/desk");
+      expect(toastMock).toHaveBeenCalledWith(
+        "Started audited support session for Kitui Central Primary.",
+        { title: "Support session active", type: "info" },
+      );
     });
 
     it("says what is wrong with the reason next to the field", async () => {
@@ -454,7 +472,11 @@ describe("platform admin desk", () => {
         submitReason();
       });
       expect(container.textContent || "").toContain("Sababu ya kuingia ni lazima");
-      expect(reasonField()!.getAttribute("aria-invalid")).toBe("true");
+      // The complaint is attached to the field it belongs to, as a live alert.
+      const field = reasonField()!.parentElement!;
+      expect(field.querySelector('[role="alert"]')?.textContent).toContain(
+        "Sababu ya kuingia ni lazima",
+      );
       expect(harness.post).not.toHaveBeenCalled();
 
       // Too short to be a useful audit trail.
@@ -594,6 +616,7 @@ describe("platform admin desk", () => {
     await act(async () => {
       chip("Grace Period")!.click();
     });
+    await confirmLicence("Reinstate School");
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -653,10 +676,7 @@ describe("platform admin desk", () => {
     await act(async () => {
       chip("Leseni Hai")!.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await confirmLicence("Suspend School");
 
     await act(async () => {
       chip("Jaribu tena: Simamisha")!.click();
@@ -667,7 +687,10 @@ describe("platform admin desk", () => {
 
     // One attempt only, and the row already shows the outcome the clerk wanted.
     expect(harness.put).toHaveBeenCalledTimes(1);
-    expect(container.textContent || "").toContain("already SUSPENDED");
+    // The desk says the change is already in force through the toast region.
+    expect(toastMock).toHaveBeenCalledWith("✓ 'Kitui Central Primary' is already SUSPENDED.", {
+      type: "info",
+    });
     expect(chip("Imesimamishwa")).toBeDefined();
     expect(container.textContent || "").not.toContain("Jaribu tena:");
   });
@@ -693,10 +716,7 @@ describe("platform admin desk", () => {
     await act(async () => {
       chip.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await confirmLicence("Suspend School");
 
     // The reason, not a generic failure: the clerk has to know the school is
     // suspended and that their screen was out of date.
@@ -717,11 +737,12 @@ describe("platform admin desk", () => {
     await act(async () => {
       chip.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await confirmLicence("Suspend School");
 
-    expect(container.textContent || "").toContain("Imeshindikana kubadilisha hali ya shule");
+    // The desk reports the refusal through the toast region, not in the table.
+    expect(toastMock).toHaveBeenCalledWith("Imeshindikana kubadilisha hali ya shule. Jaribu tena.", {
+      type: "error",
+    });
     // Row-scoped: the second fixture school is suspended from the start.
     const firstRow = container.querySelectorAll("tbody tr")[0];
     expect(firstRow.textContent || "").toContain("Kitui Central Primary");
@@ -747,8 +768,8 @@ describe("platform admin desk", () => {
     await act(async () => {
       setValue(container, "Mfano: MANDONGOI COMPREHENSIVE SCHOOL", "Mandongo I Primary");
       setValue(container, "Mfano: Joel Maundu", "Joel Maundu");
-      setValue(container, "0712345678", "0712345678");
-      setValue(container, "admin@newschool.ac.ke", "admin@mandongoi.ac.ke");
+      setValue(container, "0712 345 678", "0712345678");
+      setValue(container, "head@school.ac.ke", "admin@mandongoi.ac.ke");
     });
     await act(async () => {
       container

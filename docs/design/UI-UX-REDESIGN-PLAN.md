@@ -61,11 +61,11 @@ box stays unticked and the item says `pending check`.
 
 | # | Task | State | Evidence |
 |---|---|---|---|
-| 3.1 | Sidebar on `brand-800` with an accent marker on the active item | [x] | Layout.tsx navy + `.nav-item` brass marker in index.css; shell.test.ts |
-| 3.2 | Skip link to main content | [x] | Layout.tsx skip link to `#main-content` with `tabIndex={-1}`; shell.test.ts |
-| 3.3 | `scroll-padding-top: 104px` so sticky chrome cannot hide focus | [x] | index.css; shell.test.ts |
-| 3.4 | Top bar: 56px, 85% white with 8px blur, solid fallback | [x] | TopBar.tsx `h-14`, `bg-white/85`, `backdrop-blur-md`; shell.test.ts |
-| 3.5 | Impersonation banner in brass with countdown and End session | [x] | ImpersonationBanner.tsx; 5 banner tests pass |
+| 3.1 | Sidebar on `brand-800` with an accent marker on the active item | [x] | Layout rendered in jsdom: navy `<aside>` + exactly one `[aria-current="page"]` link that follows navigation; CSS marker rule checked beside it |
+| 3.2 | Skip link to main content | [x] | Layout rendered: skip link is the first focusable element, target `#main-content` is a `MAIN` with `tabindex=-1`, and `.focus()` lands on it |
+| 3.3 | `scroll-padding-top: 104px` so sticky chrome cannot hide focus | [x] | index.css rule (jsdom cannot compute it, so it stays a CSS read next to the rendered focus check in 3.2) |
+| 3.4 | Top bar: 56px, 85% white with 8px blur, solid fallback | [x] | Layout rendered: sticky `header` above main with `bg-white/85` + `backdrop-blur-md` |
+| 3.5 | Impersonation banner in brass with countdown and End session | [x] | Rendered inside the top bar with a real session in storage; ending it posts to the server (6 shell + 5 banner tests) |
 
 ## Phase 4 — Tables and patterns
 
@@ -104,7 +104,7 @@ underscored status; every KPI linked or reclassified; `tsc` and `build` green.
 
 | # | Blocker | Evidence |
 |---|---|---|
-| B1 | `SaaSAdminDesk.test.tsx`: 11 tests fail on assertions | Was 16 render timeouts: an unstable toast mock relooped the load effect. Now down to stale assertions where the test expects an older form and endpoints |
+| B1 | `SaaSAdminDesk.test.tsx` stale assertions | **Closed.** 11 failures came from real behaviour changes the tests had not followed: licence writes now pass through the confirm dialog, the desk reports refusals through the toast, form placeholders were renamed, and the success path uses `navigate()` not `window.location`. Tests now confirm the dialog and assert the toast. 17/17 pass |
 | B2 | No browser in this VM, so no visual or keyboard proof of any UI change | `cloud_show_dev_server` preview only; unverified visually |
 
 Repaired while merging (upstream had them broken): `gate.welcome_verified` added to
@@ -136,4 +136,5 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
+| 2026-12-09 | Shell tests render the real layout; B1 desk tests fixed; desk shows the `saas_desk.stale` word | `vitest` 141/141 in 27 files, `tsc` 0, build 0 | see `git log` |
 | 2026-12-09 | Merged upstream `c433615` + `5e4be2f`; kept upstream primitives, re-applied status labels and tokens; fixed i18n regressions | `tsc` 0, build ok, suite: 107 tests, 16 desk timeouts remain (B1) | see `git log` |
