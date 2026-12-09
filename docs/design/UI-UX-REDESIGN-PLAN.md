@@ -48,7 +48,7 @@ box stays unticked and the item says `pending check`.
 | 2.2 | Use `formatStatus` in Learners and Staff status badges | [x] | LearnersPage.tsx, StaffPage.tsx |
 | 2.3 | Toast: success/info use `role="status"`, error/warning use `role="alert"` | [x] | ToastProvider.tsx (`isError` covers warning), 3 tests pass |
 | 2.4 | Toast timing: per-type durations, pause on hover and focus | [x] | upstream `lib/toast.ts` + `ToastProvider.tsx`; my `??` precedence fix was replaced by that rewrite |
-| 2.5 | Toast container announced as a labelled region, bottom-right per spec | [ ] | region is labelled, but upstream places it `top-4 right-4`; spec says bottom-right |
+| 2.5 | Toast container announced as a labelled region, bottom-right per spec | [x] | labelled region, moved to `bottom-4 right-4` with newest nearest the corner |
 | 2.6 | `Input`: `className` applies to the control only; helper linked by `aria-describedby` | [x] | atoms/Input.tsx |
 | 2.7 | `Dialog`: per-instance title id via `useId` (no duplicate `dialog-title`) | [x] | already upstream in dialog/Dialog.tsx; covered by dialog/Dialog.test.tsx |
 | 2.8 | `DataTable`: empty state inside `tbody > tr > td` (was invalid table markup) | [x] | upstream already nests it; DataTable.test.tsx guards it |
