@@ -13,8 +13,11 @@ vi.mock("../lib/api", () => ({ api: harness }));
 
 // The desk reports outcomes through the toast hook. Without this stub the render
 // throws "useToast must be used within a ToastProvider", hiding every assertion.
+// A fresh toast function per render changes the page's effect dependency and
+// makes it reload forever. Hoist one stable function, as the real provider does.
+const toastMock = vi.hoisted(() => vi.fn());
 vi.mock("../components/toast/ToastProvider", () => ({
-  useToast: () => ({ toast: vi.fn() }),
+  useToast: () => ({ toast: toastMock }),
 }));
 
 import { SaaSAdminDesk } from "./SaaSAdminDesk";

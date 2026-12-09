@@ -104,7 +104,7 @@ underscored status; every KPI linked or reclassified; `tsc` and `build` green.
 
 | # | Blocker | Evidence |
 |---|---|---|
-| B1 | `SaaSAdminDesk.test.tsx`: 16 tests time out in `render()` (5 s) or fail on assertions | Fails identically on untouched `FETCH_HEAD`; the page render never settles |
+| B1 | `SaaSAdminDesk.test.tsx`: 11 tests fail on assertions | Was 16 render timeouts: an unstable toast mock relooped the load effect. Now down to stale assertions where the test expects an older form and endpoints |
 | B2 | No browser in this VM, so no visual or keyboard proof of any UI change | `cloud_show_dev_server` preview only; unverified visually |
 
 Repaired while merging (upstream had them broken): `gate.welcome_verified` added to
@@ -126,6 +126,7 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 6.2 status sweep; desk reload loop fixed | `tsc` 0, 124/140 tests pass (B1: 16 → 11) | see `git log` |
 | 2026-12-09 | Phase 6.1 + status sweep part 1; aliases deleted | `tsc` 0, build ok | see `git log` |
 | 2026-12-09 | Phase 4: URL filters, confirm tiers + diff, table selection, density, four empty states | `tsc` 0, 17 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -130,11 +130,16 @@ export const SaaSAdminDesk: React.FC = () => {
     return () => clearInterval(tick);
   }, []);
 
+  // Hold the notifier in a ref. A provider that hands back a new function on
+  // every render would otherwise restart the effect and reload without end.
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+
   useEffect(() => {
     let alive = true;
     loadTenants()
       .catch(() => {
-        if (alive) toast("Could not load platform school registry.", { type: "error" });
+        if (alive) toastRef.current("Could not load platform school registry.", { type: "error" });
       })
       .finally(() => alive && setLoading(false));
     const iv = setInterval(() => {
@@ -144,7 +149,7 @@ export const SaaSAdminDesk: React.FC = () => {
       alive = false;
       clearInterval(iv);
     };
-  }, [loadTenants, toast]);
+  }, [loadTenants]);
 
   const [wizardData, setWizardData] = useState({
     name: "",
