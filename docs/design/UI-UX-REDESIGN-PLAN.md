@@ -37,7 +37,7 @@ box stays unticked and the item says `pending check`.
 | 1.4 | Expose `border-strong` as a Tailwind border colour | [x] | tailwind.config.js |
 | 1.5 | Add radius and motion tokens (`--radius-*`, `--motion-*`, `--ease-out`) | [x] | styles/index.css |
 | 1.6 | Add a `.tnum` utility for tabular numerals | [x] | styles/index.css |
-| 1.7 | Contrast test over the approved pairs (fails the build if one drops) | [ ] | not started |
+| 1.7 | Contrast test over the approved pairs (fails the build if one drops) | [x] | lib/contrast.test.ts (6 tests), reads tokens from index.css |
 | 1.8 | Mark `kenyan-*` aliases deprecated in a comment and count usages | [ ] | not started |
 
 ## Phase 2 — Primitives
@@ -52,10 +52,10 @@ box stays unticked and the item says `pending check`.
 | 2.6 | `Input`: `className` applies to the control only; helper linked by `aria-describedby` | [x] | atoms/Input.tsx |
 | 2.7 | `Dialog`: per-instance title id via `useId` (no duplicate `dialog-title`) | [x] | already upstream in dialog/Dialog.tsx; covered by dialog/Dialog.test.tsx |
 | 2.8 | `DataTable`: empty state inside `tbody > tr > td` (was invalid table markup) | [x] | upstream already nests it; DataTable.test.tsx guards it |
-| 2.9 | `Badge` variants use the token tints, not raw `blue-100` / `amber-200` | [ ] | not started |
-| 2.10 | `ViewState` gains `forbidden` + `stale` flag; error keeps last good data | [ ] | partial: `forbidden` exists, `stale` missing |
-| 2.11 | `Skeleton` only after 200 ms, matching final layout shape | [ ] | not started |
-| 2.12 | `Button`: one primary per region audit; danger uses the danger token | [ ] | `danger` currently renders slate-900 |
+| 2.9 | `Badge` variants use the token tints, not raw `blue-100` / `amber-200` | [x] | atoms/Badge.tsx; success/warning/danger/brand tints, contrast test covers them |
+| 2.10 | `ViewState` gains `forbidden` + `stale` flag; error keeps last good data | [x] | organisms/ViewState.tsx `stale` + `StaleBanner`; ViewState.test.tsx (4 tests) |
+| 2.11 | `Skeleton` only after 200 ms, matching final layout shape | [x] | atoms/Skeleton.tsx `delayMs = 200`; Skeleton.test.tsx (3 tests) |
+| 2.12 | `Button`: danger uses the danger token | [x] | atoms/Button.tsx `bg-danger`; error text elsewhere is `red-600` (#DC2626, 4.5:1) |
 
 ## Phase 3 — Shell
 
@@ -126,4 +126,5 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Merged upstream `c433615` + `5e4be2f`; kept upstream primitives, re-applied status labels and tokens; fixed i18n regressions | `tsc` 0, build ok, suite: 107 tests, 16 desk timeouts remain (B1) | see `git log` |

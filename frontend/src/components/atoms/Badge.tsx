@@ -10,19 +10,21 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   className?: string;
 }
 
+// Tints come from the design tokens, not raw Tailwind palettes. Text shades are
+// the darkest one that passes 4.5:1 on its own tint.
 const LEVEL_COLORS: Record<LevelCode, string> = {
-  EE: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  ME: "bg-blue-50 text-blue-800 border-blue-200",
-  AE: "bg-amber-50 text-amber-900 border-amber-200",
-  BE: "bg-red-50 text-red-800 border-red-200",
+  EE: "bg-success-50 text-success border-success/25",
+  ME: "bg-brand-50 text-brand-700 border-brand-100",
+  AE: "bg-warning-50 text-warning-700 border-warning/25",
+  BE: "bg-danger-50 text-danger border-danger/25",
 };
 
 const VARIANTS: Record<string, string> = {
   default: "bg-slate-100 text-slate-700 border-slate-200",
-  success: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  info: "bg-blue-50 text-blue-800 border-blue-200",
-  warning: "bg-amber-50 text-amber-900 border-amber-200",
-  danger: "bg-red-50 text-red-800 border-red-200",
+  success: "bg-success-50 text-success border-success/25",
+  info: "bg-brand-50 text-brand-700 border-brand-100",
+  warning: "bg-warning-50 text-warning-700 border-warning/25",
+  danger: "bg-danger-50 text-danger border-danger/25",
   level: "",
 };
 

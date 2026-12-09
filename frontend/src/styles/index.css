@@ -7,7 +7,13 @@
     --brand-900: #0F1F2E;
     --brand-800: #16283A;
     --brand-700: #1D3550;
+    /* Keep these equal to theme.extend.colors.brand / accent in tailwind.config.js. */
+    --brand-600: #274764;
+    --brand-100: #E7ECF2;
+    --brand-50: #F4F6F9;
+    --accent-400: #B9946D;
     --accent-500: #A67C52;
+    --accent-700: #7A5A3A; /* minimum brass for text on white */
     --kenyan-red: #16283A;
     --kenyan-green: #2E6B57;
     --kenyan-black: #0F1F2E;

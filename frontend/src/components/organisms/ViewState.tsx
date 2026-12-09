@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2, Inbox, AlertCircle, WifiOff, Lock } from "lucide-react";
+import { Loader2, Inbox, AlertCircle, WifiOff, Lock, RefreshCw } from "lucide-react";
 import Button from "../atoms/Button";
 
 export type ViewState = "loading" | "empty" | "error" | "offline" | "forbidden" | "content";
@@ -11,6 +11,12 @@ interface ViewStateProps {
   onDismiss?: () => void;
   className?: string;
   children?: React.ReactNode;
+  /**
+   * The data on screen is older than the last refresh. The page keeps showing
+   * the last good rows instead of blanking them, and says so above them.
+   */
+  stale?: boolean;
+  staleMessage?: string;
 }
 
 const ICONS: Record<ViewState, React.ElementType | null> = {
@@ -23,13 +29,37 @@ const ICONS: Record<ViewState, React.ElementType | null> = {
 };
 
 const MESSAGES: Record<ViewState, string> = {
-  loading: "Loading data...",
+  loading: "Loading data…",
   empty: "No data available",
   error: "Failed to load",
-  offline: "Offline — using cached data",
-  forbidden: "You don't have access to this.",
+  offline: "Offline — using saved data",
+  forbidden: "You do not have access to this.",
   content: "",
 };
+
+export function StaleBanner({
+  message = "Showing saved data. The last refresh failed.",
+  onRetry,
+}: {
+  message?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-warning/25 bg-warning-50 px-3.5 py-2.5 text-sm text-warning-700"
+    >
+      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">{message}</span>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Refresh
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export default function ViewState({
   state,
@@ -38,9 +68,17 @@ export default function ViewState({
   onDismiss,
   className = "",
   children,
+  stale = false,
+  staleMessage,
 }: ViewStateProps) {
   if (state === "content") {
-    return <div className={className}>{children}</div>;
+    if (!stale) return <div className={className}>{children}</div>;
+    return (
+      <div className={className}>
+        <StaleBanner message={staleMessage} onRetry={onRetry} />
+        {children}
+      </div>
+    );
   }
 
   const Icon = ICONS[state];
