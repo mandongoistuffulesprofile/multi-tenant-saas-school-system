@@ -47,6 +47,26 @@
   html {
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
+    /* The sticky bar is 56px plus the breadcrumb strip. Without this, a link or
+       a focused control jumps under the bar and looks missing. */
+    scroll-padding-top: 104px;
+  }
+
+  /* A brass marker on the current sidebar item. Users scan the left edge, so
+     the active row must not differ from its neighbours by text shade alone. */
+  .nav-item {
+    position: relative;
+  }
+  .nav-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 1.25rem;
+    width: 2px;
+    border-radius: 9999px;
+    background: var(--accent-400, #b9946d);
   }
 
   body {

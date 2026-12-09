@@ -59,7 +59,7 @@ async function render() {
 
 function endButton() {
   return Array.from(container.querySelectorAll("button")).find((b) =>
-    (b.textContent || "").includes("End impersonation"),
+    (b.textContent || "").includes("End session"),
   ) as HTMLButtonElement | undefined;
 }
 

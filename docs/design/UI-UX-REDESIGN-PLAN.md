@@ -61,11 +61,11 @@ box stays unticked and the item says `pending check`.
 
 | # | Task | State | Evidence |
 |---|---|---|---|
-| 3.1 | Sidebar on `brand-800` with an accent marker on the active item | [ ] | sidebar is white today |
-| 3.2 | Skip link to main content | [ ] | not started |
-| 3.3 | `scroll-padding-top: 104px` so sticky chrome cannot hide focus | [ ] | not started |
-| 3.4 | Top bar: 56px, 85% white with 8px blur, solid fallback | [ ] | not started |
-| 3.5 | Impersonation banner in brass with countdown and End session | [ ] | exists, styled dark slate |
+| 3.1 | Sidebar on `brand-800` with an accent marker on the active item | [x] | Layout.tsx navy + `.nav-item` brass marker in index.css; shell.test.ts |
+| 3.2 | Skip link to main content | [x] | Layout.tsx skip link to `#main-content` with `tabIndex={-1}`; shell.test.ts |
+| 3.3 | `scroll-padding-top: 104px` so sticky chrome cannot hide focus | [x] | index.css; shell.test.ts |
+| 3.4 | Top bar: 56px, 85% white with 8px blur, solid fallback | [x] | TopBar.tsx `h-14`, `bg-white/85`, `backdrop-blur-md`; shell.test.ts |
+| 3.5 | Impersonation banner in brass with countdown and End session | [x] | ImpersonationBanner.tsx; 5 banner tests pass |
 
 ## Phase 4 — Tables and patterns
 
@@ -126,5 +126,6 @@ test rewritten, the kiosk copy assertion updated, desk test given a toast stub.
 | Date | Slice | Checks | Commit |
 |---|---|---|---|
 | 2026-12-09 | Primitives: status, toast, dialog, table, input; hybrid tokens | `tsc` 0, 109 tests / 21 files, build ok | see `git log` |
+| 2026-12-09 | Phase 3 shell: navy sidebar, skip link, scroll offset, glass top bar, brass support banner | `tsc` 0, shell + banner tests pass, build ok | see `git log` |
 | 2026-12-09 | Phase 1.7 + 2.9–2.12: contrast test, badge tints, stale banner, skeleton delay | `tsc` 0, 13 new tests pass, build ok | see `git log` |
 | 2026-12-09 | Merged upstream `c433615` + `5e4be2f`; kept upstream primitives, re-applied status labels and tokens; fixed i18n regressions | `tsc` 0, build ok, suite: 107 tests, 16 desk timeouts remain (B1) | see `git log` |

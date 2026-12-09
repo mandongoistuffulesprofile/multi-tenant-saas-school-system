@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
@@ -66,10 +66,21 @@ export default function ImpersonationBanner() {
   const [error, setError] = useState<string | null>(null);
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const navigate = useNavigate();
+  const [now, setNow] = useState(() => Date.now());
+
+  // A support session has a clock on it. Refresh the reading every 30 s so the
+  // operator sees the time run down without reloading the page.
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [session]);
 
   if (!session) return null;
 
   const endsAt = formatExpiry(session.expiresAt);
+  const expiry = session.expiresAt ? new Date(session.expiresAt).getTime() : NaN;
+  const minutesLeft = Number.isFinite(expiry) ? Math.max(0, Math.ceil((expiry - now) / 60_000)) : null;
 
   const endSession = async () => {
     setEnding(true);
@@ -94,24 +105,25 @@ export default function ImpersonationBanner() {
   };
 
   return (
-    <div className="w-full bg-slate-900 text-white text-xs px-4 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
+    <div className="w-full bg-accent-500 text-brand-900 text-xs px-4 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
       <span className="font-bold tracking-wide">
         🎭 AUDIT SESSION: viewing <b>{session.school}</b> as school admin
-        {endsAt ? ` (until ${endsAt})` : ""} — every action is attributed and logged
-        (Platform Audit)
+        {endsAt ? ` (until ${endsAt})` : ""}
+        {minutesLeft !== null ? ` · ${minutesLeft} min left` : ""} — every action is
+        attributed and logged (Platform Audit)
       </span>
       <div className="flex items-center gap-3">
         {error && (
-          <span role="alert" className="text-rose-300 font-bold">
+          <span role="alert" className="font-bold text-danger-50 bg-danger px-2 py-0.5 rounded">
             {error}
           </span>
         )}
         <button
           onClick={endSession}
           disabled={ending}
-          className="px-3 py-1 rounded-md bg-white text-slate-900 font-black hover:bg-slate-100 disabled:opacity-60"
+          className="px-3 py-1 rounded-md bg-brand-900 text-white font-semibold hover:bg-brand-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-900 focus-visible:ring-offset-2 focus-visible:ring-offset-accent-500"
         >
-          {ending ? "Ending…" : "End impersonation"}
+          {ending ? "Ending…" : "End session"}
         </button>
       </div>
     </div>

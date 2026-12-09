@@ -406,6 +406,13 @@ export default function Layout({ children }: LayoutProps) {
 
   return (
     <div className="min-h-screen bg-slate-50">
+      {/* Keyboard users land here first, so they can jump the 30 nav links. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-brand-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent-400"
+      >
+        Skip to main content
+      </a>
       {palette.open && (
         <div
           className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-24 px-4"
@@ -622,16 +629,16 @@ export default function Layout({ children }: LayoutProps) {
         )}
         <aside
           id="primary-navigation"
-          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-white border-r border-slate-200 transform transition-transform duration-200 ease-out print:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-brand-800 border-r border-brand-900/40 text-slate-100 transform transition-transform duration-200 ease-out print:hidden ${
             collapsed ? "-translate-x-full" : "translate-x-0"
           } lg:relative lg:translate-x-0`}
         >
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-slate-100 lg:hidden">
-              <span className="font-display text-sm font-bold text-brand-800">Shule Yetu</span>
+            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-white/10 lg:hidden">
+              <span className="font-display text-sm font-bold text-white">Shule Yetu</span>
               <button
                 type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
                 aria-label="Close navigation"
                 onClick={() => setCollapsed(true)}
               >
@@ -644,10 +651,10 @@ export default function Layout({ children }: LayoutProps) {
                   key={TOP_ITEM.path}
                   to={TOP_ITEM.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                    `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
-                        ? "bg-brand-800/10 text-brand-800"
-                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-white/10 text-white shadow-sm"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
                     }`
                   }
                   end
@@ -661,10 +668,10 @@ export default function Layout({ children }: LayoutProps) {
                   key={item.path}
                   to={item.path}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                    `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
-                        ? "bg-brand-800/10 text-brand-800"
-                        : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-white/10 text-white shadow-sm"
+                        : "text-slate-200 hover:bg-white/10 hover:text-white"
                     }`
                   }
                 >
@@ -680,12 +687,12 @@ export default function Layout({ children }: LayoutProps) {
                   <div key={group.id} className="pt-2">
                     <button
                       type="button"
-                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition-colors"
                       onClick={() => setOpenSections((o) => ({ ...o, [group.id]: !o[group.id] }))}
                       aria-expanded={isOpen}
                     >
                       <span>{lang === "sw" ? SECTION_LABELS_SW[group.id] : SECTION_LABELS[group.id]}</span>
-                      <span className="flex items-center gap-1 text-slate-500 font-normal tabular-nums">
+                      <span className="flex items-center gap-1 text-slate-400 font-normal tabular-nums">
                         {items.length}
                         <ChevronRight
                           className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-90" : ""}`}
@@ -703,10 +710,10 @@ export default function Layout({ children }: LayoutProps) {
                               key={item.path}
                               to={item.path}
                               className={({ isActive }) =>
-                                `flex items-center gap-3 pl-5 pr-3 py-2 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                                `nav-item flex items-center gap-3 pl-5 pr-3 py-2 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                                   isActive || isComplianceGroup
-                                    ? "bg-brand-800/10 text-brand-800 font-medium"
-                                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                                    ? "bg-white/10 text-white font-medium shadow-sm"
+                                    : "text-slate-200 hover:bg-white/10 hover:text-white"
                                 }`
                               }
                             >
@@ -715,7 +722,7 @@ export default function Layout({ children }: LayoutProps) {
                                 {isKey(item.label) ? t(item.label) : item.label}
                               </span>
                               {badges[item.path] != null && (
-                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-600">
+                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-300">
                                   {String(badges[item.path])}
                                 </span>
                               )}
@@ -728,15 +735,15 @@ export default function Layout({ children }: LayoutProps) {
                 );
               })}
               {canSeeItem(BOTTOM_ITEM) && (
-                <div className="pt-2 mt-2 border-t border-slate-200">
+                <div className="pt-2 mt-2 border-t border-white/10">
                   <NavLink
                     key={BOTTOM_ITEM.path}
                     to={BOTTOM_ITEM.path}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                      `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                         isActive
-                          ? "bg-brand-800/10 text-brand-800"
-                          : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                          ? "bg-white/10 text-white shadow-sm"
+                          : "text-slate-200 hover:bg-white/10 hover:text-white"
                       }`
                     }
                   >
@@ -746,18 +753,22 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
               )}
             </nav>
-            <div className="p-3 border-t border-slate-200">
-              <div className="px-2 py-1 mb-2 text-[11px] text-slate-500 font-medium">
-                Powered by <span className="text-slate-700 font-semibold">SkulApp Technologies</span>
+            <div className="p-3 border-t border-white/10">
+              <div className="px-2 py-1 mb-2 text-[11px] text-slate-400 font-medium">
+                Powered by <span className="text-white font-semibold">SkulApp Technologies</span>
               </div>
-              <Button variant="ghost" fullWidth onClick={handleLogout} size="sm">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+              >
                 {t("sign_out")}
-              </Button>
+              </button>
             </div>
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 p-4 md:p-6 print:p-0">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 md:p-6 print:p-0 focus:outline-none">
           {showRecoveryHint && (
             <div
               role="status"
@@ -784,7 +795,7 @@ export default function Layout({ children }: LayoutProps) {
           )}
           <React.Fragment key={tenantId || "default"}>{children ?? <Outlet />}</React.Fragment>
           <OnboardingTour />
-        </div>
+        </main>
       </div>
     </div>
   );
