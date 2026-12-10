@@ -394,10 +394,10 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 			result, err := tx.ExecContext(c.Request.Context(),
 				`INSERT INTO school_payment_channels (tenant_id, channel_type, shortcode_or_account, label,
 				 environment, is_default, status, reference_format, routed_fee_categories, channel_token, c2b_registered)
-				 VALUES ($1, $2, $3, $4, $5, $6, 'INACTIVE', $7, $8, $9, false)
+				 VALUES ($1, $2, $3, $4, $5, false, 'INACTIVE', $6, $7, $8, false)
 				 ON CONFLICT DO NOTHING`,
 				targetID, ch.ChannelType, ch.ShortcodeOrAccount, ch.Label, ch.Environment,
-				ch.IsDefault, ch.ReferenceFormat, ch.RoutedCategories, token)
+				ch.ReferenceFormat, ch.RoutedCategories, token)
 			if err != nil {
 				return err
 			}
