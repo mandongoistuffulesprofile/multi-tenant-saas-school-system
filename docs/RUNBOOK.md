@@ -26,6 +26,53 @@ Never paste `DATABASE_URL`, JWT keys or M-Pesa secrets into tickets or chat. Log
 
 Migrations are forward-only. Take a backup before any deploy that adds a migration.
 
+## What the Deploy workflow needs
+
+Set these in GitHub: **Settings → Secrets and variables → Actions**. Use the `STAGING_` names for the staging environment and the `PRODUCTION_` names for production.
+
+Secrets:
+
+| Secret | Value |
+| --- | --- |
+| `STAGING_SSH_HOST` | IP address or DNS name of the host |
+| `STAGING_SSH_USER` | User that owns the checkout on the host; must run `docker` |
+| `STAGING_SSH_KEY` | Full private key, including the `BEGIN`/`END` lines, no passphrase |
+| `STAGING_DEPLOY_PATH` | Absolute path to the repository on the host |
+| `SLACK_WEBHOOK_URL` | Optional. The `notify` job skips itself when empty |
+
+Variables:
+
+| Variable | Value |
+| --- | --- |
+| `STAGING_DOMAIN` | Host name only, e.g. `staging.schools.example.com`. No scheme. |
+
+The workflow also needs two things that are not secrets in this list:
+
+- A green CI run for the commit. The `gate` job reads the CI result from Actions and fails the whole run when there is none.
+- A reviewer on the `production` environment (Settings → Environments), for a manual production deploy.
+
+On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. Compose refuses to start when these are missing:
+
+| Key in `.env.prod` | Notes |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Database password |
+| `JWT_SIGNING_KEY` | See "Rotate JWT signing key" |
+| `ENCRYPTION_KEY` | See "Encryption key" |
+| `METRICS_TOKEN` | Bearer token for `/metrics` |
+| `MPESA_WEBHOOK_TOKEN` | Set this or `MPESA_ALLOWED_IPS`; the API exits in production when both are empty |
+| `DOMAIN` | The workflow passes the value from `STAGING_DOMAIN`, so keep it equal there |
+
+Start from `infrastructure/docker/.env.prod.example`.
+
+**The workflow does not update the checkout on the host.** The SSH action only runs `cd <path> && ./scripts/deploy.sh`.
+`deploy.sh` builds the files that are already there. Put the host on the commit you want to ship first:
+
+```bash
+git -C <path> fetch origin && git -C <path> checkout <sha>
+```
+
+Otherwise the run reports the new `APP_VERSION` while it builds the old code.
+
 ## Database down
 
 Symptoms: `/health/ready` returns 503 with `"dependency":"database"`; API logs show `pq:` errors.
