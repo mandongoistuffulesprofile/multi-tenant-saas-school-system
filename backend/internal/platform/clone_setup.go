@@ -240,6 +240,18 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
+	// Refuse to clone into a tenant that already has setup data. This keeps a
+	// failed clone from being retried on top of partial data and stops an
+	// accidental overwrite of an existing school's setup.
+	empty, err := h.targetSetupEmpty(c.Request.Context(), targetID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if !empty {
+		validation.Conflict(c, "Target tenant already has setup data; clone only into an empty tenant")
+		return
+	}
 	actor := c.GetString("user_id")
 
 	yearIDs := map[string]string{}
@@ -419,4 +431,30 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 		"fee_structures":   structuresN,
 		"channels":         channelsN,
 	})
+}
+
+// targetSetupEmpty reports whether the target tenant has no setup rows yet.
+// It uses its own transaction because the RLS policy keys on one tenant at
+// a time, and the target differs from the source the clone just read.
+func (h *Handler) targetSetupEmpty(ctx context.Context, tenantID string) (bool, error) {
+	tx, err := h.service.database.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		return false, err
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM academic_years WHERE tenant_id = $1) +
+		(SELECT count(*) FROM streams WHERE tenant_id = $1) +
+		(SELECT count(*) FROM class_groups WHERE tenant_id = $1) +
+		(SELECT count(*) FROM fee_categories WHERE tenant_id = $1) +
+		(SELECT count(*) FROM school_payment_channels WHERE tenant_id = $1)`, tenantID).Scan(&n); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return n == 0, nil
 }
