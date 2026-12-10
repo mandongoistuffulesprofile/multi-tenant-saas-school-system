@@ -1058,10 +1058,13 @@ func Run() error {
 			return
 		}
 		// Report how many migrations have been applied, so a deploy that forgot
-		// to run migrations is visible in the ready response.
+		// to run migrations is visible in the ready response. A missing or broken
+		// migrations table means the schema state is unknown, so the service is
+		// not ready.
 		var migrationsApplied int
 		if err := database.DB.QueryRowContext(c.Request.Context(), "SELECT count(*) FROM schema_migrations").Scan(&migrationsApplied); err != nil {
-			migrationsApplied = -1
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "database", "error": "migrations table unavailable"})
+			return
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied})
 	})
