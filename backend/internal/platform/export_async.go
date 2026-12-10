@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"os"
 	"net/http"
 	"sort"
 	"time"
@@ -16,7 +17,8 @@ type exportJob struct {
 	TenantID  string    `json:"tenant_id"`
 	Status    string    `json:"status"`
 	Error     string    `json:"error,omitempty"`
-	Data      []byte    `json:"-"`
+	FilePath  string    `json:"-"`
+	Size      int64     `json:"size,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -46,11 +48,11 @@ func (h *Handler) DownloadExportJob(c *gin.Context) {
 	h.exportMu.Lock()
 	h.evictExportJobsLocked()
 	job, ok := h.exportJobs[jobID]
-	var data []byte
+	var filePath string
 	var tenantID string
 	status := ""
 	if ok {
-		data = job.Data
+		filePath = job.FilePath
 		tenantID = job.TenantID
 		status = job.Status
 	}
@@ -64,7 +66,18 @@ func (h *Handler) DownloadExportJob(c *gin.Context) {
 		return
 	}
 	c.Header("Content-Disposition", "attachment; filename=\"tenant-"+tenantID+".json\"")
-	c.Data(http.StatusOK, "application/json", data)
+	f, err := os.Open(filePath)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.DataFromReader(http.StatusOK, info.Size(), "application/json", f, nil)
 }
 
 func (h *Handler) AsyncExportTenant(c *gin.Context) {
@@ -100,8 +113,37 @@ func (h *Handler) doExport(ctx context.Context, tenantID string, job *exportJob)
 		h.exportMu.Unlock()
 		return
 	}
+	f, err := os.CreateTemp("", "tenant-export-*.json")
+	if err != nil {
+		h.exportMu.Lock()
+		job.Status = "failed"
+		job.Error = err.Error()
+		job.UpdatedAt = time.Now()
+		h.exportMu.Unlock()
+		return
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		h.exportMu.Lock()
+		job.Status = "failed"
+		job.Error = err.Error()
+		job.UpdatedAt = time.Now()
+		h.exportMu.Unlock()
+		return
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(f.Name())
+		h.exportMu.Lock()
+		job.Status = "failed"
+		job.Error = err.Error()
+		job.UpdatedAt = time.Now()
+		h.exportMu.Unlock()
+		return
+	}
 	h.exportMu.Lock()
-	job.Data = data
+	job.FilePath = f.Name()
+	job.Size = int64(len(data))
 	job.Status = "done"
 	job.UpdatedAt = time.Now()
 	h.exportMu.Unlock()
@@ -112,6 +154,7 @@ func (h *Handler) evictExportJobsLocked() {
 	for id, j := range h.exportJobs {
 		if j.Status == "done" || j.Status == "failed" {
 			if now.Sub(j.UpdatedAt) > exportJobTTL {
+				os.Remove(j.FilePath)
 				delete(h.exportJobs, id)
 			}
 		}
@@ -137,6 +180,9 @@ func (h *Handler) evictExportJobsLocked() {
 	})
 	toRemove := len(h.exportJobs) - exportJobMax
 	for i := 0; i < toRemove && i < len(cands); i++ {
+		if j, ok := h.exportJobs[cands[i].id]; ok {
+			os.Remove(j.FilePath)
+		}
 		delete(h.exportJobs, cands[i].id)
 	}
 }
