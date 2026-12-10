@@ -319,13 +319,18 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 				break
 			}
 			streamID := streamIDs[strings.ToLower(cg.StreamName)]
-			if _, err := tx.ExecContext(c.Request.Context(),
+			result, err := tx.ExecContext(c.Request.Context(),
 				`INSERT INTO class_groups (tenant_id, year_id, grade_id, stream_id)
 				 VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-				targetID, yearID, cg.GradeID, nullableString(streamID)); err != nil {
+				targetID, yearID, cg.GradeID, nullableString(streamID))
+			if err != nil {
 				return err
 			}
-			classesN++
+			// Count the row the statement wrote, not the attempt: ON CONFLICT
+			// DO NOTHING reports no row for a class group that already exists.
+			if written, _ := result.RowsAffected(); written > 0 {
+				classesN++
+			}
 		}
 		for _, cat := range snap.Categories {
 			if _, err := tx.ExecContext(c.Request.Context(),
@@ -380,16 +385,25 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 		}
 		for _, ch := range snap.Channels {
 			token, _ := generateRandomToken(16)
-			if _, err := tx.ExecContext(c.Request.Context(),
+			// The copy starts INACTIVE. school_payment_channels has a unique
+			// index on shortcode_or_account for ACTIVE rows (migrations/0008),
+			// so a copy that kept the source status would collide with the
+			// source row and ON CONFLICT DO NOTHING would drop it without a
+			// word. The school activates it once it knows the shortcode is its
+			// own.
+			result, err := tx.ExecContext(c.Request.Context(),
 				`INSERT INTO school_payment_channels (tenant_id, channel_type, shortcode_or_account, label,
 				 environment, is_default, status, reference_format, routed_fee_categories, channel_token, c2b_registered)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false)
+				 VALUES ($1, $2, $3, $4, $5, $6, 'INACTIVE', $7, $8, $9, false)
 				 ON CONFLICT DO NOTHING`,
 				targetID, ch.ChannelType, ch.ShortcodeOrAccount, ch.Label, ch.Environment,
-				ch.IsDefault, ch.Status, ch.ReferenceFormat, ch.RoutedCategories, token); err != nil {
+				ch.IsDefault, ch.ReferenceFormat, ch.RoutedCategories, token)
+			if err != nil {
 				return err
 			}
-			channelsN++
+			if written, _ := result.RowsAffected(); written > 0 {
+				channelsN++
+			}
 		}
 		if len(snap.Onboarding) > 0 {
 			if _, err := tx.ExecContext(c.Request.Context(),
