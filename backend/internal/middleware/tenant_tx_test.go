@@ -244,3 +244,94 @@ func TestTenantTxMiddlewareDoesNotCacheAFailedRead(t *testing.T) {
 		t.Fatal("a request with no reachable database reached the handler")
 	}
 }
+
+// platformAdminRouter is like gateTestRouter but marks the request as a SaaS
+// platform administrator, so the subscription gate is bypassed.
+func platformAdminRouter(database *sqlx.DB, tenantID string) (*gin.Engine, *bool) {
+	reached := false
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set(ContextTenantID, tenantID)
+		c.Set(ContextRoles, []string{RoleSaasAdmin})
+		c.Next()
+	})
+	r.Use(TenantTxMiddleware(database, nil))
+	r.GET("/probe", func(c *gin.Context) {
+		reached = true
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	})
+	return r, &reached
+}
+
+// createExpiredSubscription makes the tenant's subscription expired. The school
+// stays ACTIVE, so only the subscription gate can block the request.
+func createExpiredSubscription(t *testing.T, database *sqlx.DB, tenantID string) {
+	t.Helper()
+	tx, err := database.Beginx()
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+	// subscriptions has no RLS policy, but set the tenant context anyway so
+	// the insert is never rejected by a future policy.
+	if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		t.Fatalf("tenant context: %v", err)
+	}
+	// A plan is required by the FK. Reuse any existing plan row, or create one.
+	var planID string
+	if err := tx.QueryRow(`SELECT plan_id FROM plans LIMIT 1`).Scan(&planID); err != nil {
+		if err := tx.QueryRow(`INSERT INTO plans (plan_code, name) VALUES ('TEST', 'Test Plan') RETURNING plan_id`).Scan(&planID); err != nil {
+			t.Fatalf("create plan: %v", err)
+		}
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO subscriptions (tenant_id, plan_id, status, ends_at, auto_renew)
+		 VALUES ($1, $2, 'ACTIVE', now() - interval '30 days', false)
+		 ON CONFLICT (tenant_id) DO UPDATE SET status='ACTIVE', ends_at=now() - interval '30 days', auto_renew=false`,
+		tenantID, planID); err != nil {
+		t.Fatalf("create subscription: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+}
+
+func TestTenantTxMiddlewareBlocksExpiredSubscriptionForNonAdmin(t *testing.T) {
+	database := middlewareTestDB(t)
+	tenantID := fmt.Sprintf("mw-exp-%d", time.Now().UnixNano()%1e9)
+	createSchool(t, database, tenantID, "ACTIVE")
+	createExpiredSubscription(t, database, tenantID)
+
+	router, reached := gateTestRouter(database, tenantID)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/probe", nil))
+
+	if w.Code != http.StatusPaymentRequired {
+		t.Fatalf("got %d, want 402: %s", w.Code, w.Body.String())
+	}
+	if body := decodeResponse(t, w); body["code"] != "SUBSCRIPTION_EXPIRED" {
+		t.Fatalf("code is %v, want SUBSCRIPTION_EXPIRED", body["code"])
+	}
+	if *reached {
+		t.Fatal("an expired tenant reached the handler")
+	}
+}
+
+func TestTenantTxMiddlewareLetsPlatformAdminThroughExpiredSubscription(t *testing.T) {
+	database := middlewareTestDB(t)
+	tenantID := fmt.Sprintf("mw-expa-%d", time.Now().UnixNano()%1e9)
+	createSchool(t, database, tenantID, "ACTIVE")
+	createExpiredSubscription(t, database, tenantID)
+
+	router, reached := platformAdminRouter(database, tenantID)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/probe", nil))
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("got %d, want 200: %s", w.Code, w.Body.String())
+	}
+	if !*reached {
+		t.Fatal("a platform admin did not reach the handler")
+	}
+}
