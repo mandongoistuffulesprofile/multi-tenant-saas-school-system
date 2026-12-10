@@ -65,7 +65,7 @@ func (l *localStatusCache) set(tenantID, status string) {
 // runs in its own short transaction carrying the platform role — the same
 // condition the platform routes use — rather than as the unprivileged app role,
 // which would see no row and look like "nothing to check".
-func tenantAccessStatus(ctx context.Context, db *sqlx.DB, tenantID string, platformAdmin bool) (string, error) {
+func tenantSchoolStatus(ctx context.Context, db *sqlx.DB, tenantID string) (string, error) {
 	tx, err := db.BeginTxx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -74,23 +74,25 @@ func tenantAccessStatus(ctx context.Context, db *sqlx.DB, tenantID string, platf
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true)"); err != nil {
 		return "", err
 	}
-	var schoolStatus string
-	var subscriptionExpired bool
-	if err := tx.QueryRowContext(ctx, `SELECT s.status,
-		COALESCE((SELECT (sub.status <> 'ACTIVE' OR (sub.ends_at IS NOT NULL AND sub.ends_at + interval '7 days' <= now()))
-		          FROM subscriptions sub WHERE sub.tenant_id = s.tenant_id), false)
-		FROM schools s WHERE s.tenant_id = $1`, tenantID).Scan(&schoolStatus, &subscriptionExpired); err != nil {
+	var status string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM schools WHERE tenant_id = $1`, tenantID).Scan(&status); err != nil {
 		return "", err
 	}
-	if schoolStatus == "SUSPENDED" {
-		return "SUSPENDED", nil
+	return status, nil
+}
+
+func tenantSubscriptionExpired(ctx context.Context, db *sqlx.DB, tenantID string) (bool, error) {
+	tx, err := db.BeginTxx(ctx, nil)
+	if err != nil {
+		return false, err
 	}
-	// Platform administrators keep access so they can manage the tenant and its
-	// subscription even after it lapses.
-	if !platformAdmin && subscriptionExpired {
-		return "SUBSCRIPTION_EXPIRED", nil
+	defer tx.Rollback()
+	var expired bool
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT (sub.status <> 'ACTIVE' OR (sub.ends_at IS NOT NULL AND sub.ends_at + interval '7 days' <= now()))
+		          FROM subscriptions sub WHERE sub.tenant_id = $1), false)`, tenantID).Scan(&expired); err != nil {
+		return false, err
 	}
-	return "ACTIVE", nil
+	return expired, nil
 }
 
 // TenantTxMiddleware opens a request-scoped transaction, sets the tenant
@@ -131,46 +133,28 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 		}
 
 		platformAdmin := isPlatformAdmin(c)
-		skipCache := platformAdmin
 
-		// Platform admins bypass the shared cache so a cached expired status
-		// never blocks them from managing the tenant and its subscription.
+		// Read the school status (ACTIVE / SUSPENDED / ARCHIVED / ...) from the
+		// cache, falling back to the database. The cache holds only the school
+		// status, so subscription checks below cannot be poisoned by it.
+		var schoolStatus string
 		var cacheErr error = redis.Nil
-		if redisClient != nil && !skipCache {
-			status, err := redisClient.Get(c.Request.Context(), cacheKey).Result()
-			cacheErr = err
-			if err == nil {
-				local.set(tenantID, status)
-				if status == "SUSPENDED" {
-					suspend()
-					return
-				}
-				if status == "SUBSCRIPTION_EXPIRED" {
-					expired()
-					return
-				}
+		if redisClient != nil {
+			if v, err := redisClient.Get(c.Request.Context(), cacheKey).Result(); err == nil {
+				schoolStatus = v
+				cacheErr = nil
+			} else {
+				cacheErr = err
 			}
 		}
-		if skipCache {
-			cacheErr = redis.Nil
-		}
-
-		usedLocal := false
-		if cacheErr != nil && !skipCache {
-			if status, ok := local.get(tenantID); ok {
-				usedLocal = true
-				if status == "SUSPENDED" {
-					suspend()
-					return
-				}
-				if status == "SUBSCRIPTION_EXPIRED" {
-					expired()
-					return
-				}
+		if cacheErr != nil {
+			if v, ok := local.get(tenantID); ok {
+				schoolStatus = v
+				cacheErr = nil
 			}
 		}
-		if cacheErr != nil && !usedLocal {
-			accessStatus, err := tenantAccessStatus(c.Request.Context(), db, tenantID, platformAdmin)
+		if cacheErr != nil {
+			st, err := tenantSchoolStatus(c.Request.Context(), db, tenantID)
 			if err != nil {
 				c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
 					"code":    "TENANT_STATUS_UNAVAILABLE",
@@ -178,19 +162,30 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 				})
 				return
 			}
-			if !platformAdmin {
-				local.set(tenantID, accessStatus)
+			schoolStatus = st
+			local.set(tenantID, schoolStatus)
+			if redisClient != nil {
+				_ = redisClient.Set(c.Request.Context(), cacheKey, schoolStatus, tenantStatusCacheTTL).Err()
 			}
-			if accessStatus == "SUSPENDED" {
-				suspend()
+		}
+		if schoolStatus != "ACTIVE" {
+			suspend()
+			return
+		}
+
+		// Subscription check: non-admins only, not cached.
+		if !platformAdmin {
+			isExpired, err := tenantSubscriptionExpired(c.Request.Context(), db, tenantID)
+			if err != nil {
+				c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+					"code":    "TENANT_STATUS_UNAVAILABLE",
+					"message": "Cannot confirm the school's status right now. Try again shortly.",
+				})
 				return
 			}
-			if accessStatus == "SUBSCRIPTION_EXPIRED" {
+			if isExpired {
 				expired()
 				return
-			}
-			if redisClient != nil && !platformAdmin {
-				_ = redisClient.Set(c.Request.Context(), cacheKey, accessStatus, tenantStatusCacheTTL).Err()
 			}
 		}
 
