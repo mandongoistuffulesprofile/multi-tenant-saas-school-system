@@ -110,37 +110,47 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 
 	err = h.withTenantTx(ctx, targetID, actor, func(tx *sql.Tx) error {
 		for _, yr := range snap.Years {
-			var id string
-			if err := tx.QueryRowContext(ctx,
+			result, err := tx.ExecContext(ctx,
 				`INSERT INTO academic_years (tenant_id, year_label, start_date, end_date, is_current)
 				 VALUES ($1, $2, $3, $4, $5)
 				 ON CONFLICT (tenant_id, year_label) DO UPDATE SET
 				   start_date = EXCLUDED.start_date,
 				   end_date = EXCLUDED.end_date,
-				   is_current = EXCLUDED.is_current
-				 RETURNING year_id`,
-				targetID, yr.YearLabel, yr.StartDate, yr.EndDate, yr.IsCurrent).Scan(&id); err != nil {
+				   is_current = EXCLUDED.is_current`,
+				targetID, yr.YearLabel, yr.StartDate, yr.EndDate, yr.IsCurrent)
+			if err != nil {
+				return err
+			}
+			if written, _ := result.RowsAffected(); written > 0 {
+				yearsN++
+			}
+			var id string
+			if err := tx.QueryRowContext(ctx,
+				`SELECT year_id FROM academic_years WHERE tenant_id = $1 AND year_label = $2`,
+				targetID, yr.YearLabel).Scan(&id); err != nil {
 				return err
 			}
 			yearIDs[yr.YearLabel] = id
-			yearsN++
 		}
 		for _, t := range snap.Terms {
 			yearID, ok := yearIDs[t.YearLabel]
 			if !ok {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx,
+			result, err := tx.ExecContext(ctx,
 				`INSERT INTO terms (tenant_id, year_id, term_number, term_label, start_date, end_date)
 				 VALUES ($1, $2, $3, $4, $5, $6)
 				 ON CONFLICT (tenant_id, year_id, term_number) DO UPDATE SET
 				   term_label = EXCLUDED.term_label,
 				   start_date = EXCLUDED.start_date,
 				   end_date = EXCLUDED.end_date`,
-				targetID, yearID, t.TermNumber, t.TermLabel, t.StartDate, t.EndDate); err != nil {
+				targetID, yearID, t.TermNumber, t.TermLabel, t.StartDate, t.EndDate)
+			if err != nil {
 				return err
 			}
-			termsN++
+			if written, _ := result.RowsAffected(); written > 0 {
+				termsN++
+			}
 		}
 		for _, name := range snap.Streams {
 			var id string
@@ -182,7 +192,7 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 			}
 		}
 		for _, cat := range snap.Categories {
-			if _, err := tx.ExecContext(ctx,
+			result, err := tx.ExecContext(ctx,
 				`INSERT INTO fee_categories (tenant_id, code, name, description, is_tuition, is_optional, requires_consent, is_active)
 				 VALUES ($1, $2, $3, $4, $5, $6, $7, true)
 				 ON CONFLICT (tenant_id, (upper(code))) WHERE tenant_id IS NOT NULL
@@ -190,10 +200,13 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 				   is_tuition = EXCLUDED.is_tuition, is_optional = EXCLUDED.is_optional,
 				   requires_consent = EXCLUDED.requires_consent, is_active = true`,
 				targetID, cat.Code, cat.Name, nullableString(cat.Description),
-				cat.IsTuition, cat.IsOptional, cat.RequiresConsent); err != nil {
+				cat.IsTuition, cat.IsOptional, cat.RequiresConsent)
+			if err != nil {
 				return err
 			}
-			categoriesN++
+			if written, _ := result.RowsAffected(); written > 0 {
+				categoriesN++
+			}
 		}
 		rows, err := tx.QueryContext(ctx,
 			`SELECT category_id::text, code FROM fee_categories WHERE tenant_id = $1`, targetID)
@@ -219,7 +232,7 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 			if !ok {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx,
+			result, err := tx.ExecContext(ctx,
 				`INSERT INTO fee_structures (tenant_id, academic_year_id, grade_id, category_id,
 				 amount_per_term, amount_per_year, currency, is_mandatory, payment_frequency, due_day)
 				 VALUES ($1, $2, $3, $4, $5, $6, 'KES', true, 'PER_TERM', 5)
@@ -227,10 +240,13 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 				   amount_per_term = EXCLUDED.amount_per_term,
 				   amount_per_year = EXCLUDED.amount_per_year,
 				   updated_at = CURRENT_TIMESTAMP`,
-				targetID, yearID, fs.GradeID, catID, fs.AmountPerTerm, fs.AmountPerTerm); err != nil {
+				targetID, yearID, fs.GradeID, catID, fs.AmountPerTerm, fs.AmountPerTerm)
+			if err != nil {
 				return err
 			}
-			structuresN++
+			if written, _ := result.RowsAffected(); written > 0 {
+				structuresN++
+			}
 		}
 		for _, ch := range snap.Channels {
 			token, _ := generateRandomToken(16)
