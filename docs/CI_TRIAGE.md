@@ -148,12 +148,21 @@ gate:
         fi
 ```
 
+A tag push and a manual run carry no CI payload, so the gate used to print
+"no CI result gates this run" and pass. A release could then ship a commit that
+never reached CI. On those events the gate now asks the Actions API for the CI
+runs of `github.sha` (`GET /repos/{repo}/actions/workflows/ci.yml/runs?head_sha=…`)
+and fails unless one is `completed` with `conclusion: success`. A failed API
+call also fails the gate, so it fails closed. The job needs `actions: read` for
+this, which `deploy.yml` now grants.
+
 A green `Deploy` now means one of these:
 
 - `workflow_run` on `main` with CI green: `staging` deployed and passed its
   `/health/ready` smoke test;
-- `v*` tag or a manual `production` dispatch: `production` deployed and passed
-  the same check, or is waiting for the environment reviewer.
+- `v*` tag or a manual dispatch: that commit had a green CI run, and
+  `production` deployed and passed the same check, or is waiting for the
+  environment reviewer.
 
 ## 7. Reproduce locally
 

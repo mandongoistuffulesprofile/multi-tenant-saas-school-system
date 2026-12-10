@@ -26,6 +26,9 @@ on:
 
 permissions:
   contents: read
+  # The gate reads the CI workflow's runs to prove the commit it deploys was
+  # green. Needed for tag pushes and manual runs, which carry no CI payload.
+  actions: read
 
 concurrency:
   group: deploy-${{ github.event.inputs.environment || (startsWith(github.ref, 'refs/tags/') && 'production' || 'staging') }}
@@ -35,6 +38,8 @@ jobs:
   # A workflow_run whose jobs are all skipped still concludes success, which is
   # how a red CI run used to produce a green Deploy that shipped nothing. This
   # job always runs and fails when CI was not green, so the run status is true.
+  # A tag push or a manual run carries no CI payload, so this job asks the
+  # Actions API what CI did with that exact commit instead of trusting it.
   gate:
     name: CI result
     runs-on: ubuntu-latest
@@ -45,20 +50,39 @@ jobs:
           EVENT: ${{ github.event_name }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" != "workflow_run" ]; then
-            echo "triggered by $EVENT; no CI result gates this run"
+          # Triggered by CI finishing: the payload already says the result.
+          if [ "$EVENT" = "workflow_run" ]; then
+            echo "CI on ${HEAD_BRANCH} at ${HEAD_SHA:0:12} concluded: ${CONCLUSION:-unknown}"
+            if [ "$CONCLUSION" != "success" ]; then
+              echo "::error::CI concluded '${CONCLUSION:-unknown}' for ${HEAD_SHA:0:12}. Nothing was deployed. Fix CI and push again."
+              exit 1
+            fi
+            echo "CI was green; staging may deploy."
             exit 0
           fi
-          echo "CI on ${HEAD_BRANCH} at ${HEAD_SHA:0:12} concluded: ${CONCLUSION:-unknown}"
-          if [ "$CONCLUSION" != "success" ]; then
-            echo "::error::CI concluded '${CONCLUSION:-unknown}' for ${HEAD_SHA:0:12}. Nothing was deployed. Fix CI and push again."
+
+          # Tag push or manual run: read CI's runs for this commit. A missing
+          # answer fails closed, so no commit deploys without a green run.
+          api="${GITHUB_API_URL:-https://api.github.com}/repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${HEAD_SHA}&per_page=100"
+          if ! runs="$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H 'Accept: application/vnd.github+json' "$api")"; then
+            echo "::error::could not read the CI runs for ${HEAD_SHA:0:12} from the Actions API"
             exit 1
           fi
-          echo "CI was green; staging may deploy."
+          echo "CI runs for ${HEAD_SHA:0:12} (triggered by ${EVENT}):"
+          printf '%s' "$runs" | jq -r '.workflow_runs[] | "  \(.id) \(.event) \(.status) \(.conclusion // "-")"'
+          green="$(printf '%s' "$runs" \
+            | jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length')"
+          if [ "${green:-0}" -eq 0 ]; then
+            echo "::error::no green CI run exists for ${HEAD_SHA:0:12}. Nothing was deployed. Run CI on this commit first."
+            exit 1
+          fi
+          echo "CI was green for ${HEAD_SHA:0:12}; ${EVENT} may deploy."
 
   staging:
     name: staging
