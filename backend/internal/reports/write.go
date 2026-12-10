@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/grading"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/summary"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -452,6 +453,11 @@ func (h *Handler) PublishReportRun(c *gin.Context) {
 
 	if _, err := tx.Exec(
 		`UPDATE report_runs SET status = 'PUBLISHED' WHERE run_id = $1 AND tenant_id = $2`, runID, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	if err := summary.RefreshClassRankings(tx, tenantID, runID); err != nil {
 		validation.DBError(c, err)
 		return
 	}

@@ -535,9 +535,12 @@ const durabilitySchema = "mpesa_durability"
 // real tables stay available through public.
 func durabilityDSN(t *testing.T) string {
 	t.Helper()
-	dsn := os.Getenv("DATABASE_URL")
+	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Fatal("DATABASE_URL required for M-Pesa durability tests")
+		dsn = os.Getenv("DATABASE_URL")
+	}
+	if dsn == "" {
+		t.Fatal("TEST_DATABASE_URL or DATABASE_URL required for M-Pesa durability tests")
 	}
 	sep := "?"
 	if strings.Contains(dsn, "?") {

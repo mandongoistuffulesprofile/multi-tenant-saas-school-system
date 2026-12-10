@@ -985,9 +985,19 @@ export default function TenantSetupPage() {
     setCloning(true);
     setError(null);
     try {
-      await api.post(`/platform/tenants/${encodeURIComponent(tenantId)}/setup/clone-from`, {
+      const { data } = await api.post(`/platform/tenants/${encodeURIComponent(tenantId)}/setup/clone-from`, {
         source_tenant_id: cloneSourceId,
       });
+      const jobId = data?.job_id;
+      if (jobId) {
+        let status = data?.status;
+        while (status && status !== "done" && status !== "failed") {
+          await new Promise((r) => setTimeout(r, 500));
+          const poll = await api.get(`/platform/tenants/${encodeURIComponent(tenantId)}/setup/clone-jobs/${encodeURIComponent(jobId)}`);
+          status = poll.data?.status;
+          if (status === "failed") throw new Error(poll.data?.error || "Clone failed");
+        }
+      }
       initializedRef.current = false;
       await load();
       setSavedAt((s) => ({

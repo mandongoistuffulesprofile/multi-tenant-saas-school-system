@@ -26,6 +26,53 @@ Never paste `DATABASE_URL`, JWT keys or M-Pesa secrets into tickets or chat. Log
 
 Migrations are forward-only. Take a backup before any deploy that adds a migration.
 
+## What the Deploy workflow needs
+
+Set these in GitHub: **Settings → Secrets and variables → Actions**. Use the `STAGING_` names for the staging environment and the `PRODUCTION_` names for production.
+
+Secrets:
+
+| Secret | Value |
+| --- | --- |
+| `STAGING_SSH_HOST` | IP address or DNS name of the host |
+| `STAGING_SSH_USER` | User that owns the checkout on the host; must run `docker` |
+| `STAGING_SSH_KEY` | Full private key, including the `BEGIN`/`END` lines, no passphrase |
+| `STAGING_DEPLOY_PATH` | Absolute path to the repository on the host |
+| `SLACK_WEBHOOK_URL` | Optional. The `notify` job skips itself when empty |
+
+Variables:
+
+| Variable | Value |
+| --- | --- |
+| `STAGING_DOMAIN` | Host name only, e.g. `staging.schools.example.com`. No scheme. |
+
+The workflow also needs two things that are not secrets in this list:
+
+- A green CI run for the commit. The `gate` job reads the CI result from Actions and fails the whole run when there is none.
+- A reviewer on the `production` environment (Settings → Environments), for a manual production deploy.
+
+On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. Compose refuses to start when these are missing:
+
+| Key in `.env.prod` | Notes |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Database password |
+| `JWT_SIGNING_KEY` | See "Rotate JWT signing key" |
+| `ENCRYPTION_KEY` | See "Encryption key" |
+| `METRICS_TOKEN` | Bearer token for `/metrics` |
+| `MPESA_WEBHOOK_TOKEN` | Set this or `MPESA_ALLOWED_IPS`; the API exits in production when both are empty |
+| `DOMAIN` | The workflow passes the value from `STAGING_DOMAIN`, so keep it equal there |
+
+Start from `infrastructure/docker/.env.prod.example`.
+
+**The workflow does not update the checkout on the host.** The SSH action only runs `cd <path> && ./scripts/deploy.sh`.
+`deploy.sh` builds the files that are already there. Put the host on the commit you want to ship first:
+
+```bash
+git -C <path> fetch origin && git -C <path> checkout <sha>
+```
+
+Otherwise the run reports the new `APP_VERSION` while it builds the old code.
+
 ## Database down
 
 Symptoms: `/health/ready` returns 503 with `"dependency":"database"`; API logs show `pq:` errors.
@@ -75,6 +122,27 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 ## Encryption key
 
 `ENCRYPTION_KEY` protects encrypted learner/guardian fields. Changing it without re-encrypting data makes those fields unreadable. There is no automated rotation yet: take a backup, write a re-encryption migration, test on a scratch restore, then deploy. Do not rotate casually.
+
+## Rotate the database password
+
+1. Create the new role password in Postgres: `ALTER USER skulapp_app WITH PASSWORD '<new>';`.
+2. Update `POSTGRES_PASSWORD` is not used at runtime; the API reads `DATABASE_URL`. Update `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in the host `.env.prod` and in the GitHub secrets.
+3. Restart the API: `docker compose ... up -d api`. The migrate job reads the same URL.
+4. Verify `/health/ready` returns 200 and one login works.
+5. Drop the old password from any password manager or ticket.
+
+## Rotate the M-Pesa webhook token
+
+1. Set the new `MPESA_WEBHOOK_TOKEN` in `.env.prod`.
+2. Restart the API.
+3. Update the token configured at Safaricom to match, or callbacks fail with 401.
+4. Watch `mpesa_inbox` for `PENDING` rows; a mismatch shows up as 401 in the Caddy log.
+
+## Rotate a GitHub deploy key
+
+1. Create a new key in GitHub: Settings → Deploy keys.
+2. Replace `STAGING_SSH_KEY` (or production) with the new private key.
+3. Remove the old key from GitHub after the next successful deploy.
 
 ## Backup and restore
 

@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"database/sql"
+	"sync"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"net/http"
 
@@ -30,11 +31,19 @@ func NewService(database *db.DB, jwt *auth.JWTManager) *Service {
 }
 
 type Handler struct {
-	service *Service
+	service    *Service
+	cloneJobs  map[string]*cloneJob
+	cloneMu    sync.Mutex
+	exportJobs map[string]*exportJob
+	exportMu   sync.Mutex
 }
 
 func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+	return &Handler{
+		service:    service,
+		cloneJobs:  make(map[string]*cloneJob),
+		exportJobs: make(map[string]*exportJob),
+	}
 }
 
 // q returns the request-scoped transaction if one is available (set by

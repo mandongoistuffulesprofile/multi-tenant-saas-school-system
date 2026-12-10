@@ -16,8 +16,7 @@ func WithTenantTx(ctx context.Context, db *sql.DB, tenantID uuid.UUID, fn func(t
 
 	defer tx.Rollback()
 
-	setQuery := fmt.Sprintf("SET LOCAL app.current_tenant_id = '%s'", tenantID.String())
-	if _, err := tx.ExecContext(ctx, setQuery); err != nil {
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.current_tenant_id', $1, true)", tenantID.String()); err != nil {
 		return fmt.Errorf("failed to set tenant context: %w", err)
 	}
 

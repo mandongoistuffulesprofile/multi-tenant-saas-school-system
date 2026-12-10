@@ -955,6 +955,11 @@ func Run() error {
 		platformGroup.POST("/tenants", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateTenant)
 		platformGroup.PATCH("/tenants/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateTenant)
 		platformGroup.PUT("/tenants/:id/status", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetTenantStatus)
+		platformGroup.DELETE("/tenants/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.PurgeTenant)
+		platformGroup.GET("/tenants/:id/export", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ExportTenant)
+		platformGroup.POST("/tenants/:id/export", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.AsyncExportTenant)
+		platformGroup.GET("/tenants/:id/export-jobs/:job_id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.GetExportJob)
+		platformGroup.GET("/tenants/:id/export-jobs/:job_id/download", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.DownloadExportJob)
 		platformGroup.GET("/impersonations", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListImpersonations)
 		platformGroup.POST("/impersonations", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateImpersonation)
 		platformGroup.POST("/impersonations/:id/end", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.EndImpersonation)
@@ -985,6 +990,7 @@ func Run() error {
 		platformGroup.POST("/tenants/:id/setup/complete", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CompleteSetup)
 		platformGroup.POST("/tenants/:id/setup/handoff", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkHandoff)
 		platformGroup.POST("/tenants/:id/setup/clone-from", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CloneSetupFrom)
+		platformGroup.GET("/tenants/:id/setup/clone-jobs/:job_id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.GetCloneJob)
 	}
 
 	// Structure routes — grades, streams, class groups and teaching assignments.
@@ -1056,7 +1062,16 @@ func Run() error {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "redis", "error": "redis unreachable"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"status": "ready"})
+		// Report how many migrations have been applied, so a deploy that forgot
+		// to run migrations is visible in the ready response. A missing or broken
+		// migrations table means the schema state is unknown, so the service is
+		// not ready.
+		var migrationsApplied int
+		if err := database.DB.QueryRowContext(c.Request.Context(), "SELECT count(*) FROM schema_migrations").Scan(&migrationsApplied); err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "database", "error": "migrations table unavailable"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied})
 	})
 
 	server := &http.Server{

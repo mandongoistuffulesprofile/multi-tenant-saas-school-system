@@ -65,7 +65,7 @@ func (l *localStatusCache) set(tenantID, status string) {
 // runs in its own short transaction carrying the platform role — the same
 // condition the platform routes use — rather than as the unprivileged app role,
 // which would see no row and look like "nothing to check".
-func tenantLicenseStatus(ctx context.Context, db *sqlx.DB, tenantID string) (string, error) {
+func tenantSchoolStatus(ctx context.Context, db *sqlx.DB, tenantID string) (string, error) {
 	tx, err := db.BeginTxx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -79,6 +79,23 @@ func tenantLicenseStatus(ctx context.Context, db *sqlx.DB, tenantID string) (str
 		return "", err
 	}
 	return status, nil
+}
+
+func tenantSubscriptionExpired(ctx context.Context, db *sqlx.DB, tenantID string) (bool, error) {
+	tx, err := db.BeginTxx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		return false, err
+	}
+	var expired bool
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT (sub.status <> 'ACTIVE' OR (sub.ends_at IS NOT NULL AND sub.ends_at + interval '7 days' <= now()))
+		          FROM subscriptions sub WHERE sub.tenant_id = $1), false)`, tenantID).Scan(&expired); err != nil {
+		return false, err
+	}
+	return expired, nil
 }
 
 // TenantTxMiddleware opens a request-scoped transaction, sets the tenant
@@ -110,49 +127,68 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 		// this gate must not invent, because everything behind it would then run for
 		// a suspended school. When the status cannot be established, the request is
 		// refused (503) instead of let through.
-		cacheKey := tenantStatusKeyPrefix + tenantID
+		cacheKey := TenantScopedKey(tenantID, "status")
 		suspend := func() {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"code": "TENANT_SUSPENDED", "message": "Tenant is suspended"})
 		}
+		expired := func() {
+			c.AbortWithStatusJSON(http.StatusPaymentRequired, gin.H{"code": "SUBSCRIPTION_EXPIRED", "message": "The school's subscription has expired. Renew it to continue."})
+		}
 
+		platformAdmin := isPlatformAdmin(c)
+
+		// Read the school status (ACTIVE / SUSPENDED / ARCHIVED / ...) from the
+		// cache, falling back to the database. The cache holds only the school
+		// status, so subscription checks below cannot be poisoned by it.
+		var schoolStatus string
 		var cacheErr error = redis.Nil
 		if redisClient != nil {
-			status, err := redisClient.Get(c.Request.Context(), cacheKey).Result()
-			cacheErr = err
-			if err == nil {
-				local.set(tenantID, status)
-				if status == "SUSPENDED" {
-					suspend()
-					return
-				}
+			if v, err := redisClient.Get(c.Request.Context(), cacheKey).Result(); err == nil {
+				schoolStatus = v
+				cacheErr = nil
+			} else {
+				cacheErr = err
 			}
 		}
 		if cacheErr != nil {
-			// Redis missed or is unavailable. This process's last read is good enough
-			// for a few seconds, and keeps an outage from reading the database in front
-			// of every request.
-			if status, ok := local.get(tenantID); ok {
-				if status == "SUSPENDED" {
-					suspend()
-					return
-				}
-			} else {
-				dbStatus, err := tenantLicenseStatus(c.Request.Context(), db, tenantID)
-				if err != nil {
-					c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
-						"code":    "TENANT_STATUS_UNAVAILABLE",
-						"message": "Cannot confirm the school's status right now. Try again shortly.",
-					})
-					return
-				}
-				local.set(tenantID, dbStatus)
-				if dbStatus == "SUSPENDED" {
-					suspend()
-					return
-				}
-				if redisClient != nil {
-					_ = redisClient.Set(c.Request.Context(), cacheKey, dbStatus, tenantStatusCacheTTL).Err()
-				}
+			if v, ok := local.get(tenantID); ok {
+				schoolStatus = v
+				cacheErr = nil
+			}
+		}
+		if cacheErr != nil {
+			st, err := tenantSchoolStatus(c.Request.Context(), db, tenantID)
+			if err != nil {
+				c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+					"code":    "TENANT_STATUS_UNAVAILABLE",
+					"message": "Cannot confirm the school's status right now. Try again shortly.",
+				})
+				return
+			}
+			schoolStatus = st
+			local.set(tenantID, schoolStatus)
+			if redisClient != nil {
+				_ = redisClient.Set(c.Request.Context(), cacheKey, schoolStatus, tenantStatusCacheTTL).Err()
+			}
+		}
+		if schoolStatus != "ACTIVE" {
+			suspend()
+			return
+		}
+
+		// Subscription check: non-admins only, not cached.
+		if !platformAdmin {
+			isExpired, err := tenantSubscriptionExpired(c.Request.Context(), db, tenantID)
+			if err != nil {
+				c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+					"code":    "TENANT_STATUS_UNAVAILABLE",
+					"message": "Cannot confirm the school's status right now. Try again shortly.",
+				})
+				return
+			}
+			if isExpired {
+				expired()
+				return
 			}
 		}
 

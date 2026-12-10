@@ -15,6 +15,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/summary"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -230,6 +231,14 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 			}
 		}
 		created++
+	}
+
+	// Refresh precomputed fee balances for learners that got new invoices.
+	for _, d := range drafts {
+		if err := summary.RefreshLearnerFeeBalance(tx, tenantID, d.learnerID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
@@ -559,6 +568,11 @@ func (h *Handler) MatchReconciliation(c *gin.Context) {
 	}
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		validation.NotFound(c, "Transaction not found")
+		return
+	}
+
+	if err := summary.RefreshLearnerFeeBalance(tx, tenantID, learnerID); err != nil {
+		validation.DBError(c, err)
 		return
 	}
 
@@ -1199,6 +1213,11 @@ func (h *Handler) RecordPayment(c *gin.Context) {
 		ON CONFLICT (tenant_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
 		tenantID, msg, req.LearnerID, idem,
 	); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	if err := summary.RefreshLearnerFeeBalance(tx, tenantID, req.LearnerID); err != nil {
 		validation.DBError(c, err)
 		return
 	}
