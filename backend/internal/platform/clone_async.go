@@ -38,12 +38,22 @@ func (h *Handler) GetCloneJob(c *gin.Context) {
 	h.cloneMu.Lock()
 	h.evictCloneJobsLocked()
 	job, ok := h.cloneJobs[jobID]
+	var copy cloneJob
+	if ok {
+		copy = *job
+		if job.Counts != nil {
+			copy.Counts = make(map[string]int, len(job.Counts))
+			for k, v := range job.Counts {
+				copy.Counts[k] = v
+			}
+		}
+	}
 	h.cloneMu.Unlock()
-	if !ok || job.TargetTenantID != c.Param("id") {
+	if !ok || copy.TargetTenantID != c.Param("id") {
 		validation.NotFound(c, "Clone job not found")
 		return
 	}
-	c.JSON(200, job)
+	c.JSON(200, copy)
 }
 
 // evictCloneJobsLocked removes expired finished jobs and enforces cloneJobMax.
@@ -84,10 +94,11 @@ func (h *Handler) evictCloneJobsLocked() {
 }
 
 func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string, job *cloneJob) {
+	h.cloneMu.Lock()
+	snap := job.Snapshot
 	job.Status = "running"
 	job.UpdatedAt = time.Now()
-
-	snap := job.Snapshot
+	h.cloneMu.Unlock()
 	_ = snap
 
 	var err error
@@ -247,12 +258,15 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 	})
 
 	if err != nil {
+		h.cloneMu.Lock()
 		job.Status = "failed"
 		job.Error = err.Error()
 		job.Snapshot = nil
 		job.UpdatedAt = time.Now()
+		h.cloneMu.Unlock()
 		return
 	}
+	h.cloneMu.Lock()
 	job.Counts = map[string]int{
 		"academic_years": yearsN,
 		"terms":          termsN,
@@ -265,4 +279,5 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 	job.Progress = 100
 	job.Snapshot = nil
 	job.UpdatedAt = time.Now()
+	h.cloneMu.Unlock()
 }
