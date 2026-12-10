@@ -357,10 +357,10 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 	}
 	status = strings.ToUpper(strings.TrimSpace(status))
 	switch status {
-	case "SUSPENDED", "ACTIVE":
+	case "SUSPENDED", "ACTIVE", "ARCHIVED":
 	default:
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
-			{Field: "status", Code: "INVALID_VALUE", Message: "'status' must be ACTIVE or SUSPENDED"},
+			{Field: "status", Code: "INVALID_VALUE", Message: "'status' must be ACTIVE, SUSPENDED or ARCHIVED"},
 		})
 		return
 	}
@@ -401,6 +401,33 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "status": status})
+}
+
+// PurgeTenant permanently deletes an archived tenant and all of its data.
+// It refuses to run unless the school is already ARCHIVED, so a live or
+// suspended school cannot be removed by accident. Cascades handle the child
+// rows; the administrator accounts are left in place.
+func (h *Handler) PurgeTenant(c *gin.Context) {
+	tenantID := c.Param("id")
+	var current string
+	err := h.q(c).QueryRow(`SELECT status FROM schools WHERE tenant_id = $1`, tenantID).Scan(&current)
+	if err == sql.ErrNoRows {
+		validation.NotFound(c, "Tenant not found")
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if strings.ToUpper(strings.TrimSpace(current)) != "ARCHIVED" {
+		validation.Conflict(c, "Tenant must be ARCHIVED before it can be purged")
+		return
+	}
+	if _, err := h.q(c).Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "purged": true})
 }
 
 // CreateImpersonation starts a time-boxed support session.
