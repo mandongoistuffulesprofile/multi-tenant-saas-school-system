@@ -87,6 +87,9 @@ func tenantSubscriptionExpired(ctx context.Context, db *sqlx.DB, tenantID string
 		return false, err
 	}
 	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		return false, err
+	}
 	var expired bool
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT (sub.status <> 'ACTIVE' OR (sub.ends_at IS NOT NULL AND sub.ends_at + interval '7 days' <= now()))
 		          FROM subscriptions sub WHERE sub.tenant_id = $1), false)`, tenantID).Scan(&expired); err != nil {
