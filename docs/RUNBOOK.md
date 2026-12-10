@@ -123,6 +123,27 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 
 `ENCRYPTION_KEY` protects encrypted learner/guardian fields. Changing it without re-encrypting data makes those fields unreadable. There is no automated rotation yet: take a backup, write a re-encryption migration, test on a scratch restore, then deploy. Do not rotate casually.
 
+## Rotate the database password
+
+1. Create the new role password in Postgres: `ALTER USER skulapp_app WITH PASSWORD '<new>';`.
+2. Update `POSTGRES_PASSWORD` is not used at runtime; the API reads `DATABASE_URL`. Update `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in the host `.env.prod` and in the GitHub secrets.
+3. Restart the API: `docker compose ... up -d api`. The migrate job reads the same URL.
+4. Verify `/health/ready` returns 200 and one login works.
+5. Drop the old password from any password manager or ticket.
+
+## Rotate the M-Pesa webhook token
+
+1. Set the new `MPESA_WEBHOOK_TOKEN` in `.env.prod`.
+2. Restart the API.
+3. Update the token configured at Safaricom to match, or callbacks fail with 401.
+4. Watch `mpesa_inbox` for `PENDING` rows; a mismatch shows up as 401 in the Caddy log.
+
+## Rotate a GitHub deploy key
+
+1. Create a new key in GitHub: Settings → Deploy keys.
+2. Replace `STAGING_SSH_KEY` (or production) with the new private key.
+3. Remove the old key from GitHub after the next successful deploy.
+
 ## Backup and restore
 
 ```bash
