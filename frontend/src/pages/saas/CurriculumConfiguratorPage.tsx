@@ -72,9 +72,15 @@ export default function SaaSCurriculumPage() {
     setToggling(true);
     const nextPublished = !toggleTarget.is_published;
     try {
-      await api.patch(`/platform/curriculum/versions/${toggleTarget.version_id}`, {
-        is_published: nextPublished,
-      });
+      // Publishing goes through the publish endpoint, which refuses a version
+      // with unmapped learning areas. The PATCH only accepts unpublishing.
+      if (nextPublished) {
+        await api.post(`/platform/curriculum/versions/${toggleTarget.version_id}/publish`);
+      } else {
+        await api.patch(`/platform/curriculum/versions/${toggleTarget.version_id}`, {
+          is_published: false,
+        });
+      }
       toast(
         nextPublished
           ? `${toggleTarget.version_label} is now published for all schools to select.`
@@ -83,8 +89,8 @@ export default function SaaSCurriculumPage() {
       );
       setToggleTarget(null);
       await load();
-    } catch {
-      toast("Failed to update curriculum publication status.", { type: "error" });
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Failed to update curriculum publication status.", { type: "error" });
     } finally {
       setToggling(false);
     }

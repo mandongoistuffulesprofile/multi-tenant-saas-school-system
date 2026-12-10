@@ -45,8 +45,11 @@ func (h *Handler) UpdateSubscription(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"subscription_id": subscriptionID})
 }
 
-// UpdateCurriculumVersion edits a version's label, description, start date or
-// published flag. The setup console uses it to publish or unpublish a draft.
+// UpdateCurriculumVersion edits a version's label, description or start date.
+// It refuses is_published = true: publishing must go through
+// PublishCurriculumVersion, which first refuses a version whose learning areas
+// have no mapped sub-strand. Sending true here used to skip that check.
+// Unpublishing (is_published = false) stays here; it needs no mapping check.
 func (h *Handler) UpdateCurriculumVersion(c *gin.Context) {
 	versionID := c.Param("id")
 	var req struct {
@@ -57,6 +60,12 @@ func (h *Handler) UpdateCurriculumVersion(c *gin.Context) {
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if req.IsPublished != nil && *req.IsPublished {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "is_published", Code: "INVALID", Message: "publishing is not allowed here; POST /api/v1/platform/curriculum/versions/" + versionID + "/publish checks the learning-area mapping first"},
+		})
 		return
 	}
 
