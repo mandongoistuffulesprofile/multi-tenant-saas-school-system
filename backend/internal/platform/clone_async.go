@@ -3,12 +3,22 @@ package platform
 import (
 	"context"
 	"database/sql"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
+
+// cloneJobTTL is how long a finished clone job stays readable before it is
+// evicted from the in-memory store. Clone jobs are short-lived status objects;
+// callers poll them within minutes.
+const cloneJobTTL = time.Hour
+
+// cloneJobMax caps the number of clone jobs kept in memory so a long-running
+// process cannot grow without bound.
+const cloneJobMax = 1000
 
 type cloneJob struct {
 	JobID          string         `json:"job_id"`
@@ -26,6 +36,7 @@ type cloneJob struct {
 func (h *Handler) GetCloneJob(c *gin.Context) {
 	jobID := c.Param("job_id")
 	h.cloneMu.Lock()
+	h.evictCloneJobsLocked()
 	job, ok := h.cloneJobs[jobID]
 	h.cloneMu.Unlock()
 	if !ok || job.TargetTenantID != c.Param("id") {
@@ -33,6 +44,43 @@ func (h *Handler) GetCloneJob(c *gin.Context) {
 		return
 	}
 	c.JSON(200, job)
+}
+
+// evictCloneJobsLocked removes expired finished jobs and enforces cloneJobMax.
+// Caller must hold cloneMu.
+func (h *Handler) evictCloneJobsLocked() {
+	now := time.Now()
+	for id, j := range h.cloneJobs {
+		if j.Status == "done" || j.Status == "failed" {
+			if now.Sub(j.UpdatedAt) > cloneJobTTL {
+				delete(h.cloneJobs, id)
+			}
+		}
+	}
+	if len(h.cloneJobs) <= cloneJobMax {
+		return
+	}
+	type cand struct {
+		id       string
+		finished bool
+		t        time.Time
+	}
+	cands := make([]cand, 0, len(h.cloneJobs))
+	for id, j := range h.cloneJobs {
+		finished := j.Status == "done" || j.Status == "failed"
+		cands = append(cands, cand{id: id, finished: finished, t: j.UpdatedAt})
+	}
+	// Finished jobs go first so in-flight jobs survive; then oldest first.
+	sort.Slice(cands, func(i, k int) bool {
+		if cands[i].finished != cands[k].finished {
+			return cands[i].finished
+		}
+		return cands[i].t.Before(cands[k].t)
+	})
+	toRemove := len(h.cloneJobs) - cloneJobMax
+	for i := 0; i < toRemove && i < len(cands); i++ {
+		delete(h.cloneJobs, cands[i].id)
+	}
 }
 
 func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string, job *cloneJob) {
@@ -201,6 +249,7 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 	if err != nil {
 		job.Status = "failed"
 		job.Error = err.Error()
+		job.Snapshot = nil
 		job.UpdatedAt = time.Now()
 		return
 	}
@@ -214,5 +263,6 @@ func (h *Handler) doClone(ctx context.Context, targetID, sourceID, actor string,
 	}
 	job.Status = "done"
 	job.Progress = 100
+	job.Snapshot = nil
 	job.UpdatedAt = time.Now()
 }

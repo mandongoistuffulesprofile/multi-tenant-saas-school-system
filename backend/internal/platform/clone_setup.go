@@ -255,6 +255,7 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 	job.Snapshot = snap
 
 	h.cloneMu.Lock()
+	h.evictCloneJobsLocked()
 	h.cloneJobs[job.JobID] = job
 	h.cloneMu.Unlock()
 
