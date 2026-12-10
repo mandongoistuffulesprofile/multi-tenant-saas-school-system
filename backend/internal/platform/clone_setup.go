@@ -203,17 +203,6 @@ func (h *Handler) readSetupSnapshot(ctx context.Context, tenantID string) (*setu
 	}
 	rows.Close()
 
-	var steps, draft string
-	err = tx.QueryRowContext(ctx,
-		`SELECT COALESCE(steps::text, '{}'), COALESCE(draft::text, '{}')
-		   FROM platform_tenant_onboarding WHERE tenant_id = $1`, tenantID).Scan(&steps, &draft)
-	if err == nil {
-		snap.Onboarding["steps"] = steps
-		snap.Onboarding["draft"] = draft
-	} else if err != sql.ErrNoRows {
-		return nil, err
-	}
-
 	return snap, tx.Commit()
 }
 
@@ -403,17 +392,6 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 			}
 			if written, _ := result.RowsAffected(); written > 0 {
 				channelsN++
-			}
-		}
-		if len(snap.Onboarding) > 0 {
-			if _, err := tx.ExecContext(c.Request.Context(),
-				`INSERT INTO platform_tenant_onboarding (tenant_id, status, current_step, steps, draft, updated_by)
-				 VALUES ($1, 'PENDING_SETUP', 'PROVISIONED', $2::jsonb, $3::jsonb, NULLIF($4, '')::uuid)
-				 ON CONFLICT (tenant_id) DO UPDATE SET
-				   steps = EXCLUDED.steps, draft = EXCLUDED.draft,
-				   updated_by = EXCLUDED.updated_by, updated_at = now()`,
-				targetID, snap.Onboarding["steps"], snap.Onboarding["draft"], actor); err != nil {
-				return err
 			}
 		}
 		return nil
