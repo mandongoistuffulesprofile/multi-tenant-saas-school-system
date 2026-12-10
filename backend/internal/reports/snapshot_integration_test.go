@@ -224,6 +224,16 @@ func TestBuildSnapshotRollsBack(t *testing.T) {
 	if revision != 1 || !frozen || storedSnapshot == "" {
 		t.Fatalf("card revision=%d frozen=%v snapshot_empty=%v", revision, frozen, storedSnapshot == "")
 	}
+
+	var rankingCount int
+	if err := tx.QueryRow(
+		`SELECT count(*) FROM class_ranking_summary WHERE tenant_id = $1 AND run_id = $2`,
+		tenantID, runID).Scan(&rankingCount); err != nil {
+		t.Fatalf("read class ranking summary: %v", err)
+	}
+	if rankingCount != 1 {
+		t.Fatalf("class ranking summary count = %d after publish, want 1", rankingCount)
+	}
 	var stored CardSnapshot
 	if err := json.Unmarshal([]byte(storedSnapshot), &stored); err != nil {
 		t.Fatalf("stored snapshot: %v", err)
