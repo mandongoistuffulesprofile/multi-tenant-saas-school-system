@@ -65,7 +65,6 @@ type setupSnapshot struct {
 	Categories  []cloneFeeCategory
 	Structures  []cloneFeeStructure
 	Channels    []cloneChannel
-	Onboarding  map[string]string
 }
 
 // readSetupSnapshot reads one tenant's setup rows. It needs its own transaction
@@ -81,7 +80,7 @@ func (h *Handler) readSetupSnapshot(ctx context.Context, tenantID string) (*setu
 		return nil, err
 	}
 
-	snap := &setupSnapshot{Onboarding: map[string]string{}}
+	snap := &setupSnapshot{}
 
 	rows, err := tx.QueryContext(ctx,
 		`SELECT year_label, to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD'), is_current
