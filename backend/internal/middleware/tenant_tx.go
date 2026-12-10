@@ -124,7 +124,7 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 		// this gate must not invent, because everything behind it would then run for
 		// a suspended school. When the status cannot be established, the request is
 		// refused (503) instead of let through.
-		cacheKey := tenantStatusKeyPrefix + tenantID
+		cacheKey := TenantScopedKey(tenantID, "status")
 		suspend := func() {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"code": "TENANT_SUSPENDED", "message": "Tenant is suspended"})
 		}
