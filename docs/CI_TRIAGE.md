@@ -129,12 +129,11 @@ condition required `github.event.workflow_run.conclusion == 'success'`, and a
 `workflow_run` whose jobs are all skipped still concludes `success`. The badge
 and the Slack message said the deploy worked while nothing shipped.
 
-`deploy.yml` now starts with a `gate` job that always runs. On a `workflow_run`
-it reads the CI conclusion and **fails** unless it is `success`, so a red CI run
-produces a red Deploy run that says nothing deployed. `staging` and `production`
-both `needs: [gate]`: when the gate fails they are skipped, not run. `notify`
-now also lists the gate result and reports "nothing deployed" when no
-environment ran.
+`deploy.yml` now starts with a `gate` job that always runs and **fails** unless
+the commit has a green CI run, so a red CI run produces a red Deploy run that
+says nothing deployed. `staging` and `production` both `needs: [gate]`: when the
+gate fails they are skipped, not run. `notify` now also lists the gate result
+and reports "nothing deployed" when no environment ran.
 
 ```yaml
 gate:
@@ -142,19 +141,28 @@ gate:
   steps:
     - name: Require a green CI run
       run: |
-        if [ "$CONCLUSION" != "success" ]; then
-          echo "::error::CI concluded '$CONCLUSION' ... Nothing was deployed."
-          exit 1
-        fi
+        will_deploy=1        # 0 for a workflow_run whose CI branch is not main
+        ...                  # fail with "no deploy job runs ..."
+        green=$(curl .../actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA | jq '...')
+        if [ "${green:-0}" -eq 0 ]; then exit 1; fi
 ```
 
-A tag push and a manual run carry no CI payload, so the gate used to print
-"no CI result gates this run" and pass. A release could then ship a commit that
-never reached CI. On those events the gate now asks the Actions API for the CI
-runs of `github.sha` (`GET /repos/{repo}/actions/workflows/ci.yml/runs?head_sha=…`)
-and fails unless one is `completed` with `conclusion: success`. A failed API
-call also fails the gate, so it fails closed. The job needs `actions: read` for
-this, which `deploy.yml` now grants.
+The gate used to trust the event and the payload, which left two holes. A tag
+push or a manual run carried no CI payload, so it printed "no CI result gates
+this run" and passed: a release could ship a commit that never reached CI. A
+`workflow_run` on a branch other than `main` skipped both deploy jobs and still
+left a green run.
+
+Now, for every trigger:
+
+1. The gate asks the Actions API for the CI runs at that commit
+   (`GET /repos/{repo}/actions/workflows/ci.yml/runs?head_sha=…`) and fails
+   unless one is `completed` with `conclusion: success`. A failed API call also
+   fails, so it fails closed. This needs `actions: read`, which `deploy.yml`
+   grants.
+2. The gate fails when no deploy job will run for the event: a `workflow_run`
+   whose `head_branch` is not `main`, or a `push` that is not a `v*` tag.
+
 
 A green `Deploy` now means one of these:
 
