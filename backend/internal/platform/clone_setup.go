@@ -2,11 +2,12 @@ package platform
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -242,182 +243,22 @@ func (h *Handler) CloneSetupFrom(c *gin.Context) {
 	}
 	actor := c.GetString("user_id")
 
-	yearIDs := map[string]string{}
-	streamIDs := map[string]string{}
-	catIDs := map[string]string{}
-	var yearsN, termsN, classesN, categoriesN, structuresN, channelsN int
-
-	err = h.withTenantTx(c.Request.Context(), targetID, actor, func(tx *sql.Tx) error {
-		for _, yr := range snap.Years {
-			var id string
-			if err := tx.QueryRowContext(c.Request.Context(),
-				`INSERT INTO academic_years (tenant_id, year_label, start_date, end_date, is_current)
-				 VALUES ($1, $2, $3, $4, $5)
-				 ON CONFLICT (tenant_id, year_label) DO UPDATE SET
-				   start_date = EXCLUDED.start_date,
-				   end_date = EXCLUDED.end_date,
-				   is_current = EXCLUDED.is_current
-				 RETURNING year_id`,
-				targetID, yr.YearLabel, yr.StartDate, yr.EndDate, yr.IsCurrent).Scan(&id); err != nil {
-				return err
-			}
-			yearIDs[yr.YearLabel] = id
-			yearsN++
-		}
-		for _, t := range snap.Terms {
-			yearID, ok := yearIDs[t.YearLabel]
-			if !ok {
-				continue
-			}
-			if _, err := tx.ExecContext(c.Request.Context(),
-				`INSERT INTO terms (tenant_id, year_id, term_number, term_label, start_date, end_date)
-				 VALUES ($1, $2, $3, $4, $5, $6)
-				 ON CONFLICT (tenant_id, year_id, term_number) DO UPDATE SET
-				   term_label = EXCLUDED.term_label,
-				   start_date = EXCLUDED.start_date,
-				   end_date = EXCLUDED.end_date`,
-				targetID, yearID, t.TermNumber, t.TermLabel, t.StartDate, t.EndDate); err != nil {
-				return err
-			}
-			termsN++
-		}
-		for _, name := range snap.Streams {
-			var id string
-			if err := tx.QueryRowContext(c.Request.Context(),
-				`INSERT INTO streams (tenant_id, stream_name) VALUES ($1, $2)
-				 ON CONFLICT (tenant_id, lower(stream_name)) DO UPDATE SET stream_name = EXCLUDED.stream_name
-				 RETURNING stream_id`,
-				targetID, name).Scan(&id); err != nil {
-				return err
-			}
-			streamIDs[strings.ToLower(name)] = id
-		}
-		for _, cg := range snap.ClassGroups {
-			yearID := ""
-			for _, yr := range snap.Years {
-				if yr.IsCurrent {
-					yearID = yearIDs[yr.YearLabel]
-					break
-				}
-			}
-			if yearID == "" && len(snap.Years) > 0 {
-				yearID = yearIDs[snap.Years[0].YearLabel]
-			}
-			if yearID == "" {
-				break
-			}
-			streamID := streamIDs[strings.ToLower(cg.StreamName)]
-			result, err := tx.ExecContext(c.Request.Context(),
-				`INSERT INTO class_groups (tenant_id, year_id, grade_id, stream_id)
-				 VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-				targetID, yearID, cg.GradeID, nullableString(streamID))
-			if err != nil {
-				return err
-			}
-			// Count the row the statement wrote, not the attempt: ON CONFLICT
-			// DO NOTHING reports no row for a class group that already exists.
-			if written, _ := result.RowsAffected(); written > 0 {
-				classesN++
-			}
-		}
-		for _, cat := range snap.Categories {
-			if _, err := tx.ExecContext(c.Request.Context(),
-				`INSERT INTO fee_categories (tenant_id, code, name, description, is_tuition, is_optional, requires_consent, is_active)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7, true)
-				 ON CONFLICT (tenant_id, (upper(code))) WHERE tenant_id IS NOT NULL
-				 DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
-				   is_tuition = EXCLUDED.is_tuition, is_optional = EXCLUDED.is_optional,
-				   requires_consent = EXCLUDED.requires_consent, is_active = true`,
-				targetID, cat.Code, cat.Name, nullableString(cat.Description),
-				cat.IsTuition, cat.IsOptional, cat.RequiresConsent); err != nil {
-				return err
-			}
-			categoriesN++
-		}
-		rows, err := tx.QueryContext(c.Request.Context(),
-			`SELECT category_id::text, code FROM fee_categories WHERE tenant_id = $1`, targetID)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var id, code string
-			if err := rows.Scan(&id, &code); err != nil {
-				rows.Close()
-				return err
-			}
-			catIDs[strings.ToUpper(code)] = id
-		}
-		rows.Close()
-
-		for _, fs := range snap.Structures {
-			yearID, ok := yearIDs[fs.YearLabel]
-			if !ok {
-				continue
-			}
-			catID, ok := catIDs[strings.ToUpper(fs.CategoryCode)]
-			if !ok {
-				continue
-			}
-			if _, err := tx.ExecContext(c.Request.Context(),
-				`INSERT INTO fee_structures (tenant_id, academic_year_id, grade_id, category_id,
-				 amount_per_term, amount_per_year, currency, is_mandatory, payment_frequency, due_day)
-				 VALUES ($1, $2, $3, $4, $5, $6, 'KES', true, 'PER_TERM', 5)
-				 ON CONFLICT (tenant_id, academic_year_id, grade_id, category_id) DO UPDATE SET
-				   amount_per_term = EXCLUDED.amount_per_term,
-				   amount_per_year = EXCLUDED.amount_per_year,
-				   updated_at = CURRENT_TIMESTAMP`,
-				targetID, yearID, fs.GradeID, catID, fs.AmountPerTerm, fs.AmountPerTerm); err != nil {
-				return err
-			}
-			structuresN++
-		}
-		for _, ch := range snap.Channels {
-			token, _ := generateRandomToken(16)
-			// The copy starts INACTIVE. school_payment_channels has a unique
-			// index on shortcode_or_account for ACTIVE rows (migrations/0008),
-			// so a copy that kept the source status would collide with the
-			// source row and ON CONFLICT DO NOTHING would drop it without a
-			// word. The school activates it once it knows the shortcode is its
-			// own.
-			result, err := tx.ExecContext(c.Request.Context(),
-				`INSERT INTO school_payment_channels (tenant_id, channel_type, shortcode_or_account, label,
-				 environment, is_default, status, reference_format, routed_fee_categories, channel_token, c2b_registered)
-				 VALUES ($1, $2, $3, $4, $5, false, 'INACTIVE', $6, $7, $8, false)
-				 ON CONFLICT DO NOTHING`,
-				targetID, ch.ChannelType, ch.ShortcodeOrAccount, ch.Label, ch.Environment,
-				ch.ReferenceFormat, ch.RoutedCategories, token)
-			if err != nil {
-				return err
-			}
-			if written, _ := result.RowsAffected(); written > 0 {
-				channelsN++
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		validation.DBError(c, err)
-		return
+	job := &cloneJob{
+		JobID:          uuid.NewString(),
+		TargetTenantID: targetID,
+		SourceTenantID: sourceID,
+		Status:         "queued",
+		Counts:         map[string]int{},
+		CreatedAt:      time.Now(),
+		UpdatedAt:      time.Now(),
 	}
+	job.Snapshot = snap
 
-	h.auditPlatform(c, targetID, "SETUP_CLONED", map[string]any{
-		"source_tenant_id": sourceID,
-		"academic_years":   yearsN,
-		"terms":            termsN,
-		"class_groups":     classesN,
-		"fee_categories":   categoriesN,
-		"fee_structures":   structuresN,
-		"channels":         channelsN,
-	})
-	c.JSON(http.StatusOK, gin.H{
-		"tenant_id":        targetID,
-		"source_tenant_id": sourceID,
-		"academic_years":   yearsN,
-		"terms":            termsN,
-		"class_groups":     classesN,
-		"fee_categories":   categoriesN,
-		"fee_structures":   structuresN,
-		"channels":         channelsN,
-	})
+	h.cloneMu.Lock()
+	h.cloneJobs[job.JobID] = job
+	h.cloneMu.Unlock()
+
+	go h.doClone(context.Background(), targetID, sourceID, actor, job)
+
+	c.JSON(http.StatusAccepted, gin.H{"job_id": job.JobID, "status": "queued"})
 }
-

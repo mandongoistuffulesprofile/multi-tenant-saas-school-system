@@ -987,6 +987,7 @@ func Run() error {
 		platformGroup.POST("/tenants/:id/setup/complete", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CompleteSetup)
 		platformGroup.POST("/tenants/:id/setup/handoff", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkHandoff)
 		platformGroup.POST("/tenants/:id/setup/clone-from", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CloneSetupFrom)
+		platformGroup.GET("/tenants/:id/setup/clone-jobs/:job_id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.GetCloneJob)
 	}
 
 	// Structure routes — grades, streams, class groups and teaching assignments.
