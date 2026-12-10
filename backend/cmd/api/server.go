@@ -1056,7 +1056,13 @@ func Run() error {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "redis", "error": "redis unreachable"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"status": "ready"})
+		// Report how many migrations have been applied, so a deploy that forgot
+		// to run migrations is visible in the ready response.
+		var migrationsApplied int
+		if err := database.DB.QueryRowContext(c.Request.Context(), "SELECT count(*) FROM schema_migrations").Scan(&migrationsApplied); err != nil {
+			migrationsApplied = -1
+		}
+		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied})
 	})
 
 	server := &http.Server{
