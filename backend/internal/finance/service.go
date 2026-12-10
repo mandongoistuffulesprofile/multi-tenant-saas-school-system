@@ -20,6 +20,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/summary"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"crypto/sha256"
 )
@@ -517,6 +518,7 @@ func (s *Service) CreateInvoice(ctx context.Context, tenantID string, inv Invoic
 		return nil, err
 	}
 	inv.TenantID = tenantID
+	_ = summary.RefreshLearnerFeeBalance(q, tenantID, inv.LearnerID)
 	return &inv, nil
 }
 
@@ -866,6 +868,11 @@ func (s *Service) AllocatePayment(ctx context.Context, tenantID string, alloc Pa
 	}
 
 	alloc.TenantID = tenantID
+	var learnerID string
+	_ = tx.QueryRow(`SELECT learner_id::text FROM invoices WHERE invoice_id = $1 AND tenant_id = $2`, alloc.InvoiceID, tenantID).Scan(&learnerID)
+	if learnerID != "" {
+		_ = summary.RefreshLearnerFeeBalance(tx, tenantID, learnerID)
+	}
 	return &alloc, nil
 }
 
