@@ -3,7 +3,6 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"io"
 	"net/http"
@@ -79,7 +78,7 @@ func (h *APIHandlers) RegisterSchoolHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	_, err = tx.ExecContext(r.Context(), fmt.Sprintf("SET LOCAL app.current_tenant_id = '%s'", tenantID.String()))
+	_, err = tx.ExecContext(r.Context(), "SELECT set_config('app.current_tenant_id', $1, true)", tenantID.String())
 	if err != nil {
 		http.Error(w, `{"error":"failed initializing tenant boundary"}`, http.StatusInternalServerError)
 		return
