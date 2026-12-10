@@ -117,7 +117,7 @@ func IdempotencyMiddleware(rc *redis.Client) gin.HandlerFunc {
 		}
 
 		tenantID := c.GetString(ContextTenantID)
-		cacheKey := "idempotency:" + tenantID + ":" + key + ":" + c.Request.Method + ":" + c.FullPath()
+		cacheKey := TenantScopedKey(tenantID, "idempotency", key, c.Request.Method, c.FullPath())
 
 		// Replay check: return cached response if present.
 		if cached, err := rc.Get(c.Request.Context(), cacheKey).Result(); err == nil {
