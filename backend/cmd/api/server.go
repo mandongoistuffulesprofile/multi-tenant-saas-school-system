@@ -956,6 +956,7 @@ func Run() error {
 		platformGroup.PATCH("/tenants/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateTenant)
 		platformGroup.PUT("/tenants/:id/status", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetTenantStatus)
 		platformGroup.DELETE("/tenants/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.PurgeTenant)
+		platformGroup.GET("/tenants/:id/export", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ExportTenant)
 		platformGroup.GET("/impersonations", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListImpersonations)
 		platformGroup.POST("/impersonations", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateImpersonation)
 		platformGroup.POST("/impersonations/:id/end", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.EndImpersonation)
