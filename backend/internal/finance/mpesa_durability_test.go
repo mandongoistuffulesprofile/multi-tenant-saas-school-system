@@ -20,6 +20,8 @@ import (
 	_ "github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
+const testWebhookToken = "test-webhook-token"
+
 func TestMpesaC2BDuplicateIdempotency(t *testing.T) {
 	if testing.Short() {
 		t.Skip("DB-free short mode")
@@ -128,7 +130,7 @@ func TestMpesaSTKCallbackDuplicateIdempotency(t *testing.T) {
 	// First callback.
 	req1 := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/stk", strings.NewReader(string(payloadBytes)))
 	req1.Header.Set("Content-Type", "application/json")
-	req1.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	req1.Header.Set("X-Webhook-Token", testWebhookToken)
 	w1 := httptest.NewRecorder()
 	runHandler(w1, handler.HandleSTKCallback, req1)
 	if w1.Code != http.StatusOK {
@@ -138,7 +140,7 @@ func TestMpesaSTKCallbackDuplicateIdempotency(t *testing.T) {
 	// Duplicate callback with same result code.
 	req2 := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/stk", strings.NewReader(string(payloadBytes)))
 	req2.Header.Set("Content-Type", "application/json")
-	req2.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	req2.Header.Set("X-Webhook-Token", testWebhookToken)
 	w2 := httptest.NewRecorder()
 	runHandler(w2, handler.HandleSTKCallback, req2)
 	if w2.Code != http.StatusOK {
@@ -189,7 +191,7 @@ func TestMpesaRawPayloadStoredBeforeParsing(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(rawBody))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	req.Header.Set("X-Webhook-Token", testWebhookToken)
 	w := httptest.NewRecorder()
 	runHandler(w, handler.HandleC2BConfirmation, req)
 	if w.Code != http.StatusOK {
@@ -267,7 +269,7 @@ func TestMpesaReplayStoredRawPayload(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(rawBody))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	req.Header.Set("X-Webhook-Token", testWebhookToken)
 	w := httptest.NewRecorder()
 	runHandler(w, handler.HandleC2BConfirmation, req)
 	if w.Code != http.StatusOK {
@@ -550,6 +552,8 @@ func durabilityDSN(t *testing.T) string {
 }
 
 func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
+	t.Setenv("MPESA_WEBHOOK_TOKEN", testWebhookToken)
+	t.Setenv("MPESA_ALLOWED_IPS", "")
 	db, err := sql.Open("postgres", durabilityDSN(t))
 	if err != nil {
 		t.Fatalf("open db: %v", err)
@@ -673,7 +677,7 @@ func postC2B(t *testing.T, handler *MpesaHandler, transID, amount, billRef strin
 		transID, amount, billRef)
 	req := httptest.NewRequest(http.MethodPost, "/webhooks/mpesa/c2b", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-MPESA-Signature-Token", handler.secretToken)
+	req.Header.Set("X-Webhook-Token", testWebhookToken)
 	w := httptest.NewRecorder()
 	runHandler(w, handler.HandleC2BConfirmation, req)
 	return w

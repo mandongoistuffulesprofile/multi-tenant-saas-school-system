@@ -1,38 +1,37 @@
 package finance
 
 import (
-	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/mpesa"
 )
 
 type C2BCallbackPayload struct {
-	TransactionType     string `json:"TransactionType"`
-	TransID             string `json:"TransID"`
-	TransTime           string `json:"TransTime"`
-	TransAmount         string `json:"TransAmount"`
-	BusinessShortCode   string `json:"BusinessShortCode"`
-	BillRefNumber       string `json:"BillRefNumber"`
-	MSISDN              string `json:"MSISDN"`
-	FirstName           string `json:"FirstName"`
-	MiddleName          string `json:"MiddleName"`
-	LastName            string `json:"LastName"`
-	InvoiceNumber       string `json:"InvoiceNumber"`
-	ThirdPartyTransID   string `json:"ThirdPartyTransID"`
+	TransactionType   string `json:"TransactionType"`
+	TransID           string `json:"TransID"`
+	TransTime         string `json:"TransTime"`
+	TransAmount       string `json:"TransAmount"`
+	BusinessShortCode string `json:"BusinessShortCode"`
+	BillRefNumber     string `json:"BillRefNumber"`
+	MSISDN            string `json:"MSISDN"`
+	FirstName         string `json:"FirstName"`
+	MiddleName        string `json:"MiddleName"`
+	LastName          string `json:"LastName"`
+	InvoiceNumber     string `json:"InvoiceNumber"`
+	ThirdPartyTransID string `json:"ThirdPartyTransID"`
 }
 
 type STKCallbackPayload struct {
 	Body struct {
 		StkCallback struct {
-			MerchantRequestID   string `json:"MerchantRequestID"`
-			CheckoutRequestID   string `json:"CheckoutRequestID"`
-			ResultCode          int    `json:"ResultCode"`
-			ResultDesc          string `json:"ResultDesc"`
-			CallbackMetadata    struct {
+			MerchantRequestID string `json:"MerchantRequestID"`
+			CheckoutRequestID string `json:"CheckoutRequestID"`
+			ResultCode        int    `json:"ResultCode"`
+			ResultDesc        string `json:"ResultDesc"`
+			CallbackMetadata  struct {
 				Item []struct {
 					Name  string      `json:"Name"`
 					Value interface{} `json:"Value"`
@@ -43,24 +42,19 @@ type STKCallbackPayload struct {
 }
 
 type MpesaHandler struct {
-	db          *sql.DB
-	secretToken string
+	db *sql.DB
 }
 
 func NewMpesaHandler(db *sql.DB) *MpesaHandler {
-	return &MpesaHandler{
-		db:          db,
-		secretToken: os.Getenv("MPESA_WEBHOOK_SECRET"),
-	}
+	return &MpesaHandler{db: db}
 }
 
 // HandleC2BConfirmation handles Safaricom C2B confirmation callbacks.
 // Returns 200 OK immediately after persisting to inbox (sub-15ms target).
 func (h *MpesaHandler) HandleC2BConfirmation(c *gin.Context) {
-	// 1. Verify constant-time Webhook Auth Token
-	authToken := c.GetHeader("X-MPESA-Signature-Token")
-	if subtle.ConstantTimeCompare([]byte(authToken), []byte(h.secretToken)) != 1 {
-		c.JSON(http.StatusUnauthorized, gin.H{"ResultCode": 1, "ResultDesc": "Invalid Signature"})
+	// 1. Use the one callback gate shared by every M-Pesa route.
+	if !mpesa.CallbackAuthorised(c.ClientIP(), c.GetHeader("X-Webhook-Token")) {
+		c.JSON(http.StatusUnauthorized, gin.H{"ResultCode": 1, "ResultDesc": "Unauthorized"})
 		return
 	}
 
@@ -137,10 +131,9 @@ func (h *MpesaHandler) HandleC2BConfirmation(c *gin.Context) {
 
 // HandleSTKCallback handles Safaricom STK Push callbacks.
 func (h *MpesaHandler) HandleSTKCallback(c *gin.Context) {
-	// 1. Verify constant-time Webhook Auth Token
-	authToken := c.GetHeader("X-MPESA-Signature-Token")
-	if subtle.ConstantTimeCompare([]byte(authToken), []byte(h.secretToken)) != 1 {
-		c.JSON(http.StatusUnauthorized, gin.H{"ResultCode": 1, "ResultDesc": "Invalid Signature"})
+	// 1. Use the one callback gate shared by every M-Pesa route.
+	if !mpesa.CallbackAuthorised(c.ClientIP(), c.GetHeader("X-Webhook-Token")) {
+		c.JSON(http.StatusUnauthorized, gin.H{"ResultCode": 1, "ResultDesc": "Unauthorized"})
 		return
 	}
 
@@ -209,7 +202,7 @@ func (h *MpesaHandler) HandleSTKCallback(c *gin.Context) {
 			tenantID,
 			transID,
 			transAmount,
-			"STK", // business_short_code
+			"STK",             // business_short_code
 			checkoutRequestID, // bill_ref_number as reference
 			msisdn,
 			"",

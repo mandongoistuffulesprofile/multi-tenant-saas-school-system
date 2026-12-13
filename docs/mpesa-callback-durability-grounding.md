@@ -12,8 +12,9 @@
   and by the manual reconcile path in `backend/internal/finance/mpesa_events.go`.
 - Production fails closed if neither `MPESA_WEBHOOK_TOKEN` nor `MPESA_ALLOWED_IPS` is set
   in `backend/cmd/api/server.go`.
-- Webhook auth uses a constant-time comparison of `X-MPESA-Signature-Token` against
-  `MPESA_WEBHOOK_SECRET` in `backend/internal/finance/mpesa_handler.go`.
+- Every callback route uses `mpesa.CallbackAuthorised`: it compares
+  `X-Webhook-Token` against `MPESA_WEBHOOK_TOKEN`, and when `MPESA_ALLOWED_IPS`
+  is set it also requires the caller's IP to be in that list.
 - Webhook paths are excluded from the tenant rate limiter in `backend/cmd/api/server.go`.
 
 ## What the source write-ups repeatedly emphasize
@@ -53,8 +54,8 @@
 
 ## What still needs live Daraja confirmation
 
-- The exact webhook secret/token model: whether `MPESA_WEBHOOK_SECRET` plus
-  `X-MPESA-Signature-Token` matches the live Daraja configuration for this project.
+- Whether the live Daraja callback can send the custom `X-Webhook-Token`
+  header. If it cannot, use `MPESA_ALLOWED_IPS` with Safaricom's egress IPs.
 - Whether production callbacks require HTTPS and a specific certificate setup in this
   project's hosting environment.
 - Whether the production shortcode URLs are registered exactly as the app expects.
