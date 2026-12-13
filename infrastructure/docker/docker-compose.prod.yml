@@ -96,6 +96,15 @@ services:
       # Optional at go-live: without credentials the API logs M-Pesa callbacks
       # as unverified and never pushes STK requests, which is correct until a
       # school's own Daraja till is registered.
+      MPESA_SHORTCODE: ${MPESA_SHORTCODE:-}
+      MPESA_PASSKEY: ${MPESA_PASSKEY:-}
+      MPESA_CONSUMER_KEY: ${MPESA_CONSUMER_KEY:-}
+      MPESA_CONSUMER_SECRET: ${MPESA_CONSUMER_SECRET:-}
+      MPESA_STK_CALLBACK_URL: ${MPESA_STK_CALLBACK_URL:-}
+      MPESA_ENV: ${MPESA_ENV:-production}
+      MPESA_VALIDATION_URL: ${MPESA_VALIDATION_URL:-}
+      MPESA_CONFIRMATION_URL: ${MPESA_CONFIRMATION_URL:-}
+      MPESA_WEBHOOK_SECRET: ${MPESA_WEBHOOK_SECRET:-}
       MPESA_WEBHOOK_TOKEN: ${MPESA_WEBHOOK_TOKEN:-}
       MPESA_ALLOWED_IPS: ${MPESA_ALLOWED_IPS:-}
       # Optional outbound email (password reset, invites). Unset credentials =
