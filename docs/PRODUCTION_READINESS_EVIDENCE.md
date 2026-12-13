@@ -29,6 +29,42 @@
 - **Workflow/ops completeness:** report cards/PDF, reconciliation UX, rollover/DSR/export/billing flows, backup/restore drill, and security scan closure (SAST/vuln majors) not fully evidenced.
 - **Dependencies:** frontend has remaining major-upgrade advisories (vite/esbuild chain, react-router) not auto-fixed due to breaking changes.
 
+## 2026-12-13 follow-up (ranked review items closed)
+
+1. **Canonical tables.** `0073_canonical_sync_and_settings_tables.sql` creates
+   `sync_log`, `tenant_curriculum_pins` and `admin_in_kind_settings`, which until
+   now existed only in `migrations/archive`. All three carry the standard RLS
+   pair; `cmd/rlscheck` reports 119 tenant tables and 0 failures on the migrated
+   test database.
+2. **Opening balances.** `internal/openingbalance` read a `chart_of_accounts`
+   table that no migration ever created. It now writes to `ledger_accounts`
+   (the canonical double-entry chart) and creates the 1100/1200/3900 accounts on
+   first use, so `POST /opening-balances/*` works on a fresh database.
+3. **Offline sync parent ids.** `POST /sync/push` now rejects an
+   `event_id`/`learner_id`/`teacher_id`/`register_id` that does not belong to
+   the caller's tenant, and a `sub_strand_id` that does not exist, instead of
+   inserting a row with a foreign parent.
+4. **Money.** Opening-balance amounts, quantities and unit costs are converted
+   to `money.Decimal` and written as fixed-point strings, so no float64 reaches
+   a `NUMERIC` column on that path. The wider `float64` follow-up below still
+   stands for the remaining finance/mpesa/darsja structs.
+5. **Backups.** `scripts/backup.sh` encrypts with `age` when
+   `BACKUP_AGE_RECIPIENT` is set (the plaintext is removed) and pings
+   `BACKUP_PING_URL`, or `<url>/fail` on error, as a dead-man switch.
+6. **Route guards.** `cmd/api/routeguard_test.go` fails when a route has no role
+   guard and no group-level auth, unless the route is listed as public with a
+   reason. It found that `POST /auth/tenant/switch` had no session guard; that
+   route now requires auth. The platform weighting-profile read now uses the
+   platform role, matching the rest of `/platform`.
+7. **Schema versus code.** `cmd/schemacheck` (and its test in `go test ./...`)
+   fails when the Go code names a table that no canonical migration creates. It
+   is the check that would have caught `chart_of_accounts`.
+8. **Fresh-host rehearsal.** `docs/DEPLOY_REHEARSAL.md` is the step-by-step new
+   VPS run, including Caddy TLS. `scripts/verify_deployment.sh <domain>` proves
+   the edge: health, HTTP→HTTPS, `/metrics` 404, HSTS, certificate, anonymous
+   API and webhook refusal, closed database ports. It needs a real host and
+   public DNS, so it has not been run here.
+
 ## Production configuration requirements
 - Set strong `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `DATABASE_URL`, `REDIS_URL`.
 - Set `ADMIN_DATABASE_URL` (superuser) for backups; `DATABASE_URL` for the app.
