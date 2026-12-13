@@ -108,26 +108,14 @@ func TestAssessmentEventRefsInTenant(t *testing.T) {
 		t.Fatalf("malformed term = %v, %v; want false, nil", ok, err)
 	}
 
+	// 0072_weighting_profiles.sql makes this table canonical; a database without
+	// it is not migrated and the profile path cannot work.
 	var hasProfiles bool
 	if err := txA.QueryRow(`SELECT to_regclass('public.weighting_profiles') IS NOT NULL`).Scan(&hasProfiles); err != nil {
 		t.Fatalf("weighting profile table check: %v", err)
 	}
 	if !hasProfiles {
-		// The canonical schema does not create this table, so build the minimal
-		// shape inside the rolled-back transaction to exercise the profile path.
-		if _, err := txA.Exec(`CREATE TABLE weighting_profiles (
-			profile_id uuid PRIMARY KEY,
-			name text NOT NULL,
-			description text,
-			grade_id varchar(20) NOT NULL,
-			weights jsonb NOT NULL DEFAULT '{}'::jsonb,
-			is_default boolean DEFAULT false,
-			created_by uuid,
-			created_at timestamptz DEFAULT now(),
-			updated_at timestamptz DEFAULT now()
-		)`); err != nil {
-			t.Fatalf("create weighting_profiles fixture: %v", err)
-		}
+		t.Fatal("weighting_profiles is missing; apply migrations including 0072")
 	}
 
 	profileID := uuid.NewString()
