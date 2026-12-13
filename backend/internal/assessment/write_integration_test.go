@@ -125,13 +125,36 @@ func TestAssessmentEventRefsInTenant(t *testing.T) {
 		profileID, gradeID); err != nil {
 		t.Fatalf("weighting profile: %v", err)
 	}
-	if ok, err := weightingProfileExists(txA.Tx, profileID); err != nil || !ok {
+	if ok, err := weightingProfileMatchesGrade(txA.Tx, profileID, gradeID); err != nil || !ok {
 		t.Fatalf("own weighting profile = %v, %v; want true, nil", ok, err)
 	}
-	if ok, err := weightingProfileExists(txA.Tx, uuid.NewString()); err != nil || ok {
+	if ok, err := weightingProfileMatchesGrade(txA.Tx, uuid.NewString(), gradeID); err != nil || ok {
 		t.Fatalf("missing weighting profile = %v, %v; want false, nil", ok, err)
 	}
-	if ok, err := weightingProfileExists(txA.Tx, "not-a-uuid"); err != nil || ok {
+	if ok, err := weightingProfileMatchesGrade(txA.Tx, "not-a-uuid", gradeID); err != nil || ok {
 		t.Fatalf("malformed weighting profile = %v, %v; want false, nil", ok, err)
+	}
+
+	// A profile belongs to one grade: a profile for another grade must not
+	// attach to this event's grade.
+	otherGradeID := "H" + strconv.FormatInt(suffix%10000000000, 10)
+	if _, err := txA.Exec(
+		`INSERT INTO grades (grade_id, grade_label, level_band, lessons_per_week)
+		 VALUES ($1, 'Other Grade', 'UPPER_PRIMARY', 35) ON CONFLICT (grade_id) DO NOTHING`,
+		otherGradeID); err != nil {
+		t.Fatalf("other grade: %v", err)
+	}
+	otherProfileID := uuid.NewString()
+	if _, err := txA.Exec(
+		`INSERT INTO weighting_profiles (profile_id, name, grade_id, weights)
+		 VALUES ($1, 'Other Grade Profile', $2, '{}'::jsonb)`,
+		otherProfileID, otherGradeID); err != nil {
+		t.Fatalf("other grade weighting profile: %v", err)
+	}
+	if ok, err := weightingProfileMatchesGrade(txA.Tx, otherProfileID, gradeID); err != nil || ok {
+		t.Fatalf("other grade profile = %v, %v; want false, nil", ok, err)
+	}
+	if ok, err := weightingProfileMatchesGrade(txA.Tx, otherProfileID, otherGradeID); err != nil || !ok {
+		t.Fatalf("own grade profile = %v, %v; want true, nil", ok, err)
 	}
 }

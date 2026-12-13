@@ -2,6 +2,7 @@ package assessment
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -392,14 +393,14 @@ func (h *Handler) CreateAssessmentEvent(c *gin.Context) {
 	}
 	profileID := interface{}(nil)
 	if strings.TrimSpace(req.WeightingProfileID) != "" {
-		profileOK, err := weightingProfileExists(tx, req.WeightingProfileID)
+		profileOK, err := weightingProfileMatchesGrade(tx, req.WeightingProfileID, req.GradeID)
 		if err != nil {
 			validation.DBError(c, err)
 			return
 		}
 		if !profileOK {
 			validation.BadRequest(c, "Invalid request", []validation.FieldError{
-				{Field: "weighting_profile_id", Code: "INVALID_VALUE", Message: "weighting profile does not exist"},
+				{Field: "weighting_profile_id", Code: "INVALID_VALUE", Message: "weighting profile does not exist for this grade"},
 			})
 			return
 		}
@@ -465,14 +466,27 @@ func (h *Handler) UpdateAssessmentEvent(c *gin.Context) {
 	status := strings.ToUpper(strings.TrimSpace(req.Status))
 
 	if strings.TrimSpace(req.WeightingProfileID) != "" {
-		profileOK, err := weightingProfileExists(tx, req.WeightingProfileID)
+		// The profile must belong to the grade the stored event is for.
+		var eventGrade string
+		err := tx.QueryRow(
+			`SELECT grade_id FROM assessment_events WHERE event_id = $1 AND tenant_id = $2`,
+			eventID, tenantID).Scan(&eventGrade)
+		if errors.Is(err, sql.ErrNoRows) {
+			validation.NotFound(c, "Assessment event not found")
+			return
+		}
+		if err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		profileOK, err := weightingProfileMatchesGrade(tx, req.WeightingProfileID, eventGrade)
 		if err != nil {
 			validation.DBError(c, err)
 			return
 		}
 		if !profileOK {
 			validation.BadRequest(c, "Invalid request", []validation.FieldError{
-				{Field: "weighting_profile_id", Code: "INVALID_VALUE", Message: "weighting profile does not exist"},
+				{Field: "weighting_profile_id", Code: "INVALID_VALUE", Message: "weighting profile does not exist for this grade"},
 			})
 			return
 		}
@@ -1061,25 +1075,20 @@ func assessmentEventRefsInTenant(tx *sqlx.Tx, tenantID, termID, gradeID, learnin
 	return ok, err
 }
 
-// weightingProfileExists checks the optional global weighting profile. It
-// parses the UUID first so a malformed value is a clean 400, not a database
-// error.
-func weightingProfileExists(tx *sqlx.Tx, profileID string) (bool, error) {
+// weightingProfileMatchesGrade reports whether the optional global weighting
+// profile exists and is defined for the event's grade. A profile belongs to one
+// grade, so a G6 KPSEA profile must not be attached to a G4 event. It parses the
+// UUID first so a malformed value is a clean 400, not a database error.
+func weightingProfileMatchesGrade(tx *sqlx.Tx, profileID, gradeID string) (bool, error) {
 	profileID = strings.TrimSpace(profileID)
+	gradeID = strings.TrimSpace(gradeID)
 	if _, err := uuid.Parse(profileID); err != nil {
-		return false, nil
-	}
-	var tableExists bool
-	if err := tx.QueryRow(`SELECT to_regclass('public.weighting_profiles') IS NOT NULL`).Scan(&tableExists); err != nil {
-		return false, err
-	}
-	if !tableExists {
 		return false, nil
 	}
 	var ok bool
 	err := tx.QueryRow(
-		`SELECT EXISTS(SELECT 1 FROM weighting_profiles WHERE profile_id = $1)`,
-		profileID,
+		`SELECT EXISTS(SELECT 1 FROM weighting_profiles WHERE profile_id = $1 AND grade_id = $2)`,
+		profileID, gradeID,
 	).Scan(&ok)
 	return ok, err
 }
