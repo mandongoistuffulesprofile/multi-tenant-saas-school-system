@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/grading"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
@@ -378,18 +379,41 @@ func (h *Handler) CreateAssessmentEvent(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 
+	refsOK, err := assessmentEventRefsInTenant(tx, tenantID, req.TermID, req.GradeID, req.LearningAreaID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if !refsOK {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "event", Code: "INVALID_VALUE", Message: "term, grade or learning area does not exist"},
+		})
+		return
+	}
+	profileID := interface{}(nil)
+	if strings.TrimSpace(req.WeightingProfileID) != "" {
+		profileOK, err := weightingProfileExists(tx, req.WeightingProfileID)
+		if err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if !profileOK {
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{
+				{Field: "weighting_profile_id", Code: "INVALID_VALUE", Message: "weighting profile does not exist"},
+			})
+			return
+		}
+		profileID = req.WeightingProfileID
+	}
+
 	maxScore := (*string)(nil)
 	if !req.MaxScore.IsZero() {
 		s := req.MaxScore.StringFixed(2)
 		maxScore = &s
 	}
-	profileID := interface{}(nil)
-	if strings.TrimSpace(req.WeightingProfileID) != "" {
-		profileID = req.WeightingProfileID
-	}
 
 	var eventID string
-	err := tx.QueryRow(
+	err = tx.QueryRow(
 		`INSERT INTO assessment_events
 		 (tenant_id, term_id, grade_id, learning_area_id, assessment_type, scoring_mode,
 		  assessment_window, weighting_profile_id, status, max_score, created_by)
@@ -402,7 +426,7 @@ func (h *Handler) CreateAssessmentEvent(c *gin.Context) {
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			validation.BadRequest(c, "Invalid request", []validation.FieldError{
-				{Field: "event", Code: "INVALID_VALUE", Message: "term, grade or learning area does not exist"},
+				{Field: "event", Code: "INVALID_VALUE", Message: "term, grade, learning area or weighting profile does not exist"},
 			})
 			return
 		}
@@ -439,6 +463,20 @@ func (h *Handler) UpdateAssessmentEvent(c *gin.Context) {
 
 	tenantID := c.GetString("tenant_id")
 	status := strings.ToUpper(strings.TrimSpace(req.Status))
+
+	if strings.TrimSpace(req.WeightingProfileID) != "" {
+		profileOK, err := weightingProfileExists(tx, req.WeightingProfileID)
+		if err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if !profileOK {
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{
+				{Field: "weighting_profile_id", Code: "INVALID_VALUE", Message: "weighting profile does not exist"},
+			})
+			return
+		}
+	}
 
 	if status != "" && status != EventDraft && status != EventOpen && status != EventClosed {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
@@ -996,6 +1034,54 @@ func safeEvidenceRef(ref string) bool {
 		}
 	}
 	return true
+}
+
+// assessmentEventRefsInTenant checks the references used to create an event.
+// Terms are tenant-scoped. Grades and learning areas are global curriculum
+// rows, so the check there is that the row exists, not that it belongs to a
+// tenant.
+func assessmentEventRefsInTenant(tx *sqlx.Tx, tenantID, termID, gradeID, learningAreaID string) (bool, error) {
+	termID = strings.TrimSpace(termID)
+	gradeID = strings.TrimSpace(gradeID)
+	learningAreaID = strings.TrimSpace(learningAreaID)
+	if _, err := uuid.Parse(termID); err != nil {
+		return false, nil
+	}
+	if _, err := uuid.Parse(learningAreaID); err != nil {
+		return false, nil
+	}
+
+	var ok bool
+	err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM terms WHERE term_id = $1 AND tenant_id = $2)
+		    AND EXISTS(SELECT 1 FROM grades WHERE grade_id = $3)
+		    AND EXISTS(SELECT 1 FROM learning_areas WHERE area_id = $4)`,
+		termID, tenantID, gradeID, learningAreaID,
+	).Scan(&ok)
+	return ok, err
+}
+
+// weightingProfileExists checks the optional global weighting profile. It
+// parses the UUID first so a malformed value is a clean 400, not a database
+// error.
+func weightingProfileExists(tx *sqlx.Tx, profileID string) (bool, error) {
+	profileID = strings.TrimSpace(profileID)
+	if _, err := uuid.Parse(profileID); err != nil {
+		return false, nil
+	}
+	var tableExists bool
+	if err := tx.QueryRow(`SELECT to_regclass('public.weighting_profiles') IS NOT NULL`).Scan(&tableExists); err != nil {
+		return false, err
+	}
+	if !tableExists {
+		return false, nil
+	}
+	var ok bool
+	err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM weighting_profiles WHERE profile_id = $1)`,
+		profileID,
+	).Scan(&ok)
+	return ok, err
 }
 
 // assessmentResultInTenant reports whether the result belongs to the tenant.
