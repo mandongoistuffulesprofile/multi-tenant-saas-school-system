@@ -8,6 +8,7 @@ package mpesa
 
 import (
 	"context"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -165,7 +166,7 @@ func CallbackAuthorised(clientIP, token string) bool {
 		return false
 	}
 
-	if want != "" && token != want {
+	if want != "" && subtle.ConstantTimeCompare([]byte(token), []byte(want)) != 1 {
 		return false
 	}
 
