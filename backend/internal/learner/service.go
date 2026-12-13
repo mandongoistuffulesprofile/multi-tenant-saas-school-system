@@ -931,12 +931,11 @@ func (h *Handler) TerminateLearners(c *gin.Context) {
 		return
 	}
 
-	tx, err := h.service.database.BeginTxx(c.Request.Context(), nil)
-	if err != nil {
-		validation.Internal(c, "could not start transaction")
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		validation.Internal(c, "no tenant transaction")
 		return
 	}
-	defer tx.Rollback()
 
 	var results []TerminationResult
 	for _, learnerID := range req.LearnerIDs {
@@ -955,11 +954,6 @@ func (h *Handler) TerminateLearners(c *gin.Context) {
 			NewStatus:       row.NewStatus,
 			Category:        req.Category,
 		})
-	}
-
-	if err := tx.Commit(); err != nil {
-		validation.Internal(c, "could not complete learner termination")
-		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{

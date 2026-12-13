@@ -59,6 +59,15 @@ func (h *Handler) buildTenantExport(ctx context.Context, tenantID string) ([]byt
 // ExportTenant produces a JSON dump synchronously and returns it as a download.
 func (h *Handler) ExportTenant(c *gin.Context) {
 	tenantID := c.Param("id")
+	var exists bool
+	if err := h.q(c).QueryRow(`SELECT EXISTS(SELECT 1 FROM schools WHERE tenant_id = $1)`, tenantID).Scan(&exists); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if !exists {
+		validation.NotFound(c, "Tenant not found")
+		return
+	}
 	data, err := h.buildTenantExport(c.Request.Context(), tenantID)
 	if err != nil {
 		validation.DBError(c, err)

@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/grading"
-	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -40,20 +40,20 @@ const (
 // ResultInput is one captured result. It accepts both the online shape
 // (event_id + learner_id) and the offline shape (client_uuid + device_id).
 type ResultInput struct {
-	EventID     string         `json:"event_id"`
-	LearnerID   string         `json:"learner_id"`
-	SubStrandID string         `json:"sub_strand_id"`
-	LevelCode   string         `json:"level_code"`
-	Points      money.Decimal  `json:"points"`
-	RawScore    money.Decimal  `json:"raw_score"`
-	MaxScore    money.Decimal  `json:"max_score"`
-	Remarks     string         `json:"remarks"`
-	TeacherID   string         `json:"teacher_id"`
-	ClientUUID  string         `json:"client_uuid"`
-	Version     int            `json:"version"`
-	State       string         `json:"state"`
-	DeviceID    string         `json:"device_id"`
-	ClientTS    string         `json:"client_ts"`
+	EventID     string        `json:"event_id"`
+	LearnerID   string        `json:"learner_id"`
+	SubStrandID string        `json:"sub_strand_id"`
+	LevelCode   string        `json:"level_code"`
+	Points      money.Decimal `json:"points"`
+	RawScore    money.Decimal `json:"raw_score"`
+	MaxScore    money.Decimal `json:"max_score"`
+	Remarks     string        `json:"remarks"`
+	TeacherID   string        `json:"teacher_id"`
+	ClientUUID  string        `json:"client_uuid"`
+	Version     int           `json:"version"`
+	State       string        `json:"state"`
+	DeviceID    string        `json:"device_id"`
+	ClientTS    string        `json:"client_ts"`
 }
 
 // UpsertResult inserts or updates a single result.
@@ -180,6 +180,21 @@ func requestRole(c *gin.Context) string {
 }
 
 func (h *Handler) upsertResult(tx *sqlx.Tx, tenantID, userID, role string, input ResultInput) (gin.H, error) {
+	// A result may only point at an event and learner in the same tenant. RLS
+	// hides other tenants' rows, but without this check the insert can still
+	// store a cross-tenant reference if the caller knows the UUIDs.
+	var owned bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM assessment_events WHERE event_id = $1 AND tenant_id = $2)
+		    AND EXISTS(SELECT 1 FROM learners WHERE learner_id = $3 AND tenant_id = $2)`,
+		input.EventID, tenantID, input.LearnerID,
+	).Scan(&owned); err != nil {
+		return nil, err
+	}
+	if !owned {
+		return nil, errForeignKey
+	}
+
 	// Level codes are the source of truth: normalise them and derive the
 	// official points server-side so a client cannot invent a point value.
 	if input.LevelCode != "" {
@@ -346,14 +361,14 @@ func (h *Handler) CreateAssessmentEvent(c *gin.Context) {
 		return
 	}
 	var req struct {
-		TermID             string         `json:"term_id" binding:"required"`
-		GradeID            string         `json:"grade_id" binding:"required"`
-		LearningAreaID     string         `json:"learning_area_id" binding:"required"`
-		AssessmentType     string         `json:"assessment_type" binding:"required"`
-		ScoringMode        string         `json:"scoring_mode" binding:"required"`
-		AssessmentWindow   string         `json:"assessment_window" binding:"required"`
-		WeightingProfileID string         `json:"weighting_profile_id"`
-		MaxScore           money.Decimal  `json:"max_score"`
+		TermID             string        `json:"term_id" binding:"required"`
+		GradeID            string        `json:"grade_id" binding:"required"`
+		LearningAreaID     string        `json:"learning_area_id" binding:"required"`
+		AssessmentType     string        `json:"assessment_type" binding:"required"`
+		ScoringMode        string        `json:"scoring_mode" binding:"required"`
+		AssessmentWindow   string        `json:"assessment_window" binding:"required"`
+		WeightingProfileID string        `json:"weighting_profile_id"`
+		MaxScore           money.Decimal `json:"max_score"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -410,12 +425,12 @@ func (h *Handler) UpdateAssessmentEvent(c *gin.Context) {
 	}
 	eventID := c.Param("event_id")
 	var req struct {
-		AssessmentType     string         `json:"assessment_type"`
-		ScoringMode        string         `json:"scoring_mode"`
-		AssessmentWindow   string         `json:"assessment_window"`
-		WeightingProfileID string         `json:"weighting_profile_id"`
-		MaxScore           money.Decimal  `json:"max_score"`
-		Status             string         `json:"status"`
+		AssessmentType     string        `json:"assessment_type"`
+		ScoringMode        string        `json:"scoring_mode"`
+		AssessmentWindow   string        `json:"assessment_window"`
+		WeightingProfileID string        `json:"weighting_profile_id"`
+		MaxScore           money.Decimal `json:"max_score"`
+		Status             string        `json:"status"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -811,6 +826,22 @@ func (h *Handler) UpsertLearnerRemark(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 
+	var owned bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM assessment_events WHERE event_id = $1 AND tenant_id = $2)
+		    AND EXISTS(SELECT 1 FROM learners WHERE learner_id = $3 AND tenant_id = $2)`,
+		req.EventID, tenantID, learnerID,
+	).Scan(&owned); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if !owned {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "learner_id", Code: "INVALID_VALUE", Message: "learner or event does not exist"},
+		})
+		return
+	}
+
 	remarkType := strings.ToUpper(strings.TrimSpace(req.RemarkType))
 	if remarkType == "" {
 		remarkType = "GENERAL"
@@ -864,6 +895,13 @@ func (h *Handler) UpsertCompetency(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 
+	if !assessmentResultInTenant(tx, tenantID, req.ResultID) {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "result_id", Code: "INVALID_VALUE", Message: "result does not exist"},
+		})
+		return
+	}
+
 	var ratingID string
 	err := tx.QueryRow(
 		`INSERT INTO competency_ratings (tenant_id, result_id, competency_code, rating_level, rated_by)
@@ -905,8 +943,21 @@ func (h *Handler) CreateEvidence(c *gin.Context) {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}
+	if !safeEvidenceRef(req.FileRef) {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "file_ref", Code: "INVALID_VALUE", Message: "file_ref must be a relative storage key"},
+		})
+		return
+	}
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
+
+	if !assessmentResultInTenant(tx, tenantID, req.ResultID) {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "result_id", Code: "INVALID_VALUE", Message: "result does not exist"},
+		})
+		return
+	}
 
 	var evidenceID string
 	err := tx.QueryRow(
@@ -931,6 +982,32 @@ func (h *Handler) CreateEvidence(c *gin.Context) {
 }
 
 // ---------- helpers ----------
+
+// safeEvidenceRef rejects absolute URLs and parent-directory segments so an
+// evidence row can only point at a relative storage key.
+func safeEvidenceRef(ref string) bool {
+	ref = strings.TrimSpace(ref)
+	if ref == "" || strings.Contains(ref, "://") || strings.HasPrefix(ref, "//") {
+		return false
+	}
+	for _, part := range strings.Split(ref, "/") {
+		if part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// assessmentResultInTenant reports whether the result belongs to the tenant.
+// A false result means the caller supplied another tenant's UUID.
+func assessmentResultInTenant(tx *sqlx.Tx, tenantID, resultID string) bool {
+	var ok bool
+	err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM assessment_results WHERE result_id = $1 AND tenant_id = $2)`,
+		resultID, tenantID,
+	).Scan(&ok)
+	return err == nil && ok
+}
 
 func isValidLevel(level string) bool {
 	return grading.IsKnownLevel(level)
