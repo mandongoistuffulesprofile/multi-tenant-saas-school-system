@@ -33,6 +33,25 @@ Only Caddy has a `ports:` mapping.
 
 `infrastructure/docker/.env.prod` is 0600 and never committed. Required: `DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`. `DATABASE_URL_UNPOOLED` is optional and used for migrations when `DATABASE_URL` is pooled. `AWS_ENDPOINT_URL` may be blank for AWS S3. For the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. For an external database, set `DATABASE_URL` to the provider URL; `POSTGRES_PASSWORD` is still required to start the bundled Postgres container, but the API does not use it. Rotate JWT by restarting; see the runbook for the encryption key caveat.
 
+## M-Pesa
+
+The API reads these settings from `.env.prod`:
+
+| Key | Use |
+| --- | --- |
+| `MPESA_SHORTCODE` | Paybill or till number used for STK pushes and C2B registration. |
+| `MPESA_PASSKEY` | Daraja passkey for the shortcode. |
+| `MPESA_CONSUMER_KEY` | Daraja app consumer key. |
+| `MPESA_CONSUMER_SECRET` | Daraja app consumer secret. |
+| `MPESA_STK_CALLBACK_URL` | Public URL sent with STK pushes. |
+| `MPESA_ENV` | `production` or `sandbox`. |
+| `MPESA_VALIDATION_URL` | Public URL registered for C2B validation. |
+| `MPESA_CONFIRMATION_URL` | Public URL registered for C2B confirmation. |
+| `MPESA_WEBHOOK_TOKEN` | Secret compared with the `X-Webhook-Token` header. |
+| `MPESA_ALLOWED_IPS` | Optional comma-separated IP allowlist for callbacks. |
+
+The callback handlers call `mpesa.CallbackAuthorised` with the `X-Webhook-Token` header. It compares that header with `MPESA_WEBHOOK_TOKEN`. When `MPESA_ALLOWED_IPS` is set, the caller IP must also be in that list. If both are empty, every callback is rejected. The callback URL settings do not authenticate callbacks.
+
 ## Pool math
 
 API default: `max_open=20`, `max_idle=8` per instance. One instance plus the migrator stays below Postgres `max_connections=100`, leaving headroom for psql and backups. If a second API instance is added, keep `max_open × instances + 20 < 100`, or introduce PgBouncer in transaction mode. Do not enable transaction pooling with session-level `SET`; the code uses transaction-local `set_config`, which is compatible.

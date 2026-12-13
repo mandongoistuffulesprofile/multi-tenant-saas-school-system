@@ -68,8 +68,19 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. The 
 | `JWT_SIGNING_KEY` | See "Rotate JWT signing key" |
 | `ENCRYPTION_KEY` | See "Encryption key" |
 | `METRICS_TOKEN` | Bearer token for `/metrics` |
-| `MPESA_WEBHOOK_TOKEN` | Set this or `MPESA_ALLOWED_IPS`; the API exits in production when both are empty |
+| `MPESA_SHORTCODE` | Paybill or till number used for STK pushes. |
+| `MPESA_PASSKEY` | Daraja passkey for the shortcode. |
+| `MPESA_CONSUMER_KEY` | Daraja app consumer key. |
+| `MPESA_CONSUMER_SECRET` | Daraja app consumer secret. |
+| `MPESA_STK_CALLBACK_URL` | Public URL for STK callbacks. |
+| `MPESA_ENV` | `production` or `sandbox`. The production Compose file defaults to `production`. |
+| `MPESA_VALIDATION_URL` | Public URL for C2B validation. |
+| `MPESA_CONFIRMATION_URL` | Public URL for C2B confirmation. |
+| `MPESA_WEBHOOK_TOKEN` | Shared secret compared with `X-Webhook-Token`. Set this or `MPESA_ALLOWED_IPS`. |
+| `MPESA_ALLOWED_IPS` | Optional comma-separated IP allowlist for callbacks. |
 | `DOMAIN` | The workflow passes the value from `STAGING_DOMAIN`, so keep it equal there |
+
+The callback handlers use `X-Webhook-Token` and compare it with `MPESA_WEBHOOK_TOKEN`. If `MPESA_ALLOWED_IPS` is set, the caller IP must also be in that list. If both are empty, callbacks fail closed. The callback URL settings do not authenticate callbacks. `MPESA_STK_CALLBACK_URL` is sent with STK pushes, and `MPESA_VALIDATION_URL` / `MPESA_CONFIRMATION_URL` are registered for C2B.
 
 Compose refuses to start when `DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `METRICS_TOKEN`, `DOMAIN`, or one of `MPESA_WEBHOOK_TOKEN` / `MPESA_ALLOWED_IPS` is missing.
 
@@ -109,7 +120,7 @@ Symptoms: readiness 503 `"dependency":"redis"`; login and rate-limited routes fa
 1. Check `mpesa_inbox` (the durable inbox written by `backend/internal/finance/mpesa_handler.go`) for rows with `status` `PENDING`, `UNMATCHED`, `MANUAL_REVIEW`, `FAILED` or `PROCESSED`, plus `error_message` and `raw_payload`.
 2. A callback is acknowledged only after the `mpesa_inbox` insert commits. If Safaricom shows a non-2xx, the payment was not persisted; replay the callback.
 3. Verify the shortcode is active in `school_payment_channels` and unique.
-4. Check that the header token matches `MPESA_WEBHOOK_TOKEN`; in production the API refuses to boot without it.
+4. Check that `X-Webhook-Token` matches `MPESA_WEBHOOK_TOKEN`, or that the caller IP is in `MPESA_ALLOWED_IPS`. The API refuses to boot when both are empty.
 5. The allocator worker runs every 15 s with `FOR UPDATE SKIP LOCKED`. Restarting the API is safe; idempotency is `(tenant_id, trans_id)`.
 6. For a stuck row, inspect it manually and set `status='PENDING'` only after fixing the cause.
 
@@ -146,9 +157,9 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 
 ## Rotate the M-Pesa webhook token
 
-1. Set the new `MPESA_WEBHOOK_TOKEN` in `.env.prod`.
+1. Set the new `MPESA_WEBHOOK_TOKEN` in `.env.prod`. This is the value the handlers compare with `X-Webhook-Token`.
 2. Restart the API.
-3. Update the token configured at Safaricom to match, or callbacks fail with 401.
+3. Update the token configured at Safaricom to match, or callbacks fail with 401. If callbacks use only `MPESA_ALLOWED_IPS`, token rotation does not affect them.
 4. Watch `mpesa_inbox` for `PENDING` rows; a mismatch shows up as 401 in the Caddy log.
 
 ## Rotate a GitHub deploy key
