@@ -248,10 +248,11 @@ visible in the tenant audit log and the platform console:
 
 ## Operations
 
-- Backups: `scripts/backup.sh` (`pg_dump -Fc` + SHA-256, optional `BACKUP_S3`).
+- Backups: `scripts/backup.sh` (`pg_dump -Fc` + SHA-256, optional `BACKUP_S3`, optional `age` encryption with `BACKUP_AGE_RECIPIENT`, optional dead-man ping with `BACKUP_PING_URL`).
 - Restore: `scripts/restore.sh` (destructive, requires `CONFIRM_RESTORE=yes`).
 - Restore drill: `scripts/verify_backup.sh` restores into a scratch database and checks table/RLS counts.
 - Runbook: `docs/RUNBOOK.md`.
 - Monitoring: `docs/MONITORING.md` (Uptime Kuma on `/health/ready` and the SPA,
   alerts, `/metrics` with `METRICS_TOKEN`).
 - Rollout: `scripts/deploy.sh`.
+- Fresh-host rehearsal, including Caddy TLS: [docs/DEPLOY_REHEARSAL.md](docs/DEPLOY_REHEARSAL.md), checked by `scripts/verify_deployment.sh <domain>`.

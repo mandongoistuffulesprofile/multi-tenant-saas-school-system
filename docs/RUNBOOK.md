@@ -172,12 +172,24 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 
 ```bash
 DATABASE_URL=... ADMIN_DATABASE_URL=... BACKUP_DIR=/var/backups/skulapp \
+  BACKUP_AGE_RECIPIENT=age1... BACKUP_PING_URL=https://hc-ping.com/<uuid> \
   BACKUP_S3=s3://bucket/skulapp AWS_ACCESS_KEY_ID=... \
   AWS_SECRET_ACCESS_KEY=... AWS_DEFAULT_REGION=auto AWS_ENDPOINT_URL=... \
   ./scripts/backup.sh
 ./scripts/verify_backup.sh /var/backups/skulapp/<file>.dump
 CONFIRM_RESTORE=yes DATABASE_URL=... ./scripts/restore.sh <file>.dump
 ```
+
+- `BACKUP_AGE_RECIPIENT` (an `age` public key) encrypts the dump before it is
+  written to disk or uploaded. Keep the private key off this host. Decrypt
+  before a drill or restore:
+  `age --decrypt --identity key.txt --output restore.dump <file>.dump.age`.
+- `BACKUP_PING_URL` is a dead-man switch. A successful run pings the URL; a
+  failed run pings `<url>/fail`. An expected ping that never arrives is the
+  page, so a broken backup cannot go unnoticed.
+- The fresh-host rehearsal and its edge checks are in
+  [DEPLOY_REHEARSAL.md](DEPLOY_REHEARSAL.md); run
+  `./scripts/verify_deployment.sh <domain>` after every deploy.
 
 Stop the API before a destructive restore. Restore is `pg_restore --clean --if-exists --single-transaction`; a checksum file is verified first. After restore, run `/health/ready`, log in to the demo tenant (if present) and check one learner/invoice.
 

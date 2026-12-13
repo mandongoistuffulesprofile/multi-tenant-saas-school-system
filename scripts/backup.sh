@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Nightly logical backup with integrity check and retention.
+# Nightly logical backup with integrity check, optional encryption and
+# retention, plus an optional dead-man ping.
 #
 #   DATABASE_URL=postgres://... BACKUP_DIR=/var/backups/skulapp ./scripts/backup.sh
 #
@@ -8,9 +9,21 @@
 # falls back to DATABASE_URL. ADMIN_DATABASE_URL is also used by verify_backup.sh
 # so the restore drill can create/drop scratch databases.
 #
+# Encryption: set BACKUP_AGE_RECIPIENT to an age public key and install age.
+# The dump is encrypted before it leaves the host, the plaintext is deleted, and
+# the checksum covers the encrypted file. Decrypt before restore:
+#
+#   age --decrypt --identity key.txt --output restore.dump skulapp-*.dump.age
+#   bash scripts/verify_backup.sh restore.dump
+#
+# Dead-man switch: set BACKUP_PING_URL (healthchecks.io, Cronitor, or any URL
+# that expects a GET). A success pings the URL; a failure pings
+# "$BACKUP_PING_URL/fail" so a missed or broken backup raises an alert instead
+# of waiting for someone to notice.
+#
 # Schedule with cron (02:15 UTC) or a systemd timer. Restore drills are in
 # scripts/verify_backup.sh; a backup that has never been restored is a guess.
-set -euo pipefail
+set -Eeuo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is required}"
 # pg_dump needs to bypass RLS. Use an admin/superuser URL when available.
@@ -18,18 +31,43 @@ DUMP_URL="${ADMIN_DATABASE_URL:-$DATABASE_URL}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/skulapp}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 
+ping_monitor() {
+  local suffix="${1:-}"
+  [[ -n "${BACKUP_PING_URL:-}" ]] || return 0
+  curl -fsS -m 10 --retry 3 "${BACKUP_PING_URL%/}${suffix}" >/dev/null \
+    || echo "warning: backup monitor ping failed" >&2
+}
+
+on_error() {
+  local status=$?
+  echo "backup failed with status $status" >&2
+  ping_monitor "/fail"
+  exit "$status"
+}
+trap on_error ERR
+
 mkdir -p "$BACKUP_DIR"
 umask 077
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-file="$BACKUP_DIR/skulapp-$timestamp.dump"
+plainfile="$BACKUP_DIR/skulapp-$timestamp.dump"
+file="$plainfile"
 
-echo "backing up to $file"
+echo "backing up to $plainfile"
 pg_dump "$DUMP_URL" \
   --format=custom \
   --no-owner \
   --no-privileges \
-  --file="$file"
+  --file="$plainfile"
+
+# Encrypt at rest and in transit. A dump holds every school's data, so a
+# readable copy in a bucket is one leaked credential away from a breach.
+if [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; then
+  command -v age >/dev/null || { echo "BACKUP_AGE_RECIPIENT is set but age is missing" >&2; exit 1; }
+  age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$plainfile.age" "$plainfile"
+  rm -f "$plainfile"
+  file="$plainfile.age"
+fi
 
 sha256sum "$file" > "$file.sha256"
 
@@ -43,6 +81,9 @@ if [[ -n "${BACKUP_S3:-}" ]]; then
 fi
 
 find "$BACKUP_DIR" -maxdepth 1 -name 'skulapp-*.dump' -mtime "+$RETENTION_DAYS" -print -delete
+find "$BACKUP_DIR" -maxdepth 1 -name 'skulapp-*.dump.age' -mtime "+$RETENTION_DAYS" -print -delete
 find "$BACKUP_DIR" -maxdepth 1 -name 'skulapp-*.dump.sha256' -mtime "+$RETENTION_DAYS" -print -delete
+find "$BACKUP_DIR" -maxdepth 1 -name 'skulapp-*.dump.age.sha256' -mtime "+$RETENTION_DAYS" -print -delete
 
+ping_monitor ""
 echo "backup complete: $(du -h "$file" | cut -f1)"
