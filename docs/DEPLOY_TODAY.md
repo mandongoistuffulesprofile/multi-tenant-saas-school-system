@@ -9,7 +9,12 @@
 - `APP_ENV=production`
 - `DATABASE_URL=<Neon pooled connection string, sslmode=require>` (use pooler endpoint for API/workers, or the bundled Postgres URL)
 - `DATABASE_URL_UNPOOLED=<Neon direct connection string>` (optional; used by migrations when `DATABASE_URL` is pooled)
-- `ADMIN_DATABASE_URL=<superuser or BYPASSRLS URL>` (optional; used by host backups and role provisioning)
+- `ADMIN_DATABASE_URL=<superuser or BYPASSRLS URL>` (required for host backups and role provisioning)
+- `BACKUP_S3=<s3://bucket/prefix>` (required for off-host backups)
+- `AWS_ACCESS_KEY_ID=<backup bucket access key>`
+- `AWS_SECRET_ACCESS_KEY=<backup bucket secret key>`
+- `AWS_DEFAULT_REGION=auto` (or the bucket region)
+- `AWS_ENDPOINT_URL=https://<accountid>.r2.cloudflarestorage.com` (blank for AWS S3)
 - `REDIS_URL=<redis>` (required for OTP/rate-limit paths; use an external URL or `redis://redis:6379/0`)
 - `JWT_SIGNING_KEY=<strong secret>` (rotation logs users out)
 - `ENCRYPTION_KEY=<strong secret>` (do not rotate without re-encryption plan)

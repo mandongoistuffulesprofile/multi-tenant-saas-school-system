@@ -155,7 +155,7 @@ Only Caddy publishes ports 80/443. PostgreSQL, Redis and the API stay on the pri
 
 On a fresh Ubuntu/Debian VPS, `sudo bash scripts/provision_production_server.sh schools.example.com` installs Docker, configures UFW, generates `.env.prod` with fresh secrets and runs the deploy. Point the DNS record at the VPS first; the health gate uses HTTPS.
 
-Secrets (`DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`) must come from the environment or a secret manager. `DATABASE_URL` and `REDIS_URL` may point at external services; for the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. `DATABASE_URL_UNPOOLED` and `ADMIN_DATABASE_URL` are optional for migrations, backups, and role provisioning. Never commit `.env.prod`.
+Secrets (`DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`) must come from the environment or a secret manager. `DATABASE_URL` and `REDIS_URL` may point at external services; for the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. `DATABASE_URL_UNPOOLED` is optional for migrations through a pooler. `ADMIN_DATABASE_URL` is required for backups and role provisioning. `AWS_ENDPOINT_URL` may be blank for AWS S3. Never commit `.env.prod`.
 
 ## Report cards and PDFs
 

@@ -51,20 +51,27 @@ The workflow also needs two things that are not secrets in this list:
 - A green CI run for the commit. The `gate` job reads the CI result from Actions and fails the whole run when there is none.
 - A reviewer on the `production` environment (Settings → Environments), for a manual production deploy.
 
-On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. Compose refuses to start when these are missing:
+On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. The production checklist expects these keys:
 
 | Key in `.env.prod` | Notes |
 | --- | --- |
 | `DATABASE_URL` | API database URL. Use an external URL or the bundled Postgres URL. |
 | `DATABASE_URL_UNPOOLED` | Optional direct URL for migrations when `DATABASE_URL` uses a pooler. |
-| `ADMIN_DATABASE_URL` | Optional superuser or BYPASSRLS URL for host backups and role provisioning. |
+| `ADMIN_DATABASE_URL` | Superuser or BYPASSRLS URL. Required for dumps and role provisioning. |
 | `REDIS_URL` | API Redis URL. Use an external URL or `redis://redis:6379/0`. |
+| `BACKUP_S3` | S3 or R2 prefix for off-host dumps, e.g. `s3://bucket/skulapp`. |
+| `AWS_ACCESS_KEY_ID` | Access key for the backup bucket. |
+| `AWS_SECRET_ACCESS_KEY` | Secret key for the backup bucket. |
+| `AWS_DEFAULT_REGION` | `auto` for Cloudflare R2, or the bucket region. |
+| `AWS_ENDPOINT_URL` | S3-compatible endpoint, such as R2. Leave blank for AWS S3. |
 | `POSTGRES_PASSWORD` | Password for the bundled Postgres. It is still required to start that container, but the API does not use it when `DATABASE_URL` is external. |
 | `JWT_SIGNING_KEY` | See "Rotate JWT signing key" |
 | `ENCRYPTION_KEY` | See "Encryption key" |
 | `METRICS_TOKEN` | Bearer token for `/metrics` |
 | `MPESA_WEBHOOK_TOKEN` | Set this or `MPESA_ALLOWED_IPS`; the API exits in production when both are empty |
 | `DOMAIN` | The workflow passes the value from `STAGING_DOMAIN`, so keep it equal there |
+
+Compose refuses to start when `DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `METRICS_TOKEN`, `DOMAIN`, or one of `MPESA_WEBHOOK_TOKEN` / `MPESA_ALLOWED_IPS` is missing.
 
 Start from `infrastructure/docker/.env.prod.example`.
 
@@ -153,7 +160,10 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 ## Backup and restore
 
 ```bash
-DATABASE_URL=... BACKUP_DIR=/var/backups/skulapp ./scripts/backup.sh
+DATABASE_URL=... ADMIN_DATABASE_URL=... BACKUP_DIR=/var/backups/skulapp \
+  BACKUP_S3=s3://bucket/skulapp AWS_ACCESS_KEY_ID=... \
+  AWS_SECRET_ACCESS_KEY=... AWS_DEFAULT_REGION=auto AWS_ENDPOINT_URL=... \
+  ./scripts/backup.sh
 ./scripts/verify_backup.sh /var/backups/skulapp/<file>.dump
 CONFIRM_RESTORE=yes DATABASE_URL=... ./scripts/restore.sh <file>.dump
 ```

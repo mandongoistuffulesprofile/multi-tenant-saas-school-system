@@ -65,6 +65,13 @@ DATABASE_URL_UNPOOLED=
 ADMIN_DATABASE_URL=
 REDIS_URL=redis://redis:6379/0
 
+# Off-host backups. Fill these in for Cloudflare R2 or another S3 provider.
+BACKUP_S3=
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_DEFAULT_REGION=auto
+AWS_ENDPOINT_URL=
+
 # Rotating either key invalidates sessions or encrypted learner fields.
 JWT_SIGNING_KEY=$(openssl rand -hex 32)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
