@@ -164,6 +164,27 @@ func (h *Handler) Push(c *gin.Context) {
 	})
 }
 
+// tenantRefExists reports whether one row in a tenant-scoped table matches the
+// id. The query is fixed text chosen by the caller, never built from payload
+// data, so table and column names cannot be injected.
+func tenantRefExists(tx *sqlx.Tx, query, tenantID, id string) (bool, error) {
+	var exists bool
+	if err := tx.QueryRow(query, tenantID, id).Scan(&exists); err != nil {
+		return false, err
+	}
+	return exists, nil
+}
+
+// globalRefExists is tenantRefExists for a global reference table (no
+// tenant_id), such as sub_strands.
+func globalRefExists(tx *sqlx.Tx, query, id string) (bool, error) {
+	var exists bool
+	if err := tx.QueryRow(query, id).Scan(&exists); err != nil {
+		return false, err
+	}
+	return exists, nil
+}
+
 func (h *Handler) applyItem(tx *sqlx.Tx, tenantID, userID string, item SyncItem) (gin.H, string, error) {
 	switch strings.ToUpper(item.EntityType) {
 	case EntityAssessmentResult:
@@ -204,6 +225,42 @@ func (h *Handler) applyAssessmentResult(tx *sqlx.Tx, tenantID, userID string, it
 	}
 	rawScore := numberOf(item.Payload["raw_score"])
 	maxScore := numberOf(item.Payload["max_score"])
+
+	// The device supplies the parent ids. Check them against this tenant before
+	// the write: without this, a device could attach a result to another
+	// school's event, learner or teacher, and the insert would still succeed.
+	if ok, err := tenantRefExists(tx,
+		`SELECT EXISTS (SELECT 1 FROM assessment_events WHERE tenant_id = $1 AND event_id = $2)`,
+		tenantID, eventID); err != nil {
+		return gin.H{}, "FAILED", err
+	} else if !ok {
+		return gin.H{}, "FAILED", &syncError{"event_id does not belong to this tenant"}
+	}
+	if ok, err := tenantRefExists(tx,
+		`SELECT EXISTS (SELECT 1 FROM learners WHERE tenant_id = $1 AND learner_id = $2)`,
+		tenantID, learnerID); err != nil {
+		return gin.H{}, "FAILED", err
+	} else if !ok {
+		return gin.H{}, "FAILED", &syncError{"learner_id does not belong to this tenant"}
+	}
+	if teacherID != "" {
+		if ok, err := tenantRefExists(tx,
+			`SELECT EXISTS (SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2)`,
+			tenantID, teacherID); err != nil {
+			return gin.H{}, "FAILED", err
+		} else if !ok {
+			return gin.H{}, "FAILED", &syncError{"teacher_id does not belong to this tenant"}
+		}
+	}
+	if subStrand != "" {
+		if ok, err := globalRefExists(tx,
+			`SELECT EXISTS (SELECT 1 FROM sub_strands WHERE sub_strand_id = $1)`,
+			subStrand); err != nil {
+			return gin.H{}, "FAILED", err
+		} else if !ok {
+			return gin.H{}, "FAILED", &syncError{"sub_strand_id does not exist"}
+		}
+	}
 
 	// Conflict detection: if the stored row is newer than the version the
 	// device captured, keep both and raise a conflict instead of overwriting.
@@ -271,6 +328,23 @@ func (h *Handler) applyAttendanceMark(tx *sqlx.Tx, tenantID, userID string, item
 	notes, _ := item.Payload["notes"].(string)
 	deviceID, _ := item.Payload["device_id"].(string)
 	clientTS, _ := item.Payload["client_ts"].(string)
+
+	// Same rule as assessment results: the register and the learner must belong
+	// to this school, or a device could mark attendance in another tenant.
+	if ok, err := tenantRefExists(tx,
+		`SELECT EXISTS (SELECT 1 FROM attendance_registers WHERE tenant_id = $1 AND register_id = $2)`,
+		tenantID, registerID); err != nil {
+		return gin.H{}, "FAILED", err
+	} else if !ok {
+		return gin.H{}, "FAILED", &syncError{"register_id does not belong to this tenant"}
+	}
+	if ok, err := tenantRefExists(tx,
+		`SELECT EXISTS (SELECT 1 FROM learners WHERE tenant_id = $1 AND learner_id = $2)`,
+		tenantID, learnerID); err != nil {
+		return gin.H{}, "FAILED", err
+	} else if !ok {
+		return gin.H{}, "FAILED", &syncError{"learner_id does not belong to this tenant"}
+	}
 
 	// Conflict detection by client_uuid when both sides have versions.
 	// Version column may be absent on older schemas; degrade gracefully.
