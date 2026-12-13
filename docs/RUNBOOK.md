@@ -55,7 +55,11 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. Comp
 
 | Key in `.env.prod` | Notes |
 | --- | --- |
-| `POSTGRES_PASSWORD` | Database password |
+| `DATABASE_URL` | API database URL. Use an external URL or the bundled Postgres URL. |
+| `DATABASE_URL_UNPOOLED` | Optional direct URL for migrations when `DATABASE_URL` uses a pooler. |
+| `ADMIN_DATABASE_URL` | Optional superuser or BYPASSRLS URL for host backups and role provisioning. |
+| `REDIS_URL` | API Redis URL. Use an external URL or `redis://redis:6379/0`. |
+| `POSTGRES_PASSWORD` | Password for the bundled Postgres. It is still required to start that container, but the API does not use it when `DATABASE_URL` is external. |
 | `JWT_SIGNING_KEY` | See "Rotate JWT signing key" |
 | `ENCRYPTION_KEY` | See "Encryption key" |
 | `METRICS_TOKEN` | Bearer token for `/metrics` |
@@ -63,6 +67,8 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. Comp
 | `DOMAIN` | The workflow passes the value from `STAGING_DOMAIN`, so keep it equal there |
 
 Start from `infrastructure/docker/.env.prod.example`.
+
+The Compose file still starts the bundled Postgres and Redis containers. When you set external `DATABASE_URL` or `REDIS_URL`, the API, migrator, and bootstrap job use the external URL and do not use those local containers.
 
 **The workflow does not update the checkout on the host.** The SSH action only runs `cd <path> && ./scripts/deploy.sh`.
 `deploy.sh` builds the files that are already there. Put the host on the commit you want to ship first:
@@ -126,8 +132,8 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 ## Rotate the database password
 
 1. Create the new role password in Postgres: `ALTER USER skulapp_app WITH PASSWORD '<new>';`.
-2. Update `POSTGRES_PASSWORD` is not used at runtime; the API reads `DATABASE_URL`. Update `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in the host `.env.prod` and in the GitHub secrets.
-3. Restart the API: `docker compose ... up -d api`. The migrate job reads the same URL.
+2. The API reads `DATABASE_URL`, not `POSTGRES_PASSWORD`. Update `DATABASE_URL` and, when set, `DATABASE_URL_UNPOOLED` in the host `.env.prod` and in the GitHub secrets. For the bundled database, update `POSTGRES_PASSWORD` too.
+3. Restart the API: `docker compose ... up -d api`. The migrate job reads the same URLs.
 4. Verify `/health/ready` returns 200 and one login works.
 5. Drop the old password from any password manager or ticket.
 

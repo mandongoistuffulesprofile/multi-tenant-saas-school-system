@@ -31,7 +31,7 @@ Only Caddy has a `ports:` mapping.
 
 ## Secrets
 
-`infrastructure/docker/.env.prod` is 0600 and never committed. Required: `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`. Rotate JWT by restarting; see the runbook for the encryption key caveat.
+`infrastructure/docker/.env.prod` is 0600 and never committed. Required: `DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`. `DATABASE_URL_UNPOOLED` and `ADMIN_DATABASE_URL` are optional and used for migrations, backups, and role provisioning. For the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. For an external database, set `DATABASE_URL` to the provider URL; `POSTGRES_PASSWORD` is still required to start the bundled Postgres container, but the API does not use it. Rotate JWT by restarting; see the runbook for the encryption key caveat.
 
 ## Pool math
 

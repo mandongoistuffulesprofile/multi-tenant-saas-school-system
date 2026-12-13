@@ -7,8 +7,10 @@
 
 ## 1) Pre-deploy config (must be set)
 - `APP_ENV=production`
-- `DATABASE_URL=<Neon pooled connection string, sslmode=require>` (use pooler endpoint for API/workers)
-- `REDIS_URL=<redis>` (required for OTP/rate-limit paths)
+- `DATABASE_URL=<Neon pooled connection string, sslmode=require>` (use pooler endpoint for API/workers, or the bundled Postgres URL)
+- `DATABASE_URL_UNPOOLED=<Neon direct connection string>` (optional; used by migrations when `DATABASE_URL` is pooled)
+- `ADMIN_DATABASE_URL=<superuser or BYPASSRLS URL>` (optional; used by host backups and role provisioning)
+- `REDIS_URL=<redis>` (required for OTP/rate-limit paths; use an external URL or `redis://redis:6379/0`)
 - `JWT_SIGNING_KEY=<strong secret>` (rotation logs users out)
 - `ENCRYPTION_KEY=<strong secret>` (do not rotate without re-encryption plan)
 - `MPESA_WEBHOOK_TOKEN=<secret>` and/or `MPESA_ALLOWED_IPS=<safaricom IPs>` (**required**; callbacks fail closed if neither set)

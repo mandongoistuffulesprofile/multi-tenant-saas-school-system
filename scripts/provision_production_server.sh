@@ -51,13 +51,19 @@ fi
 echo "[3/4] Preparing $ENV_FILE..."
 if [[ ! -f "$ENV_FILE" ]]; then
   umask 077
+  DB_PASSWORD=$(openssl rand -hex 24)
   cat >"$ENV_FILE" <<EOF
 DOMAIN=$DOMAIN
 APP_VERSION=$(date -u +%Y%m%d%H%M%S)
 
 POSTGRES_USER=skulapp_app
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
+POSTGRES_PASSWORD=$DB_PASSWORD
 POSTGRES_DB=skulapp
+
+DATABASE_URL=postgres://skulapp_app:$DB_PASSWORD@postgres:5432/skulapp?sslmode=disable
+DATABASE_URL_UNPOOLED=
+ADMIN_DATABASE_URL=
+REDIS_URL=redis://redis:6379/0
 
 # Rotating either key invalidates sessions or encrypted learner fields.
 JWT_SIGNING_KEY=$(openssl rand -hex 32)

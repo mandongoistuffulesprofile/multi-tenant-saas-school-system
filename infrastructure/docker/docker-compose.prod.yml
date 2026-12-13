@@ -49,7 +49,10 @@ services:
     command: ["-dir", "/migrations"]
     restart: "no"
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-skulapp_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-skulapp}?sslmode=disable
+      # DATABASE_URL_UNPOOLED takes priority in cmd/migrate when the API URL
+      # points at a transaction pooler.
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
     volumes:
       - ../../migrations:/migrations:ro
     depends_on:
@@ -67,7 +70,9 @@ services:
     entrypoint: ["/bootstrap-admin"]
     profiles: ["tools"]
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-skulapp_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-skulapp}?sslmode=disable
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      # Kept for one-shot admin tooling; the bootstrap binary does not read it.
+      ADMIN_DATABASE_URL: ${ADMIN_DATABASE_URL:-}
       BOOTSTRAP_EMAIL: ${BOOTSTRAP_EMAIL:-}
       BOOTSTRAP_PHONE: ${BOOTSTRAP_PHONE:-}
       BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:-}
@@ -86,8 +91,8 @@ services:
       APP_ENV: production
       APP_VERSION: ${APP_VERSION:-latest}
       PORT: "8080"
-      DATABASE_URL: postgres://${POSTGRES_USER:-skulapp_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-skulapp}?sslmode=disable
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
       CORS_ALLOWED_ORIGIN: https://${DOMAIN:?set DOMAIN}
