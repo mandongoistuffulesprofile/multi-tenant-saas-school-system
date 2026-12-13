@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"strconv"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -500,7 +500,9 @@ func Run() error {
 		authGroup.POST("/password/reset/code", authHandler.ResetWithSupportCode)
 		authGroup.POST("/refresh", authHandler.Refresh)
 		authGroup.POST("/logout", authHandler.Logout)
-		authGroup.POST("/tenant/switch", authHandler.TenantSwitch)
+		// Switching school needs a session: the handler reads user_id to choose
+		// which membership to mint a token for.
+		authGroup.POST("/tenant/switch", middleware.RequireAuthGin(jwtManager), authHandler.TenantSwitch)
 		authGroup.POST("/parent/activate", authHandler.ParentActivate)
 		authGroup.POST("/invite/accept", authHandler.InviteAccept)
 	}
@@ -539,10 +541,10 @@ func Run() error {
 
 	kitchenGroup := apiV1.Group("/kitchen")
 	kitchenGroup.Use(middleware.RequireAuthGin(jwtManager))
-			kitchenGroup.GET("/recipes", kitchenHandler.ListRecipes)
-		// Stock runway per food item, with the arithmetic, for the kitchen and
-		// the bursar's office.
-		kitchenGroup.GET("/burn-down", middleware.RequireRole(middleware.RoleAdministrationStaff...), kitchenHandler.GetBurnDown)
+	kitchenGroup.GET("/recipes", kitchenHandler.ListRecipes)
+	// Stock runway per food item, with the arithmetic, for the kitchen and
+	// the bursar's office.
+	kitchenGroup.GET("/burn-down", middleware.RequireRole(middleware.RoleAdministrationStaff...), kitchenHandler.GetBurnDown)
 	kitchenGroup.POST("/recipes", middleware.RequireRole(middleware.RoleSchoolAdministrators...), kitchenHandler.CreateRecipe)
 	kitchenGroup.POST("/requisitions", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.CreateRequisition)
 	kitchenGroup.POST("/requisitions/:id/process", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.ProcessRequisition)
@@ -973,7 +975,8 @@ func Run() error {
 		platformGroup.POST("/curriculum/versions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateCurriculumVersion)
 		platformGroup.PATCH("/curriculum/versions/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateCurriculumVersion)
 		platformGroup.POST("/curriculum/versions/:version_id/publish", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.PublishCurriculumVersion)
-		platformGroup.GET("/weighting-profiles", middleware.RequireRole(middleware.RoleAcademicStaff...), platformHandler.ListWeightingProfiles)
+		// Platform console route: the school-side read is /assessment/weighting-profiles.
+		platformGroup.GET("/weighting-profiles", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListWeightingProfiles)
 		platformGroup.POST("/weighting-profiles", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateWeightingProfile)
 		platformGroup.PATCH("/weighting-profiles/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateWeightingProfile)
 		platformGroup.POST("/knec/tools", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateKNECTool)
