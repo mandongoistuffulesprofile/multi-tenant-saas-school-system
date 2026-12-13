@@ -113,11 +113,21 @@ func TestAssessmentEventRefsInTenant(t *testing.T) {
 		t.Fatalf("weighting profile table check: %v", err)
 	}
 	if !hasProfiles {
-		t.Log("weighting_profiles table is absent; profile check returns false without a DB error")
-		if ok, err := weightingProfileExists(txA.Tx, uuid.NewString()); err != nil || ok {
-			t.Fatalf("profile check without table = %v, %v; want false, nil", ok, err)
+		// The canonical schema does not create this table, so build the minimal
+		// shape inside the rolled-back transaction to exercise the profile path.
+		if _, err := txA.Exec(`CREATE TABLE weighting_profiles (
+			profile_id uuid PRIMARY KEY,
+			name text NOT NULL,
+			description text,
+			grade_id varchar(20) NOT NULL,
+			weights jsonb NOT NULL DEFAULT '{}'::jsonb,
+			is_default boolean DEFAULT false,
+			created_by uuid,
+			created_at timestamptz DEFAULT now(),
+			updated_at timestamptz DEFAULT now()
+		)`); err != nil {
+			t.Fatalf("create weighting_profiles fixture: %v", err)
 		}
-		return
 	}
 
 	profileID := uuid.NewString()
