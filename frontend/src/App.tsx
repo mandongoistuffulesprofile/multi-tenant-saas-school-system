@@ -35,6 +35,7 @@ import TeacherLayout from "./components/organisms/TeacherLayout";
 import SaaSLayout from "./components/organisms/SaaSLayout";
 import RequireRole from "./components/RequireRole";
 import { PWAOfflineSyncBanner } from "./components/PWAOfflineSyncBanner";
+import AccountBlockScreen from "./components/AccountBlockScreen";
 import PWAUpdateBanner from "./components/PWAUpdateBanner";
 
 // Pages are loaded on demand: the entry bundle carries the shell and the
@@ -183,6 +184,7 @@ export default function App() {
   return (
     <>
 
+      <AccountBlockScreen />
       <PWAInstallCard canInstall={canInstall} onInstallRequest={requestInstall} />
       <PWAUpdateBanner />
       <PWAOfflineSyncBanner />

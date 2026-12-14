@@ -170,6 +170,27 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 		  ORDER BY tm.created_at`,
 		userID, tenantCode,
 	); err != nil || len(memberships) == 0 {
+		// Distinguish "suspended school" from "no membership". Both refuse the
+		// session, but only one has an action the user can take, so the login
+		// screen must name it instead of showing a generic refusal.
+		if err == nil {
+			var suspended []string
+			_ = tx2.Select(&suspended,
+				`SELECT DISTINCT s.status
+				   FROM tenant_memberships tm
+				   JOIN schools s ON s.tenant_id = tm.tenant_id
+				  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status <> 'ACTIVE'
+				    AND ($2 = '' OR s.subdomain = $2 OR tm.tenant_id = $2)`,
+				userID, tenantCode,
+			)
+			if len(suspended) > 0 {
+				c.JSON(http.StatusForbidden, gin.H{
+					"code":    "TENANT_SUSPENDED",
+					"message": "This school's account is suspended. Contact your school administrator.",
+				})
+				return
+			}
+		}
 		c.JSON(http.StatusForbidden, gin.H{"code": "NO_ACTIVE_SCHOOL", "message": "No active school membership"})
 		return
 	}

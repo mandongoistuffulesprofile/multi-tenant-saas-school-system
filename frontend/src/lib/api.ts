@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useAuthStore } from "./authStore";
 import { getClientSource } from "./clientSource";
+import { noteApiError } from "./accountStatus";
 
 const API_BASE = (import.meta as any).env.VITE_API_BASE || "/api/v1";
 
@@ -137,6 +138,10 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+
+    // A suspended school or an ended subscription stops every school route.
+    // Record it once so the app can show one clear blocking message.
+    noteApiError(error);
 
     // Retry transient network failures a couple of times before surfacing.
     // The counter is the only guard: a boolean latch would stop after the
