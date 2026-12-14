@@ -194,6 +194,12 @@ func Run() error {
 	outboxWorker := newOutboxWorker(database.DB.DB, smsSvc, slog.Default())
 	go outboxWorker.Run(allocCtx)
 
+	// Subscription expiry: give active subscriptions an end date, move lapsed
+	// ones to PAST_DUE, then to SUSPENDED once the grace period is over. This is
+	// what makes the 402 gate fire without an operator changing a row by hand.
+	subscriptionWorker := platform.NewSubscriptionWorker(database.DB.DB, slog.Default())
+	go subscriptionWorker.Run(allocCtx)
+
 	// STK pusher: dispatches pending M-Pesa STK pushes outside any transaction
 	// (no HTTP-in-tx). Picks up requests with status PENDING and no
 	// checkout_request_id, calls Daraja, then updates the row in a separate
