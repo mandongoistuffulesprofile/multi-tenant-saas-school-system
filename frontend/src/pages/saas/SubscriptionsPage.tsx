@@ -27,6 +27,8 @@ export default function SubscriptionsPage() {
   const [editForm, setEditForm] = useState({ plan_id: "", status: "ACTIVE", auto_renew: true });
   const [saving, setSaving] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [billingBusy, setBillingBusy] = useState<string | null>(null);
+  const [reminding, setReminding] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -76,6 +78,61 @@ export default function SubscriptionsPage() {
       toast("Failed to update subscription.", { type: "error" });
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Bills one school for its current plan. The server uses the plan price and
+  // sets the due date 14 days out unless the platform later edits it.
+  const billNow = async (row: Subscription) => {
+    setBillingBusy(`bill:${row.subscription_id}`);
+    try {
+      const res = await api.post("/platform/invoices", { tenant_id: row.tenant_id });
+      toast(`Invoice ${res.data?.invoice_number || ""} issued for ${(row as any).school_name || row.tenant_id}.`, {
+        title: "Invoice issued",
+        type: "success",
+      });
+      await load();
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not issue the invoice.", { type: "error" });
+    } finally {
+      setBillingBusy(null);
+    }
+  };
+
+  // Records the payment and moves the due date one cycle forward.
+  const markPaid = async (row: Subscription) => {
+    setBillingBusy(`pay:${row.subscription_id}`);
+    try {
+      const res = await api.post(`/platform/subscriptions/${row.subscription_id}/mark-paid`);
+      const when = res.data?.ends_at ? new Date(res.data.ends_at).toLocaleDateString() : "";
+      toast(
+        `${(row as any).school_name || row.tenant_id} is paid up${when ? ` until ${when}` : ""}.`,
+        { title: "Payment recorded", type: "success" },
+      );
+      await load();
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not record the payment.", { type: "error" });
+    } finally {
+      setBillingBusy(null);
+    }
+  };
+
+  // Emails the school administrators of every invoice past its due date.
+  const sendReminders = async () => {
+    setReminding(true);
+    try {
+      const res = await api.post("/platform/billing/reminders");
+      const sent = Number(res.data?.sent ?? 0);
+      const skipped = Number(res.data?.skipped ?? 0);
+      const failed = Number(res.data?.failed ?? 0);
+      toast(
+        `${sent} reminder(s) sent, ${skipped} skipped, ${failed} failed.`,
+        { title: "Overdue reminders", type: failed > 0 ? "warning" : "success" },
+      );
+    } catch (err: any) {
+      toast(err?.response?.data?.message || "Could not send the reminders.", { type: "error" });
+    } finally {
+      setReminding(false);
     }
   };
 
@@ -149,13 +206,18 @@ export default function SubscriptionsPage() {
 
       <Card className="p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <input
-            type="text"
-            className="input-field max-w-xs"
-            placeholder="Search by school or subdomain…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              className="input-field max-w-xs"
+              placeholder="Search by school or subdomain…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Button variant="secondary" onClick={sendReminders} loading={reminding}>
+              Send overdue reminders
+            </Button>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {["ALL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"].map((st) => (
               <button
@@ -213,6 +275,11 @@ export default function SubscriptionsPage() {
               render: (row: any) => (row.started_at ? new Date(row.started_at).toLocaleDateString() : "—"),
             },
             {
+              key: "ends_at",
+              header: t("saas.due_date", { defaultValue: "Due date" }),
+              render: (row: any) => (row.ends_at ? new Date(row.ends_at).toLocaleDateString() : "—"),
+            },
+            {
               key: "auto_renew",
               header: t("saas.auto_renew"),
               render: (row: any) => (row.auto_renew ? t("yes") : t("no")),
@@ -221,9 +288,26 @@ export default function SubscriptionsPage() {
               key: "actions",
               header: t("actions"),
               render: (row: any) => (
-                <Button size="sm" variant="secondary" onClick={() => openManage(row)}>
-                  Manage Plan
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => openManage(row)}>
+                    Manage Plan
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => billNow(row)}
+                    loading={billingBusy === `bill:${row.subscription_id}`}
+                  >
+                    Bill now
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => markPaid(row)}
+                    loading={billingBusy === `pay:${row.subscription_id}`}
+                  >
+                    Mark paid
+                  </Button>
+                </div>
               ),
             },
           ]}

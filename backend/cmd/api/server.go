@@ -531,6 +531,9 @@ func Run() error {
 		schoolGroup.DELETE("/integrations/channels/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.DeletePaymentChannel)
 		// Office customisation document: attendance defaults, report layout and
 		// the role capability matrix, stored as one JSON row in school_settings.
+		// Billing is platform-owned data, so the platform handler answers it;
+		// the tenant transaction still limits the answer to this school.
+		schoolGroup.GET("/billing", middleware.RequireRole(middleware.RoleSchoolAdministrators...), platformHandler.GetSchoolBilling)
 		schoolGroup.GET("/customizations", middleware.RequireRole(middleware.RoleAllStaff...), schoolHandler.GetSchoolCustomizations)
 		schoolGroup.PUT("/customizations", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.UpdateSchoolCustomizations)
 		schoolGroup.GET("/finance-settings", schoolHandler.GetFinanceSettings)
@@ -941,6 +944,9 @@ func Run() error {
 		platformGroup.GET("/plans", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListPlans)
 		platformGroup.GET("/subscriptions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListSubscriptions)
 		platformGroup.GET("/invoices", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListPlatformInvoices)
+		platformGroup.POST("/invoices", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.IssuePlatformInvoice)
+		platformGroup.POST("/billing/reminders", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SendBillingReminders)
+		platformGroup.POST("/subscriptions/:id/mark-paid", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkSubscriptionPaid)
 		platformGroup.GET("/usage", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListTenantUsage)
 		platformGroup.GET("/exports", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListExports)
 		platformGroup.GET("/integrations", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListIntegrationHealth)

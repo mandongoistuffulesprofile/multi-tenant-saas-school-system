@@ -96,6 +96,7 @@ export const routes = [
 
   // ---------- school settings ----------
   { path: "/school", file: "50-admin-school.png", persona: "admin" },
+  { path: "/billing", file: "99-admin-billing.png", persona: "admin" },
   { path: "/integrations", file: "51-admin-integrations.png", persona: "admin" },
   { path: "/profile", file: "52-admin-profile.png", persona: "admin" },
 

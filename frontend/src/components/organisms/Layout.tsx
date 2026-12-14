@@ -109,6 +109,7 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
     label: "nav_system",
     items: [
       { path: "/school", label: "school" },
+      { path: "/billing", label: "Billing" },
       { path: "/integrations", label: "integrations" },
       { path: "/gate/admin", label: "gate_admin" },
       { path: "/gate", label: "gate_terminal" },
@@ -142,6 +143,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/compliance": SCHOOL_ADMIN_ROLES,
   "/knec": SCHOOL_ADMIN_ROLES,
   "/school": SCHOOL_ADMIN_ROLES,
+  "/billing": SCHOOL_ADMIN_ROLES,
   "/integrations": SCHOOL_ADMIN_ROLES,
   "/gate/admin": SCHOOL_ADMIN_ROLES,
   "/gate": ACADEMIC_ROLES,
