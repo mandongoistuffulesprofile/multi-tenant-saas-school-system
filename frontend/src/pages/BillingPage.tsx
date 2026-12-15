@@ -28,6 +28,7 @@ type SchoolBilling = {
   auto_renew: boolean;
   amount_due: number | string;
   currency: string;
+  renewal_contact: { email?: string; phone?: string };
   invoices: BillingInvoice[];
 };
 
@@ -99,8 +100,8 @@ export default function BillingPage() {
             {billing.overdue ? "Your payment is overdue." : "Your subscription is not active."}
           </p>
           <p className="mt-1">
-            Access is paused when the due date passes. Contact Skulapp support to renew, then ask the platform
-            team to mark the invoice as paid.
+            Access is paused when the due date passes. Contact your renewal contact below to renew, then ask the
+            platform team to mark the invoice as paid.
           </p>
         </div>
       )}
@@ -137,6 +138,26 @@ export default function BillingPage() {
           <p className="text-caption text-slate-500">{cycle}</p>
         </Card>
       </div>
+
+      <Card className="p-4">
+        <h2 className="text-lg font-semibold text-slate-900">Renewal contact</h2>
+        <p className="text-caption mt-1">Contact this team to renew your plan or ask about an invoice.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-900">
+          {billing.renewal_contact?.email && (
+            <a className="font-medium text-brand-700 underline" href={`mailto:${billing.renewal_contact.email}`}>
+              {billing.renewal_contact.email}
+            </a>
+          )}
+          {billing.renewal_contact?.phone && (
+            <a className="font-medium text-brand-700 underline" href={`tel:${billing.renewal_contact.phone}`}>
+              {billing.renewal_contact.phone}
+            </a>
+          )}
+          {!billing.renewal_contact?.email && !billing.renewal_contact?.phone && (
+            <span>Contact your Skulapp account manager.</span>
+          )}
+        </div>
+      </Card>
 
       <Card className="p-4">
         <h2 className="text-lg font-semibold text-slate-900">Invoices</h2>

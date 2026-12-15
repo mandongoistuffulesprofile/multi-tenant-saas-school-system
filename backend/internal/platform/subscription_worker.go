@@ -4,8 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"html"
 	"log/slog"
+	"strings"
 	"time"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
 )
 
 // SubscriptionGracePeriod is how long a school keeps access after its
@@ -13,6 +17,9 @@ import (
 // ends_at + this period has passed, so the worker must use the same length or
 // the recorded status and the gate would disagree.
 const SubscriptionGracePeriod = 7 * 24 * time.Hour
+
+// SubscriptionReminderLead is how early the pre-expiry reminder goes out.
+const SubscriptionReminderLead = 7 * 24 * time.Hour
 
 // defaultSubscriptionSweepInterval is how often the worker looks for
 // subscriptions whose end date has passed. A school loses access within a
@@ -22,28 +29,67 @@ const defaultSubscriptionSweepInterval = time.Hour
 // SubscriptionSweepResult reports what one sweep changed. It is logged and
 // returned so an operator can see the job did work.
 type SubscriptionSweepResult struct {
-	EndDatesSet   int
-	Reactivated   int
-	MarkedPastDue int
-	Suspended     int
+	EndDatesSet     int
+	Reactivated     int
+	MarkedPastDue   int
+	Suspended       int
+	RemindersBefore int
+	RemindersAfter  int
 }
 
-// SubscriptionWorker keeps subscription status in step with ends_at.
+const (
+	reminderBefore = "BEFORE_EXPIRY"
+	reminderAfter  = "AFTER_EXPIRY"
+)
+
+type pendingSubscriptionReminder struct {
+	TenantID   string
+	SchoolName string
+	PlanName   string
+	Currency   string
+	Amount     float64
+	EndsAt     time.Time
+	Kind       string
+	Emails     []string
+}
+
+// SubscriptionWorker keeps subscription status in step with ends_at, and sends
+// renewal reminder emails before and after a subscription ends.
 //
 // Before this job the platform wrote subscriptions but nothing moved them on:
 // ends_at could stay empty forever and a lapsed school stayed ACTIVE until an
 // operator changed it by hand. The API gate already refuses expired schools; it
-// just never received the expired state.
+// just never received the expired state. Reminders are recorded per ends_at,
+// so a renewal starts a new pair of reminders and a repeated sweep is silent.
 type SubscriptionWorker struct {
 	db     *sql.DB
 	logger *slog.Logger
+
+	billingContactEmail string
+	billingContactPhone string
+	sendEmail           func(to, subject, body string) error
 }
 
 func NewSubscriptionWorker(db *sql.DB, logger *slog.Logger) *SubscriptionWorker {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &SubscriptionWorker{db: db, logger: logger}
+	return &SubscriptionWorker{
+		db:     db,
+		logger: logger,
+		sendEmail: func(to, subject, body string) error {
+			if email.Default == nil {
+				return fmt.Errorf("email sender is not configured")
+			}
+			return email.Default.Send(to, subject, body)
+		},
+	}
+}
+
+// SetBillingContact sets the renewal contact shown in reminder emails.
+func (w *SubscriptionWorker) SetBillingContact(emailAddress, phone string) {
+	w.billingContactEmail = emailAddress
+	w.billingContactPhone = phone
 }
 
 // Run sweeps once at start, then on every interval until ctx is cancelled.
@@ -62,12 +108,15 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 			w.logger.Error("Subscription sweep failed", "error", err)
 			return
 		}
-		if res.EndDatesSet+res.Reactivated+res.MarkedPastDue+res.Suspended > 0 {
+		if res.EndDatesSet+res.Reactivated+res.MarkedPastDue+res.Suspended+
+			res.RemindersBefore+res.RemindersAfter > 0 {
 			w.logger.Info("Subscription sweep moved subscriptions",
 				"end_dates_set", res.EndDatesSet,
 				"reactivated", res.Reactivated,
 				"past_due", res.MarkedPastDue,
-				"suspended", res.Suspended)
+				"suspended", res.Suspended,
+				"reminders_before", res.RemindersBefore,
+				"reminders_after", res.RemindersAfter)
 		}
 	}
 
@@ -92,10 +141,13 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 //     paid, so it becomes ACTIVE again.
 //  3. An ACTIVE subscription whose end date has passed becomes PAST_DUE.
 //  4. A PAST_DUE subscription whose grace period has passed becomes SUSPENDED.
+//  5. An ACTIVE subscription ending within the reminder lead gets one reminder
+//     email; a PAST_DUE or SUSPENDED subscription gets one after it ends.
 //
-// Every step is one UPDATE in one transaction, so a sweep is all or nothing and
-// a second worker cannot double-apply it: the WHERE clauses match the state the
-// step is leaving.
+// Every lifecycle step is one UPDATE in one transaction, so a sweep is all or
+// nothing and a second worker cannot double-apply it: the WHERE clauses match
+// the state the step is leaving. Emails go out after the transaction commits,
+// and the matching reminder column is written only after the send succeeds.
 func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (SubscriptionSweepResult, error) {
 	var res SubscriptionSweepResult
 
@@ -166,10 +218,195 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	}
 	res.Suspended = affected(updated)
 
+	// 5. Collect the reminders due at this instant, still under the platform
+	// role so cross-tenant reads of subscriptions and memberships are allowed.
+	reminders, err := w.collectReminders(ctx, tx, now)
+	if err != nil {
+		return res, err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return res, fmt.Errorf("commit sweep: %w", err)
 	}
+
+	for _, r := range reminders {
+		if len(r.Emails) == 0 || w.sendEmail == nil {
+			continue
+		}
+		subject, body := w.reminderEmail(r)
+		ok := true
+		for _, to := range r.Emails {
+			if err := w.sendEmail(to, subject, body); err != nil {
+				w.logger.Warn("Subscription reminder email failed",
+					"tenant_id", r.TenantID, "kind", r.Kind, "error", err)
+				ok = false
+			}
+		}
+		if !ok {
+			continue
+		}
+		if err := w.markReminderSent(ctx, r.TenantID, r.EndsAt, r.Kind); err != nil {
+			w.logger.Error("Record subscription reminder failed",
+				"tenant_id", r.TenantID, "kind", r.Kind, "error", err)
+			continue
+		}
+		if r.Kind == reminderBefore {
+			res.RemindersBefore++
+		} else {
+			res.RemindersAfter++
+		}
+	}
+
 	return res, nil
+}
+
+func (w *SubscriptionWorker) collectReminders(ctx context.Context, tx *sql.Tx, now time.Time) ([]pendingSubscriptionReminder, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT s.tenant_id, sch.school_name, p.name, COALESCE(p.currency, 'KES'),
+		        CASE WHEN s.billing_cycle = 'YEARLY' THEN COALESCE(p.price_yearly, 0)
+		             ELSE COALESCE(p.price_monthly, 0) END,
+		        s.ends_at,
+		        CASE WHEN s.status = 'ACTIVE' THEN $3 ELSE $4 END
+		   FROM subscriptions s
+		   JOIN schools sch ON sch.tenant_id = s.tenant_id
+		   JOIN plans p ON p.plan_id = s.plan_id
+		  WHERE s.ends_at IS NOT NULL
+		    AND (
+		          (s.status = 'ACTIVE' AND s.ends_at > $1 AND s.ends_at <= $2
+		           AND (s.reminder_before_for IS NULL OR s.reminder_before_for <> s.ends_at))
+		       OR (s.status IN ('PAST_DUE', 'SUSPENDED') AND s.ends_at <= $1
+		           AND (s.reminder_after_for IS NULL OR s.reminder_after_for <> s.ends_at))
+		    )
+		  ORDER BY s.ends_at ASC
+		  LIMIT 200`,
+		now, now.Add(SubscriptionReminderLead), reminderBefore, reminderAfter,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("find due reminders: %w", err)
+	}
+
+	var candidates []pendingSubscriptionReminder
+	for rows.Next() {
+		var r pendingSubscriptionReminder
+		if err := rows.Scan(&r.TenantID, &r.SchoolName, &r.PlanName, &r.Currency,
+			&r.Amount, &r.EndsAt, &r.Kind); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("scan due reminder: %w", err)
+		}
+		candidates = append(candidates, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, fmt.Errorf("read due reminders: %w", err)
+	}
+	rows.Close()
+
+	var out []pendingSubscriptionReminder
+	for _, r := range candidates {
+		emails, err := adminEmailsTx(ctx, tx, r.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		r.Emails = emails
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func adminEmailsTx(ctx context.Context, tx *sql.Tx, tenantID string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT DISTINCT u.email::text
+		   FROM users u
+		   JOIN tenant_memberships tm ON tm.user_id = u.user_id
+		  WHERE tm.tenant_id = $1 AND tm.status = 'ACTIVE'
+		    AND tm.role IN ('SCHOOL_ADMIN', 'ADMIN')
+		    AND u.email IS NOT NULL AND u.email::text <> ''`,
+		tenantID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("find school admins for %s: %w", tenantID, err)
+	}
+	defer rows.Close()
+	var emails []string
+	for rows.Next() {
+		var address string
+		if err := rows.Scan(&address); err != nil {
+			return nil, fmt.Errorf("scan school admin email: %w", err)
+		}
+		emails = append(emails, address)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read school admin emails: %w", err)
+	}
+	return emails, nil
+}
+
+func (w *SubscriptionWorker) markReminderSent(ctx context.Context, tenantID string, endsAt time.Time, kind string) error {
+	column := "reminder_before_for"
+	if kind == reminderAfter {
+		column = "reminder_after_for"
+	}
+
+	tx, err := w.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true)`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE subscriptions SET `+column+` = ends_at, updated_at = now()
+		  WHERE tenant_id = $1 AND ends_at = $2`,
+		tenantID, endsAt); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (w *SubscriptionWorker) contactLine() string {
+	var parts []string
+	if w.billingContactEmail != "" {
+		parts = append(parts, w.billingContactEmail)
+	}
+	if w.billingContactPhone != "" {
+		parts = append(parts, w.billingContactPhone)
+	}
+	if len(parts) == 0 {
+		return "your Skulapp account manager"
+	}
+	return strings.Join(parts, " or ")
+}
+
+func (w *SubscriptionWorker) reminderEmail(r pendingSubscriptionReminder) (string, string) {
+	school := html.EscapeString(r.SchoolName)
+	plan := html.EscapeString(r.PlanName)
+	contact := html.EscapeString(w.contactLine())
+	due := r.EndsAt.Format("2006-01-02")
+
+	if r.Kind == reminderBefore {
+		subject := fmt.Sprintf("Skulapp subscription for %s ends on %s", r.SchoolName, due)
+		body := fmt.Sprintf(
+			"<p>Hello,</p>"+
+				"<p>The Skulapp subscription for <strong>%s</strong> (%s plan) ends on <strong>%s</strong>. "+
+				"The next payment is %s %.2f.</p>"+
+				"<p>Renew before the due date to keep access without interruption. "+
+				"Contact us to arrange payment: %s.</p>",
+			school, plan, due, html.EscapeString(r.Currency), r.Amount, contact,
+		)
+		return subject, body
+	}
+
+	subject := fmt.Sprintf("Skulapp subscription for %s has expired", r.SchoolName)
+	body := fmt.Sprintf(
+		"<p>Hello,</p>"+
+			"<p>The Skulapp subscription for <strong>%s</strong> (%s plan) ended on <strong>%s</strong> "+
+			"and is now past due.</p>"+
+			"<p>Access continues during the 7-day grace period and is paused after that. "+
+			"Contact us to renew: %s.</p>",
+		school, plan, due, contact,
+	)
+	return subject, body
 }
 
 func affected(result sql.Result) int {

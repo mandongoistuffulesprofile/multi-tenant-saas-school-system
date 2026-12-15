@@ -2,11 +2,16 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 )
 
@@ -173,6 +178,195 @@ func TestSubscriptionSweepSetsEndDatesAndAgesStatuses(t *testing.T) {
 
 // A yearly subscription spans twelve months, not one. The cycle column is what
 // mark-paid uses too, so the job has to read it the same way.
+type sentMail struct{ to, subject, body string }
+
+// seedSchoolAdmin attaches an active school administrator to the tenant so the
+// reminder worker has a real recipient address to find.
+func seedSchoolAdmin(t *testing.T, h *Handler, tenantID, address string) {
+	t.Helper()
+	tx := platformTx(t, h)
+	defer tx.Rollback()
+
+	var userID string
+	if err := tx.QueryRow(
+		`INSERT INTO users (email, email_norm) VALUES ($1::citext, lower($1::text)) RETURNING user_id`,
+		address).Scan(&userID); err != nil {
+		t.Fatalf("create admin user: %v", err)
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO tenant_memberships (user_id, tenant_id, role, status)
+		 VALUES ($1, $2, 'SCHOOL_ADMIN', 'ACTIVE')`,
+		userID, tenantID); err != nil {
+		t.Fatalf("create admin membership: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit admin seed: %v", err)
+	}
+	t.Cleanup(func() {
+		cleanup := platformTx(t, h)
+		defer cleanup.Rollback()
+		_, _ = cleanup.Exec(`DELETE FROM tenant_memberships WHERE user_id = $1`, userID)
+		_, _ = cleanup.Exec(`DELETE FROM users WHERE user_id = $1`, userID)
+	})
+}
+
+func TestSubscriptionSweepSendsRemindersBeforeAndAfterExpiry(t *testing.T) {
+	h, worker := newSubscriptionWorker(t)
+	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+	id := func(name string) string { return "reminder-" + name + "-" + token }
+
+	at := func(offset time.Duration) *time.Time {
+		value := base.Add(offset)
+		return &value
+	}
+
+	// Ends within the lead window: one reminder before expiry.
+	soon := id("soon")
+	seedSubscription(t, h, soon, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), at(3*24*time.Hour))
+	seedSchoolAdmin(t, h, soon, "soon-"+token+"@example.test")
+
+	// Ends much later: no reminder yet.
+	far := id("far")
+	seedSubscription(t, h, far, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), at(30*24*time.Hour))
+	seedSchoolAdmin(t, h, far, "far-"+token+"@example.test")
+
+	// Already ended and still ACTIVE: the sweep moves it to PAST_DUE and sends
+	// the post-expiry reminder in the same pass.
+	lapsed := id("lapsed")
+	seedSubscription(t, h, lapsed, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), at(-24*time.Hour))
+	seedSchoolAdmin(t, h, lapsed, "lapsed-"+token+"@example.test")
+
+	// Suspended after grace: also gets its post-expiry reminder once.
+	suspended := id("suspended")
+	seedSubscription(t, h, suspended, "SUSPENDED", "MONTHLY", base.AddDate(0, -2, 0), at(-20*24*time.Hour))
+	seedSchoolAdmin(t, h, suspended, "suspended-"+token+"@example.test")
+
+	worker.SetBillingContact("renewals@example.test", "+254700000000")
+	var sent []sentMail
+	worker.sendEmail = func(to, subject, body string) error {
+		sent = append(sent, sentMail{to: to, subject: subject, body: body})
+		return nil
+	}
+
+	res, err := worker.Sweep(context.Background(), base)
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if res.RemindersBefore != 1 || res.RemindersAfter != 2 {
+		t.Fatalf("reminder counts = before %d after %d, want 1 and 2", res.RemindersBefore, res.RemindersAfter)
+	}
+
+	byTo := map[string]sentMail{}
+	for _, mail := range sent {
+		byTo[mail.to] = mail
+	}
+	if len(sent) != 3 {
+		t.Fatalf("sent %d emails, want 3: %+v", len(sent), sent)
+	}
+
+	before := byTo["soon-"+token+"@example.test"]
+	if !strings.Contains(before.subject, "ends on 2026-06-04") {
+		t.Fatalf("pre-expiry subject %q does not name the due date", before.subject)
+	}
+	if !strings.Contains(before.body, "renewals@example.test") || !strings.Contains(before.body, "+254700000000") {
+		t.Fatalf("pre-expiry body does not show the renewal contact: %s", before.body)
+	}
+
+	after := byTo["lapsed-"+token+"@example.test"]
+	if !strings.Contains(after.subject, "has expired") {
+		t.Fatalf("post-expiry subject %q does not say the subscription expired", after.subject)
+	}
+	if !strings.Contains(after.body, "2026-05-31") || !strings.Contains(after.body, "renewals@example.test") {
+		t.Fatalf("post-expiry body does not name the end date and contact: %s", after.body)
+	}
+	if _, ok := byTo["far-"+token+"@example.test"]; ok {
+		t.Fatal("a subscription ending in 30 days got a reminder")
+	}
+	if _, ok := byTo["suspended-"+token+"@example.test"]; !ok {
+		t.Fatal("a suspended subscription got no post-expiry reminder")
+	}
+	if status, _ := readSubscription(t, h, lapsed); status != "PAST_DUE" {
+		t.Fatalf("lapsed status is %q, want PAST_DUE", status)
+	}
+
+	// A second sweep for the same period must not send duplicates.
+	sent = nil
+	res, err = worker.Sweep(context.Background(), base)
+	if err != nil {
+		t.Fatalf("second sweep: %v", err)
+	}
+	if len(sent) != 0 || res.RemindersBefore != 0 || res.RemindersAfter != 0 {
+		t.Fatalf("second sweep sent %d emails (%+v)", len(sent), res)
+	}
+
+	// Renewal changes ends_at: the new period arms a fresh pre-expiry reminder.
+	renewTx := platformTx(t, h)
+	if _, err := renewTx.Exec(
+		`UPDATE subscriptions SET ends_at = $2 WHERE tenant_id = $1`,
+		soon, base.Add(2*24*time.Hour)); err != nil {
+		renewTx.Rollback()
+		t.Fatalf("renew: %v", err)
+	}
+	if err := renewTx.Commit(); err != nil {
+		t.Fatalf("commit renewal: %v", err)
+	}
+	sent = nil
+	res, err = worker.Sweep(context.Background(), base)
+	if err != nil {
+		t.Fatalf("sweep after renewal: %v", err)
+	}
+	if res.RemindersBefore != 1 || len(sent) != 1 || sent[0].to != "soon-"+token+"@example.test" {
+		t.Fatalf("renewal reminder = %+v, sent %+v", res, sent)
+	}
+}
+
+func TestGetSchoolBillingReturnsPlanDueDateAndContact(t *testing.T) {
+	h, _ := newSubscriptionWorker(t)
+	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	tenantID := fmt.Sprintf("billing-view-%d", time.Now().UnixNano())
+	endsAt := base.AddDate(0, 0, 14)
+
+	seedSubscription(t, h, tenantID, "ACTIVE", "YEARLY", base.AddDate(-1, 0, 0), &endsAt)
+	h.service.SetBillingContact("renewals@example.test", "+254700000000")
+
+	tx, err := h.service.database.BeginTxx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+		t.Fatalf("tenant context: %v", err)
+	}
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/school/billing", nil)
+	c.Set("tenant_id", tenantID)
+	c.Set("tx", tx)
+	h.GetSchoolBilling(c)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
+	}
+	var got SchoolBilling
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode billing: %v", err)
+	}
+	if !got.HasSubscription || got.Plan == nil || got.Plan.Name == "" {
+		t.Fatalf("billing has no plan: %+v", got)
+	}
+	if got.DueDate == "" {
+		t.Fatal("billing has no due date")
+	}
+	if got.BillingCycle != "YEARLY" {
+		t.Fatalf("billing cycle = %q, want YEARLY", got.BillingCycle)
+	}
+	if got.RenewalContact.Email != "renewals@example.test" || got.RenewalContact.Phone != "+254700000000" {
+		t.Fatalf("renewal contact = %+v, want configured email and phone", got.RenewalContact)
+	}
+}
+
 func TestSubscriptionSweepHonoursTheYearlyCycle(t *testing.T) {
 	h, worker := newSubscriptionWorker(t)
 	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)

@@ -24,6 +24,9 @@ type Config struct {
 	SMTPPass      string
 	SMTPFrom      string
 	SMTPFromName  string
+	// Billing contact shown on the school billing page and in reminder emails.
+	BillingContactEmail string
+	BillingContactPhone string
 }
 
 // Load reads configuration from the process environment. Every value has a
@@ -31,23 +34,25 @@ type Config struct {
 // invent: the database URL, the JWT signing key and the encryption key.
 func Load() (*Config, error) {
 	cfg := &Config{
-		AppEnv:        env("APP_ENV", "development"),
-		APIBaseURL:    env("API_BASE_URL", "/api/v1"),
-		Timezone:      env("TIMEZONE", "Africa/Nairobi"),
-		Currency:      env("CURRENCY", "KES"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		RedisURL:      os.Getenv("REDIS_URL"),
-		JWTSigningKey: os.Getenv("JWT_SIGNING_KEY"),
-		EncryptionKey: os.Getenv("ENCRYPTION_KEY"),
-		OTPExpiryMin:  envInt("OTP_EXPIRY_MIN", 5),
-		OTPMaxAttempt: envInt("OTP_MAX_ATTEMPT", 5),
-		Port:          env("PORT", "8080"),
-		SMTPHost:      env("SMTP_HOST", "localhost"),
-		SMTPPort:      envInt("SMTP_PORT", 1025),
-		SMTPUser:      env("SMTP_USER", ""),
-		SMTPPass:      env("SMTP_PASS", ""),
-		SMTPFrom:      env("SMTP_FROM", "no-reply@shuleyetu.local"),
-		SMTPFromName:  env("SMTP_FROM_NAME", "Shule Yetu"),
+		AppEnv:              env("APP_ENV", "development"),
+		APIBaseURL:          env("API_BASE_URL", "/api/v1"),
+		Timezone:            env("TIMEZONE", "Africa/Nairobi"),
+		Currency:            env("CURRENCY", "KES"),
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		RedisURL:            os.Getenv("REDIS_URL"),
+		JWTSigningKey:       os.Getenv("JWT_SIGNING_KEY"),
+		EncryptionKey:       os.Getenv("ENCRYPTION_KEY"),
+		OTPExpiryMin:        envInt("OTP_EXPIRY_MIN", 5),
+		OTPMaxAttempt:       envInt("OTP_MAX_ATTEMPT", 5),
+		Port:                env("PORT", "8080"),
+		SMTPHost:            env("SMTP_HOST", "localhost"),
+		SMTPPort:            envInt("SMTP_PORT", 1025),
+		SMTPUser:            env("SMTP_USER", ""),
+		SMTPPass:            env("SMTP_PASS", ""),
+		SMTPFrom:            env("SMTP_FROM", "no-reply@shuleyetu.local"),
+		SMTPFromName:        env("SMTP_FROM_NAME", "Shule Yetu"),
+		BillingContactEmail: env("BILLING_CONTACT_EMAIL", "support@shuleyetu.local"),
+		BillingContactPhone: env("BILLING_CONTACT_PHONE", ""),
 	}
 
 	if cfg.DatabaseURL == "" {

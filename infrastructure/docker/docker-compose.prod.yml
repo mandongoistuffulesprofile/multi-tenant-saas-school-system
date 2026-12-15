@@ -119,6 +119,8 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Shule Yetu}
+      BILLING_CONTACT_EMAIL: ${BILLING_CONTACT_EMAIL:-}
+      BILLING_CONTACT_PHONE: ${BILLING_CONTACT_PHONE:-}
       # Optional SMS (Africa's Talking). Unset credentials = logged, not sent.
       AT_USERNAME: ${AT_USERNAME:-}
       AT_API_KEY: ${AT_API_KEY:-}

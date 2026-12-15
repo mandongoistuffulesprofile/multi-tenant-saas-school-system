@@ -3,9 +3,9 @@ package platform
 import (
 	"context"
 	"database/sql"
-	"sync"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"net/http"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
@@ -24,6 +24,16 @@ type queryer interface {
 type Service struct {
 	database *db.DB
 	jwt      *auth.JWTManager
+
+	billingContactEmail string
+	billingContactPhone string
+}
+
+// SetBillingContact records the renewal contact shown to schools and included
+// in subscription reminder emails.
+func (s *Service) SetBillingContact(email, phone string) {
+	s.billingContactEmail = email
+	s.billingContactPhone = phone
 }
 
 func NewService(database *db.DB, jwt *auth.JWTManager) *Service {

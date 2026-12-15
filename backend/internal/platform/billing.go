@@ -24,6 +24,12 @@ type PlanBilling struct {
 	MaxStaff     int     `json:"max_staff"`
 }
 
+// RenewalContact is the person or team a school contacts to renew.
+type RenewalContact struct {
+	Email string `json:"email,omitempty"`
+	Phone string `json:"phone,omitempty"`
+}
+
 // SchoolBilling is what a school sees. It is read only: the platform sets the
 // plan, the due date and the status.
 type SchoolBilling struct {
@@ -37,6 +43,7 @@ type SchoolBilling struct {
 	AutoRenew       bool             `json:"auto_renew"`
 	AmountDue       float64          `json:"amount_due"`
 	Currency        string           `json:"currency"`
+	RenewalContact  RenewalContact   `json:"renewal_contact"`
 	Invoices        []BillingInvoice `json:"invoices"`
 }
 
@@ -57,6 +64,12 @@ func (h *Handler) GetSchoolBilling(c *gin.Context) {
 	q := h.q(c)
 
 	out := SchoolBilling{Invoices: []BillingInvoice{}, Currency: "KES", BillingCycle: "MONTHLY"}
+	if h.service != nil {
+		out.RenewalContact = RenewalContact{
+			Email: h.service.billingContactEmail,
+			Phone: h.service.billingContactPhone,
+		}
+	}
 
 	var plan PlanBilling
 	var status, cycle, endsAt string

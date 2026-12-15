@@ -139,6 +139,7 @@ func Run() error {
 	attendanceHandler := attendance.NewHandler(attendanceService)
 
 	platformService := platform.NewService(database, jwtManager)
+	platformService.SetBillingContact(cfg.BillingContactEmail, cfg.BillingContactPhone)
 	platformHandler := platform.NewHandler(platformService)
 
 	financeService := finance.NewService(database)
@@ -198,6 +199,7 @@ func Run() error {
 	// ones to PAST_DUE, then to SUSPENDED once the grace period is over. This is
 	// what makes the 402 gate fire without an operator changing a row by hand.
 	subscriptionWorker := platform.NewSubscriptionWorker(database.DB.DB, slog.Default())
+	subscriptionWorker.SetBillingContact(cfg.BillingContactEmail, cfg.BillingContactPhone)
 	go subscriptionWorker.Run(allocCtx)
 
 	// STK pusher: dispatches pending M-Pesa STK pushes outside any transaction
