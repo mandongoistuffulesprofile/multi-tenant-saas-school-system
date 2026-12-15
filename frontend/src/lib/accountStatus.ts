@@ -17,17 +17,27 @@ export type AccountBlockCode = "SUBSCRIPTION_EXPIRED" | "TENANT_SUSPENDED";
 
 export interface AccountBlock {
   code: AccountBlockCode;
+  titleKey: string;
+  messageKey: string;
+  /** English default used when the active locale has no translation yet. */
   title: string;
   message: string;
 }
 
-const COPY: Record<AccountBlockCode, { title: string; message: string }> = {
+const COPY: Record<
+  AccountBlockCode,
+  { titleKey: string; messageKey: string; title: string; message: string }
+> = {
   SUBSCRIPTION_EXPIRED: {
+    titleKey: "account_block.subscription_expired.title",
+    messageKey: "account_block.subscription_expired.message",
     title: "This school's subscription has ended",
     message:
       "The school can read and change nothing until the subscription is renewed. Ask your school administrator to contact Skulapp support to renew it.",
   },
   TENANT_SUSPENDED: {
+    titleKey: "account_block.tenant_suspended.title",
+    messageKey: "account_block.tenant_suspended.message",
     title: "This school's account is suspended",
     message:
       "The school cannot use Skulapp while the account is suspended. Ask your school administrator to contact Skulapp support.",

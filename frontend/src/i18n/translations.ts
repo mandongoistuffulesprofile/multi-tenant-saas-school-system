@@ -318,6 +318,22 @@ export const translations = {
         back_to_sign_in: "Back to sign in",
       },
     },
+    account_block: {
+      notice: "Account notice",
+      reference_code: "Reference code:",
+      try_again: "Try again",
+      sign_out: "Sign out",
+      subscription_expired: {
+        title: "This school's subscription has ended",
+        message:
+          "The school can read and change nothing until the subscription is renewed. Ask your school administrator to contact Skulapp support to renew it.",
+      },
+      tenant_suspended: {
+        title: "This school's account is suspended",
+        message:
+          "The school cannot use Skulapp while the account is suspended. Ask your school administrator to contact Skulapp support.",
+      },
+    },
     auth: {
       password_reset_done: "Password reset complete",
       reset_password: "Reset Password",
@@ -1188,6 +1204,22 @@ export const translations = {
         submit: "Weka upya nenosiri",
         success_toast: "Nenosiri limewekwa upya. Ingia na nenosiri lako jipya.",
         back_to_sign_in: "Rudi kuingia",
+      },
+    },
+    account_block: {
+      notice: "Taarifa ya akaunti",
+      reference_code: "Namba ya rejea:",
+      try_again: "Jaribu tena",
+      sign_out: "Toka",
+      subscription_expired: {
+        title: "Usajili wa shule hii umeisha",
+        message:
+          "Shule haiwezi kusoma wala kubadilisha chochote hadi usajili uhuishwe. Mwambie msimamizi wa shule awasiliane na msaada wa Skulapp ili kuuhuisha usajili.",
+      },
+      tenant_suspended: {
+        title: "Akaunti ya shule hii imesimamishwa",
+        message:
+          "Shule haiwezi kutumia Skulapp wakati akaunti imesimamishwa. Mwambie msimamizi wa shule awasiliane na msaada wa Skulapp.",
       },
     },
     auth: {
