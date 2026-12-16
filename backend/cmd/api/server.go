@@ -561,8 +561,10 @@ func Run() error {
 	kitchenGroup.POST("/requisitions/:id/process", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.ProcessRequisition)
 	adminGroup := apiV1.Group("/admin")
 	adminGroup.Use(middleware.RequireAuthGin(jwtManager))
-	adminGroup.GET("/settings", adminHandler.ListInKindSettings)
-	adminGroup.PUT("/settings", middleware.RequireRole(middleware.RoleSchoolAdministrators...), adminHandler.UpsertInKindSetting)
+	adminGroup.GET("/modules", middleware.RequireRole(middleware.RoleSchoolAdministrators...), adminHandler.GetModules)
+	adminGroup.PUT("/modules", middleware.RequireRole(middleware.RoleSchoolAdministrators...), adminHandler.UpdateModules)
+	adminGroup.GET("/settings", middleware.RequireModule(middleware.ModuleInKind), adminHandler.ListInKindSettings)
+	adminGroup.PUT("/settings", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireModule(middleware.ModuleInKind), adminHandler.UpsertInKindSetting)
 
 	wizardGroup := apiV1.Group("/wizard")
 	wizardGroup.Use(middleware.RequireAuthGin(jwtManager))
@@ -570,7 +572,7 @@ func Run() error {
 	wizardGroup.PUT("/state", wizardHandler.UpsertState)
 
 	inkindGroup := apiV1.Group("/inkind")
-	inkindGroup.Use(middleware.RequireAuthGin(jwtManager))
+	inkindGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireModule(middleware.ModuleInKind))
 	inkindGroup.GET("/items", inkindHandler.ListItems)
 	inkindGroup.POST("/items", middleware.RequireRole(middleware.RoleSchoolAdministrators...), inkindHandler.CreateItem)
 	inkindGroup.GET("/rates", inkindHandler.ListRates)
@@ -629,9 +631,9 @@ func Run() error {
 		// is counted from, and the one-tap cover decision when a teacher is absent.
 		staffGroup.GET("/load", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListStaffLoad)
 		staffGroup.PUT("/:id/employment", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.UpdateStaffEmployment)
-		staffGroup.GET("/timetable", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListTimetable)
-		staffGroup.POST("/timetable", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.CreateTimetableSlot)
-		staffGroup.DELETE("/timetable/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.DeleteTimetableSlot)
+		staffGroup.GET("/timetable", middleware.RequireRole(middleware.RoleAdministrationStaff...), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.ListTimetable)
+		staffGroup.POST("/timetable", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.CreateTimetableSlot)
+		staffGroup.DELETE("/timetable/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.DeleteTimetableSlot)
 		staffGroup.POST("/absences", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.RecordAbsence)
 		staffGroup.GET("/substitutions", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListSubstitutions)
 		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.AssignSubstitution)
@@ -683,7 +685,7 @@ func Run() error {
 
 	// Transport zones: tiered day-scholar routes, priced one-way or two-way.
 	transportGroup := apiV1.Group("/transport")
-	transportGroup.Use(middleware.RequireAuthGin(jwtManager))
+	transportGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireModule(middleware.ModuleTransport))
 	{
 		transportGroup.GET("/zones", middleware.RequireRole(middleware.RoleAcademicStaff...), customizationHandler.ListTransportZones)
 		transportGroup.POST("/zones", middleware.RequireRole(middleware.RoleSchoolAdministrators...), customizationHandler.CreateTransportZone)
@@ -782,10 +784,10 @@ func Run() error {
 		// Personas: parents/guardians pay their own linked learners' invoices
 		// and poll their own STK request status. Invoice linkage, amount
 		// ceiling and channel resolution are enforced server-side.
-		financeGroup.GET("/parent/invoices", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), financeHandler.ListParentInvoices)
-		financeGroup.GET("/parent/payments", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), financeHandler.ListParentPayments)
-		financeGroup.POST("/parent/mpesa/stk-requests", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), financeHandler.CreateParentMPESASTKRequest)
-		financeGroup.GET("/parent/mpesa/stk-requests/:id", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), financeHandler.ParentMPESASTKStatus)
+		financeGroup.GET("/parent/invoices", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.ListParentInvoices)
+		financeGroup.GET("/parent/payments", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.ListParentPayments)
+		financeGroup.POST("/parent/mpesa/stk-requests", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.CreateParentMPESASTKRequest)
+		financeGroup.GET("/parent/mpesa/stk-requests/:id", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.ParentMPESASTKStatus)
 
 		// Receipt sequences
 		financeGroup.GET("/receipt-sequences", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListReceiptSequences)
@@ -853,7 +855,7 @@ func Run() error {
 
 	// Comms routes (M11)
 	commsGroup := apiV1.Group("/comms")
-	commsGroup.Use(middleware.RequireAuthGin(jwtManager))
+	commsGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireModule(middleware.ModuleComms))
 	{
 		commsGroup.GET("/templates", middleware.RequireRole(middleware.RoleAdministrationStaff...), commsHandler.ListMessageTemplates)
 		commsGroup.GET("/messages", middleware.RequireRole(middleware.RoleAdministrationStaff...), commsHandler.ListOutboundMessages)
@@ -936,13 +938,15 @@ func Run() error {
 
 	// Parent / guardian portal routes
 	parentGroup := apiV1.Group("/parent")
-	parentGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian))
+	parentGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal))
 	{
 		parentGroup.GET("/attendance", attendanceHandler.ParentAttendance)
 	}
 	apiV1.GET("/notices/parent",
 		middleware.RequireAuthGin(jwtManager),
 		middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian),
+		middleware.RequireModule(middleware.ModuleParentPortal),
+		middleware.RequireModule(middleware.ModuleComms),
 		commsHandler.ParentNotices)
 
 	// Platform routes (M13, M15) — tenant-scoped billing and usage
