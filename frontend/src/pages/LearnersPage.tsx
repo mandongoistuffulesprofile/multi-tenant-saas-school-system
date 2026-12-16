@@ -354,7 +354,26 @@ export default function LearnersPage() {
       });
       toast("Guardian updated", { type: "success" });
       setEditingGuardian(null);
-      if (editingLearner) await refreshGuardianLinks(editingLearner.learner_id);
+      if (editingLearner) {
+        await refreshGuardianLinks(editingLearner.learner_id);
+      } else {
+        // Keep the in-memory linked list in sync when editing before admission.
+        setGuardianLinks((prev) =>
+          prev.map((g) =>
+            g.guardian_id === editingGuardian.guardian_id
+              ? {
+                  ...g,
+                  alt_phone: editGuardianForm.alt_phone,
+                  village: editGuardianForm.village,
+                  occupation: editGuardianForm.occupation,
+                  consent_photo: editGuardianForm.consent_photo,
+                  consent_medical: editGuardianForm.consent_medical,
+                  consent_data: editGuardianForm.consent_data,
+                }
+              : g,
+          ),
+        );
+      }
     } catch (err: any) {
       toast(err.response?.data?.message || "Failed to update guardian", { type: "error" });
     } finally {
