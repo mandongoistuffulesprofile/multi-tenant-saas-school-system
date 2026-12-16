@@ -84,6 +84,7 @@ type Plan struct {
 	PlanCode     string  `json:"plan_code"`
 	Name         string  `json:"name"`
 	Description  string  `json:"description,omitempty"`
+	PriceTermly  float64 `json:"price_termly"`
 	PriceMonthly float64 `json:"price_monthly"`
 	PriceYearly  float64 `json:"price_yearly"`
 	Currency     string  `json:"currency"`
@@ -97,9 +98,9 @@ type Plan struct {
 
 func (h *Handler) ListPlans(c *gin.Context) {
 	rows, err := h.q(c).Query(
-		`SELECT plan_id, plan_code, name, description, price_monthly, price_yearly,
+		`SELECT plan_id, plan_code, name, description, price_termly, price_monthly, price_yearly,
 			currency, max_learners, max_staff, features, is_active, created_at, updated_at
-		 FROM plans WHERE is_active = TRUE ORDER BY price_monthly`,
+		 FROM plans WHERE is_active = TRUE ORDER BY price_termly`,
 	)
 	if err != nil {
 		validation.DBError(c, err)
@@ -111,7 +112,7 @@ func (h *Handler) ListPlans(c *gin.Context) {
 	for rows.Next() {
 		var p Plan
 		var features []byte
-		if err := rows.Scan(&p.PlanID, &p.PlanCode, &p.Name, &p.Description, &p.PriceMonthly,
+		if err := rows.Scan(&p.PlanID, &p.PlanCode, &p.Name, &p.Description, &p.PriceTermly, &p.PriceMonthly,
 			&p.PriceYearly, &p.Currency, &p.MaxLearners, &p.MaxStaff, &features, &p.IsActive,
 			&p.CreatedAt, &p.UpdatedAt); err != nil {
 			validation.DBError(c, err)

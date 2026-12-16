@@ -1047,6 +1047,7 @@ export interface Plan {
   plan_code: string;
   name: string;
   description?: string | null;
+  price_termly: number;
   price_monthly: number;
   price_yearly: number;
   currency: string;

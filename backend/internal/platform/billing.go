@@ -17,6 +17,7 @@ type PlanBilling struct {
 	PlanCode     string  `json:"plan_code"`
 	Name         string  `json:"name"`
 	Currency     string  `json:"currency"`
+	PriceTermly  float64 `json:"price_termly"`
 	PriceMonthly float64 `json:"price_monthly"`
 	PriceYearly  float64 `json:"price_yearly"`
 	MaxLearners  int     `json:"max_learners"`
@@ -62,7 +63,7 @@ func (h *Handler) GetSchoolBilling(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	q := h.q(c)
 
-	out := SchoolBilling{Invoices: []BillingInvoice{}, Currency: "KES", BillingCycle: "MONTHLY"}
+	out := SchoolBilling{Invoices: []BillingInvoice{}, Currency: "KES", BillingCycle: "TERM"}
 	if h.service != nil {
 		out.RenewalContact = RenewalContact{
 			Email: h.service.billingContactEmail,
@@ -75,15 +76,15 @@ func (h *Handler) GetSchoolBilling(c *gin.Context) {
 	var autoRenew bool
 	err := q.QueryRow(
 		`SELECT COALESCE(p.plan_code, ''), COALESCE(p.name, ''),
-		        COALESCE(p.currency, 'KES'), COALESCE(p.price_monthly, 0), COALESCE(p.price_yearly, 0),
+		        COALESCE(p.currency, 'KES'), COALESCE(p.price_termly, 0), COALESCE(p.price_monthly, 0), COALESCE(p.price_yearly, 0),
 		        COALESCE(p.max_learners, 0), COALESCE(p.max_staff, 0),
-		        COALESCE(s.status, ''), COALESCE(s.billing_cycle, 'MONTHLY'),
+		        COALESCE(s.status, ''), COALESCE(s.billing_cycle, 'TERM'),
 		        COALESCE(s.ends_at::text, ''), COALESCE(s.auto_renew, false)
 		   FROM subscriptions s
 		   JOIN plans p ON p.plan_id = s.plan_id
 		  WHERE s.tenant_id = $1`,
 		tenantID,
-	).Scan(&plan.PlanCode, &plan.Name, &plan.Currency, &plan.PriceMonthly, &plan.PriceYearly,
+	).Scan(&plan.PlanCode, &plan.Name, &plan.Currency, &plan.PriceTermly, &plan.PriceMonthly, &plan.PriceYearly,
 		&plan.MaxLearners, &plan.MaxStaff, &status, &cycle, &endsAt, &autoRenew)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		validation.DBError(c, err)
@@ -97,7 +98,10 @@ func (h *Handler) GetSchoolBilling(c *gin.Context) {
 		out.BillingCycle = cycle
 		out.AutoRenew = autoRenew
 		out.Currency = plan.Currency
-		out.AmountDue = plan.PriceMonthly
+		out.AmountDue = plan.PriceTermly
+		if out.AmountDue == 0 {
+			out.AmountDue = plan.PriceMonthly
+		}
 		if strings.EqualFold(cycle, "YEARLY") {
 			out.AmountDue = plan.PriceYearly
 		}
@@ -182,21 +186,24 @@ func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 	}
 	if req.Amount == nil {
 		// Fall back to the plan price so the operator does not have to look it up.
-		var monthly, yearly float64
+		var termly, monthly, yearly float64
 		var planCurrency, cycle string
 		err := q.QueryRow(
-			`SELECT COALESCE(p.price_monthly, 0), COALESCE(p.price_yearly, 0),
-			        COALESCE(p.currency, 'KES'), COALESCE(s.billing_cycle, 'MONTHLY')
+			`SELECT COALESCE(p.price_termly, 0), COALESCE(p.price_monthly, 0), COALESCE(p.price_yearly, 0),
+			        COALESCE(p.currency, 'KES'), COALESCE(s.billing_cycle, 'TERM')
 			   FROM subscriptions s JOIN plans p ON p.plan_id = s.plan_id
 			  WHERE s.tenant_id = $1`,
 			tenantID,
-		).Scan(&monthly, &yearly, &planCurrency, &cycle)
+		).Scan(&termly, &monthly, &yearly, &planCurrency, &cycle)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			validation.DBError(c, err)
 			return
 		}
 		if err == nil {
-			amount = monthly
+			amount = termly
+			if amount == 0 {
+				amount = monthly
+			}
 			currency = planCurrency
 			if strings.EqualFold(cycle, "YEARLY") {
 				amount = yearly
@@ -307,9 +314,15 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 		}
 	}
 
-	period := "1 month"
+	period := "3 months"
+	if strings.EqualFold(cycle, "TERM") {
+		period = "3 months"
+	}
 	if strings.EqualFold(cycle, "YEARLY") {
 		period = "12 months"
+	}
+	if strings.EqualFold(cycle, "MONTHLY") {
+		period = "1 month"
 	}
 	var newEnd string
 	if err := q.QueryRow(

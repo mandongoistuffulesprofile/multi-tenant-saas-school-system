@@ -19,7 +19,7 @@ type BillingInvoice = {
 
 type SchoolBilling = {
   has_subscription: boolean;
-  plan: { plan_code: string; name: string; currency: string; price_monthly: number; price_yearly: number } | null;
+  plan: { plan_code: string; name: string; currency: string; price_termly: number; price_monthly: number; price_yearly: number } | null;
   status: string;
   billing_cycle: string;
   due_date?: string;
@@ -81,7 +81,12 @@ export default function BillingPage() {
     );
   }
 
-  const cycle = billing.billing_cycle === "YEARLY" ? "per year" : "per month";
+  const cycle =
+    billing.billing_cycle === "YEARLY"
+      ? "per year"
+      : billing.billing_cycle === "TERM"
+        ? "per term"
+        : "per month";
   const needsAttention = billing.overdue || billing.status !== "ACTIVE";
 
   return (
