@@ -36,9 +36,9 @@ INSERT INTO grades (grade_id, grade_label, level_band, lessons_per_week) VALUES
   ('G4',  'Grade 4', 'UPPER_PRIMARY', 35),
   ('G5',  'Grade 5', 'UPPER_PRIMARY', 35),
   ('G6',  'Grade 6', 'UPPER_PRIMARY', 35),
-  ('G7',  'Grade 7', 'JSS', 45),
-  ('G8',  'Grade 8', 'JSS', 45),
-  ('G9',  'Grade 9', 'JSS', 45)
+  ('G7',  'Grade 7', 'JSS', 41),
+  ('G8',  'Grade 8', 'JSS', 41),
+  ('G9',  'Grade 9', 'JSS', 41)
 ON CONFLICT (grade_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
