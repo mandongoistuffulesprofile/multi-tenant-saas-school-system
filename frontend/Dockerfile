@@ -14,6 +14,13 @@ RUN npm config set fetch-retries 5 \
  && npm config set fetch-retry-maxtimeout 120000 \
  && (npm ci --no-audit --no-fund || (rm -f package-lock.json && npm install --no-audit --no-fund))
 COPY . .
+# The platform domain is inlined into the bundle at build time, so it has to be a
+# build argument (docker-compose passes PLATFORM_DOMAIN). Without it the screens
+# print the fallback domain and every school shows the wrong address.
+ARG VITE_PLATFORM_DOMAIN=skulapp.co.ke
+ARG VITE_API_BASE=/api/v1
+ENV VITE_PLATFORM_DOMAIN=$VITE_PLATFORM_DOMAIN
+ENV VITE_API_BASE=$VITE_API_BASE
 RUN npm run build
 
 # nginx-mod-http-brotli serves the precompressed .br/.gz variants Vite emits,

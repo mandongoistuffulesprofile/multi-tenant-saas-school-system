@@ -14,6 +14,31 @@ Single VPS, Docker Compose, Caddy automatic TLS (D8). No Kubernetes before 50+ s
 
 Point an A/AAAA record at the VPS. Caddy obtains and renews certificates automatically; ports 80/443 must be reachable. HSTS is set by Caddy. Renewal failures appear in `docker compose logs caddy`.
 
+### School subdomains
+
+Each school is served from `<subdomain>.<PLATFORM_DOMAIN>`. Set `PLATFORM_DOMAIN`
+to the domain that carries the wildcard record, and `DOMAIN` to the address the
+platform itself answers on.
+
+1. DNS: `A` record for `DOMAIN` and a wildcard `A` record `*.<PLATFORM_DOMAIN>`
+to the same address. One wildcard record covers every school, including schools
+created later.
+2. TLS: stock Caddy cannot issue one certificate for `*.<PLATFORM_DOMAIN>`; a
+wildcard certificate needs DNS-01 (`tls { dns <provider> ... }` or
+`docker run caddy build-info` with the provider module). Two working choices:
+   - add each school host to the site address in
+     `infrastructure/docker/Caddyfile`, for example
+     `{$DOMAIN}, kitui-central.{$PLATFORM_DOMAIN}, mwingi-academy.{$PLATFORM_DOMAIN} {`.
+     Caddy then gets one certificate per school over HTTP-01 and renews it.
+     Add the host when the school is onboarded.
+   - or use on-demand TLS with a custom Caddy build that has the DNS provider,
+     which needs no Caddyfile edit per school.
+3. Sign-in: a visitor on a school subdomain gets that school code filled in on
+   the sign-in screen. The code is read by stripping `PLATFORM_DOMAIN` from the
+   address; `www`, `app`, `api`, `admin`, `platform` and `static` are not schools.
+4. The SPA is built with `PLATFORM_DOMAIN` inlined, so changing it needs a
+   rebuild of the `web` image, not just a restart.
+
 ## Layout
 
 `infrastructure/docker/docker-compose.prod.yml` runs:
@@ -31,7 +56,7 @@ Only Caddy has a `ports:` mapping.
 
 ## Secrets
 
-`infrastructure/docker/.env.prod` is 0600 and never committed. Required: `DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`. `DATABASE_URL_UNPOOLED` is optional and used for migrations when `DATABASE_URL` is pooled. `AWS_ENDPOINT_URL` may be blank for AWS S3. For the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. For an external database, set `DATABASE_URL` to the provider URL; `POSTGRES_PASSWORD` is still required to start the bundled Postgres container, but the API does not use it. Rotate JWT by restarting; see the runbook for the encryption key caveat.
+`infrastructure/docker/.env.prod` is 0600 and never committed. Required: `DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`, `PLATFORM_DOMAIN`. `DATABASE_URL_UNPOOLED` is optional and used for migrations when `DATABASE_URL` is pooled. `AWS_ENDPOINT_URL` may be blank for AWS S3. For the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. For an external database, set `DATABASE_URL` to the provider URL; `POSTGRES_PASSWORD` is still required to start the bundled Postgres container, but the API does not use it. Rotate JWT by restarting; see the runbook for the encryption key caveat.
 
 ## M-Pesa
 

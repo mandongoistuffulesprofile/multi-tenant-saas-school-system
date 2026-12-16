@@ -149,6 +149,10 @@ services:
     build:
       context: ../../frontend
       dockerfile: Dockerfile
+      # Inlined into the SPA at build time. It is the domain school subdomains
+      # hang off, so it has to be set before the image is built.
+      args:
+        VITE_PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
     image: skulapp-web:${APP_VERSION:-latest}
     restart: unless-stopped
     expose:
