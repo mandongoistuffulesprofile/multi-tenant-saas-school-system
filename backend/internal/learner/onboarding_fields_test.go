@@ -119,3 +119,117 @@ func TestLearnerJSSOnboardingFields(t *testing.T) {
 		t.Fatalf("updated learner fields = %+v", fetched)
 	}
 }
+
+// TestGuardianJSSOnboardingFields checks the guardian admission fields are
+// stored: guardian ID, secondary phone, village, occupation and consent flags.
+func TestGuardianJSSOnboardingFields(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	database, err := db.Connect(url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer database.Close()
+
+	suffix := time.Now().UnixNano()
+	tenantID := fmt.Sprintf("guardian-jss-%d", suffix)
+	admission := fmt.Sprintf("GJ-%d", suffix%1000000)
+	var learnerID string
+
+	if err := database.WithTenant(t.Context(), tenantID, "", func(tx *db.Tx) error {
+		if _, err := tx.Exec(
+			`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
+			tenantID, "Guardian JSS School", tenantID,
+		); err != nil {
+			return err
+		}
+		return tx.QueryRow(
+			`INSERT INTO learners (tenant_id, admission_number, first_name, last_name)
+			 VALUES ($1, $2, 'Guardian', 'Jss') RETURNING learner_id::text`,
+			tenantID, admission,
+		).Scan(&learnerID)
+	}); err != nil {
+		t.Fatalf("create fixture: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = database.WithTenant(t.Context(), tenantID, "", func(tx *db.Tx) error {
+			_, _ = tx.Exec(`DELETE FROM learner_guardians WHERE learner_id = $1`, learnerID)
+			_, _ = tx.Exec(`DELETE FROM guardians WHERE tenant_id = $1`, tenantID)
+			_, _ = tx.Exec(`DELETE FROM learners WHERE tenant_id = $1`, tenantID)
+			_, _ = tx.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID)
+			return nil
+		})
+	})
+
+	gin.SetMode(gin.TestMode)
+	handler := NewHandler(NewService(database))
+	tenantTx, err := database.BeginTenantTx(tenantID, "")
+	if err != nil {
+		t.Fatalf("begin tenant tx: %v", err)
+	}
+	defer tenantTx.Rollback()
+
+	call := func(handle func(*gin.Context), method, path, body string, params map[string]string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(method, path, strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("tenant_id", tenantID)
+		c.Set("tx", tenantTx.Tx)
+		for key, value := range params {
+			c.Params = append(c.Params, gin.Param{Key: key, Value: value})
+		}
+		handle(c)
+		return recorder
+	}
+
+	created := call(handler.CreateGuardian, http.MethodPost, "/api/v1/guardians",
+		`{"first_name":"Grace","last_name":"Wanjiku","phone_number":"254711000111","alt_phone":"254722000222","id_number":"12345678","village":"Kapsabet","occupation":"Farmer","consent_photo":true,"consent_medical":true,"consent_data":true}`, nil)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create guardian: status = %d, body = %s", created.Code, created.Body.String())
+	}
+	var createResp struct {
+		GuardianID string `json:"guardian_id"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create guardian: %v", err)
+	}
+
+	var storedIDNumber string
+	if err := tenantTx.QueryRow(
+		`SELECT COALESCE(id_no_enc, '') FROM guardians WHERE guardian_id = $1 AND tenant_id = $2`,
+		createResp.GuardianID, tenantID,
+	).Scan(&storedIDNumber); err != nil {
+		t.Fatalf("read stored id number: %v", err)
+	}
+	if storedIDNumber != "12345678" {
+		t.Fatalf("stored id_no_enc = %q, want 12345678", storedIDNumber)
+	}
+
+	linked := call(handler.LinkGuardian, http.MethodPost, "/api/v1/learners/"+learnerID+"/guardians",
+		fmt.Sprintf(`{"guardian_id":%q,"relationship":"MOTHER"}`, createResp.GuardianID),
+		map[string]string{"id": learnerID})
+	if linked.Code != http.StatusCreated {
+		t.Fatalf("link guardian: status = %d, body = %s", linked.Code, linked.Body.String())
+	}
+
+	listed := call(handler.ListLearnerGuardians, http.MethodGet, "/api/v1/learners/"+learnerID+"/guardians", "",
+		map[string]string{"id": learnerID})
+	if listed.Code != http.StatusOK {
+		t.Fatalf("list guardians: status = %d, body = %s", listed.Code, listed.Body.String())
+	}
+	var links []GuardianLink
+	if err := json.Unmarshal(listed.Body.Bytes(), &links); err != nil {
+		t.Fatalf("decode guardians: %v", err)
+	}
+	if len(links) != 1 {
+		t.Fatalf("got %d guardian links, want 1", len(links))
+	}
+	g := links[0]
+	if g.AltPhone != "254722000222" || g.Village != "Kapsabet" || g.Occupation != "Farmer" ||
+		!g.ConsentPhoto || !g.ConsentMedical || !g.ConsentData {
+		t.Fatalf("guardian link fields = %+v", g)
+	}
+}

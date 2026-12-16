@@ -77,7 +77,13 @@ type GuardianLink = {
   guardian_id: string;
   full_name: string;
   phone_number: string;
+  alt_phone?: string;
   email?: string;
+  village?: string;
+  occupation?: string;
+  consent_photo?: boolean;
+  consent_medical?: boolean;
+  consent_data?: boolean;
   relationship: string;
   is_primary_payer: boolean;
   is_emergency_contact: boolean;
@@ -94,7 +100,10 @@ type GuardianDirectoryEntry = {
 };
 
 const EMPTY_NEW_GUARDIAN = {
-  first_name: "", last_name: "", phone_number: "", email: "", relationship: "PARENT",
+  first_name: "", last_name: "", phone_number: "", alt_phone: "", email: "",
+  id_number: "", village: "", occupation: "",
+  consent_photo: false, consent_medical: false, consent_data: false,
+  relationship: "PARENT",
 };
 
 export default function LearnersPage() {
@@ -394,7 +403,14 @@ export default function LearnersPage() {
         first_name: draft.first_name.trim(),
         last_name: draft.last_name.trim(),
         phone_number: draft.phone_number.trim(),
+        alt_phone: draft.alt_phone.trim(),
         email: draft.email.trim(),
+        id_number: draft.id_number.trim(),
+        village: draft.village.trim(),
+        occupation: draft.occupation.trim(),
+        consent_photo: draft.consent_photo,
+        consent_medical: draft.consent_medical,
+        consent_data: draft.consent_data,
       });
       await linkGuardian(
         {
@@ -1194,6 +1210,39 @@ export default function LearnersPage() {
                         />
                       </FormField>
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField label="Secondary Phone">
+                        <Input
+                          type="tel"
+                          placeholder="07XXXXXXXX"
+                          value={newGuardian.alt_phone}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, alt_phone: e.target.value })}
+                        />
+                      </FormField>
+                      <FormField label="Guardian ID No.">
+                        <Input
+                          placeholder="National ID / passport"
+                          value={newGuardian.id_number}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, id_number: e.target.value })}
+                        />
+                      </FormField>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField label="Village / Estate">
+                        <Input
+                          placeholder="e.g. Kapsabet"
+                          value={newGuardian.village}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, village: e.target.value })}
+                        />
+                      </FormField>
+                      <FormField label="Occupation">
+                        <Input
+                          placeholder="e.g. Farmer"
+                          value={newGuardian.occupation}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, occupation: e.target.value })}
+                        />
+                      </FormField>
+                    </div>
                     <FormField label="Relationship">
                       <select
                         className="input-field"
@@ -1208,6 +1257,33 @@ export default function LearnersPage() {
                         <option value="OTHER">Other</option>
                       </select>
                     </FormField>
+                    <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Consent</div>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={newGuardian.consent_photo}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, consent_photo: e.target.checked })}
+                        />
+                        I consent to use of the learner's photo and media
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={newGuardian.consent_medical}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, consent_medical: e.target.checked })}
+                        />
+                        I consent to emergency medical treatment
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={newGuardian.consent_data}
+                          onChange={(e) => setNewGuardian({ ...newGuardian, consent_data: e.target.checked })}
+                        />
+                        I consent to processing of the learner's data
+                      </label>
+                    </div>
                     <Button variant="secondary" onClick={addGuardian} loading={guardianBusy}>
                       Add guardian
                     </Button>

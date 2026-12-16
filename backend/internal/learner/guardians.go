@@ -19,7 +19,13 @@ type GuardianLink struct {
 	GuardianID         string `json:"guardian_id"`
 	FullName           string `json:"full_name"`
 	PhoneNumber        string `json:"phone_number"`
+	AltPhone           string `json:"alt_phone,omitempty"`
 	Email              string `json:"email,omitempty"`
+	Village            string `json:"village,omitempty"`
+	Occupation         string `json:"occupation,omitempty"`
+	ConsentPhoto       bool   `json:"consent_photo"`
+	ConsentMedical     bool   `json:"consent_medical"`
+	ConsentData        bool   `json:"consent_data"`
 	Relationship       string `json:"relationship"`
 	IsPrimaryPayer     bool   `json:"is_primary_payer"`
 	IsEmergencyContact bool   `json:"is_emergency_contact"`
@@ -62,11 +68,18 @@ func (h *Handler) CreateGuardian(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 
 	var req struct {
-		FirstName   string `json:"first_name"`
-		LastName    string `json:"last_name"`
-		FullName    string `json:"full_name"`
-		PhoneNumber string `json:"phone_number"`
-		Email       string `json:"email"`
+		FirstName      string `json:"first_name"`
+		LastName       string `json:"last_name"`
+		FullName       string `json:"full_name"`
+		PhoneNumber    string `json:"phone_number"`
+		AltPhone       string `json:"alt_phone"`
+		Email          string `json:"email"`
+		IDNumber       string `json:"id_number"`
+		Village        string `json:"village"`
+		Occupation     string `json:"occupation"`
+		ConsentPhoto   bool   `json:"consent_photo"`
+		ConsentMedical bool   `json:"consent_medical"`
+		ConsentData    bool   `json:"consent_data"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -79,7 +92,11 @@ func (h *Handler) CreateGuardian(c *gin.Context) {
 	firstName := strings.TrimSpace(req.FirstName)
 	lastName := strings.TrimSpace(req.LastName)
 	phone := strings.TrimSpace(req.PhoneNumber)
+	altPhone := strings.TrimSpace(req.AltPhone)
 	email := strings.TrimSpace(req.Email)
+	idNumber := strings.TrimSpace(req.IDNumber)
+	village := strings.TrimSpace(req.Village)
+	occupation := strings.TrimSpace(req.Occupation)
 
 	fieldErrors := make([]validation.FieldError, 0, 3)
 	if firstName == "" || lastName == "" {
@@ -126,20 +143,32 @@ func (h *Handler) CreateGuardian(c *gin.Context) {
 
 	var guardianID string
 	if err := tx.QueryRow(
-		`INSERT INTO guardians (tenant_id, first_name, last_name, phone_number, email)
-		 VALUES ($1, $2, $3, $4, NULLIF($5, '')) RETURNING guardian_id::text`,
-		tenantID, firstName, lastName, phone, email,
+		`INSERT INTO guardians (tenant_id, first_name, last_name, phone_number, alt_phone,
+			email, id_no_enc, village, occupation,
+			consent_photo, consent_medical, consent_data)
+		 VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''),
+			NULLIF($8, ''), NULLIF($9, ''), $10, $11, $12)
+		 RETURNING guardian_id::text`,
+		tenantID, firstName, lastName, phone, altPhone, email, idNumber,
+		village, occupation, req.ConsentPhoto, req.ConsentMedical, req.ConsentData,
 	).Scan(&guardianID); err != nil {
 		validation.DBError(c, err)
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"guardian_id":   guardianID,
-		"full_name":     firstName + " " + lastName,
-		"phone_number":  phone,
-		"email":         email,
-		"learner_count": 0,
+		"guardian_id":     guardianID,
+		"full_name":       firstName + " " + lastName,
+		"phone_number":    phone,
+		"alt_phone":       altPhone,
+		"email":           email,
+		"id_number":       idNumber,
+		"village":         village,
+		"occupation":      occupation,
+		"consent_photo":   req.ConsentPhoto,
+		"consent_medical": req.ConsentMedical,
+		"consent_data":    req.ConsentData,
+		"learner_count":   0,
 	})
 }
 
@@ -172,7 +201,10 @@ func (h *Handler) ListLearnerGuardians(c *gin.Context) {
 
 	rows, err := tx.Query(
 		`SELECT g.guardian_id::text, g.first_name || ' ' || g.last_name, g.phone_number,
-			COALESCE(g.email, ''), lg.relationship, lg.is_primary_payer,
+			COALESCE(g.alt_phone, ''), COALESCE(g.email, ''),
+			COALESCE(g.village, ''), COALESCE(g.occupation, ''),
+			g.consent_photo, g.consent_medical, g.consent_data,
+			lg.relationship, lg.is_primary_payer,
 			lg.is_emergency_contact, lg.can_collect, lg.can_view_fees
 		 FROM learner_guardians lg
 		 JOIN guardians g ON g.guardian_id = lg.guardian_id
@@ -190,7 +222,9 @@ func (h *Handler) ListLearnerGuardians(c *gin.Context) {
 	for rows.Next() {
 		var link GuardianLink
 		if err := rows.Scan(
-			&link.GuardianID, &link.FullName, &link.PhoneNumber, &link.Email,
+			&link.GuardianID, &link.FullName, &link.PhoneNumber, &link.AltPhone, &link.Email,
+			&link.Village, &link.Occupation,
+			&link.ConsentPhoto, &link.ConsentMedical, &link.ConsentData,
 			&link.Relationship, &link.IsPrimaryPayer, &link.IsEmergencyContact,
 			&link.CanCollect, &link.CanViewFees,
 		); err != nil {
@@ -317,14 +351,19 @@ func (h *Handler) LinkGuardian(c *gin.Context) {
 	var link GuardianLink
 	if err := tx.QueryRow(
 		`SELECT g.guardian_id::text, g.first_name || ' ' || g.last_name, g.phone_number,
-			COALESCE(g.email, ''), lg.relationship, lg.is_primary_payer,
+			COALESCE(g.alt_phone, ''), COALESCE(g.email, ''),
+			COALESCE(g.village, ''), COALESCE(g.occupation, ''),
+			g.consent_photo, g.consent_medical, g.consent_data,
+			lg.relationship, lg.is_primary_payer,
 			lg.is_emergency_contact, lg.can_collect, lg.can_view_fees
 		 FROM learner_guardians lg
 		 JOIN guardians g ON g.guardian_id = lg.guardian_id
 		 WHERE lg.learner_id = $1 AND lg.guardian_id = $2`,
 		learnerID, guardianID,
 	).Scan(
-		&link.GuardianID, &link.FullName, &link.PhoneNumber, &link.Email,
+		&link.GuardianID, &link.FullName, &link.PhoneNumber, &link.AltPhone, &link.Email,
+		&link.Village, &link.Occupation,
+		&link.ConsentPhoto, &link.ConsentMedical, &link.ConsentData,
 		&link.Relationship, &link.IsPrimaryPayer, &link.IsEmergencyContact,
 		&link.CanCollect, &link.CanViewFees,
 	); err != nil {
