@@ -99,9 +99,9 @@ Otherwise the run reports the new `APP_VERSION` while it builds the old code.
 
 ## Add or change school host names (COMPLEMENT_HOSTS)
 
-`COMPLEMENT_HOSTS` is a comma-separated list of extra host names served by Caddy. Leave it blank to serve only `DOMAIN`.
+`COMPLEMENT_HOSTS` is a space-separated list of extra host names served by Caddy (comma and space also works). Leave it blank to serve only `DOMAIN`.
 
-1. Edit `COMPLEMENT_HOSTS` in the host `.env.prod` (or staging env), e.g. `mandongoi.termly.co.ke,kitui-central.termly.co.ke`.
+1. Edit `COMPLEMENT_HOSTS` in the host `.env.prod` (or staging env), e.g. `mandongoi.termly.co.ke kitui-central.termly.co.ke`.
 2. Reload Caddy so it reads the new list:
 
 ```bash
