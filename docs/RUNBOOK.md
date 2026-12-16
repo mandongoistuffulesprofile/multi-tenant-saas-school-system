@@ -97,6 +97,39 @@ git -C <path> fetch origin && git -C <path> checkout <sha>
 
 Otherwise the run reports the new `APP_VERSION` while it builds the old code.
 
+## Add or change school host names (COMPLEMENT_HOSTS)
+
+`COMPLEMENT_HOSTS` is a comma-separated list of extra host names served by Caddy. Leave it blank to serve only `DOMAIN`.
+
+1. Edit `COMPLEMENT_HOSTS` in the host `.env.prod` (or staging env), e.g. `mandongoi.termly.co.ke,kitui-central.termly.co.ke`.
+2. Reload Caddy so it reads the new list:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.prod.yml up -d --force-recreate caddy
+```
+
+Caddy obtains a certificate for each new host on first request.
+
+3. Check the Caddy log for each new host:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.prod.yml logs --tail=50 caddy
+```
+
+4. Verify TLS with a request to each host:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' https://<host>/health
+```
+
+If a certificate fails:
+
+- Confirm DNS for the host points to this server (`dig +short <host>`).
+- Confirm ports 80 and 443 are open to the internet; ACME needs them.
+- Read the Caddy log for the ACME error and fix the cause (usually a wrong or missing DNS record).
+- If a host must be dropped, remove it from `COMPLEMENT_HOSTS` and repeat the reload step. Caddy stops serving that host.
+- Caddy keeps issued certificates in the `caddy_data` volume. Do not delete that volume unless you want to force re-issuance.
+
 ## Database down
 
 Symptoms: `/health/ready` returns 503 with `"dependency":"database"`; API logs show `pq:` errors.
