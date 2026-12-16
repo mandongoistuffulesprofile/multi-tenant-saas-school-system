@@ -40,6 +40,15 @@ func (h *Handler) UpdateSubscription(c *gin.Context) {
 		validation.NotFound(c, "Subscription not found")
 		return
 	}
+	// Reactivating a lapsed plan has to start a new period here. Leaving the old
+	// end date in place meant the sweep suspended the school again on its next
+	// pass unless someone clicked Mark paid.
+	if status == "ACTIVE" {
+		if err := activateSubscription(h.q(c), subscriptionID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"subscription_id": subscriptionID})
 }
 

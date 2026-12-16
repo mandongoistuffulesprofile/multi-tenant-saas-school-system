@@ -386,3 +386,148 @@ func TestSubscriptionSweepHonoursTheYearlyCycle(t *testing.T) {
 		t.Fatalf("yearly ends_at is %s, want %s", endsAt, wantEnd)
 	}
 }
+
+// setActivation records the instant a plan became ACTIVE, which is what the
+// sweep reads when it sets the end date.
+func setActivation(t *testing.T, h *Handler, tenantID string, at time.Time) {
+	t.Helper()
+	tx := platformTx(t, h)
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE subscriptions SET activated_at = $2 WHERE tenant_id = $1`, tenantID, at); err != nil {
+		t.Fatalf("set activation: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit activation: %v", err)
+	}
+}
+
+// A plan that is activated with a stale or missing end date has to get a due
+// date from its own cycle in the sweep. Before this, only an operator clicking
+// Mark paid produced a correct date, and a reactivated school was moved back to
+// PAST_DUE on the next pass.
+func TestSubscriptionSweepDatesANewlyActivatedPlan(t *testing.T) {
+	h, worker := newSubscriptionWorker(t)
+	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+	id := func(name string) string { return "activation-" + name + "-" + token }
+
+	// Reactivated monthly plan whose previous period ended long ago.
+	monthly := id("monthly")
+	seedSubscription(t, h, monthly, "ACTIVE", "MONTHLY", base.AddDate(0, -3, 0), ptrTime(base.AddDate(0, -2, 0)))
+	setActivation(t, h, monthly, base)
+
+	// Same for a yearly plan: the cycle decides the length.
+	yearly := id("yearly")
+	seedSubscription(t, h, yearly, "ACTIVE", "YEARLY", base.AddDate(-2, 0, 0), ptrTime(base.AddDate(-1, 0, 0)))
+	setActivation(t, h, yearly, base)
+
+	// A paid renewal already has a later end date; activation must not shorten it.
+	paid := id("paid")
+	seedSubscription(t, h, paid, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), ptrTime(base.AddDate(0, 0, 10)))
+	setActivation(t, h, paid, base.AddDate(0, 0, -1))
+
+	res, err := worker.Sweep(context.Background(), base)
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if res.ActivationDated != 2 {
+		t.Fatalf("activation dated = %d, want 2", res.ActivationDated)
+	}
+
+	status, endsAt := readSubscription(t, h, monthly)
+	if status != "ACTIVE" {
+		t.Fatalf("monthly status is %q, want ACTIVE", status)
+	}
+	if want := base.AddDate(0, 1, 0); !endsAt.Equal(want) {
+		t.Fatalf("monthly ends_at is %s, want %s", endsAt, want)
+	}
+
+	status, endsAt = readSubscription(t, h, yearly)
+	if status != "ACTIVE" {
+		t.Fatalf("yearly status is %q, want ACTIVE", status)
+	}
+	if want := base.AddDate(1, 0, 0); !endsAt.Equal(want) {
+		t.Fatalf("yearly ends_at is %s, want %s", endsAt, want)
+	}
+
+	status, endsAt = readSubscription(t, h, paid)
+	if status != "ACTIVE" {
+		t.Fatalf("paid status is %q, want ACTIVE", status)
+	}
+	if want := base.AddDate(0, 0, 10); !endsAt.Equal(want) {
+		t.Fatalf("paid ends_at is %s, want the renewal date %s", endsAt, want)
+	}
+
+	// The date is written once; a later sweep must report no activation work.
+	res, err = worker.Sweep(context.Background(), base)
+	if err != nil {
+		t.Fatalf("second sweep: %v", err)
+	}
+	if res.ActivationDated != 0 {
+		t.Fatalf("second sweep dated %d activations, want 0", res.ActivationDated)
+	}
+}
+
+func ptrTime(at time.Time) *time.Time { return &at }
+
+// The API is the other activation path. Upserting a plan as ACTIVE has to start
+// a period, or the tenant gate reads the old, expired date on the next request.
+func TestUpsertSubscriptionActivatesWithACycleEndDate(t *testing.T) {
+	h, _ := newSubscriptionWorker(t)
+	base := time.Now().UTC()
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	post := func(body map[string]any) *httptest.ResponseRecorder {
+		payload, _ := json.Marshal(body)
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/platform/subscriptions", strings.NewReader(string(payload)))
+		c.Request.Header.Set("Content-Type", "application/json")
+		tx := platformTx(t, h)
+		c.Set("tx", tx)
+		h.UpsertSubscription(c)
+		if w.Code != http.StatusOK {
+			tx.Rollback()
+			t.Fatalf("upsert: got %d, want 200: %s", w.Code, w.Body.String())
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatalf("commit upsert: %v", err)
+		}
+		return w
+	}
+
+	var planID string
+	tx := platformTx(t, h)
+	if err := tx.QueryRow(`SELECT plan_id FROM plans WHERE plan_code = 'STANDARD'`).Scan(&planID); err != nil {
+		tx.Rollback()
+		t.Fatalf("pick plan: %v", err)
+	}
+	tx.Rollback()
+
+	// A school reactivated after its period ran out.
+	stale := "activation-stale-" + token
+	seedSubscription(t, h, stale, "ACTIVE", "MONTHLY", base.AddDate(0, -2, 0), ptrTime(base.AddDate(0, -1, 0)))
+
+	post(map[string]any{"tenant_id": stale, "plan_id": planID, "status": "ACTIVE"})
+
+	status, endsAt := readSubscription(t, h, stale)
+	if status != "ACTIVE" {
+		t.Fatalf("status is %q, want ACTIVE", status)
+	}
+	days := int(time.Until(endsAt).Hours() / 24)
+	if days < 27 || days > 31 {
+		t.Fatalf("ends_at is %s (%d days away), want one month from activation", endsAt, days)
+	}
+
+	// Activating a plan that still has a live period must not shorten it.
+	live := "activation-live-" + token
+	liveEnd := base.AddDate(0, 0, 10)
+	seedSubscription(t, h, live, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), &liveEnd)
+
+	post(map[string]any{"tenant_id": live, "plan_id": planID, "status": "ACTIVE"})
+
+	// Postgres keeps microseconds, so compare to that precision.
+	if _, endsAt := readSubscription(t, h, live); endsAt.Sub(liveEnd).Abs() > time.Microsecond {
+		t.Fatalf("live ends_at is %s, want the untouched %s", endsAt, liveEnd)
+	}
+}

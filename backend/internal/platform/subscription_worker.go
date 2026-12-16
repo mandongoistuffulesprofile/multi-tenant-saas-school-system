@@ -30,6 +30,7 @@ const defaultSubscriptionSweepInterval = time.Hour
 // returned so an operator can see the job did work.
 type SubscriptionSweepResult struct {
 	EndDatesSet     int
+	ActivationDated int
 	Reactivated     int
 	MarkedPastDue   int
 	Suspended       int
@@ -108,10 +109,11 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 			w.logger.Error("Subscription sweep failed", "error", err)
 			return
 		}
-		if res.EndDatesSet+res.Reactivated+res.MarkedPastDue+res.Suspended+
+		if res.EndDatesSet+res.ActivationDated+res.Reactivated+res.MarkedPastDue+res.Suspended+
 			res.RemindersBefore+res.RemindersAfter > 0 {
 			w.logger.Info("Subscription sweep moved subscriptions",
 				"end_dates_set", res.EndDatesSet,
+				"activation_dated", res.ActivationDated,
 				"reactivated", res.Reactivated,
 				"past_due", res.MarkedPastDue,
 				"suspended", res.Suspended,
@@ -137,11 +139,15 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 //
 //  1. An ACTIVE subscription with no end date gets one: start plus one billing
 //     cycle. This covers schools onboarded before ends_at was written.
-//  2. A PAST_DUE subscription whose end date has moved into the future was
+//  2. A newly activated plan gets its end date from the activation instant plus
+//     one billing cycle, so a due date no longer depends on an operator
+//     clicking Mark paid. A paid renewal already has a later end date and is
+//     left alone.
+//  3. A PAST_DUE subscription whose end date has moved into the future was
 //     paid, so it becomes ACTIVE again.
-//  3. An ACTIVE subscription whose end date has passed becomes PAST_DUE.
-//  4. A PAST_DUE subscription whose grace period has passed becomes SUSPENDED.
-//  5. An ACTIVE subscription ending within the reminder lead gets one reminder
+//  4. An ACTIVE subscription whose end date has passed becomes PAST_DUE.
+//  5. A PAST_DUE subscription whose grace period has passed becomes SUSPENDED.
+//  6. An ACTIVE subscription ending within the reminder lead gets one reminder
 //     email; a PAST_DUE or SUSPENDED subscription gets one after it ends.
 //
 // Every lifecycle step is one UPDATE in one transaction, so a sweep is all or
@@ -183,7 +189,23 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	}
 	res.EndDatesSet = affected(updated)
 
-	// 2. A renewal pushes the end date past now; the subscription is active.
+	// 2. A plan that became ACTIVE without a usable end date gets one from the
+	// activation instant. Without this a school reactivated in the console kept
+	// its old end date and the next sweep sent it straight back to PAST_DUE,
+	// unless an operator clicked Mark paid first.
+	updated, err = tx.ExecContext(ctx,
+		`UPDATE subscriptions
+		    SET ends_at = activated_at + `+oneCycle+`,
+		        updated_at = $1
+		  WHERE status = 'ACTIVE' AND activated_at IS NOT NULL
+		    AND (ends_at IS NULL OR ends_at < activated_at)`,
+		now)
+	if err != nil {
+		return res, fmt.Errorf("date activated plans: %w", err)
+	}
+	res.ActivationDated = affected(updated)
+
+	// 3. A renewal pushes the end date past now; the subscription is active.
 	updated, err = tx.ExecContext(ctx,
 		`UPDATE subscriptions
 		    SET status = 'ACTIVE', updated_at = $1
@@ -194,7 +216,7 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	}
 	res.Reactivated = affected(updated)
 
-	// 3. The period has ended: the school is in arrears but still has access.
+	// 4. The period has ended: the school is in arrears but still has access.
 	updated, err = tx.ExecContext(ctx,
 		`UPDATE subscriptions
 		    SET status = 'PAST_DUE', updated_at = $1
@@ -205,7 +227,7 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	}
 	res.MarkedPastDue = affected(updated)
 
-	// 4. The grace period is over: the subscription is suspended and the API
+	// 5. The grace period is over: the subscription is suspended and the API
 	// gate answers 402 to every non-admin request for this school.
 	updated, err = tx.ExecContext(ctx,
 		`UPDATE subscriptions
@@ -218,7 +240,7 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	}
 	res.Suspended = affected(updated)
 
-	// 5. Collect the reminders due at this instant, still under the platform
+	// 6. Collect the reminders due at this instant, still under the platform
 	// role so cross-tenant reads of subscriptions and memberships are allowed.
 	reminders, err := w.collectReminders(ctx, tx, now)
 	if err != nil {

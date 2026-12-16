@@ -788,7 +788,31 @@ func (h *Handler) UpsertSubscription(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
+	if status == "ACTIVE" {
+		if err := activateSubscription(h.q(c), subscriptionID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"subscription_id": subscriptionID})
+}
+
+// activateSubscription gives a subscription a due date from the current cycle.
+//
+// Activation used to change only the status, leaving an old end date in place:
+// the subscription sweep then moved the school straight back to PAST_DUE, and
+// the only way to get a correct date was for an operator to click Mark paid. A
+// live period is never overwritten, so a paid renewal keeps its later date.
+func activateSubscription(q queryer, subscriptionID string) error {
+	_, err := q.Exec(
+		`UPDATE subscriptions
+		    SET activated_at = now(),
+		        ends_at = now() + CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '1 month' END,
+		        updated_at = now()
+		  WHERE subscription_id = $1 AND status = 'ACTIVE'
+		    AND (ends_at IS NULL OR ends_at <= now())`,
+		subscriptionID)
+	return err
 }
 
 // CreateExport queues an export job.
