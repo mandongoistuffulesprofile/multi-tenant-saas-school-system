@@ -16,9 +16,11 @@ Point an A/AAAA record at the VPS. Caddy obtains and renews certificates automat
 
 ### School subdomains
 
-Each school is served from `<subdomain>.<PLATFORM_DOMAIN>`. Set `PLATFORM_DOMAIN`
-to the domain that carries the wildcard record, and `DOMAIN` to the address the
-platform itself answers on.
+Each school is served from `<subdomain>.<PLATFORM_DOMAIN>`. For the production
+domain `termly.co.ke`, a school such as `mandongoi` is served from
+`mandongoi.termly.co.ke`. Set `PLATFORM_DOMAIN=termly.co.ke` (the domain that
+carries the wildcard record), and `DOMAIN` to the address the platform itself
+answers on, for example `app.termly.co.ke`.
 
 1. DNS: `A` record for `DOMAIN` and a wildcard `A` record `*.<PLATFORM_DOMAIN>`
 to the same address. One wildcard record covers every school, including schools
@@ -28,9 +30,11 @@ wildcard certificate needs DNS-01 (`tls { dns <provider> ... }` or
 `docker run caddy build-info` with the provider module). Two working choices:
    - add each school host to the site address in
      `infrastructure/docker/Caddyfile`, for example
-     `{$DOMAIN}, kitui-central.{$PLATFORM_DOMAIN}, mwingi-academy.{$PLATFORM_DOMAIN} {`.
+     `{$DOMAIN}, mandongoi.{$PLATFORM_DOMAIN}, kitui-central.{$PLATFORM_DOMAIN} {`.
      Caddy then gets one certificate per school over HTTP-01 and renews it.
-     Add the host when the school is onboarded.
+     Add the host when the school is onboarded. Add `PLATFORM_DOMAIN` to the
+     `caddy` service environment in `docker-compose.prod.yml` when the Caddyfile
+     uses it.
    - or use on-demand TLS with a custom Caddy build that has the DNS provider,
      which needs no Caddyfile edit per school.
 3. Sign-in: a visitor on a school subdomain gets that school code filled in on

@@ -6,25 +6,25 @@ import { getActiveTenantSubdomain } from "./tenantResolver";
 // user sees the ordinary sign-in form.
 describe("getActiveTenantSubdomain", () => {
   it("takes the school label from a school subdomain", () => {
-    expect(getActiveTenantSubdomain("kitui-central.skulapp.co.ke", "")).toBe("kitui-central");
+    expect(getActiveTenantSubdomain("mandongoi.termly.co.ke", "")).toBe("mandongoi");
   });
 
   it("is case-insensitive", () => {
-    expect(getActiveTenantSubdomain("Mwingi-Academy.Skulapp.co.ke", "")).toBe("mwingi-academy");
+    expect(getActiveTenantSubdomain("Mwingi-Academy.Termly.co.ke", "")).toBe("mwingi-academy");
   });
 
   it("does not treat the platform apex as a school", () => {
-    expect(getActiveTenantSubdomain("skulapp.co.ke", "")).toBe("");
+    expect(getActiveTenantSubdomain("termly.co.ke", "")).toBe("");
   });
 
   it("ignores reserved platform hosts", () => {
-    expect(getActiveTenantSubdomain("www.skulapp.co.ke", "")).toBe("");
-    expect(getActiveTenantSubdomain("api.skulapp.co.ke", "")).toBe("");
+    expect(getActiveTenantSubdomain("www.termly.co.ke", "")).toBe("");
+    expect(getActiveTenantSubdomain("api.termly.co.ke", "")).toBe("");
   });
 
   it("ignores deeper hosts and other domains", () => {
-    expect(getActiveTenantSubdomain("a.kitui-central.skulapp.co.ke", "")).toBe("");
-    expect(getActiveTenantSubdomain("kitui-central.other.example", "")).toBe("");
+    expect(getActiveTenantSubdomain("a.mandongoi.termly.co.ke", "")).toBe("");
+    expect(getActiveTenantSubdomain("mandongoi.other.example", "")).toBe("");
   });
 
   it("uses ?tenant= on localhost", () => {

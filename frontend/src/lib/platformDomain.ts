@@ -3,7 +3,7 @@
 // so it comes from VITE_PLATFORM_DOMAIN. Screens only show the host, but a
 // hardcoded domain would show a school the wrong address after a move.
 const PLATFORM_DOMAIN =
-  (import.meta.env.VITE_PLATFORM_DOMAIN as string | undefined)?.trim().toLowerCase() || "skulapp.co.ke";
+  (import.meta.env.VITE_PLATFORM_DOMAIN as string | undefined)?.trim().toLowerCase() || "termly.co.ke";
 
 export const platformDomain = PLATFORM_DOMAIN;
 
