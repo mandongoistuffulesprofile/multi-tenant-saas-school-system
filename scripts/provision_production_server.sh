@@ -54,6 +54,9 @@ if [[ ! -f "$ENV_FILE" ]]; then
   DB_PASSWORD=$(openssl rand -hex 24)
   cat >"$ENV_FILE" <<EOF
 DOMAIN=$DOMAIN
+# Optional extra school hosts Caddy serves with TLS. Leave empty to serve only
+# DOMAIN. Fill before the first deploy so the certificates can be issued.
+COMPLEMENT_HOSTS=${COMPLEMENT_HOSTS:-}
 APP_VERSION=$(date -u +%Y%m%d%H%M%S)
 
 POSTGRES_USER=skulapp_app

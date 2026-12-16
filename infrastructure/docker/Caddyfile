@@ -1,4 +1,13 @@
-{$DOMAIN} {
+# HOSTS is the site list Caddy serves. A blank COMPLEMENT_HOSTS keeps the
+# original single-domain setup; each added host gets its own TLS certificate.
+host_list: >-
+	{$DOMAIN}
+	{$COMPLEMENT_HOSTS}
+
+# for example mandongoi.termly.co.ke,kitui-central.termly.co.ke.
+# Blank keeps the original single-domain setup.
+# Caddy 2.10 requires one named site list before the first site block.
+{$host_list} {
 	encode zstd gzip
 
 	header {

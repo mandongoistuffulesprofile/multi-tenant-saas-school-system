@@ -193,6 +193,10 @@ services:
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN}
+      # Blank = only DOMAIN is served (the original single-domain setup).
+      # Otherwise a comma-separated list of extra hosts, for example
+      # mandongoi.termly.co.ke,kitui-central.termly.co.ke.
+      COMPLEMENT_HOSTS: ${COMPLEMENT_HOSTS:-}
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
