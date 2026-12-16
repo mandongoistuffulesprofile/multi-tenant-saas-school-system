@@ -131,6 +131,7 @@ type Subscription struct {
 	Status         string `json:"status"`
 	StartedAt      string `json:"started_at"`
 	EndsAt         string `json:"ends_at,omitempty"`
+	EndsAtSource   string `json:"ends_at_source,omitempty"`
 	AutoRenew      bool   `json:"auto_renew"`
 	CreatedBy      string `json:"created_by,omitempty"`
 	CreatedAt      string `json:"created_at"`
@@ -142,8 +143,8 @@ type Subscription struct {
 func (h *Handler) ListSubscriptions(c *gin.Context) {
 	rows, err := h.q(c).Query(
 		`SELECT subscription_id, tenant_id, plan_id, status, started_at,
-			COALESCE(ends_at::text, ''), auto_renew, COALESCE(created_by::text, ''),
-			created_at, updated_at
+			COALESCE(ends_at::text, ''), COALESCE(ends_at_source, ''), auto_renew,
+			COALESCE(created_by::text, ''), created_at, updated_at
 		 FROM subscriptions ORDER BY created_at DESC`,
 	)
 	if err != nil {
@@ -156,7 +157,7 @@ func (h *Handler) ListSubscriptions(c *gin.Context) {
 	for rows.Next() {
 		var s Subscription
 		if err := rows.Scan(&s.SubscriptionID, &s.TenantID, &s.PlanID, &s.Status,
-			&s.StartedAt, &s.EndsAt, &s.AutoRenew, &s.CreatedBy, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			&s.StartedAt, &s.EndsAt, &s.EndsAtSource, &s.AutoRenew, &s.CreatedBy, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			validation.DBError(c, err)
 			return
 		}

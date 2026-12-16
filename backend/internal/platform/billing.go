@@ -317,6 +317,7 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 		`UPDATE subscriptions
 		    SET status = 'ACTIVE',
 		        ends_at = GREATEST(COALESCE(ends_at, now()), now()) + $2::interval,
+		        ends_at_source = 'RENEWAL',
 		        updated_at = now()
 		  WHERE subscription_id = $1
 		  RETURNING COALESCE(ends_at::text, '')`,

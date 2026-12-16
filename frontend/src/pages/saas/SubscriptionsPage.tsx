@@ -277,8 +277,21 @@ export default function SubscriptionsPage() {
             },
             {
               key: "ends_at",
-              header: t("saas.due_date", { defaultValue: "Due date" }),
+              header: "End date",
               render: (row: any) => (row.ends_at ? new Date(row.ends_at).toLocaleDateString() : "—"),
+            },
+            {
+              key: "ends_at_source",
+              header: "End date from",
+              render: (row: any) => {
+                if (!row.ends_at) return "—";
+                const labels: Record<string, string> = {
+                  ACTIVATION: "Activation",
+                  RENEWAL: "Renewal",
+                  INITIAL: "Initial period",
+                };
+                return labels[row.ends_at_source] || "Not recorded";
+              },
             },
             {
               key: "auto_renew",

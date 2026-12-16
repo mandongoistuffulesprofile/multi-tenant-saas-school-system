@@ -186,6 +186,7 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	updated, err := tx.ExecContext(ctx,
 		`UPDATE subscriptions
 		    SET ends_at = COALESCE(started_at, $1) + `+oneCycle+`,
+		        ends_at_source = 'INITIAL',
 		        updated_at = $1
 		  WHERE status = 'ACTIVE' AND ends_at IS NULL`,
 		now)
@@ -201,6 +202,7 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 	updated, err = tx.ExecContext(ctx,
 		`UPDATE subscriptions
 		    SET ends_at = activated_at + `+oneCycle+`,
+		        ends_at_source = 'ACTIVATION',
 		        updated_at = $1
 		  WHERE status = 'ACTIVE' AND activated_at IS NOT NULL
 		    AND (ends_at IS NULL OR ends_at < activated_at)`,
@@ -521,6 +523,7 @@ func applyPaidPlatformInvoices(q queryer, now time.Time, limit int, onlyInvoiceI
 			    SET status = 'ACTIVE',
 			        ends_at = GREATEST(COALESCE(ends_at, $1), $1)
 			                  + (CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '1 month' END) * $3,
+			        ends_at_source = 'RENEWAL',
 			        updated_at = $1
 			  WHERE tenant_id = $2`,
 			now, tenantID, cycles)

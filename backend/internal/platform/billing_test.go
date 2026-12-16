@@ -162,6 +162,77 @@ func insertPlatformInvoice(t *testing.T, h *Handler, tenantID, number, status st
 	return id
 }
 
+func readSubscriptionEndSource(t *testing.T, h *Handler, tenantID string) string {
+	t.Helper()
+	tx := platformTx(t, h)
+	defer tx.Rollback()
+	var source string
+	if err := tx.QueryRow(
+		`SELECT COALESCE(ends_at_source, '') FROM subscriptions WHERE tenant_id = $1`, tenantID,
+	).Scan(&source); err != nil {
+		t.Fatalf("read ends_at_source: %v", err)
+	}
+	return source
+}
+
+func TestListSubscriptionsReportsEndDateSource(t *testing.T) {
+	h, worker := newSubscriptionWorker(t)
+	now := time.Now().UTC()
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	// Activation path: an expired subscription reactivated in the console.
+	activated := "source-activated-" + token
+	seedSubscription(t, h, activated, "ACTIVE", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
+	cleanupInvoices(t, h, activated)
+	activatedSubID := subscriptionIDFor(t, h, activated)
+	w := billingCall(t, h, http.MethodPatch, "/platform/subscriptions/"+activatedSubID,
+		map[string]any{"status": "ACTIVE"}, gin.Params{{Key: "id", Value: activatedSubID}}, h.UpdateSubscription)
+	if w.Code != http.StatusOK {
+		t.Fatalf("reactivate subscription: got %d, want 200: %s", w.Code, w.Body.String())
+	}
+	if source := readSubscriptionEndSource(t, h, activated); source != "ACTIVATION" {
+		t.Fatalf("activated source = %q, want ACTIVATION", source)
+	}
+
+	// Renewal path: a paid invoice credited by the sweep.
+	renewed := "source-renewed-" + token
+	seedSubscription(t, h, renewed, "PAST_DUE", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
+	cleanupInvoices(t, h, renewed)
+	insertPlatformInvoice(t, h, renewed, "SRC-PAID-"+token, "PAID", nil)
+	if _, err := worker.Sweep(context.Background(), now); err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if source := readSubscriptionEndSource(t, h, renewed); source != "RENEWAL" {
+		t.Fatalf("renewed source = %q, want RENEWAL", source)
+	}
+
+	// The platform list returns the end date and its source for both schools.
+	w = billingCall(t, h, http.MethodGet, "/platform/subscriptions", nil, nil, h.ListSubscriptions)
+	if w.Code != http.StatusOK {
+		t.Fatalf("list subscriptions: got %d, want 200: %s", w.Code, w.Body.String())
+	}
+	var subs []Subscription
+	if err := json.Unmarshal(w.Body.Bytes(), &subs); err != nil {
+		t.Fatalf("decode subscriptions: %v", err)
+	}
+	byTenant := map[string]Subscription{}
+	for _, sub := range subs {
+		byTenant[sub.TenantID] = sub
+	}
+	for tenantID, wantSource := range map[string]string{activated: "ACTIVATION", renewed: "RENEWAL"} {
+		sub, ok := byTenant[tenantID]
+		if !ok {
+			t.Fatalf("subscription for %s missing from list", tenantID)
+		}
+		if sub.EndsAt == "" {
+			t.Fatalf("%s ends_at is empty, want a date", tenantID)
+		}
+		if sub.EndsAtSource != wantSource {
+			t.Fatalf("%s ends_at_source = %q, want %q", tenantID, sub.EndsAtSource, wantSource)
+		}
+	}
+}
+
 func readInvoicePayment(t *testing.T, h *Handler, id string) (status string, paidAt, appliedAt *time.Time) {
 	t.Helper()
 	tx := platformTx(t, h)
@@ -223,6 +294,11 @@ func TestSubscriptionSweepRenewsFromPaidPlatformInvoices(t *testing.T) {
 	}
 	if !endsAt.Equal(wantYearlyEnd) {
 		t.Fatalf("yearly ends_at = %s, want %s (one year from the sweep instant)", endsAt, wantYearlyEnd)
+	}
+	for tenantID, wantSource := range map[string]string{monthly: "RENEWAL", yearly: "RENEWAL"} {
+		if source := readSubscriptionEndSource(t, h, tenantID); source != wantSource {
+			t.Fatalf("%s ends_at_source = %q, want %q", tenantID, source, wantSource)
+		}
 	}
 
 	if status, _ := readSubscription(t, h, unpaid); status != "PAST_DUE" {

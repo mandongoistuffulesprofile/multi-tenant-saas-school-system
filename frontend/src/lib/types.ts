@@ -1058,6 +1058,7 @@ export interface Subscription {
   status: string; // ACTIVE, PAST_DUE, CANCELLED, SUSPENDED
   started_at: Timestamp;
   ends_at?: Timestamp | null;
+  ends_at_source?: "INITIAL" | "ACTIVATION" | "RENEWAL" | string | null;
   auto_renew: boolean;
   created_by?: ID | null;
   created_at: Timestamp;
