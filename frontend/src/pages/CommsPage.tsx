@@ -113,6 +113,7 @@ export default function CommsPage() {
   const [optOuts, setOptOuts] = useState<OptOut[]>([]);
   const [contacts, setContacts] = useState<ContactOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [moduleDisabled, setModuleDisabled] = useState(false);
   const [activeTab, setActiveTab] = useState<"templates" | "messages" | "broadcasts" | "optouts">("messages");
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -192,7 +193,12 @@ export default function CommsPage() {
         setContacts([...guardianOpts, ...staffOpts]);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err: any) => {
+        if (err?.response?.data?.code === "MODULE_DISABLED" || err?.response?.status === 403) {
+          setModuleDisabled(true);
+        }
+        setLoading(false);
+      });
   };
 
   const contactLabelFor = (userId: string) =>
@@ -492,6 +498,13 @@ export default function CommsPage() {
 
         {loading ? (
           <Skeleton rows={5} columns={4} />
+        ) : moduleDisabled ? (
+          <div className="card p-8 text-center space-y-2">
+            <h2 className="text-subheading text-slate-900">Communications module is disabled</h2>
+            <p className="text-sm text-slate-600">
+              This school has turned off the Communications module. Turn it back on under Module Settings to use templates, broadcasts, and notices.
+            </p>
+          </div>
         ) : (
           <>
             {activeTab === "templates" && (

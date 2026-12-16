@@ -111,6 +111,7 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/school", label: "school" },
       { path: "/billing", label: "Billing" },
       { path: "/integrations", label: "integrations" },
+      { path: "/modules", label: "Module Settings" },
       { path: "/gate/admin", label: "gate_admin" },
       { path: "/gate", label: "gate_terminal" },
     ],
@@ -145,6 +146,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/school": SCHOOL_ADMIN_ROLES,
   "/billing": SCHOOL_ADMIN_ROLES,
   "/integrations": SCHOOL_ADMIN_ROLES,
+  "/modules": SCHOOL_ADMIN_ROLES,
   "/gate/admin": SCHOOL_ADMIN_ROLES,
   "/gate": ACADEMIC_ROLES,
 };
@@ -252,6 +254,7 @@ export default function Layout({ children }: LayoutProps) {
   });
   const [palette, setPalette] = useState<PaletteState>({ open: false, query: "" });
   const [badges, setBadges] = useState<Record<string, number | string | null>>({});
+  const [moduleFlags, setModuleFlags] = useState<Record<string, boolean>>({});
   const [showRecoveryHint, setShowRecoveryHint] = useState(false);
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -311,6 +314,23 @@ export default function Layout({ children }: LayoutProps) {
   useEffect(() => {
     void loadCustomizations(tenantId);
   }, [tenantId, loadCustomizations]);
+
+  useEffect(() => {
+    const isSchoolAdmin = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as any));
+    if (!isSchoolAdmin || !tenantId) return;
+    let alive = true;
+    api
+      .get("/admin/modules")
+      .then((r) => {
+        if (alive) setModuleFlags(r.data?.modules ?? {});
+      })
+      .catch(() => {
+        /* keep defaults */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tenantId, roles]);
 
   useEffect(() => {
     const numericRoles = ["ADMIN", "SCHOOL_ADMIN", "HEAD", "DEPUTY", "BURSAR"];
@@ -382,9 +402,15 @@ export default function Layout({ children }: LayoutProps) {
     const baseAllowed = (ALL_ITEM_ROLES[path] || []).some((r) => roles.includes(r));
     const cap = ITEM_CAPABILITIES[path];
     if (cap && hasRoleCapability(roles, cap, rolePermissions)) {
-      return true;
+      // fall through to module checks below
+    } else if (!baseAllowed) {
+      return false;
     }
-    return baseAllowed;
+    // Hide menus for modules the school has turned off.
+    if ((path === "/comms" || path === "/comms/compose") && moduleFlags.COMMS === false) {
+      return false;
+    }
+    return true;
   };
   const canSeeItem = (item: SideItem) => allowed(item.path);
 

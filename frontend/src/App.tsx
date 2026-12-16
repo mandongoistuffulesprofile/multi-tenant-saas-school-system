@@ -49,6 +49,7 @@ const SchoolPickerPage = lazy(() => import("./pages/SchoolPickerPage"));
 const SchoolProfilePage = lazy(() => import("./pages/SchoolProfilePage"));
 const BillingPage = lazy(() => import("./pages/BillingPage"));
 const IntegrationsPage = lazy(() => import("./pages/IntegrationsPage"));
+const ModuleSettingsPage = lazy(() => import("./pages/ModuleSettingsPage"));
 const AcademicCalendarPage = lazy(() => import("./pages/AcademicCalendarPage"));
 const StaffPage = lazy(() => import("./pages/StaffPage"));
 const LearnersPage = lazy(() => import("./pages/LearnersPage"));
@@ -215,6 +216,7 @@ export default function App() {
             <Route path="/billing" element={guard(SCHOOL_ADMIN_ROLES, page(BillingPage))} />
             <Route path="/gate/admin" element={guard(SCHOOL_ADMIN_ROLES, page(GateAdminPage))} />
             <Route path="/integrations" element={guard(SCHOOL_ADMIN_ROLES, page(IntegrationsPage))} />
+            <Route path="/modules" element={guard(SCHOOL_ADMIN_ROLES, page(ModuleSettingsPage))} />
             <Route path="/calendar" element={guard(ADMIN_ROLES, page(AcademicCalendarPage))} />
             <Route path="/staff" element={guard(ADMIN_ROLES, page(StaffPage))} />
             <Route path="/learners" element={guard(ACADEMIC_ROLES, page(LearnersPage))} />
