@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { useToast } from "../components/toast/ToastProvider";
 import RoleCard from "../components/atoms/RoleCard";
 import { formatTermDates, type TenantMembership } from "../components/molecules/TenantSwitcher";
+import { getActiveTenantSubdomain } from "../utils/tenantResolver";
 
 type Stage = "login" | "pick-school";
 
@@ -14,8 +15,10 @@ type Membership = TenantMembership;
 
 export default function LoginPage() {
   const [stage, setStage] = useState<Stage>("login");
-  const [showSchoolCode, setShowSchoolCode] = useState(false);
-  const [tenantCode, setTenantCode] = useState("");
+  // A school opens its own subdomain, so the code comes from the address. The
+  // field stays editable for staff who sign in from the platform address.
+  const [showSchoolCode, setShowSchoolCode] = useState(() => getActiveTenantSubdomain() !== "");
+  const [tenantCode, setTenantCode] = useState(() => getActiveTenantSubdomain());
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
