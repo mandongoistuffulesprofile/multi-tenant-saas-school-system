@@ -612,3 +612,92 @@ func TestSendBillingRemindersSkipsNotYetDueAndHonoursSevenDayHold(t *testing.T) 
 		t.Fatalf("second run sent %d reminders, want 0: %+v", len(sender.sent), sender.sent)
 	}
 }
+
+// The scheduled worker must send overdue reminders on its own, without an
+// admin calling the endpoint. RunEvery runs one pass on boot and then ticks,
+// so a short interval exercises the scheduled path end to end.
+func TestSubscriptionWorkerRunSendsOverdueBillingReminders(t *testing.T) {
+	h, worker := newSubscriptionWorker(t)
+	now := time.Now().UTC()
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+	tenantID := "billing-scheduled-" + token
+	seedSubscription(t, h, tenantID, "ACTIVE", "MONTHLY", now.AddDate(0, -1, 0), ptrTime(now.AddDate(0, 1, 0)))
+	cleanupInvoices(t, h, tenantID)
+	address := "billing-scheduled-admin-" + token + "@example.test"
+	seedSchoolAdmin(t, h, tenantID, address)
+
+	number := "REM-SCHEDULED-" + token
+	tx := platformTx(t, h)
+	var invoiceID string
+	if err := tx.QueryRow(
+		`INSERT INTO platform_invoices (tenant_id, invoice_number, amount, currency, status, issue_date, due_date)
+		 VALUES ($1, $2, 750, 'KES', 'SENT', CURRENT_DATE, $3::date)
+		 RETURNING invoice_id`,
+		tenantID, number, now.AddDate(0, 0, -3).Format("2006-01-02")).Scan(&invoiceID); err != nil {
+		tx.Rollback()
+		t.Fatalf("insert overdue invoice: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit overdue invoice: %v", err)
+	}
+
+	var sent []sentMail
+	worker.sendEmail = func(to, subject, body string) error {
+		sent = append(sent, sentMail{to: to, subject: subject, body: body})
+		return nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		worker.RunEvery(ctx, 20*time.Millisecond)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	readReminderAt := func() *time.Time {
+		t.Helper()
+		rtx := platformTx(t, h)
+		defer rtx.Rollback()
+		var at *time.Time
+		if err := rtx.QueryRow(`SELECT reminder_sent_at FROM platform_invoices WHERE invoice_id = $1`, invoiceID).Scan(&at); err != nil {
+			t.Fatalf("read reminder_sent_at: %v", err)
+		}
+		return at
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if at := readReminderAt(); at != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			cancel()
+			<-done
+			t.Fatal("scheduled worker did not stamp reminder_sent_at for the overdue invoice")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	<-done
+
+	found := false
+	for _, mail := range sent {
+		if mail.to != address {
+			continue
+		}
+		found = true
+		if !strings.Contains(mail.subject, number) {
+			t.Fatalf("scheduled reminder subject %q does not name invoice %s", mail.subject, number)
+		}
+		if !strings.Contains(mail.body, number) {
+			t.Fatalf("scheduled reminder body %q does not name invoice %s", mail.body, number)
+		}
+	}
+	if !found {
+		t.Fatalf("scheduled worker sent no reminder to %s: %+v", address, sent)
+	}
+}

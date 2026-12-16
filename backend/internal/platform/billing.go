@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -419,99 +418,18 @@ func (h *Handler) MarkPlatformInvoicePaid(c *gin.Context) {
 
 // SendBillingReminders answers POST /platform/billing/reminders. It emails the
 // school administrators of every invoice past its due date, at most once every
-// seven days per invoice.
+// seven days per invoice. The scheduled subscription worker runs the same code.
 func (h *Handler) SendBillingReminders(c *gin.Context) {
-	q := h.q(c)
-	rows, err := q.Query(
-		`SELECT invoice_id, tenant_id, invoice_number, amount, COALESCE(currency, 'KES'),
-		        COALESCE(due_date::text, '')
-		   FROM platform_invoices
-		  WHERE status <> 'PAID'
-		    AND due_date IS NOT NULL
-		    AND due_date <= CURRENT_DATE
-		    AND (reminder_sent_at IS NULL OR reminder_sent_at < now() - interval '7 days')
-		  ORDER BY due_date ASC
-		  LIMIT 200`,
-	)
+	worker := NewSubscriptionWorker(h.service.database.DB.DB, nil)
+	res, err := worker.SendOverdueBillingReminders(c.Request.Context(), time.Now().UTC())
 	if err != nil {
 		validation.DBError(c, err)
 		return
 	}
-
-	type overdue struct {
-		ID, TenantID, Number, Currency, DueDate string
-		Amount                                  float64
-	}
-	var list []overdue
-	for rows.Next() {
-		var o overdue
-		if err := rows.Scan(&o.ID, &o.TenantID, &o.Number, &o.Amount, &o.Currency, &o.DueDate); err != nil {
-			rows.Close()
-			validation.DBError(c, err)
-			return
-		}
-		list = append(list, o)
-	}
-	rows.Close()
-
-	sent, skipped, failed := 0, 0, 0
-	for _, o := range list {
-		var emails []string
-		emailRows, err := q.Query(
-			`SELECT DISTINCT u.email
-			   FROM users u
-			   JOIN tenant_memberships tm ON tm.user_id = u.user_id
-			  WHERE tm.tenant_id = $1 AND tm.status = 'ACTIVE'
-			    AND tm.role IN ('SCHOOL_ADMIN', 'ADMIN')
-			    AND u.email IS NOT NULL AND u.email <> ''`,
-			o.TenantID,
-		)
-		if err != nil {
-			skipped++
-			continue
-		}
-		for emailRows.Next() {
-			var address string
-			if scanErr := emailRows.Scan(&address); scanErr == nil && address != "" {
-				emails = append(emails, address)
-			}
-		}
-		emailRows.Close()
-		if len(emails) == 0 {
-			skipped++
-			continue
-		}
-		if email.Default == nil {
-			skipped++
-			continue
-		}
-		body := fmt.Sprintf(
-			"<p>The Skulapp invoice <strong>%s</strong> for %s %.2f was due on %s and is still unpaid.</p>"+
-				"<p>Pay it to keep the school's access. If you have already paid, send the payment reference to support.</p>",
-			o.Number, o.Currency, o.Amount, o.DueDate,
-		)
-		ok := true
-		for _, to := range emails {
-			if err := email.Default.Send(to, "Skulapp invoice "+o.Number+" is overdue", body); err != nil {
-				ok = false
-			}
-		}
-		if !ok {
-			failed++
-			continue
-		}
-		if _, err := q.Exec(
-			`UPDATE platform_invoices SET reminder_sent_at = now(), updated_at = now() WHERE invoice_id = $1`,
-			o.ID,
-		); err != nil {
-			failed++
-			continue
-		}
-		h.auditPlatform(c, o.TenantID, "PLATFORM_BILLING_REMINDER_SENT", map[string]any{
-			"invoice": o.Number,
+	for _, sent := range res.SentInvoices {
+		h.auditPlatform(c, sent.TenantID, "PLATFORM_BILLING_REMINDER_SENT", map[string]any{
+			"invoice": sent.InvoiceNumber,
 		})
-		sent++
 	}
-
-	c.JSON(http.StatusOK, gin.H{"sent": sent, "skipped": skipped, "failed": failed})
+	c.JSON(http.StatusOK, gin.H{"sent": res.Sent, "skipped": res.Skipped, "failed": res.Failed})
 }

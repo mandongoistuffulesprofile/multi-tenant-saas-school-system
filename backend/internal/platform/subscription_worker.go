@@ -26,6 +26,21 @@ const SubscriptionReminderLead = 7 * 24 * time.Hour
 // tick of the grace period ending, so a short interval is not needed.
 const defaultSubscriptionSweepInterval = time.Hour
 
+// SentBillingReminder names one overdue invoice reminder the billing job sent.
+type SentBillingReminder struct {
+	TenantID      string
+	InvoiceNumber string
+}
+
+// BillingReminderResult reports what one reminder run did for overdue
+// platform invoices.
+type BillingReminderResult struct {
+	Sent         int
+	Skipped      int
+	Failed       int
+	SentInvoices []SentBillingReminder
+}
+
 // SubscriptionSweepResult reports what one sweep changed. It is logged and
 // returned so an operator can see the job did work.
 type SubscriptionSweepResult struct {
@@ -104,13 +119,11 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	sweep := func() {
+	runOnce := func() {
 		res, err := w.Sweep(ctx, time.Now())
 		if err != nil {
 			w.logger.Error("Subscription sweep failed", "error", err)
-			return
-		}
-		if res.EndDatesSet+res.ActivationDated+res.RenewalsApplied+res.Reactivated+res.MarkedPastDue+res.Suspended+
+		} else if res.EndDatesSet+res.ActivationDated+res.RenewalsApplied+res.Reactivated+res.MarkedPastDue+res.Suspended+
 			res.RemindersBefore+res.RemindersAfter > 0 {
 			w.logger.Info("Subscription sweep moved subscriptions",
 				"end_dates_set", res.EndDatesSet,
@@ -122,19 +135,143 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 				"reminders_before", res.RemindersBefore,
 				"reminders_after", res.RemindersAfter)
 		}
+
+		rem, remErr := w.SendOverdueBillingReminders(ctx, time.Now().UTC())
+		if remErr != nil {
+			w.logger.Error("Billing reminder run failed", "error", remErr)
+		} else if rem.Sent+rem.Skipped+rem.Failed > 0 {
+			w.logger.Info("Billing reminders checked overdue invoices",
+				"sent", rem.Sent, "skipped", rem.Skipped, "failed", rem.Failed)
+		}
 	}
 
 	// Settle immediately on boot so a restart does not leave a lapsed school
 	// open for a whole interval.
-	sweep()
+	runOnce()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			sweep()
+			runOnce()
 		}
 	}
+}
+
+// SendOverdueBillingReminders emails the school administrators of every
+// platform invoice past its due date, at most once every seven days per
+// invoice. The scheduled worker calls it on each tick, and the platform admin
+// endpoint delegates to the same code.
+func (w *SubscriptionWorker) SendOverdueBillingReminders(ctx context.Context, now time.Time) (BillingReminderResult, error) {
+	var res BillingReminderResult
+
+	tx, err := w.db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, fmt.Errorf("begin billing reminders: %w", err)
+	}
+	defer tx.Rollback()
+
+	// platform_invoices and memberships are RLS protected; the reminder run is
+	// cross-tenant and uses the platform role, as the sweep does.
+	if _, err := tx.ExecContext(ctx, `SET LOCAL app.worker = 'on'`); err != nil {
+		return res, fmt.Errorf("set worker flag: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true)`); err != nil {
+		return res, fmt.Errorf("set platform role: %w", err)
+	}
+
+	rows, err := tx.QueryContext(ctx,
+		`SELECT invoice_id::text, tenant_id, invoice_number, amount, COALESCE(currency, 'KES'),
+		        COALESCE(due_date::text, '')
+		   FROM platform_invoices
+		  WHERE status <> 'PAID'
+		    AND due_date IS NOT NULL
+		    AND due_date <= $1::date
+		    AND (reminder_sent_at IS NULL OR reminder_sent_at < $1 - interval '7 days')
+		  ORDER BY due_date ASC
+		  LIMIT 200`,
+		now,
+	)
+	if err != nil {
+		return res, fmt.Errorf("find overdue invoices: %w", err)
+	}
+
+	type overdue struct {
+		ID, TenantID, Number, Currency, DueDate string
+		Amount                                  float64
+	}
+	var list []overdue
+	for rows.Next() {
+		var o overdue
+		if err := rows.Scan(&o.ID, &o.TenantID, &o.Number, &o.Amount, &o.Currency, &o.DueDate); err != nil {
+			rows.Close()
+			return res, fmt.Errorf("scan overdue invoice: %w", err)
+		}
+		list = append(list, o)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return res, fmt.Errorf("read overdue invoices: %w", err)
+	}
+	rows.Close()
+
+	for _, o := range list {
+		emailRows, err := tx.QueryContext(ctx,
+			`SELECT DISTINCT u.email::text
+			   FROM users u
+			   JOIN tenant_memberships tm ON tm.user_id = u.user_id
+			  WHERE tm.tenant_id = $1 AND tm.status = 'ACTIVE'
+			    AND tm.role IN ('SCHOOL_ADMIN', 'ADMIN')
+			    AND u.email IS NOT NULL AND u.email::text <> ''`,
+			o.TenantID,
+		)
+		if err != nil {
+			res.Skipped++
+			continue
+		}
+		var emails []string
+		for emailRows.Next() {
+			var address string
+			if scanErr := emailRows.Scan(&address); scanErr == nil && address != "" {
+				emails = append(emails, address)
+			}
+		}
+		emailErr := emailRows.Err()
+		emailRows.Close()
+		if emailErr != nil || len(emails) == 0 || w.sendEmail == nil {
+			res.Skipped++
+			continue
+		}
+		body := fmt.Sprintf(
+			"<p>The Skulapp invoice <strong>%s</strong> for %s %.2f was due on %s and is still unpaid.</p>"+
+				"<p>Pay it to keep the school's access. If you have already paid, send the payment reference to support.</p>",
+			o.Number, o.Currency, o.Amount, o.DueDate,
+		)
+		ok := true
+		for _, to := range emails {
+			if err := w.sendEmail(to, "Skulapp invoice "+o.Number+" is overdue", body); err != nil {
+				ok = false
+			}
+		}
+		if !ok {
+			res.Failed++
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE platform_invoices SET reminder_sent_at = $2, updated_at = $2 WHERE invoice_id::text = $1`,
+			o.ID, now,
+		); err != nil {
+			res.Failed++
+			continue
+		}
+		res.Sent++
+		res.SentInvoices = append(res.SentInvoices, SentBillingReminder{TenantID: o.TenantID, InvoiceNumber: o.Number})
+	}
+
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("commit billing reminders: %w", err)
+	}
+	return res, nil
 }
 
 // Sweep applies the lifecycle rules for the given clock.
