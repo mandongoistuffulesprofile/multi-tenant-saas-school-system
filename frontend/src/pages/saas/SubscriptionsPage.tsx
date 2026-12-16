@@ -159,7 +159,7 @@ export default function SubscriptionsPage() {
 
   const mrr = subs.reduce((acc, sub) => {
     const plan = plans.find((p) => p.plan_id === sub.plan_id);
-    return acc + (sub.status === "CANCELLED" ? 0 : plan?.price_monthly ?? 0);
+    return acc + (sub.status === "CANCELLED" ? 0 : plan?.price_termly ?? 0);
   }, 0);
 
   const enrichedSubs = subs.map((s) => {
@@ -341,7 +341,7 @@ export default function SubscriptionsPage() {
             >
               {plans.map((p) => (
                 <option key={p.plan_id} value={p.plan_id}>
-                  {p.name} — KES {Number(p.price_monthly).toLocaleString()}/mo
+                  {p.name} — KES {Number(p.price_termly).toLocaleString()}/term
                 </option>
               ))}
             </select>

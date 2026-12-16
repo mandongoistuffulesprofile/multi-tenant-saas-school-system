@@ -194,7 +194,7 @@ export default function OperationsCentrePage() {
   const activeTenants = tenants.filter((item) => item.status === "ACTIVE").length;
   const mrr = subs.reduce((sum, s) => {
     const plan = plans.find((p) => p.plan_id === s.plan_id);
-    return sum + (s.status === "CANCELLED" ? 0 : plan?.price_monthly ?? 0);
+    return sum + (s.status === "CANCELLED" ? 0 : plan?.price_termly ?? 0);
   }, 0);
   const healthy = health.filter((h) => h.status === "healthy").length;
   const alerts = health.filter((h) => h.status === "down" || h.status === "degraded").length;
