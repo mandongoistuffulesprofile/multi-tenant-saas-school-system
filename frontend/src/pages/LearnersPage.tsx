@@ -148,6 +148,17 @@ export default function LearnersPage() {
   const [guardianSearching, setGuardianSearching] = useState(false);
   const [guardianBusy, setGuardianBusy] = useState(false);
   const [newGuardian, setNewGuardian] = useState({ ...EMPTY_NEW_GUARDIAN });
+  const [editingGuardian, setEditingGuardian] = useState<GuardianLink | null>(null);
+  const [editGuardianForm, setEditGuardianForm] = useState({
+    id_number: "",
+    alt_phone: "",
+    village: "",
+    occupation: "",
+    consent_photo: false,
+    consent_medical: false,
+    consent_data: false,
+  });
+  const [savingGuardian, setSavingGuardian] = useState(false);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
@@ -297,6 +308,58 @@ export default function LearnersPage() {
   const refreshGuardianLinks = async (learnerId: string) => {
     const r = await api.get<GuardianLink[]>(`/learners/${learnerId}/guardians`).catch(() => null);
     if (r) setGuardianLinks(Array.isArray(r.data) ? r.data : []);
+  };
+
+  const openEditGuardian = async (g: GuardianLink) => {
+    // Load the full card so the form starts from the saved onboarding values,
+    // which the joined learner-guardian row may not carry.
+    try {
+      const r = await api.get<any>(`/guardians/${g.guardian_id}`);
+      const data = r?.data || {};
+      setEditGuardianForm({
+        id_number: data.id_number || "",
+        alt_phone: data.alt_phone || "",
+        village: data.village || "",
+        occupation: data.occupation || "",
+        consent_photo: Boolean(data.consent_photo),
+        consent_medical: Boolean(data.consent_medical),
+        consent_data: Boolean(data.consent_data),
+      });
+    } catch {
+      setEditGuardianForm({
+        id_number: "",
+        alt_phone: g.alt_phone || "",
+        village: g.village || "",
+        occupation: g.occupation || "",
+        consent_photo: Boolean(g.consent_photo),
+        consent_medical: Boolean(g.consent_medical),
+        consent_data: Boolean(g.consent_data),
+      });
+    }
+    setEditingGuardian(g);
+  };
+
+  const saveGuardianOnboarding = async () => {
+    if (!editingGuardian) return;
+    setSavingGuardian(true);
+    try {
+      await api.patch(`/guardians/${editingGuardian.guardian_id}`, {
+        id_number: editGuardianForm.id_number,
+        alt_phone: editGuardianForm.alt_phone,
+        village: editGuardianForm.village,
+        occupation: editGuardianForm.occupation,
+        consent_photo: editGuardianForm.consent_photo,
+        consent_medical: editGuardianForm.consent_medical,
+        consent_data: editGuardianForm.consent_data,
+      });
+      toast("Guardian updated", { type: "success" });
+      setEditingGuardian(null);
+      if (editingLearner) await refreshGuardianLinks(editingLearner.learner_id);
+    } catch (err: any) {
+      toast(err.response?.data?.message || "Failed to update guardian", { type: "error" });
+    } finally {
+      setSavingGuardian(false);
+    }
   };
 
   // Linking goes through the guardian endpoints rather than the learner payload,
@@ -841,6 +904,80 @@ export default function LearnersPage() {
         confirmLabel="Deactivate Learner"
       />
 
+      <Dialog open={Boolean(editingGuardian)} onClose={() => setEditingGuardian(null)} title="Edit Guardian" className="max-w-md">
+        {editingGuardian && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              {editingGuardian.full_name} · {editingGuardian.phone_number}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Guardian ID No.">
+                <Input
+                  placeholder="National ID / passport"
+                  value={editGuardianForm.id_number}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, id_number: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Secondary Phone">
+                <Input
+                  type="tel"
+                  placeholder="07XXXXXXXX"
+                  value={editGuardianForm.alt_phone}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, alt_phone: e.target.value })}
+                />
+              </FormField>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField label="Village / Estate">
+                <Input
+                  placeholder="e.g. Kapsabet"
+                  value={editGuardianForm.village}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, village: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Occupation">
+                <Input
+                  placeholder="e.g. Farmer"
+                  value={editGuardianForm.occupation}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, occupation: e.target.value })}
+                />
+              </FormField>
+            </div>
+            <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Consent</div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={editGuardianForm.consent_photo}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, consent_photo: e.target.checked })}
+                />
+                Photo and media consent
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={editGuardianForm.consent_medical}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, consent_medical: e.target.checked })}
+                />
+                Emergency medical consent
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={editGuardianForm.consent_data}
+                  onChange={(e) => setEditGuardianForm({ ...editGuardianForm, consent_data: e.target.checked })}
+                />
+                Data processing consent
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button variant="secondary" onClick={() => setEditingGuardian(null)}>Cancel</Button>
+              <Button variant="primary" loading={savingGuardian} onClick={saveGuardianOnboarding}>Save</Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
       {selected.size > 0 && (
         <FloatingBulkDock
           selectedCount={selected.size}
@@ -1089,6 +1226,13 @@ export default function LearnersPage() {
                             {g.relationship} · {g.phone_number}{g.email ? ` · ${g.email}` : ""}
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          className="text-sm text-brand-800 hover:underline"
+                          onClick={() => openEditGuardian(g)}
+                        >
+                          Edit
+                        </button>
                         <button
                           type="button"
                           className="text-sm text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
