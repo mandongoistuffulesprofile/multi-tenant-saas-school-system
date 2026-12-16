@@ -265,7 +265,7 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 
 	var tenantID, cycle string
 	err := q.QueryRow(
-		`SELECT tenant_id, COALESCE(billing_cycle, 'MONTHLY')
+		`SELECT tenant_id, COALESCE(billing_cycle, 'TERM')
 		   FROM subscriptions WHERE subscription_id = $1`,
 		subscriptionID,
 	).Scan(&tenantID, &cycle)
@@ -320,9 +320,6 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 	}
 	if strings.EqualFold(cycle, "YEARLY") {
 		period = "12 months"
-	}
-	if strings.EqualFold(cycle, "MONTHLY") {
-		period = "1 month"
 	}
 	var newEnd string
 	if err := q.QueryRow(

@@ -77,15 +77,15 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 	h, _ := newSubscriptionWorker(t)
 	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	tenantID := fmt.Sprintf("bi-%d", time.Now().UnixNano())
-	seedSubscription(t, h, tenantID, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), ptrTime(base.AddDate(0, 1, 0)))
+	seedSubscription(t, h, tenantID, "ACTIVE", "TERM", base.AddDate(0, -1, 0), ptrTime(base.AddDate(0, 1, 0)))
 	cleanupInvoices(t, h, tenantID)
 
-	var monthly float64
+	var termly float64
 	var currency string
 	tx := platformTx(t, h)
 	if err := tx.QueryRow(
-		`SELECT p.price_monthly, p.currency FROM subscriptions s JOIN plans p ON p.plan_id = s.plan_id
-		  WHERE s.tenant_id = $1`, tenantID).Scan(&monthly, &currency); err != nil {
+		`SELECT p.price_termly, p.currency FROM subscriptions s JOIN plans p ON p.plan_id = s.plan_id
+		  WHERE s.tenant_id = $1`, tenantID).Scan(&termly, &currency); err != nil {
 		tx.Rollback()
 		t.Fatalf("read plan price: %v", err)
 	}
@@ -97,8 +97,8 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 		t.Fatalf("issue invoice: got %d, want 201: %s", w.Code, w.Body.String())
 	}
 	body := decodeBody(t, w)
-	if got, _ := body["amount"].(float64); got != monthly {
-		t.Fatalf("invoice amount = %v, want plan price %v", got, monthly)
+	if got, _ := body["amount"].(float64); got != termly {
+		t.Fatalf("invoice amount = %v, want plan price %v", got, termly)
 	}
 	if got, _ := body["currency"].(string); got != currency {
 		t.Fatalf("invoice currency = %q, want %q", got, currency)
@@ -122,8 +122,8 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 		invoiceID).Scan(&storedAmount, &storedStatus, &storedDue); err != nil {
 		t.Fatalf("read stored invoice: %v", err)
 	}
-	if storedAmount != monthly || storedStatus != "SENT" || storedDue != wantDue {
-		t.Fatalf("stored invoice = %v/%s/%s, want %v/SENT/%s", storedAmount, storedStatus, storedDue, monthly, wantDue)
+	if storedAmount != termly || storedStatus != "SENT" || storedDue != wantDue {
+		t.Fatalf("stored invoice = %v/%s/%s, want %v/SENT/%s", storedAmount, storedStatus, storedDue, termly, wantDue)
 	}
 
 	// An operator-typed amount and due date are kept as given.
@@ -182,7 +182,7 @@ func TestListSubscriptionsReportsEndDateSource(t *testing.T) {
 
 	// Activation path: an expired subscription reactivated in the console.
 	activated := "source-activated-" + token
-	seedSubscription(t, h, activated, "ACTIVE", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
+	seedSubscription(t, h, activated, "ACTIVE", "TERM", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
 	cleanupInvoices(t, h, activated)
 	activatedSubID := subscriptionIDFor(t, h, activated)
 	w := billingCall(t, h, http.MethodPatch, "/platform/subscriptions/"+activatedSubID,
@@ -196,7 +196,7 @@ func TestListSubscriptionsReportsEndDateSource(t *testing.T) {
 
 	// Renewal path: a paid invoice credited by the sweep.
 	renewed := "source-renewed-" + token
-	seedSubscription(t, h, renewed, "PAST_DUE", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
+	seedSubscription(t, h, renewed, "PAST_DUE", "TERM", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
 	cleanupInvoices(t, h, renewed)
 	insertPlatformInvoice(t, h, renewed, "SRC-PAID-"+token, "PAID", nil)
 	if _, err := worker.Sweep(context.Background(), now); err != nil {
@@ -252,7 +252,7 @@ func TestSubscriptionSweepRenewsFromPaidPlatformInvoices(t *testing.T) {
 
 	// Monthly school, suspended, with two PAID invoices: two cycles from now.
 	monthly := "renew-paid-monthly-" + token
-	seedSubscription(t, h, monthly, "SUSPENDED", "MONTHLY", base.AddDate(0, -3, 0), ptrTime(base.AddDate(0, 0, -10)))
+	seedSubscription(t, h, monthly, "SUSPENDED", "TERM", base.AddDate(0, -3, 0), ptrTime(base.AddDate(0, 0, -10)))
 	cleanupInvoices(t, h, monthly)
 	paidEarlier := base.AddDate(0, 0, -2)
 	firstID := insertPlatformInvoice(t, h, monthly, "RENEW-A-"+token, "PAID", &paidEarlier)
@@ -266,7 +266,7 @@ func TestSubscriptionSweepRenewsFromPaidPlatformInvoices(t *testing.T) {
 
 	// Unpaid SENT invoice: must not renew or be marked applied.
 	unpaid := "renew-unpaid-" + token
-	seedSubscription(t, h, unpaid, "PAST_DUE", "MONTHLY", base.AddDate(0, -2, 0), ptrTime(base.AddDate(0, 0, -5)))
+	seedSubscription(t, h, unpaid, "PAST_DUE", "TERM", base.AddDate(0, -2, 0), ptrTime(base.AddDate(0, 0, -5)))
 	cleanupInvoices(t, h, unpaid)
 	sentID := insertPlatformInvoice(t, h, unpaid, "RENEW-SENT-"+token, "SENT", nil)
 
@@ -279,7 +279,7 @@ func TestSubscriptionSweepRenewsFromPaidPlatformInvoices(t *testing.T) {
 	}
 
 	status, endsAt := readSubscription(t, h, monthly)
-	wantMonthlyEnd := base.AddDate(0, 2, 0)
+	wantMonthlyEnd := base.AddDate(0, 6, 0)
 	if status != "ACTIVE" {
 		t.Fatalf("monthly status = %q, want ACTIVE", status)
 	}
@@ -330,7 +330,7 @@ func TestMarkPlatformInvoicePaidRenewsAndIsIdempotent(t *testing.T) {
 	now := time.Now().UTC()
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
 	tenantID := "invoice-paid-" + token
-	seedSubscription(t, h, tenantID, "SUSPENDED", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -10)))
+	seedSubscription(t, h, tenantID, "SUSPENDED", "TERM", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -10)))
 	cleanupInvoices(t, h, tenantID)
 	invoiceID := insertPlatformInvoice(t, h, tenantID, "PLAT-PAY-"+token, "SENT", nil)
 
@@ -351,12 +351,12 @@ func TestMarkPlatformInvoicePaidRenewsAndIsIdempotent(t *testing.T) {
 	}
 
 	status, endsAt := readSubscription(t, h, tenantID)
-	wantEnd := now.AddDate(0, 1, 0)
+	wantEnd := now.AddDate(0, 3, 0)
 	if status != "ACTIVE" {
 		t.Fatalf("subscription status = %q, want ACTIVE", status)
 	}
 	if diff := endsAt.Sub(wantEnd); diff < -2*time.Minute || diff > 2*time.Minute {
-		t.Fatalf("ends_at = %s, want about one month from now (%s)", endsAt, wantEnd)
+		t.Fatalf("ends_at = %s, want about one term from now (%s)", endsAt, wantEnd)
 	}
 	if st, paidAt, appliedAt := readInvoicePayment(t, h, invoiceID); st != "PAID" || paidAt == nil || appliedAt == nil {
 		t.Fatalf("stored invoice = %s (paid %v, applied %v), want PAID with both stamps", st, paidAt, appliedAt)
@@ -399,7 +399,7 @@ func TestMarkSubscriptionPaidExtendsCycleAndSettlesOldestInvoice(t *testing.T) {
 
 	// Monthly school whose period ended five days ago.
 	monthly := "billing-paid-monthly-" + token
-	seedSubscription(t, h, monthly, "PAST_DUE", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
+	seedSubscription(t, h, monthly, "PAST_DUE", "TERM", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -5)))
 	cleanupInvoices(t, h, monthly)
 	subID := subscriptionIDFor(t, h, monthly)
 
@@ -442,9 +442,9 @@ func TestMarkSubscriptionPaidExtendsCycleAndSettlesOldestInvoice(t *testing.T) {
 	if status != "ACTIVE" {
 		t.Fatalf("stored status = %q, want ACTIVE", status)
 	}
-	wantEnd := now.AddDate(0, 1, 0)
+	wantEnd := now.AddDate(0, 3, 0)
 	if diff := endsAt.Sub(wantEnd); diff < -2*time.Minute || diff > 2*time.Minute {
-		t.Fatalf("ends_at = %s, want about one month from now (%s)", endsAt, wantEnd)
+		t.Fatalf("ends_at = %s, want about one term from now (%s)", endsAt, wantEnd)
 	}
 
 	// Oldest invoice is PAID with a paid_at stamp; the newer one is untouched.
@@ -512,7 +512,7 @@ func TestSendBillingRemindersSkipsNotYetDueAndHonoursSevenDayHold(t *testing.T) 
 	now := time.Now().UTC()
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
 	tenantID := "billing-remind-" + token
-	seedSubscription(t, h, tenantID, "ACTIVE", "MONTHLY", now.AddDate(0, -1, 0), ptrTime(now.AddDate(0, 1, 0)))
+	seedSubscription(t, h, tenantID, "ACTIVE", "TERM", now.AddDate(0, -1, 0), ptrTime(now.AddDate(0, 1, 0)))
 	cleanupInvoices(t, h, tenantID)
 	address := "billing-admin-" + token + "@example.test"
 	seedSchoolAdmin(t, h, tenantID, address)
@@ -621,7 +621,7 @@ func TestSubscriptionWorkerRunSendsOverdueBillingReminders(t *testing.T) {
 	now := time.Now().UTC()
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
 	tenantID := "billing-scheduled-" + token
-	seedSubscription(t, h, tenantID, "ACTIVE", "MONTHLY", now.AddDate(0, -1, 0), ptrTime(now.AddDate(0, 1, 0)))
+	seedSubscription(t, h, tenantID, "ACTIVE", "TERM", now.AddDate(0, -1, 0), ptrTime(now.AddDate(0, 1, 0)))
 	cleanupInvoices(t, h, tenantID)
 	address := "billing-scheduled-admin-" + token + "@example.test"
 	seedSchoolAdmin(t, h, tenantID, address)

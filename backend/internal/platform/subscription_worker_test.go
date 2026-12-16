@@ -101,23 +101,23 @@ func TestSubscriptionSweepSetsEndDatesAndAgesStatuses(t *testing.T) {
 
 	// An ACTIVE subscription written before ends_at existed.
 	noEnd := id("no-end")
-	seedSubscription(t, h, noEnd, "ACTIVE", "MONTHLY", base.AddDate(0, 0, -10), nil)
+	seedSubscription(t, h, noEnd, "ACTIVE", "TERM", base.AddDate(0, 0, -10), nil)
 
 	// Just ended: one hour past its end date.
 	justEnded := id("just-ended")
-	seedSubscription(t, h, justEnded, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), ended(-time.Hour))
+	seedSubscription(t, h, justEnded, "ACTIVE", "TERM", base.AddDate(0, -1, 0), ended(-time.Hour))
 
 	// Ended exactly at the sweep instant: still past due, not active.
 	onTheDot := id("on-the-dot")
-	seedSubscription(t, h, onTheDot, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), ended(0))
+	seedSubscription(t, h, onTheDot, "ACTIVE", "TERM", base.AddDate(0, -1, 0), ended(0))
 
 	// Past due but inside the grace period: keeps access, keeps PAST_DUE.
 	inGrace := id("in-grace")
-	seedSubscription(t, h, inGrace, "PAST_DUE", "MONTHLY", base.AddDate(0, -1, 0), ended(-2*24*time.Hour))
+	seedSubscription(t, h, inGrace, "PAST_DUE", "TERM", base.AddDate(0, -1, 0), ended(-2*24*time.Hour))
 
 	// Past due beyond the grace period: suspended.
 	afterGrace := id("after-grace")
-	seedSubscription(t, h, afterGrace, "PAST_DUE", "MONTHLY", base.AddDate(0, -1, 0), ended(-8*24*time.Hour))
+	seedSubscription(t, h, afterGrace, "PAST_DUE", "TERM", base.AddDate(0, -1, 0), ended(-8*24*time.Hour))
 
 	// Renewed: the end date was pushed forward, so it is active again.
 	renewed := id("renewed")
@@ -132,7 +132,7 @@ func TestSubscriptionSweepSetsEndDatesAndAgesStatuses(t *testing.T) {
 	if status != "ACTIVE" {
 		t.Fatalf("no-end status is %q, want ACTIVE", status)
 	}
-	wantEnd := base.AddDate(0, 0, -10).AddDate(0, 1, 0)
+	wantEnd := base.AddDate(0, 0, -10).AddDate(0, 3, 0)
 	if !endsAt.Equal(wantEnd) {
 		t.Fatalf("no-end ends_at is %s, want %s", endsAt, wantEnd)
 	}
@@ -223,23 +223,23 @@ func TestSubscriptionSweepSendsRemindersBeforeAndAfterExpiry(t *testing.T) {
 
 	// Ends within the lead window: one reminder before expiry.
 	soon := id("soon")
-	seedSubscription(t, h, soon, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), at(3*24*time.Hour))
+	seedSubscription(t, h, soon, "ACTIVE", "TERM", base.AddDate(0, -1, 0), at(3*24*time.Hour))
 	seedSchoolAdmin(t, h, soon, "soon-"+token+"@example.test")
 
 	// Ends much later: no reminder yet.
 	far := id("far")
-	seedSubscription(t, h, far, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), at(30*24*time.Hour))
+	seedSubscription(t, h, far, "ACTIVE", "TERM", base.AddDate(0, -1, 0), at(30*24*time.Hour))
 	seedSchoolAdmin(t, h, far, "far-"+token+"@example.test")
 
 	// Already ended and still ACTIVE: the sweep moves it to PAST_DUE and sends
 	// the post-expiry reminder in the same pass.
 	lapsed := id("lapsed")
-	seedSubscription(t, h, lapsed, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), at(-24*time.Hour))
+	seedSubscription(t, h, lapsed, "ACTIVE", "TERM", base.AddDate(0, -1, 0), at(-24*time.Hour))
 	seedSchoolAdmin(t, h, lapsed, "lapsed-"+token+"@example.test")
 
 	// Suspended after grace: also gets its post-expiry reminder once.
 	suspended := id("suspended")
-	seedSubscription(t, h, suspended, "SUSPENDED", "MONTHLY", base.AddDate(0, -2, 0), at(-20*24*time.Hour))
+	seedSubscription(t, h, suspended, "SUSPENDED", "TERM", base.AddDate(0, -2, 0), at(-20*24*time.Hour))
 	seedSchoolAdmin(t, h, suspended, "suspended-"+token+"@example.test")
 
 	worker.SetBillingContact("renewals@example.test", "+254700000000")
@@ -413,7 +413,7 @@ func TestSubscriptionSweepDatesANewlyActivatedPlan(t *testing.T) {
 
 	// Reactivated monthly plan whose previous period ended long ago.
 	monthly := id("monthly")
-	seedSubscription(t, h, monthly, "ACTIVE", "MONTHLY", base.AddDate(0, -3, 0), ptrTime(base.AddDate(0, -2, 0)))
+	seedSubscription(t, h, monthly, "ACTIVE", "TERM", base.AddDate(0, -3, 0), ptrTime(base.AddDate(0, -2, 0)))
 	setActivation(t, h, monthly, base)
 
 	// Same for a yearly plan: the cycle decides the length.
@@ -423,7 +423,7 @@ func TestSubscriptionSweepDatesANewlyActivatedPlan(t *testing.T) {
 
 	// A paid renewal already has a later end date; activation must not shorten it.
 	paid := id("paid")
-	seedSubscription(t, h, paid, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), ptrTime(base.AddDate(0, 0, 10)))
+	seedSubscription(t, h, paid, "ACTIVE", "TERM", base.AddDate(0, -1, 0), ptrTime(base.AddDate(0, 0, 10)))
 	setActivation(t, h, paid, base.AddDate(0, 0, -1))
 
 	res, err := worker.Sweep(context.Background(), base)
@@ -438,7 +438,7 @@ func TestSubscriptionSweepDatesANewlyActivatedPlan(t *testing.T) {
 	if status != "ACTIVE" {
 		t.Fatalf("monthly status is %q, want ACTIVE", status)
 	}
-	if want := base.AddDate(0, 1, 0); !endsAt.Equal(want) {
+	if want := base.AddDate(0, 3, 0); !endsAt.Equal(want) {
 		t.Fatalf("monthly ends_at is %s, want %s", endsAt, want)
 	}
 
@@ -506,7 +506,7 @@ func TestUpsertSubscriptionActivatesWithACycleEndDate(t *testing.T) {
 
 	// A school reactivated after its period ran out.
 	stale := "activation-stale-" + token
-	seedSubscription(t, h, stale, "ACTIVE", "MONTHLY", base.AddDate(0, -2, 0), ptrTime(base.AddDate(0, -1, 0)))
+	seedSubscription(t, h, stale, "ACTIVE", "TERM", base.AddDate(0, -2, 0), ptrTime(base.AddDate(0, -1, 0)))
 
 	post(map[string]any{"tenant_id": stale, "plan_id": planID, "status": "ACTIVE"})
 
@@ -515,14 +515,14 @@ func TestUpsertSubscriptionActivatesWithACycleEndDate(t *testing.T) {
 		t.Fatalf("status is %q, want ACTIVE", status)
 	}
 	days := int(time.Until(endsAt).Hours() / 24)
-	if days < 27 || days > 31 {
-		t.Fatalf("ends_at is %s (%d days away), want one month from activation", endsAt, days)
+	if days < 87 || days > 93 {
+		t.Fatalf("ends_at is %s (%d days away), want one term from activation", endsAt, days)
 	}
 
 	// Activating a plan that still has a live period must not shorten it.
 	live := "activation-live-" + token
 	liveEnd := base.AddDate(0, 0, 10)
-	seedSubscription(t, h, live, "ACTIVE", "MONTHLY", base.AddDate(0, -1, 0), &liveEnd)
+	seedSubscription(t, h, live, "ACTIVE", "TERM", base.AddDate(0, -1, 0), &liveEnd)
 
 	post(map[string]any{"tenant_id": live, "plan_id": planID, "status": "ACTIVE"})
 

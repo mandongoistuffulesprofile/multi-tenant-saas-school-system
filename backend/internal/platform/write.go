@@ -251,12 +251,12 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	// The first period is one month from today and auto-renews. The expiry
-	// sweep extends a live subscription by its cycle, so every school created
-	// here has a due date from its first day.
+	// The first period is one term (3 months) from today and auto-renews. The
+	// expiry sweep extends a live subscription by its cycle, so every school
+	// created here has a due date from its first day.
 	if _, err := tx.Exec(
 		`INSERT INTO subscriptions (tenant_id, plan_id, status, billing_cycle, started_at, ends_at, ends_at_source, auto_renew)
-		 VALUES ($1, $2, 'ACTIVE', 'MONTHLY', now(), now() + interval '30 days', 'INITIAL', true)`, tenantID, planID); err != nil {
+		 VALUES ($1, $2, 'ACTIVE', 'TERM', now(), now() + interval '3 months', 'INITIAL', true)`, tenantID, planID); err != nil {
 		validation.DBError(c, err)
 		return
 	}
@@ -807,7 +807,7 @@ func activateSubscription(q queryer, subscriptionID string) error {
 	_, err := q.Exec(
 		`UPDATE subscriptions
 		    SET activated_at = now(),
-		        ends_at = now() + CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '1 month' END,
+		        ends_at = now() + CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '3 months' END,
 		        ends_at_source = 'ACTIVATION',
 		        updated_at = now()
 		  WHERE subscription_id = $1 AND status = 'ACTIVE'

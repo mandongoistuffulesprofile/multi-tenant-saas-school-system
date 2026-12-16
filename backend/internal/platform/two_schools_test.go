@@ -83,12 +83,12 @@ func TestOnboardTwoSchoolsKeepsThemSeparateAndBillable(t *testing.T) {
 		if planCode != s.plan {
 			t.Fatalf("%s subscribed to %q, want %q", s.tenantID, planCode, s.plan)
 		}
-		if status != "ACTIVE" || cycle != "MONTHLY" {
-			t.Fatalf("%s subscription is %s/%s, want ACTIVE/MONTHLY", s.tenantID, status, cycle)
+		if status != "ACTIVE" || cycle != "TERM" {
+			t.Fatalf("%s subscription is %s/%s, want ACTIVE/TERM", s.tenantID, status, cycle)
 		}
 		days := int(time.Until(endsAt).Hours() / 24)
-		if days < 28 || days > 30 {
-			t.Fatalf("%s ends in %d days, want about 30", s.tenantID, days)
+		if days < 88 || days > 92 {
+			t.Fatalf("%s ends in %d days, want about 90", s.tenantID, days)
 		}
 	}
 

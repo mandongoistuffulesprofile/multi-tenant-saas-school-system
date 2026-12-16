@@ -317,7 +317,7 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 		return res, fmt.Errorf("set platform role: %w", err)
 	}
 
-	oneCycle := `CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' WHEN billing_cycle = 'TERM' THEN interval '3 months' WHEN billing_cycle = 'MONTHLY' THEN interval '1 month' ELSE interval '3 months' END`
+	oneCycle := `CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '3 months' END`
 
 	// 1. Give every active subscription an end date.
 	updated, err := tx.ExecContext(ctx,
@@ -439,8 +439,6 @@ func (w *SubscriptionWorker) collectReminders(ctx context.Context, tx *sql.Tx, n
 	rows, err := tx.QueryContext(ctx,
 		`SELECT s.tenant_id, sch.school_name, p.name, COALESCE(p.currency, 'KES'),
 		        		CASE WHEN s.billing_cycle = 'YEARLY' THEN COALESCE(p.price_yearly, 0)
-		             WHEN s.billing_cycle = 'TERM' THEN COALESCE(p.price_termly, 0)
-		             WHEN s.billing_cycle = 'MONTHLY' THEN COALESCE(p.price_monthly, 0)
 		             ELSE COALESCE(p.price_termly, 0) END,
 		        s.ends_at,
 		        CASE WHEN s.status = 'ACTIVE' THEN $3 ELSE $4 END
@@ -661,7 +659,7 @@ func applyPaidPlatformInvoices(q queryer, now time.Time, limit int, onlyInvoiceI
 			`UPDATE subscriptions
 			    SET status = 'ACTIVE',
 			        ends_at = GREATEST(COALESCE(ends_at, $1), $1)
-			                  + (CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' WHEN billing_cycle = 'TERM' THEN interval '3 months' WHEN billing_cycle = 'MONTHLY' THEN interval '1 month' ELSE interval '3 months' END) * $3,
+			                  + (CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '3 months' END) * $3,
 			        ends_at_source = 'RENEWAL',
 			        updated_at = $1
 			  WHERE tenant_id = $2`,
