@@ -6,6 +6,7 @@ import Input from "../../components/atoms/Input";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
 import { api } from "../../lib/api";
+import { platformDomain } from "../../lib/platformDomain";
 import { KenyaValidators } from "../../utils/kenyaValidators";
 
 const KENYA_COUNTIES = [
@@ -247,7 +248,7 @@ export default function TenantOnboardingPage() {
                   className="pr-32"
                 />
                 <span className="absolute right-3 text-gray-400 text-sm font-medium pointer-events-none">
-                  .skulapp.co.ke
+                  .{platformDomain}
                 </span>
               </div>
               <p className="text-xs text-gray-500 mt-1">

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Theater } from "lucide-react";
 import { api } from "../../lib/api";
+import { schoolHost } from "../../lib/platformDomain";
 import { useToast } from "../../components/toast/ToastProvider";
 import Card from "../../components/atoms/Card";
 import Button from "../../components/atoms/Button";
@@ -200,7 +201,7 @@ export default function ImpersonationPage() {
               <option value="">Select school…</option>
               {tenants.map((ten) => (
                 <option key={ten.tenant_id} value={ten.tenant_id}>
-                  {ten.school_name} ({ten.subdomain}.skulapp.co.ke)
+                  {ten.school_name} ({schoolHost(ten.subdomain)})
                 </option>
               ))}
             </select>

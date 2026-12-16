@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api";
+import { schoolHost } from "../../lib/platformDomain";
 import { useToast } from "../../components/toast/ToastProvider";
 import Card, { KPIStatCard } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
@@ -245,7 +246,7 @@ export default function SubscriptionsPage() {
               render: (row: any) => (
                 <div>
                   <span className="font-semibold text-slate-900 block">{row.school_name}</span>
-                  {row.subdomain && <span className="text-xs text-slate-500 font-mono">{row.subdomain}.skulapp.co.ke</span>}
+                  {row.subdomain && <span className="text-xs text-slate-500 font-mono">{schoolHost(row.subdomain)}</span>}
                 </div>
               ),
             },

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Building2, RotateCcw, ShieldCheck, Sliders } from "lucide-react";
 import { api } from "../lib/api";
+import { schoolHost } from "../lib/platformDomain";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 import Button from "../components/atoms/Button";
@@ -239,7 +240,7 @@ export default function SchoolProfilePage() {
           <div className="flex items-center gap-2">
             <Badge variant={school.status === "ACTIVE" ? "success" : "warning"}>{school.status ?? "ACTIVE"}</Badge>
             <span className="text-xs font-mono text-slate-600 bg-white border border-slate-200 rounded-md px-2.5 py-1">
-              {school.subdomain}.skulapp.co.ke
+              {schoolHost(school.subdomain)}
             </span>
           </div>
         </div>

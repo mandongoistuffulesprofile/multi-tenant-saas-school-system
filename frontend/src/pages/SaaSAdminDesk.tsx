@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { platformDomain, schoolHost } from "../lib/platformDomain";
 import { formatKES } from "../utils/kenyaFormatters";
 import { KENYA_COUNTY_NAMES } from "../data/kenyaLocations";
 import { useToast } from "../components/toast/ToastProvider";
@@ -450,7 +451,7 @@ export const SaaSAdminDesk: React.FC = () => {
                   <tr key={tenant.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="p-3.5">
                       <div className="font-semibold text-slate-900">{tenant.name}</div>
-                      <div className="text-xs font-mono text-slate-600">{tenant.slug}.skulapp.co.ke</div>
+                      <div className="text-xs font-mono text-slate-600">{schoolHost(tenant.slug)}</div>
                     </td>
                     <td className="p-3.5 text-slate-700">{tenant.county || "—"}</td>
                     <td className="p-3.5">
@@ -619,7 +620,7 @@ export const SaaSAdminDesk: React.FC = () => {
                   className="input-field rounded-r-none font-mono"
                 />
                 <span className="bg-slate-100 border border-l-0 border-slate-300 px-2.5 py-2 rounded-r-lg text-xs text-slate-600 font-mono whitespace-nowrap">
-                  .skulapp.co.ke
+                  .{platformDomain}
                 </span>
               </div>
             </FormField>

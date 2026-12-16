@@ -9,6 +9,7 @@ import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { api } from "../../lib/api";
+import { schoolHost } from "../../lib/platformDomain";
 
 export default function TenantRegistryPage() {
   const { t } = useTranslation();
@@ -146,7 +147,7 @@ export default function TenantRegistryPage() {
             {
               key: "subdomain",
               header: t("subdomain"),
-              render: (row: any) => <span className="font-mono text-xs">{row.subdomain}.skulapp.co.ke</span>,
+              render: (row: any) => <span className="font-mono text-xs">{schoolHost(row.subdomain)}</span>,
             },
             {
               key: "learners",
