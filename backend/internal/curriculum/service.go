@@ -314,4 +314,53 @@ func (h *Handler) SetTenantCurriculumPin(c *gin.Context) {
 	c.JSON(http.StatusOK, pin)
 }
 
+// LessonDefault is the weekly lesson allocation for one subject in one grade.
+// SubjectCode matches learning_areas.code (or PASTORAL) and the subject_id
+// values used by the timetable.
+type LessonDefault struct {
+	GradeID        string `json:"grade_id"`
+	SubjectCode    string `json:"subject_code"`
+	SubjectName    string `json:"subject_name"`
+	LessonsPerWeek int    `json:"lessons_per_week"`
+	SortOrder      int    `json:"sort_order"`
+}
+
+// ListLessonDefaults returns the weekly lesson defaults, optionally filtered by
+// grade_id. The timetable builder uses this to prefill required lessons.
+func (h *Handler) ListLessonDefaults(c *gin.Context) {
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+	gradeID := c.Query("grade_id")
+
+	query := `SELECT grade_id, subject_code, subject_name, lessons_per_week, sort_order
+		FROM grade_lesson_defaults`
+	args := []interface{}{}
+	if gradeID != "" {
+		query += ` WHERE grade_id = $1`
+		args = append(args, gradeID)
+	}
+	query += ` ORDER BY grade_id, sort_order`
+
+	rows, err := tx.Query(query, args...)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+
+	defaults := make([]LessonDefault, 0)
+	for rows.Next() {
+		var d LessonDefault
+		if err := rows.Scan(&d.GradeID, &d.SubjectCode, &d.SubjectName, &d.LessonsPerWeek, &d.SortOrder); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		defaults = append(defaults, d)
+	}
+	c.JSON(http.StatusOK, validation.List(defaults))
+}
+
 var _ = http.StatusOK

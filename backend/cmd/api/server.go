@@ -670,6 +670,7 @@ func Run() error {
 		currGroup.GET("/versions", middleware.RequireRole(currReadRoles...), curriculumHandler.ListCurriculumVersions)
 		currGroup.GET("/versions/:version_id", middleware.RequireRole(currReadRoles...), curriculumHandler.GetCurriculumVersion)
 		currGroup.GET("/areas", middleware.RequireRole(currReadRoles...), curriculumHandler.ListLearningAreas)
+		currGroup.GET("/lesson-defaults", middleware.RequireRole(currReadRoles...), curriculumHandler.ListLessonDefaults)
 		currGroup.GET("/strands", middleware.RequireRole(currReadRoles...), curriculumHandler.ListStrands)
 		currGroup.GET("/sub-strands", middleware.RequireRole(currReadRoles...), curriculumHandler.ListSubStrands)
 		currGroup.GET("/pin", middleware.RequireRole(currReadRoles...), curriculumHandler.GetTenantCurriculumPin)
