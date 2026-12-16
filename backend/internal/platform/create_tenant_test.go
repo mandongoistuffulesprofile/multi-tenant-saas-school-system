@@ -92,6 +92,7 @@ func TestCreateTenantReportsDuplicateAdministrator(t *testing.T) {
 		"subdomain":   "dup-a-" + token,
 		"admin_email": email,
 		"admin_phone": phone,
+		"plan_code":   "STANDARD",
 	}
 	cleanupTenant(t, h, "dup-a-"+token, email)
 
@@ -106,6 +107,7 @@ func TestCreateTenantReportsDuplicateAdministrator(t *testing.T) {
 			"admin_email": "ADMIN-" + token + "@DUP-TEST.EXAMPLE",
 			"admin_phone": otherPhone,
 		}
+		second["plan_code"] = "STANDARD"
 		w := postCreateTenant(t, h, second)
 		if w.Code != http.StatusConflict {
 			t.Fatalf("got %d, want 409: %s", w.Code, w.Body.String())
@@ -126,6 +128,7 @@ func TestCreateTenantReportsDuplicateAdministrator(t *testing.T) {
 			"admin_email": otherEmail,
 			"admin_phone": phone,
 		}
+		third["plan_code"] = "STANDARD"
 		w := postCreateTenant(t, h, third)
 		if w.Code != http.StatusConflict {
 			t.Fatalf("got %d, want 409: %s", w.Code, w.Body.String())
@@ -146,6 +149,7 @@ func TestCreateTenantReportsDuplicateAdministrator(t *testing.T) {
 			"admin_email": email,
 			"admin_phone": phone,
 		}
+		fourth["plan_code"] = "STANDARD"
 		w := postCreateTenant(t, h, fourth)
 		if w.Code != http.StatusConflict {
 			t.Fatalf("got %d, want 409: %s", w.Code, w.Body.String())
@@ -297,6 +301,7 @@ func TestCreateTenantStoresTheAdministratorName(t *testing.T) {
 		"admin_email":     email,
 		"admin_phone":     "2547" + token[len(token)-8:],
 		"admin_full_name": "Wanjiku Mary Njeri",
+		"plan_code":       "STANDARD",
 	})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("got %d, want 201: %s", w.Code, w.Body.String())
@@ -313,6 +318,33 @@ func TestCreateTenantStoresTheAdministratorName(t *testing.T) {
 	}
 }
 
+// Every school has to start on a plan. A school without a subscription row can
+// never be expired by the sweep and is never billed, so the missing plan is a
+// request error rather than a silent skip.
+func TestCreateTenantRequiresAPlan(t *testing.T) {
+	h := newOnboardingHandler(t)
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+	tenantID := "dup-no-plan-" + token
+	email := "admin-no-plan-" + token + "@dup-test.example"
+	cleanupTenant(t, h, tenantID, email)
+
+	w := postCreateTenant(t, h, map[string]any{
+		"school_name": "No Plan Primary",
+		"subdomain":   tenantID,
+		"admin_email": email,
+		"admin_phone": "2547" + token[len(token)-8:],
+	})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("got %d, want 400: %s", w.Code, w.Body.String())
+	}
+	if body := decodeBody(t, w); body["code"] != "VALIDATION_ERROR" {
+		t.Fatalf("code is %v, want VALIDATION_ERROR", body["code"])
+	}
+	if tenantExists(t, h, tenantID) {
+		t.Fatalf("the refused onboarding left school %q behind", tenantID)
+	}
+}
+
 func TestCreateTenantStoresLoginLookupFields(t *testing.T) {
 	h := newOnboardingHandler(t)
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
@@ -326,6 +358,7 @@ func TestCreateTenantStoresLoginLookupFields(t *testing.T) {
 		"subdomain":   tenantID,
 		"admin_email": email,
 		"admin_phone": "2547" + token[len(token)-8:],
+		"plan_code":  "STANDARD",
 	})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("got %d, want 201: %s", w.Code, w.Body.String())

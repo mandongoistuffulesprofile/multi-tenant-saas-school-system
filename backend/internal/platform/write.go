@@ -225,30 +225,40 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		return
 	}
 
-	planCode := strings.TrimSpace(req.PlanCode)
+	// A school must start on a plan. Without a subscription row the expiry
+	// sweep has nothing to end, so the school would keep full access forever
+	// and never be billed. The plan is therefore required, not optional.
+	planCode := strings.ToUpper(strings.TrimSpace(req.PlanCode))
 	if planCode == "" {
-		planCode = strings.TrimSpace(req.Plan)
+		planCode = strings.ToUpper(strings.TrimSpace(req.Plan))
 	}
-	if planCode != "" {
-		var planID string
-		if err := tx.QueryRow(`SELECT plan_id FROM plans WHERE plan_code = $1`, planCode).Scan(&planID); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				// A misspelt or retired plan used to register the school with no
-				// subscription at all, silently. Say so instead.
-				validation.BadRequest(c, "Invalid request", []validation.FieldError{
-					{Field: "plan_code", Code: "INVALID_VALUE", Message: "plan_code does not match a known plan"},
-				})
-				return
-			}
-			validation.DBError(c, err)
+	if planCode == "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "plan_code", Code: "REQUIRED", Message: "'plan_code' is required so the school starts on a plan"},
+		})
+		return
+	}
+	var planID string
+	if err := tx.QueryRow(`SELECT plan_id FROM plans WHERE plan_code = $1 AND is_active = TRUE`, planCode).Scan(&planID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			// A misspelt or retired plan used to register the school with no
+			// subscription at all, silently. Say so instead.
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{
+				{Field: "plan_code", Code: "INVALID_VALUE", Message: "plan_code does not match an active plan"},
+			})
 			return
 		}
-		if _, err := tx.Exec(
-			`INSERT INTO subscriptions (tenant_id, plan_id, status, auto_renew)
-			 VALUES ($1, $2, 'ACTIVE', true)`, tenantID, planID); err != nil {
-			validation.DBError(c, err)
-			return
-		}
+		validation.DBError(c, err)
+		return
+	}
+	// The first period is one month from today and auto-renews. The expiry
+	// sweep extends a live subscription by its cycle, so every school created
+	// here has a due date from its first day.
+	if _, err := tx.Exec(
+		`INSERT INTO subscriptions (tenant_id, plan_id, status, billing_cycle, started_at, ends_at, auto_renew)
+		 VALUES ($1, $2, 'ACTIVE', 'MONTHLY', now(), now() + interval '30 days', true)`, tenantID, planID); err != nil {
+		validation.DBError(c, err)
+		return
 	}
 
 	// created_by/updated_by are UUID columns, and the platform operator's id is
@@ -276,6 +286,7 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 		"temp_password": req.AdminPassword,
 		"school_name":   req.SchoolName,
 		"admin_email":   req.AdminEmail,
+		"plan_code":     planCode,
 	})
 }
 
