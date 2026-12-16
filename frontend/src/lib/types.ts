@@ -329,6 +329,9 @@ export interface Learner {
   status: string;
   admitted_on?: string | null;
   previous_school?: string | null;
+  house_dorm?: string | null;
+  medical_conditions?: string | null;
+  re_option?: string | null;
   class_group_id?: ID | null;
   grade_label?: string | null;
   stream_name?: string | null;
@@ -351,6 +354,10 @@ export interface LearnerCreateRequest {
   gender?: string;
   status?: string;
   admitted_on?: string;
+  previous_school?: string;
+  house_dorm?: string;
+  medical_conditions?: string;
+  re_option?: string;
   /** DAY = day scholar, BOARDING = boarding */
   boarding_type?: string;
   /** DAY_SCHOLAR_NO_LUNCH | DAY_SCHOLAR_WITH_LUNCH | BOARDER_FULL | BOARDER_WEEKLY */

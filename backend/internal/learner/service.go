@@ -57,6 +57,11 @@ type Learner struct {
 	SNECategory       string `json:"sne_category"`
 	TransportZoneID   string `json:"transport_zone_id,omitempty"`
 	TransportTripType string `json:"transport_trip_type"`
+	// JSS admission details.
+	HouseDorm         string `json:"house_dorm"`
+	MedicalConditions string `json:"medical_conditions"`
+	PreviousSchool    string `json:"previous_school"`
+	REOption          string `json:"re_option"`
 	ClassGroupID      string `json:"class_group_id,omitempty"`
 	GradeLabel        string `json:"grade_label,omitempty"`
 	StreamName        string `json:"stream_name,omitempty"`
@@ -69,12 +74,14 @@ func scanLearner(rows interface{ Scan(...interface{}) error }, l *Learner,
 ) error {
 	var upi, middle, dob, gender, photo, status, admittedOn, boarding sql.NullString
 	var residence, kemis, knec, sne, transportZone, transportTrip sql.NullString
+	var houseDorm, medicalConditions, previousSchool, reOption sql.NullString
 
 	if err := rows.Scan(
 		&l.LearnerID, &l.TenantID, &l.AdmissionNumber, &upi,
 		&l.FirstName, &middle, &l.LastName, &dob, &gender,
 		&photo, &status, &admittedOn, &boarding,
 		&residence, &kemis, &knec, &sne, &transportZone, &transportTrip,
+		&houseDorm, &previousSchool, &reOption, &medicalConditions,
 		classGroupID, gradeLabel, streamName, guardianPhone,
 	); err != nil {
 		return err
@@ -94,6 +101,10 @@ func scanLearner(rows interface{ Scan(...interface{}) error }, l *Learner,
 	l.SNECategory = sne.String
 	l.TransportZoneID = transportZone.String
 	l.TransportTripType = transportTrip.String
+	l.HouseDorm = houseDorm.String
+	l.PreviousSchool = previousSchool.String
+	l.REOption = reOption.String
+	l.MedicalConditions = medicalConditions.String
 	return nil
 }
 
@@ -110,6 +121,9 @@ var (
 	validSNECategories = map[string]struct{}{
 		"NONE": {}, "GIFTED": {}, "VISUAL": {}, "HEARING": {},
 		"PHYSICAL": {}, "NEURODIVERSE": {}, "MULTIPLE": {},
+	}
+	validREOptions = map[string]struct{}{
+		"CRE": {}, "IRE": {}, "HRE": {},
 	}
 	// KNEC CBA numbers are usually [centre]/[index], but early-grade
 	// school-based assessment numbering varies, so only characters are
@@ -158,6 +172,7 @@ func (h *Handler) ListLearners(c *gin.Context) {
 			l.photo_ref, l.status, l.admitted_on, l.boarding_type,
 			l.residence_type, l.kemis_upi, l.knec_assessment_no, l.sne_category,
 			l.transport_zone_id, l.transport_trip_type,
+			l.house_dorm, l.previous_school, l.re_option, NULL::text AS medical_conditions,
 			cg.class_group_id, g.grade_label, s.stream_name,
 			gd.phone_number AS guardian_phone
 		FROM learners l
@@ -320,6 +335,10 @@ func (h *Handler) CreateLearner(c *gin.Context) {
 		SNECategory       string          `json:"sne_category"`
 		TransportZoneID   string          `json:"transport_zone_id"`
 		TransportTripType string          `json:"transport_trip_type"`
+		HouseDorm         string          `json:"house_dorm"`
+		MedicalConditions string          `json:"medical_conditions"`
+		PreviousSchool    string          `json:"previous_school"`
+		REOption          string          `json:"re_option"`
 		GradeLabel        string          `json:"grade_label"`
 		StreamName        string          `json:"stream_name"`
 		Guardians         []GuardianInput `json:"guardians"`
@@ -406,6 +425,15 @@ func (h *Handler) CreateLearner(c *gin.Context) {
 		})
 		return
 	}
+	reOption := strings.ToUpper(strings.TrimSpace(req.REOption))
+	if reOption != "" {
+		if _, ok := validREOptions[reOption]; !ok {
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{
+				{Field: "re_option", Code: "INVALID_VALUE", Message: "'re_option' must be CRE, IRE or HRE"},
+			})
+			return
+		}
+	}
 
 	// Guardians are optional only when no contact is supplied; when a phone
 	// number exists a guardian card must be creatable (guardians.phone_number
@@ -446,14 +474,17 @@ func (h *Handler) CreateLearner(c *gin.Context) {
 		`INSERT INTO learners (tenant_id, admission_number, upi_nemis_number, first_name,
 			middle_name, last_name, date_of_birth, gender, status, admitted_on, boarding_type,
 			residence_type, kemis_upi, knec_assessment_no, sne_category,
-			transport_zone_id, transport_trip_type)
+			transport_zone_id, transport_trip_type, house_dorm, medical_conditions,
+			previous_school, re_option)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, 'ACTIVE'), $10, $11,
-			$12, $13, $14, $15, $16, $17)
+			$12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 		 RETURNING learner_id`,
 		tenantID, req.AdmissionNumber, nullIfEmpty(req.UPINEMISNumber), req.FirstName, nullIfEmpty(req.MiddleName),
 		req.LastName, nullIfEmpty(req.DateOfBirth), nullIfEmpty(req.Gender), nullIfEmpty(req.Status),
 		nullIfEmpty(req.AdmittedOn), boarding, residence, nullIfEmpty(req.KEMISUPI),
 		nullIfEmpty(req.KNECAssessmentNo), sne, nullIfEmpty(transportZoneID), trip,
+		nullIfEmpty(strings.TrimSpace(req.HouseDorm)), nullIfEmpty(strings.TrimSpace(req.MedicalConditions)),
+		nullIfEmpty(strings.TrimSpace(req.PreviousSchool)), nullIfEmpty(reOption),
 	).Scan(&learnerID)
 	if err != nil {
 		validation.DBError(c, err)
@@ -572,6 +603,10 @@ func (h *Handler) UpdateLearner(c *gin.Context) {
 		SNECategory       string `json:"sne_category"`
 		TransportZoneID   string `json:"transport_zone_id"`
 		TransportTripType string `json:"transport_trip_type"`
+		HouseDorm         string `json:"house_dorm"`
+		MedicalConditions string `json:"medical_conditions"`
+		PreviousSchool    string `json:"previous_school"`
+		REOption          string `json:"re_option"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -584,6 +619,15 @@ func (h *Handler) UpdateLearner(c *gin.Context) {
 	sne := strings.ToUpper(strings.TrimSpace(req.SNECategory))
 	trip := strings.ToUpper(strings.TrimSpace(req.TransportTripType))
 	transportZoneID := strings.TrimSpace(req.TransportZoneID)
+	reOption := strings.ToUpper(strings.TrimSpace(req.REOption))
+	if reOption != "" {
+		if _, ok := validREOptions[reOption]; !ok {
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{
+				{Field: "re_option", Code: "INVALID_VALUE", Message: "'re_option' must be CRE, IRE or HRE"},
+			})
+			return
+		}
+	}
 	if residence != "" {
 		if _, ok := validResidenceTypes[residence]; !ok {
 			validation.BadRequest(c, "Invalid request", []validation.FieldError{
@@ -627,7 +671,9 @@ func (h *Handler) UpdateLearner(c *gin.Context) {
 	}
 	if gradeLabel == "" && streamName == "" && status == "" && residence == "" &&
 		sne == "" && trip == "" && transportZoneID == "" &&
-		strings.TrimSpace(req.KEMISUPI) == "" && strings.TrimSpace(req.KNECAssessmentNo) == "" {
+		strings.TrimSpace(req.KEMISUPI) == "" && strings.TrimSpace(req.KNECAssessmentNo) == "" &&
+		strings.TrimSpace(req.HouseDorm) == "" && strings.TrimSpace(req.MedicalConditions) == "" &&
+		strings.TrimSpace(req.PreviousSchool) == "" && reOption == "" {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "body", Code: "REQUIRED", Message: "provide at least one field to update"},
 		})
@@ -700,6 +746,37 @@ func (h *Handler) UpdateLearner(c *gin.Context) {
 		if _, err := tx.Exec(
 			`UPDATE learners SET status = $1 WHERE learner_id = $2 AND tenant_id = $3`,
 			status, learnerID, tenantID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+	if strings.TrimSpace(req.HouseDorm) != "" || strings.TrimSpace(req.PreviousSchool) != "" {
+		if _, err := tx.Exec(
+			`UPDATE learners SET
+			   house_dorm = COALESCE(NULLIF($1, ''), house_dorm),
+			   previous_school = COALESCE(NULLIF($2, ''), previous_school),
+			   updated_at = now()
+			 WHERE learner_id = $3 AND tenant_id = $4`,
+			strings.TrimSpace(req.HouseDorm), strings.TrimSpace(req.PreviousSchool),
+			learnerID, tenantID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+	if reOption != "" {
+		if _, err := tx.Exec(
+			`UPDATE learners SET re_option = $1, updated_at = now()
+			 WHERE learner_id = $2 AND tenant_id = $3`,
+			reOption, learnerID, tenantID); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+	if strings.TrimSpace(req.MedicalConditions) != "" {
+		if _, err := tx.Exec(
+			`UPDATE learners SET medical_conditions = $1, updated_at = now()
+			 WHERE learner_id = $2 AND tenant_id = $3`,
+			strings.TrimSpace(req.MedicalConditions), learnerID, tenantID); err != nil {
 			validation.DBError(c, err)
 			return
 		}
@@ -827,17 +904,20 @@ func (h *Handler) GetLearner(c *gin.Context) {
 	var l Learner
 	var upi, middle, dob, gender, photo, status, admittedOn, boarding sql.NullString
 	var residence, kemis, knec, sne, transportZone, transportTrip sql.NullString
+	var houseDorm, medicalConditions, previousSchool, reOption sql.NullString
 	err := tx.QueryRow(
 		`SELECT learner_id, tenant_id, admission_number, upi_nemis_number, first_name,
 			middle_name, last_name, date_of_birth, gender, photo_ref, status,
 			admitted_on, boarding_type, residence_type, kemis_upi,
-			knec_assessment_no, sne_category, transport_zone_id, transport_trip_type
+			knec_assessment_no, sne_category, transport_zone_id, transport_trip_type,
+			house_dorm, medical_conditions, previous_school, re_option
 		 FROM learners WHERE learner_id = $1 AND tenant_id = $2`,
 		learnerID, tenantID,
 	).Scan(&l.LearnerID, &l.TenantID, &l.AdmissionNumber, &upi,
 		&l.FirstName, &middle, &l.LastName, &dob, &gender,
 		&photo, &status, &admittedOn, &boarding,
-		&residence, &kemis, &knec, &sne, &transportZone, &transportTrip)
+		&residence, &kemis, &knec, &sne, &transportZone, &transportTrip,
+		&houseDorm, &medicalConditions, &previousSchool, &reOption)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": "LEARNER_NOT_FOUND", "message": "Learner not found"})
 		return
@@ -856,6 +936,10 @@ func (h *Handler) GetLearner(c *gin.Context) {
 	l.SNECategory = sne.String
 	l.TransportZoneID = transportZone.String
 	l.TransportTripType = transportTrip.String
+	l.HouseDorm = houseDorm.String
+	l.MedicalConditions = medicalConditions.String
+	l.PreviousSchool = previousSchool.String
+	l.REOption = reOption.String
 	c.JSON(http.StatusOK, l)
 }
 

@@ -1,0 +1,121 @@
+package learner
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+)
+
+// TestLearnerJSSOnboardingFields checks the JSS admission fields survive
+// create, get and update: house/dorm, medical conditions, previous school and
+// RE option. It also checks an unknown RE option is rejected before insert.
+func TestLearnerJSSOnboardingFields(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	database, err := db.Connect(url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer database.Close()
+
+	suffix := time.Now().UnixNano()
+	tenantID := fmt.Sprintf("learner-jss-%d", suffix)
+	admission := fmt.Sprintf("JSS-%d", suffix%1000000)
+
+	if err := database.WithTenant(t.Context(), tenantID, "", func(tx *db.Tx) error {
+		_, err := tx.Exec(
+			`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
+			tenantID, "JSS Onboarding School", tenantID,
+		)
+		return err
+	}); err != nil {
+		t.Fatalf("create fixture: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = database.WithTenant(t.Context(), tenantID, "", func(tx *db.Tx) error {
+			_, _ = tx.Exec(`DELETE FROM learners WHERE tenant_id = $1`, tenantID)
+			_, _ = tx.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID)
+			return nil
+		})
+	})
+
+	gin.SetMode(gin.TestMode)
+	handler := NewHandler(NewService(database))
+	tenantTx, err := database.BeginTenantTx(tenantID, "")
+	if err != nil {
+		t.Fatalf("begin tenant tx: %v", err)
+	}
+	defer tenantTx.Rollback()
+
+	call := func(handle func(*gin.Context), method, path, body string, params map[string]string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(method, path, strings.NewReader(body))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Set("tenant_id", tenantID)
+		c.Set("tx", tenantTx.Tx)
+		for key, value := range params {
+			c.Params = append(c.Params, gin.Param{Key: key, Value: value})
+		}
+		handle(c)
+		return recorder
+	}
+
+	badRE := call(handler.CreateLearner, http.MethodPost, "/api/v1/learners",
+		fmt.Sprintf(`{"admission_number":%q,"first_name":"Bad","last_name":"RE","re_option":"XYZ"}`, admission), nil)
+	if badRE.Code != http.StatusBadRequest {
+		t.Fatalf("invalid re_option: status = %d, want 400, body = %s", badRE.Code, badRE.Body.String())
+	}
+
+	created := call(handler.CreateLearner, http.MethodPost, "/api/v1/learners",
+		fmt.Sprintf(`{"admission_number":%q,"first_name":"Jss","last_name":"Learner","house_dorm":"Nyati","medical_conditions":"Asthma","previous_school":"Moi Primary","re_option":"CRE"}`, admission), nil)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create learner: status = %d, body = %s", created.Code, created.Body.String())
+	}
+	var createResp struct {
+		LearnerID string `json:"learner_id"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+
+	got := call(handler.GetLearner, http.MethodGet, "/api/v1/learners/"+createResp.LearnerID, "",
+		map[string]string{"id": createResp.LearnerID})
+	if got.Code != http.StatusOK {
+		t.Fatalf("get learner: status = %d, body = %s", got.Code, got.Body.String())
+	}
+	var fetched Learner
+	if err := json.Unmarshal(got.Body.Bytes(), &fetched); err != nil {
+		t.Fatalf("decode get: %v", err)
+	}
+	if fetched.HouseDorm != "Nyati" || fetched.MedicalConditions != "Asthma" ||
+		fetched.PreviousSchool != "Moi Primary" || fetched.REOption != "CRE" {
+		t.Fatalf("get learner fields = %+v", fetched)
+	}
+
+	updated := call(handler.UpdateLearner, http.MethodPatch, "/api/v1/learners/"+createResp.LearnerID,
+		`{"house_dorm":"Simba","medical_conditions":"None","previous_school":"ABC Academy","re_option":"IRE"}`,
+		map[string]string{"id": createResp.LearnerID})
+	if updated.Code != http.StatusOK {
+		t.Fatalf("update learner: status = %d, body = %s", updated.Code, updated.Body.String())
+	}
+	gotAgain := call(handler.GetLearner, http.MethodGet, "/api/v1/learners/"+createResp.LearnerID, "",
+		map[string]string{"id": createResp.LearnerID})
+	if err := json.Unmarshal(gotAgain.Body.Bytes(), &fetched); err != nil {
+		t.Fatalf("decode get after update: %v", err)
+	}
+	if fetched.HouseDorm != "Simba" || fetched.MedicalConditions != "None" ||
+		fetched.PreviousSchool != "ABC Academy" || fetched.REOption != "IRE" {
+		t.Fatalf("updated learner fields = %+v", fetched)
+	}
+}

@@ -31,8 +31,15 @@ const EMPTY_LEARNER_FORM = {
   residence_type: "DAY_SCHOLAR_WITH_LUNCH", kemis_upi: "",
   knec_assessment_no: "", sne_category: "NONE",
   transport_zone_id: "", transport_trip_type: "NONE",
+  house_dorm: "", medical_conditions: "", previous_school: "", re_option: "",
   fee_category: "TUITION", fee_agreed: true,
 };
+const RE_OPTIONS = [
+  { value: "", label: "Not selected" },
+  { value: "CRE", label: "Christian Religious Education (CRE)" },
+  { value: "IRE", label: "Islamic Religious Education (IRE)" },
+  { value: "HRE", label: "Hindu Religious Education (HRE)" },
+];
 const GENDERS = ["Male", "Female"];
 const RESIDENCE_OPTIONS = [
   { value: "DAY_SCHOLAR_WITH_LUNCH", label: "Day Scholar (with lunch)" },
@@ -451,6 +458,10 @@ export default function LearnersPage() {
       sne_category: form.sne_category,
       transport_zone_id: form.transport_zone_id,
       transport_trip_type: form.transport_trip_type,
+      house_dorm: form.house_dorm,
+      medical_conditions: form.medical_conditions,
+      previous_school: form.previous_school,
+      re_option: form.re_option,
       grade_label: form.grade_label,
       stream_name: form.stream_name,
     };
@@ -567,6 +578,10 @@ export default function LearnersPage() {
       sne_category: l.sne_category || "NONE",
       transport_zone_id: l.transport_zone_id || "",
       transport_trip_type: l.transport_trip_type || "NONE",
+      house_dorm: l.house_dorm || "",
+      medical_conditions: l.medical_conditions || "",
+      previous_school: l.previous_school || "",
+      re_option: l.re_option || "",
       grade_label: l.grade_label || "",
       stream_name: l.stream_name || "",
     });
@@ -908,6 +923,41 @@ export default function LearnersPage() {
                   <select className="input-field" value={form.stream_name} onChange={(e) => setForm({ ...form, stream_name: e.target.value })}>
                     {streamOptions.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField label="House / Dorm">
+                  <Input
+                    placeholder="e.g. Nyati House / Dorm B"
+                    value={form.house_dorm}
+                    onChange={(e) => setForm({ ...form, house_dorm: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="RE Option">
+                  <select
+                    className="input-field"
+                    value={form.re_option}
+                    onChange={(e) => setForm({ ...form, re_option: e.target.value })}
+                  >
+                    {RE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </FormField>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField label="Previous School">
+                  <Input
+                    placeholder="e.g. Moi Primary School"
+                    value={form.previous_school}
+                    onChange={(e) => setForm({ ...form, previous_school: e.target.value })}
+                  />
+                </FormField>
+                <FormField label="Medical Conditions" helper="Allergies, asthma, ongoing medication or other health needs.">
+                  <Input
+                    placeholder="e.g. Asthma (inhaler)"
+                    value={form.medical_conditions}
+                    onChange={(e) => setForm({ ...form, medical_conditions: e.target.value })}
+                  />
                 </FormField>
               </div>
 
