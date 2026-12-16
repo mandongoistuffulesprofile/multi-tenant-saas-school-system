@@ -2,6 +2,7 @@ package platform
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -141,8 +142,182 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 	}
 }
 
+// insertPlatformInvoice stores an invoice directly so a test can set the
+// payment state the sweep must react to.
+func insertPlatformInvoice(t *testing.T, h *Handler, tenantID, number, status string, paidAt *time.Time) string {
+	t.Helper()
+	tx := platformTx(t, h)
+	defer tx.Rollback()
+	var id string
+	if err := tx.QueryRow(
+		`INSERT INTO platform_invoices (tenant_id, invoice_number, amount, currency, status, issue_date, due_date, paid_at)
+		 VALUES ($1, $2, 1000, 'KES', $3, CURRENT_DATE, CURRENT_DATE + 14, $4)
+		 RETURNING invoice_id`,
+		tenantID, number, status, paidAt).Scan(&id); err != nil {
+		t.Fatalf("insert invoice %s: %v", number, err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit invoice %s: %v", number, err)
+	}
+	return id
+}
+
+func readInvoicePayment(t *testing.T, h *Handler, id string) (status string, paidAt, appliedAt *time.Time) {
+	t.Helper()
+	tx := platformTx(t, h)
+	defer tx.Rollback()
+	if err := tx.QueryRow(
+		`SELECT status, paid_at, renewal_applied_at FROM platform_invoices WHERE invoice_id = $1`, id,
+	).Scan(&status, &paidAt, &appliedAt); err != nil {
+		t.Fatalf("read invoice payment: %v", err)
+	}
+	return status, paidAt, appliedAt
+}
+
+func TestSubscriptionSweepRenewsFromPaidPlatformInvoices(t *testing.T) {
+	h, worker := newSubscriptionWorker(t)
+	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	// Monthly school, suspended, with two PAID invoices: two cycles from now.
+	monthly := "renew-paid-monthly-" + token
+	seedSubscription(t, h, monthly, "SUSPENDED", "MONTHLY", base.AddDate(0, -3, 0), ptrTime(base.AddDate(0, 0, -10)))
+	cleanupInvoices(t, h, monthly)
+	paidEarlier := base.AddDate(0, 0, -2)
+	firstID := insertPlatformInvoice(t, h, monthly, "RENEW-A-"+token, "PAID", &paidEarlier)
+	secondID := insertPlatformInvoice(t, h, monthly, "RENEW-B-"+token, "PAID", nil)
+
+	// Yearly school, past due, with one PAID invoice: twelve months from now.
+	yearly := "renew-paid-yearly-" + token
+	seedSubscription(t, h, yearly, "PAST_DUE", "YEARLY", base.AddDate(-2, 0, 0), ptrTime(base.AddDate(0, 0, -5)))
+	cleanupInvoices(t, h, yearly)
+	yearlyInvoiceID := insertPlatformInvoice(t, h, yearly, "RENEW-Y-"+token, "PAID", &paidEarlier)
+
+	// Unpaid SENT invoice: must not renew or be marked applied.
+	unpaid := "renew-unpaid-" + token
+	seedSubscription(t, h, unpaid, "PAST_DUE", "MONTHLY", base.AddDate(0, -2, 0), ptrTime(base.AddDate(0, 0, -5)))
+	cleanupInvoices(t, h, unpaid)
+	sentID := insertPlatformInvoice(t, h, unpaid, "RENEW-SENT-"+token, "SENT", nil)
+
+	res, err := worker.Sweep(context.Background(), base)
+	if err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	if res.RenewalsApplied != 3 {
+		t.Fatalf("renewals_applied = %d, want 3", res.RenewalsApplied)
+	}
+
+	status, endsAt := readSubscription(t, h, monthly)
+	wantMonthlyEnd := base.AddDate(0, 2, 0)
+	if status != "ACTIVE" {
+		t.Fatalf("monthly status = %q, want ACTIVE", status)
+	}
+	if !endsAt.Equal(wantMonthlyEnd) {
+		t.Fatalf("monthly ends_at = %s, want %s (two cycles from the sweep instant)", endsAt, wantMonthlyEnd)
+	}
+
+	status, endsAt = readSubscription(t, h, yearly)
+	wantYearlyEnd := base.AddDate(1, 0, 0)
+	if status != "ACTIVE" {
+		t.Fatalf("yearly status = %q, want ACTIVE", status)
+	}
+	if !endsAt.Equal(wantYearlyEnd) {
+		t.Fatalf("yearly ends_at = %s, want %s (one year from the sweep instant)", endsAt, wantYearlyEnd)
+	}
+
+	if status, _ := readSubscription(t, h, unpaid); status != "PAST_DUE" {
+		t.Fatalf("unpaid school status = %q, want PAST_DUE", status)
+	}
+	if st, _, applied := readInvoicePayment(t, h, sentID); st != "SENT" || applied != nil {
+		t.Fatalf("unpaid invoice = %s (applied %v), want SENT and unapplied", st, applied)
+	}
+	for name, id := range map[string]string{"first": firstID, "second": secondID, "yearly": yearlyInvoiceID} {
+		if st, paidAt, applied := readInvoicePayment(t, h, id); st != "PAID" || paidAt == nil || applied == nil {
+			t.Fatalf("%s paid invoice = %s (paid %v, applied %v), want PAID with both stamps", name, st, paidAt, applied)
+		}
+	}
+
+	// A second sweep must not credit the same paid invoices again.
+	if _, err := worker.Sweep(context.Background(), base); err != nil {
+		t.Fatalf("second sweep: %v", err)
+	}
+	if _, endsAgain := readSubscription(t, h, monthly); !endsAgain.Equal(wantMonthlyEnd) {
+		t.Fatalf("monthly ends_at after second sweep = %s, want %s", endsAgain, wantMonthlyEnd)
+	}
+	if _, endsAgain := readSubscription(t, h, yearly); !endsAgain.Equal(wantYearlyEnd) {
+		t.Fatalf("yearly ends_at after second sweep = %s, want %s", endsAgain, wantYearlyEnd)
+	}
+}
+
+func TestMarkPlatformInvoicePaidRenewsAndIsIdempotent(t *testing.T) {
+	h, worker := newSubscriptionWorker(t)
+	now := time.Now().UTC()
+	token := fmt.Sprintf("%d", time.Now().UnixNano())
+	tenantID := "invoice-paid-" + token
+	seedSubscription(t, h, tenantID, "SUSPENDED", "MONTHLY", now.AddDate(0, -2, 0), ptrTime(now.AddDate(0, 0, -10)))
+	cleanupInvoices(t, h, tenantID)
+	invoiceID := insertPlatformInvoice(t, h, tenantID, "PLAT-PAY-"+token, "SENT", nil)
+
+	w := billingCall(t, h, http.MethodPost, "/platform/invoices/"+invoiceID+"/mark-paid", nil,
+		gin.Params{{Key: "id", Value: invoiceID}}, h.MarkPlatformInvoicePaid)
+	if w.Code != http.StatusOK {
+		t.Fatalf("mark invoice paid: got %d, want 200: %s", w.Code, w.Body.String())
+	}
+	body := decodeBody(t, w)
+	if got, _ := body["status"].(string); got != "PAID" {
+		t.Fatalf("invoice status = %q, want PAID", got)
+	}
+	if applied, _ := body["renewal_applied"].(bool); !applied {
+		t.Fatalf("renewal_applied = %v, want true", body["renewal_applied"])
+	}
+	if got, _ := body["subscription_status"].(string); got != "ACTIVE" {
+		t.Fatalf("subscription_status = %q, want ACTIVE", got)
+	}
+
+	status, endsAt := readSubscription(t, h, tenantID)
+	wantEnd := now.AddDate(0, 1, 0)
+	if status != "ACTIVE" {
+		t.Fatalf("subscription status = %q, want ACTIVE", status)
+	}
+	if diff := endsAt.Sub(wantEnd); diff < -2*time.Minute || diff > 2*time.Minute {
+		t.Fatalf("ends_at = %s, want about one month from now (%s)", endsAt, wantEnd)
+	}
+	if st, paidAt, appliedAt := readInvoicePayment(t, h, invoiceID); st != "PAID" || paidAt == nil || appliedAt == nil {
+		t.Fatalf("stored invoice = %s (paid %v, applied %v), want PAID with both stamps", st, paidAt, appliedAt)
+	}
+
+	// A second call must not add another month.
+	w = billingCall(t, h, http.MethodPost, "/platform/invoices/"+invoiceID+"/mark-paid", nil,
+		gin.Params{{Key: "id", Value: invoiceID}}, h.MarkPlatformInvoicePaid)
+	if w.Code != http.StatusOK {
+		t.Fatalf("second mark invoice paid: got %d, want 200: %s", w.Code, w.Body.String())
+	}
+	body = decodeBody(t, w)
+	if applied, _ := body["renewal_applied"].(bool); applied {
+		t.Fatalf("second call renewal_applied = true, want false")
+	}
+	if _, endsAgain := readSubscription(t, h, tenantID); !endsAgain.Equal(endsAt) {
+		t.Fatalf("ends_at after second call = %s, want %s", endsAgain, endsAt)
+	}
+
+	// The sweep must also leave the already-applied invoice alone.
+	if _, err := worker.Sweep(context.Background(), time.Now().UTC()); err != nil {
+		t.Fatalf("sweep after mark paid: %v", err)
+	}
+	if _, endsSwept := readSubscription(t, h, tenantID); !endsSwept.Equal(endsAt) {
+		t.Fatalf("ends_at after sweep = %s, want %s", endsSwept, endsAt)
+	}
+
+	// An unknown invoice is a 404, not a renewal.
+	w = billingCall(t, h, http.MethodPost, "/platform/invoices/00000000-0000-0000-0000-000000000000/mark-paid", nil,
+		gin.Params{{Key: "id", Value: "00000000-0000-0000-0000-000000000000"}}, h.MarkPlatformInvoicePaid)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("unknown invoice: got %d, want 404: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestMarkSubscriptionPaidExtendsCycleAndSettlesOldestInvoice(t *testing.T) {
-	h, _ := newSubscriptionWorker(t)
+	h, worker := newSubscriptionWorker(t)
 	now := time.Now().UTC()
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
 
@@ -210,6 +385,9 @@ func TestMarkSubscriptionPaidExtendsCycleAndSettlesOldestInvoice(t *testing.T) {
 	if st, paidAt := readInvoice(olderID); st != "PAID" || paidAt == nil {
 		t.Fatalf("oldest invoice = %s (paid_at %v), want PAID with a paid_at time", st, paidAt)
 	}
+	if _, _, appliedAt := readInvoicePayment(t, h, olderID); appliedAt == nil {
+		t.Fatalf("oldest invoice renewal_applied_at = nil, want the mark-paid action to stamp it")
+	}
 	if st, paidAt := readInvoice(newerID); st != "SENT" || paidAt != nil {
 		t.Fatalf("newer invoice = %s (paid_at %v), want SENT and unpaid", st, paidAt)
 	}
@@ -225,10 +403,22 @@ func TestMarkSubscriptionPaidExtendsCycleAndSettlesOldestInvoice(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("mark yearly paid: got %d, want 200: %s", w.Code, w.Body.String())
 	}
+	_, monthlyEnd := readSubscription(t, h, monthly)
 	_, yearlyEnd := readSubscription(t, h, yearly)
 	wantYearlyEnd := now.AddDate(1, 0, 0)
 	if diff := yearlyEnd.Sub(wantYearlyEnd); diff < -2*time.Minute || diff > 2*time.Minute {
 		t.Fatalf("yearly ends_at = %s, want about twelve months from now (%s)", yearlyEnd, wantYearlyEnd)
+	}
+
+	// The sweep must not extend these schools again for the settled invoices.
+	if _, err := worker.Sweep(context.Background(), now); err != nil {
+		t.Fatalf("sweep after mark paid: %v", err)
+	}
+	if _, got := readSubscription(t, h, monthly); !got.Equal(monthlyEnd) {
+		t.Fatalf("monthly ends_at after sweep = %s, want %s", got, monthlyEnd)
+	}
+	if _, got := readSubscription(t, h, yearly); !got.Equal(yearlyEnd) {
+		t.Fatalf("yearly ends_at after sweep = %s, want %s", got, yearlyEnd)
 	}
 }
 

@@ -953,6 +953,7 @@ func Run() error {
 		platformGroup.GET("/subscriptions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListSubscriptions)
 		platformGroup.GET("/invoices", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListPlatformInvoices)
 		platformGroup.POST("/invoices", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.IssuePlatformInvoice)
+		platformGroup.POST("/invoices/:id/mark-paid", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkPlatformInvoicePaid)
 		platformGroup.POST("/billing/reminders", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SendBillingReminders)
 		platformGroup.POST("/subscriptions/:id/mark-paid", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.MarkSubscriptionPaid)
 		platformGroup.GET("/usage", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListTenantUsage)

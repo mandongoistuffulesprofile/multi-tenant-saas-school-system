@@ -272,6 +272,13 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 		return
 	}
 
+	// Payments already recorded as PAID invoices are credited here first, so
+	// the sweep cannot extend the school a second time for the same invoice.
+	if _, err := applyPaidPlatformInvoices(q, time.Now().UTC(), 200, "", tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
 	// Settlement: the oldest unpaid invoice, if one exists.
 	var invoiceID, invoiceNumber string
 	var amount float64
@@ -289,8 +296,10 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 	}
 	settled := settleErr == nil
 	if settled {
+		// Marking this invoice applied is part of the same action: the
+		// subscription is extended below, so the sweep must not extend it again.
 		if _, err := q.Exec(
-			`UPDATE platform_invoices SET status = 'PAID', paid_at = now(), updated_at = now()
+			`UPDATE platform_invoices SET status = 'PAID', paid_at = now(), renewal_applied_at = now(), updated_at = now()
 			  WHERE invoice_id = $1 AND status <> 'PAID'`,
 			invoiceID,
 		); err != nil {
@@ -330,6 +339,80 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 		"ends_at":         newEnd,
 		"invoice_settled": invoiceNumber,
 		"amount":          amount,
+	})
+}
+
+// MarkPlatformInvoicePaid answers POST /platform/invoices/:id/mark-paid.
+// Recording that a platform invoice has been paid makes the school's
+// subscription ACTIVE again and extends its end date by one billing cycle, the
+// same credit the hourly sweep would apply. Calling it twice on the same
+// invoice is safe: the invoice is marked with renewal_applied_at once.
+func (h *Handler) MarkPlatformInvoicePaid(c *gin.Context) {
+	invoiceID := strings.TrimSpace(c.Param("id"))
+	q := h.q(c)
+
+	var tenantID, number, status string
+	err := q.QueryRow(
+		`SELECT tenant_id, invoice_number, status
+		   FROM platform_invoices
+		  WHERE invoice_id::text = $1
+		  FOR UPDATE`,
+		invoiceID,
+	).Scan(&tenantID, &number, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		validation.NotFound(c, "Invoice not found")
+		return
+	}
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	now := time.Now().UTC()
+	if status != "PAID" {
+		if _, err := q.Exec(
+			`UPDATE platform_invoices
+			    SET status = 'PAID', paid_at = $2, updated_at = $2
+			  WHERE invoice_id::text = $1`,
+			invoiceID, now,
+		); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+
+	applied, err := applyPaidPlatformInvoices(q, now, 1, invoiceID, "")
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	var subStatus, endsAt string
+	err = q.QueryRow(
+		`SELECT status, COALESCE(ends_at::text, '')
+		   FROM subscriptions WHERE tenant_id = $1`,
+		tenantID,
+	).Scan(&subStatus, &endsAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		validation.DBError(c, err)
+		return
+	}
+
+	h.auditPlatform(c, tenantID, "PLATFORM_INVOICE_PAID", map[string]any{
+		"invoice_id":          invoiceID,
+		"invoice_number":      number,
+		"renewal_applied":     applied > 0,
+		"subscription_status": subStatus,
+		"ends_at":             endsAt,
+	})
+	c.JSON(http.StatusOK, gin.H{
+		"invoice_id":          invoiceID,
+		"invoice_number":      number,
+		"tenant_id":           tenantID,
+		"status":              "PAID",
+		"renewal_applied":     applied > 0,
+		"subscription_status": subStatus,
+		"ends_at":             endsAt,
 	})
 }
 

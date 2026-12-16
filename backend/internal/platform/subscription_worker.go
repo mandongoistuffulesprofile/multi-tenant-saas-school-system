@@ -31,6 +31,7 @@ const defaultSubscriptionSweepInterval = time.Hour
 type SubscriptionSweepResult struct {
 	EndDatesSet     int
 	ActivationDated int
+	RenewalsApplied int
 	Reactivated     int
 	MarkedPastDue   int
 	Suspended       int
@@ -109,11 +110,12 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 			w.logger.Error("Subscription sweep failed", "error", err)
 			return
 		}
-		if res.EndDatesSet+res.ActivationDated+res.Reactivated+res.MarkedPastDue+res.Suspended+
+		if res.EndDatesSet+res.ActivationDated+res.RenewalsApplied+res.Reactivated+res.MarkedPastDue+res.Suspended+
 			res.RemindersBefore+res.RemindersAfter > 0 {
 			w.logger.Info("Subscription sweep moved subscriptions",
 				"end_dates_set", res.EndDatesSet,
 				"activation_dated", res.ActivationDated,
+				"renewals_applied", res.RenewalsApplied,
 				"reactivated", res.Reactivated,
 				"past_due", res.MarkedPastDue,
 				"suspended", res.Suspended,
@@ -143,6 +145,9 @@ func (w *SubscriptionWorker) RunEvery(ctx context.Context, interval time.Duratio
 //     one billing cycle, so a due date no longer depends on an operator
 //     clicking Mark paid. A paid renewal already has a later end date and is
 //     left alone.
+//     2b. Every PAID platform invoice not yet applied extends the school's
+//     subscription by one billing cycle and restores it to ACTIVE. This is
+//     what lets payments recorded outside Mark paid keep dates right.
 //  3. A PAST_DUE subscription whose end date has moved into the future was
 //     paid, so it becomes ACTIVE again.
 //  4. An ACTIVE subscription whose end date has passed becomes PAST_DUE.
@@ -204,6 +209,15 @@ func (w *SubscriptionWorker) Sweep(ctx context.Context, now time.Time) (Subscrip
 		return res, fmt.Errorf("date activated plans: %w", err)
 	}
 	res.ActivationDated = affected(updated)
+
+	// 2b. Paid platform invoices renew their school's subscription. The invoice
+	// carries the school and the payment fact; the cycle comes from the
+	// subscription. Each invoice is applied once.
+	renewals, err := applyPaidPlatformInvoices(tx, now, 200, "", "")
+	if err != nil {
+		return res, fmt.Errorf("renew from paid invoices: %w", err)
+	}
+	res.RenewalsApplied = renewals
 
 	// 3. A renewal pushes the end date past now; the subscription is active.
 	updated, err = tx.ExecContext(ctx,
@@ -437,4 +451,102 @@ func affected(result sql.Result) int {
 		return 0
 	}
 	return int(n)
+}
+
+// applyPaidPlatformInvoices credits every PAID platform invoice that has not
+// yet renewed its school's subscription. One invoice pays for one billing
+// cycle: a monthly school gains one month, a yearly school gains twelve.
+//
+// The invoice is locked and marked with renewal_applied_at in the same
+// transaction that moves ends_at, so a second sweep or a concurrent handler
+// cannot apply the same payment twice. A subscription that has lapsed starts
+// its new period from now; a live one is extended from its current end date.
+// onlyInvoiceID and onlyTenantID, when set, limit the work to one invoice or
+// one school.
+func applyPaidPlatformInvoices(q queryer, now time.Time, limit int, onlyInvoiceID, onlyTenantID string) (int, error) {
+	if limit <= 0 {
+		limit = 200
+	}
+	query := `SELECT pi.invoice_id::text, pi.tenant_id
+		  FROM platform_invoices pi
+		  JOIN subscriptions s ON s.tenant_id = pi.tenant_id
+		 WHERE pi.status = 'PAID'
+		   AND pi.renewal_applied_at IS NULL`
+	args := []any{}
+	if onlyInvoiceID != "" {
+		args = append(args, onlyInvoiceID)
+		query += fmt.Sprintf(" AND pi.invoice_id::text = $%d", len(args))
+	}
+	if onlyTenantID != "" {
+		args = append(args, onlyTenantID)
+		query += fmt.Sprintf(" AND pi.tenant_id = $%d", len(args))
+	}
+	args = append(args, limit)
+	query += fmt.Sprintf(` ORDER BY COALESCE(pi.paid_at, pi.updated_at, pi.created_at), pi.invoice_id
+		 LIMIT $%d
+		 FOR UPDATE OF pi SKIP LOCKED`, len(args))
+
+	rows, err := q.Query(query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("find paid platform invoices: %w", err)
+	}
+	perTenant := map[string]int{}
+	order := []string{}
+	invoiceIDs := []string{}
+	for rows.Next() {
+		var invoiceID, tenantID string
+		if err := rows.Scan(&invoiceID, &tenantID); err != nil {
+			rows.Close()
+			return 0, fmt.Errorf("scan paid platform invoice: %w", err)
+		}
+		invoiceIDs = append(invoiceIDs, invoiceID)
+		if _, seen := perTenant[tenantID]; !seen {
+			order = append(order, tenantID)
+		}
+		perTenant[tenantID]++
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, fmt.Errorf("read paid platform invoices: %w", err)
+	}
+	rows.Close()
+	if len(invoiceIDs) == 0 {
+		return 0, nil
+	}
+
+	for _, tenantID := range order {
+		cycles := perTenant[tenantID]
+		res, err := q.Exec(
+			`UPDATE subscriptions
+			    SET status = 'ACTIVE',
+			        ends_at = GREATEST(COALESCE(ends_at, $1), $1)
+			                  + (CASE WHEN billing_cycle = 'YEARLY' THEN interval '12 months' ELSE interval '1 month' END) * $3,
+			        updated_at = $1
+			  WHERE tenant_id = $2`,
+			now, tenantID, cycles)
+		if err != nil {
+			return 0, fmt.Errorf("renew subscription for %s: %w", tenantID, err)
+		}
+		if affected(res) != 1 {
+			return 0, fmt.Errorf("renew subscription for %s: subscription not found", tenantID)
+		}
+	}
+	for _, invoiceID := range invoiceIDs {
+		res, err := q.Exec(
+			`UPDATE platform_invoices
+			    SET renewal_applied_at = $1,
+			        paid_at = COALESCE(paid_at, $1),
+			        updated_at = $1
+			  WHERE invoice_id::text = $2
+			    AND status = 'PAID'
+			    AND renewal_applied_at IS NULL`,
+			now, invoiceID)
+		if err != nil {
+			return 0, fmt.Errorf("mark platform invoice applied: %w", err)
+		}
+		if affected(res) != 1 {
+			return 0, fmt.Errorf("mark platform invoice applied: invoice %s changed under the sweep", invoiceID)
+		}
+	}
+	return len(invoiceIDs), nil
 }
