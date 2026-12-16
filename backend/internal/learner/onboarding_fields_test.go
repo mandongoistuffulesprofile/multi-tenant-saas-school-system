@@ -233,3 +233,106 @@ func TestGuardianJSSOnboardingFields(t *testing.T) {
 		t.Fatalf("guardian link fields = %+v", g)
 	}
 }
+
+// TestGuardianOnboardingFieldsCanBeEditedAfterCreation checks the guardian card
+// created with the JSS onboarding fields can be changed later through the edit
+// endpoint, including consent flags.
+func TestGuardianOnboardingFieldsCanBeEditedAfterCreation(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	database, err := db.Connect(url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer database.Close()
+
+	suffix := time.Now().UnixNano()
+	tenantID := fmt.Sprintf("guardian-edit-%d", suffix)
+
+	if err := database.WithTenant(t.Context(), tenantID, "", func(tx *db.Tx) error {
+		_, err := tx.Exec(
+			`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
+			tenantID, "Guardian Edit School", tenantID,
+		)
+		return err
+	}); err != nil {
+		t.Fatalf("create fixture: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = database.WithTenant(t.Context(), tenantID, "", func(tx *db.Tx) error {
+			_, _ = tx.Exec(`DELETE FROM guardians WHERE tenant_id = $1`, tenantID)
+			_, _ = tx.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID)
+			return nil
+		})
+	})
+
+	gin.SetMode(gin.TestMode)
+	handler := NewHandler(NewService(database))
+	tenantTx, err := database.BeginTenantTx(tenantID, "")
+	if err != nil {
+		t.Fatalf("begin tenant tx: %v", err)
+	}
+	defer tenantTx.Rollback()
+
+	call := func(handle func(*gin.Context), method, path, body string, params map[string]string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		if body != "" {
+			c.Request = httptest.NewRequest(method, path, strings.NewReader(body))
+			c.Request.Header.Set("Content-Type", "application/json")
+		} else {
+			c.Request = httptest.NewRequest(method, path, nil)
+		}
+		c.Set("tenant_id", tenantID)
+		c.Set("tx", tenantTx.Tx)
+		for key, value := range params {
+			c.Params = append(c.Params, gin.Param{Key: key, Value: value})
+		}
+		handle(c)
+		return recorder
+	}
+
+	created := call(handler.CreateGuardian, http.MethodPost, "/api/v1/guardians",
+		`{"first_name":"Grace","last_name":"Wanjiku","phone_number":"254711000111","consent_photo":false,"consent_medical":false,"consent_data":false}`, nil)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create guardian: status = %d, body = %s", created.Code, created.Body.String())
+	}
+	var createResp struct {
+		GuardianID string `json:"guardian_id"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create guardian: %v", err)
+	}
+
+	updated := call(handler.UpdateGuardian, http.MethodPatch, "/api/v1/guardians/"+createResp.GuardianID,
+		`{"id_number":"87654321","alt_phone":"254722000222","village":"Eldoret","occupation":"Teacher","consent_photo":true,"consent_medical":true,"consent_data":true}`,
+		map[string]string{"id": createResp.GuardianID})
+	if updated.Code != http.StatusOK {
+		t.Fatalf("update guardian: status = %d, body = %s", updated.Code, updated.Body.String())
+	}
+
+	got := call(handler.GetGuardian, http.MethodGet, "/api/v1/guardians/"+createResp.GuardianID, "",
+		map[string]string{"id": createResp.GuardianID})
+	if got.Code != http.StatusOK {
+		t.Fatalf("get guardian: status = %d, body = %s", got.Code, got.Body.String())
+	}
+	var guardian struct {
+		IDNumber       string `json:"id_number"`
+		AltPhone       string `json:"alt_phone"`
+		Village        string `json:"village"`
+		Occupation     string `json:"occupation"`
+		ConsentPhoto   bool   `json:"consent_photo"`
+		ConsentMedical bool   `json:"consent_medical"`
+		ConsentData    bool   `json:"consent_data"`
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), &guardian); err != nil {
+		t.Fatalf("decode guardian: %v", err)
+	}
+	if guardian.IDNumber != "87654321" || guardian.AltPhone != "254722000222" ||
+		guardian.Village != "Eldoret" || guardian.Occupation != "Teacher" ||
+		!guardian.ConsentPhoto || !guardian.ConsentMedical || !guardian.ConsentData {
+		t.Fatalf("edited guardian = %+v", guardian)
+	}
+}

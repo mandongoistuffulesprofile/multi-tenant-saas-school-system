@@ -645,7 +645,10 @@ func Run() error {
 	guardianGroup.Use(middleware.RequireAuthGin(jwtManager))
 	{
 		guardianGroup.GET("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.ListGuardians)
+		guardianGroup.GET("/:id", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.GetGuardian)
 		guardianGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.CreateGuardian)
+		guardianGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UpdateGuardian)
+		guardianGroup.PUT("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UpdateGuardian)
 	}
 
 	// Learner routes

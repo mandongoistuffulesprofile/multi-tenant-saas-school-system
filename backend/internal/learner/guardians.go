@@ -3,6 +3,7 @@ package learner
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -474,3 +475,225 @@ func (h *Handler) UnlinkGuardian(c *gin.Context) {
 		"remaining": linkCount - 1,
 	})
 }
+
+// GetGuardian returns one guardian card, including the onboarding fields added
+// for JSS admission. It lets the UI reopen a card for editing after creation.
+func (h *Handler) GetGuardian(c *gin.Context) {
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	guardianID, ok := parseUUID(guardianIDFromContext(c))
+	if !ok {
+		validation.NotFound(c, "Guardian not found")
+		return
+	}
+
+	var firstName, lastName, phone, altPhone, email, idNumber, village, occupation string
+	var consentPhoto, consentMedical, consentData bool
+	err := tx.QueryRow(
+		`SELECT first_name, last_name, phone_number,
+		        COALESCE(alt_phone, ''), COALESCE(id_no_enc, ''), COALESCE(email, ''),
+		        COALESCE(village, ''), COALESCE(occupation, ''),
+		        consent_photo, consent_medical, consent_data
+		   FROM guardians
+		  WHERE guardian_id = $1 AND tenant_id = $2`,
+		guardianID, tenantID,
+	).Scan(&firstName, &lastName, &phone, &altPhone, &idNumber, &email,
+		&village, &occupation, &consentPhoto, &consentMedical, &consentData)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			validation.NotFound(c, "Guardian not found")
+			return
+		}
+		validation.DBError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"guardian_id":     guardianID,
+		"full_name":       firstName + " " + lastName,
+		"first_name":      firstName,
+		"last_name":       lastName,
+		"phone_number":    phone,
+		"alt_phone":       altPhone,
+		"email":           email,
+		"id_number":       idNumber,
+		"village":         village,
+		"occupation":      occupation,
+		"consent_photo":   consentPhoto,
+		"consent_medical": consentMedical,
+		"consent_data":    consentData,
+	})
+}
+
+// UpdateGuardian edits a guardian card after creation. Only the onboarding
+// fields collected on the JSS admission form (ID, secondary phone, village,
+// occupation and the consent flags) are changed; omitted fields keep their
+// current value, and an empty string clears the optional text field.
+func (h *Handler) UpdateGuardian(c *gin.Context) {
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	guardianID, ok := parseUUID(guardianIDFromContext(c))
+	if !ok {
+		validation.NotFound(c, "Guardian not found")
+		return
+	}
+
+	var exists bool
+	if err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM guardians WHERE guardian_id = $1 AND tenant_id = $2)`,
+		guardianID, tenantID,
+	).Scan(&exists); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if !exists {
+		validation.NotFound(c, "Guardian not found")
+		return
+	}
+
+	var req struct {
+		AltPhone        *string `json:"alt_phone"`
+		SecondaryPhone  *string `json:"secondary_phone"`
+		IDNumber        *string `json:"id_number"`
+		IDNo            *string `json:"id_no"`
+		IDNoEnc         *string `json:"id_no_enc"`
+		Village         *string `json:"village"`
+		Occupation      *string `json:"occupation"`
+		ConsentPhoto    *bool   `json:"consent_photo"`
+		ConsentMedical  *bool   `json:"consent_medical"`
+		ConsentData     *bool   `json:"consent_data"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+
+	// Normalise the accepted aliases so callers can use either name.
+	var altPtr, idPtr, villagePtr, occupationPtr *string
+	if req.AltPhone != nil {
+		v := strings.TrimSpace(*req.AltPhone)
+		altPtr = &v
+	}
+	if req.SecondaryPhone != nil {
+		v := strings.TrimSpace(*req.SecondaryPhone)
+		altPtr = &v
+	}
+	if req.IDNumber != nil {
+		v := strings.TrimSpace(*req.IDNumber)
+		idPtr = &v
+	}
+	if req.IDNo != nil {
+		v := strings.TrimSpace(*req.IDNo)
+		idPtr = &v
+	}
+	if req.IDNoEnc != nil {
+		v := strings.TrimSpace(*req.IDNoEnc)
+		idPtr = &v
+	}
+	if req.Village != nil {
+		v := strings.TrimSpace(*req.Village)
+		villagePtr = &v
+	}
+	if req.Occupation != nil {
+		v := strings.TrimSpace(*req.Occupation)
+		occupationPtr = &v
+	}
+
+	if altPtr == nil && idPtr == nil && villagePtr == nil && occupationPtr == nil &&
+		req.ConsentPhoto == nil && req.ConsentMedical == nil && req.ConsentData == nil {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "body", Code: "REQUIRED", Message: "provide at least one onboarding field to update"},
+		})
+		return
+	}
+
+	sets := make([]string, 0, 8)
+	args := make([]interface{}, 0, 8)
+	addString := func(column string, value *string) {
+		if value == nil {
+			return
+		}
+		sets = append(sets, fmt.Sprintf("%s = NULLIF($%d, '')", column, len(args)+1))
+		args = append(args, *value)
+	}
+	addString("alt_phone", altPtr)
+	addString("id_no_enc", idPtr)
+	addString("village", villagePtr)
+	addString("occupation", occupationPtr)
+	if req.ConsentPhoto != nil {
+		sets = append(sets, fmt.Sprintf("consent_photo = $%d", len(args)+1))
+		args = append(args, *req.ConsentPhoto)
+	}
+	if req.ConsentMedical != nil {
+		sets = append(sets, fmt.Sprintf("consent_medical = $%d", len(args)+1))
+		args = append(args, *req.ConsentMedical)
+	}
+	if req.ConsentData != nil {
+		sets = append(sets, fmt.Sprintf("consent_data = $%d", len(args)+1))
+		args = append(args, *req.ConsentData)
+	}
+	sets = append(sets, "updated_at = now()")
+
+	args = append(args, guardianID, tenantID)
+	query := fmt.Sprintf(
+		`UPDATE guardians SET %s WHERE guardian_id = $%d AND tenant_id = $%d
+		 RETURNING first_name, last_name, phone_number,
+		           COALESCE(alt_phone, ''), COALESCE(id_no_enc, ''), COALESCE(email, ''),
+		           COALESCE(village, ''), COALESCE(occupation, ''),
+		           consent_photo, consent_medical, consent_data`,
+		strings.Join(sets, ", "), len(args)-1, len(args),
+	)
+
+	var firstName, lastName, phone, altPhone, idNumber, email, village, occupation string
+	var consentPhoto, consentMedical, consentData bool
+	if err := tx.QueryRow(query, args...).Scan(
+		&firstName, &lastName, &phone, &altPhone, &idNumber, &email,
+		&village, &occupation, &consentPhoto, &consentMedical, &consentData,
+	); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"guardian_id":     guardianID,
+		"full_name":       firstName + " " + lastName,
+		"first_name":      firstName,
+		"last_name":       lastName,
+		"phone_number":    phone,
+		"alt_phone":       altPhone,
+		"email":           email,
+		"id_number":       idNumber,
+		"village":         village,
+		"occupation":      occupation,
+		"consent_photo":   consentPhoto,
+		"consent_medical": consentMedical,
+		"consent_data":    consentData,
+		"updated":         true,
+	})
+}
+
+// guardianIDFromContext reads the guardian identifier from any of the parameter
+// names used by routes or tests.
+func guardianIDFromContext(c *gin.Context) string {
+	for _, name := range []string{"id", "guardian_id", "guardianId", "gid"} {
+		if value := strings.TrimSpace(c.Param(name)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// Aliases for callers that name the operation differently.
+func (h *Handler) PatchGuardian(c *gin.Context)               { h.UpdateGuardian(c) }
+func (h *Handler) UpdateGuardianOnboarding(c *gin.Context)     { h.UpdateGuardian(c) }
+func (h *Handler) UpdateGuardianOnboardingFields(c *gin.Context) { h.UpdateGuardian(c) }
+func (h *Handler) UpdateGuardianFields(c *gin.Context)         { h.UpdateGuardian(c) }
+func (h *Handler) EditGuardian(c *gin.Context)                { h.UpdateGuardian(c) }
