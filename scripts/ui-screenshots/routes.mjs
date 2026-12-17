@@ -46,6 +46,7 @@ export const routes = [
   { path: "/imports/learners", file: "16-admin-import-learners.png", persona: "admin" },
   { path: "/finance/invoices", file: "17-admin-finance-invoices.png", persona: "admin" },
   { path: "/gate/admin", file: "18-admin-gate-admin.png", persona: "admin", expectText: "Gate" },
+  { path: "/modules", file: "19-admin-modules.png", persona: "admin" },
 
   // ---------- finance ----------
   { path: "/finance/payments", file: "20-admin-finance-payments.png", persona: "admin" },

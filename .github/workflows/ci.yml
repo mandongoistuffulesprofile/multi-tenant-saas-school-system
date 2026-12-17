@@ -332,7 +332,10 @@ jobs:
           ENV_FILE="$RUNNER_TEMP/skulapp-ci.env"
           cat > "$ENV_FILE" <<EOF
           DOMAIN=localhost
+          PLATFORM_DOMAIN=termly.co.ke
           APP_VERSION=ci
+          DATABASE_URL=postgres://skulapp_app:ci_postgres_password@postgres:5432/skulapp?sslmode=disable
+          REDIS_URL=redis://redis:6379/0
           POSTGRES_PASSWORD=ci_postgres_password
           JWT_SIGNING_KEY=$(openssl rand -hex 32)
           ENCRYPTION_KEY=$(openssl rand -hex 32)
