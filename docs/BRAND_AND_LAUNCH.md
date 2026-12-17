@@ -283,8 +283,8 @@ Copy rules for all assets:
 - [ ] DNS points `app.termly.co.ke` and `*.termly.co.ke` at the VPS.
 - [ ] `COMPLEMENT_HOSTS` lists the first school hosts and Caddy shows a valid
       certificate for each.
-- [ ] Replace the old product name in public surfaces (see "Rename checklist"
-      below).
+- [x] Replace the old product name in public surfaces (see "Rename checklist"
+      below). Done in commit `7d7d028`.
 - [ ] Create the one-pager, WhatsApp pitch, admin quick-start and staff-room
       poster in English and Kiswahili.
 - [ ] Confirm support phone number, support email and renewal contact are on the
@@ -311,31 +311,58 @@ Copy rules for all assets:
 
 ### Rename checklist (old names to Termly)
 
-Public product surfaces currently show the old name. Change these together in
-one release, then re-run the frontend type check, tests and build:
+Done in commit `7d7d028`. Public product surfaces now show Termly instead of
+the old names. The frontend type check, Vitest suite (200 tests) and production
+build passed before the commit.
 
-- `frontend/index.html` — title, description, OG tags, Apple web-app title.
-- `frontend/public/manifest.webmanifest` — `name`, `short_name`,
+- [x] `frontend/index.html` — title, description, OG tags, Apple web-app title.
+- [x] `frontend/public/manifest.webmanifest` — `name`, `short_name`,
   `description`.
-- `frontend/src/pages/LoginPage.tsx`, `KioskPage.tsx`, `InviteAcceptPage.tsx`,
+- [x] `frontend/src/pages/LoginPage.tsx`, `KioskPage.tsx`, `InviteAcceptPage.tsx`,
   `SaaSAdminDesk.tsx` — visible product name.
-- `frontend/src/components/organisms/Layout.tsx`, `TeacherLayout.tsx`,
+- [x] `frontend/src/components/organisms/Layout.tsx`, `TeacherLayout.tsx`,
   `ParentLayout.tsx`, `SaaSLayout.tsx`, `OnboardingTour.tsx` — headers, drawer
   titles, welcome text.
-- `frontend/src/components/PWAInstallCard.tsx`, `PWAUpdateBanner.tsx`,
+- [x] `frontend/src/components/PWAInstallCard.tsx`, `PWAUpdateBanner.tsx`,
   `frontend/public/icons/icon.svg` — install, update and icon labels.
-- `backend/internal/config/config.go` and
+- [x] `backend/internal/config/config.go` and
   `infrastructure/docker/docker-compose.prod.yml` — default `SMTP_FROM_NAME` to
   `Termly`.
-- `backend/internal/notification/sms.go` — SMS sender prefix `Termly:` (keep the
-  same message shapes and update tests).
-- `backend/internal/auth/password_reset.go`, `reset_confirm.go`, `reset_otp.go`
-  — email subject and body.
-- `backend/internal/reports/pdf.go` — PDF producer label and footer.
-- `README.md`, `metadata.json` — developer-facing name.
+- [x] `backend/internal/notification/sms.go` — SMS sender prefix `Termly:` (keep
+  the same message shapes and update tests).
+- [x] `backend/internal/auth/password_reset.go`, `reset_confirm.go`,
+  `reset_otp.go` — email subject and body.
+- [x] `backend/internal/reports/pdf.go` — PDF producer label and footer
+  ("Powered by Termly.").
+- [x] `README.md`, `metadata.json` — developer-facing name.
 
-Leave internal identifiers unchanged unless a separate migration handles them:
-the JWT issuer/audience `skulapp` (changing it signs every user out), database
-and module names, service names such as `skulapp-api` / `skulapp-web`, and the
-service-worker cache prefix until a cache migration is planned. Document any
-later change as its own slice.
+### Stays internal on purpose
+
+These identifiers keep the old names. A public rename must not change them,
+because each one is tied to live data, running services or user sessions.
+Change any of them only as its own planned slice with a migration:
+
+- **JWT issuer and audience** — `skulapp` and `skulapp-api` in
+  `backend/internal/auth/jwt.go`. Changing them signs every user out.
+- **Database roles and names** — `skulapp_app`, `skulapp_reader`,
+  `skulapp_writer`, `skulapp_migrator`, the PgBouncer pool `skulapp`, and
+  `application_name = 'skulapp-api'` in `backend/internal/db/database.go`.
+- **Service and image names** — `skulapp-api` and `skulapp-web` in
+  `infrastructure/docker/docker-compose.prod.yml`, `scripts/rollback.sh`,
+  `.github/workflows/ci.yml` and `docs/PROD_READINESS.md`.
+- **Offline database** — IndexedDB name `shule_yetu_offline` and type
+  `ShuleYetuDB` in `frontend/src/offline/db.ts`. A rename would hide offline
+  data that is already on users' devices.
+- **Service-worker cache prefixes** — `shule-shell-`, `shule-assets-` and
+  `shuleyetu-` in `frontend/public/sw.js`. Change them only with a cache
+  migration.
+- **Developer defaults and demo data** — `no-reply@shuleyetu.local` and
+  `support@shuleyetu.local` defaults in `backend/internal/config/config.go`,
+  `DEMO_LOGINS.txt`, `server/mockApi.ts`, demo passwords in
+  `scripts/ui-screenshots/routes.mjs`, and package names in `package.json`.
+  Production sets real values in `.env.prod`, and none of these show on a
+  public surface.
+- **History and notes** — old names in audit notes, handover docs and archived
+  migrations (`DBA_DESIGN.md`, `docs/FIX_PLAN.md`, `docs/UI_WORKFLOW_AUDIT.md`,
+  `docs/handover/*`, `migrations/archive/*`). These record the past and should
+  not be rewritten.
