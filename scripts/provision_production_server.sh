@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Provision a fresh Ubuntu/Debian VPS for the canonical single-VPS stack.
 #
-#   sudo bash scripts/provision_production_server.sh schools.example.com
+#   sudo bash scripts/provision_production_server.sh app.termly.co.ke termly.co.ke
+#
+# The second argument is PLATFORM_DOMAIN, the domain school subdomains hang
+# off. It defaults to DOMAIN when omitted. Set COMPLEMENT_HOSTS in the
+# environment to write the first school hosts into .env.prod, for example:
+#   COMPLEMENT_HOSTS="mandongoi.termly.co.ke kitui-central.termly.co.ke" \
+#     sudo -E bash scripts/provision_production_server.sh app.termly.co.ke termly.co.ke
 #
 # This installs Docker + the Compose plugin, opens only SSH/80/443, generates
 # infrastructure/docker/.env.prod with fresh secrets, and runs scripts/deploy.sh.
@@ -14,15 +20,16 @@ DOCKER_DIR="$ROOT/infrastructure/docker"
 ENV_FILE="$DOCKER_DIR/.env.prod"
 
 if [[ "${EUID}" -ne 0 ]]; then
-  echo "please run as root (sudo bash scripts/provision_production_server.sh <domain>)" >&2
+  echo "please run as root (sudo bash scripts/provision_production_server.sh <domain> [platform_domain])" >&2
   exit 1
 fi
 
 DOMAIN="${1:-}"
 if [[ -z "$DOMAIN" ]]; then
-  echo "usage: sudo bash scripts/provision_production_server.sh <domain>" >&2
+  echo "usage: sudo bash scripts/provision_production_server.sh <domain> [platform_domain]" >&2
   exit 1
 fi
+PLATFORM_DOMAIN="${2:-${PLATFORM_DOMAIN:-$DOMAIN}}"
 
 echo "[1/4] Installing Docker, the Compose plugin and host tools..."
 apt-get update -y
@@ -54,8 +61,12 @@ if [[ ! -f "$ENV_FILE" ]]; then
   DB_PASSWORD=$(openssl rand -hex 24)
   cat >"$ENV_FILE" <<EOF
 DOMAIN=$DOMAIN
-# Optional extra school hosts Caddy serves with TLS. Leave empty to serve only
-# DOMAIN. Fill before the first deploy so the certificates can be issued.
+# Domain school subdomains hang off, for example termly.co.ke. Inlined into
+# the SPA when the web image is built.
+PLATFORM_DOMAIN=$PLATFORM_DOMAIN
+# Extra school hosts Caddy serves with TLS, for example
+# "mandongoi.termly.co.ke kitui-central.termly.co.ke". Leave empty to serve
+# only DOMAIN. Fill before the first deploy so the certificates can be issued.
 COMPLEMENT_HOSTS=${COMPLEMENT_HOSTS:-}
 APP_VERSION=$(date -u +%Y%m%d%H%M%S)
 
@@ -96,4 +107,4 @@ echo "[4/4] Building and deploying..."
 APP_VERSION="${APP_VERSION:-$(date -u +%Y%m%d%H%M%S)}" DOMAIN="$DOMAIN" \
   "$ROOT/scripts/deploy.sh"
 
-echo "done. Next: point Daraja at https://$DOMAIN/webhooks/mpesa/c2b and review docs/RUNBOOK.md."
+echo "done. Next: add each school host to COMPLEMENT_HOSTS in $ENV_FILE and recreate caddy (docs/RUNBOOK.md), point Daraja at https://$DOMAIN/webhooks/mpesa/c2b and review docs/RUNBOOK.md."

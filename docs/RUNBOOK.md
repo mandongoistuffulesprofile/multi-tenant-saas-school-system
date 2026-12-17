@@ -78,7 +78,9 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. The 
 | `MPESA_CONFIRMATION_URL` | Public URL for C2B confirmation. |
 | `MPESA_WEBHOOK_TOKEN` | Shared secret compared with `X-Webhook-Token`. Set this or `MPESA_ALLOWED_IPS`. |
 | `MPESA_ALLOWED_IPS` | Optional comma-separated IP allowlist for callbacks. |
-| `DOMAIN` | The workflow passes the value from `STAGING_DOMAIN`, so keep it equal there |
+| `DOMAIN` | The platform address, e.g. `app.termly.co.ke`. The workflow passes the value from `STAGING_DOMAIN` / `PRODUCTION_DOMAIN`, so keep it equal there. |
+| `PLATFORM_DOMAIN` | Domain school subdomains hang off, e.g. `termly.co.ke`. Required: Compose builds it into the SPA. |
+| `COMPLEMENT_HOSTS` | Optional space- or comma-separated school hosts Caddy serves with TLS, e.g. `mandongoi.termly.co.ke kitui-central.termly.co.ke`. Leave blank to serve only `DOMAIN`. |
 
 The callback handlers use `X-Webhook-Token` and compare it with `MPESA_WEBHOOK_TOKEN`. If `MPESA_ALLOWED_IPS` is set, the caller IP must also be in that list. If both are empty, callbacks fail closed. The callback URL settings do not authenticate callbacks. `MPESA_STK_CALLBACK_URL` is sent with STK pushes, and `MPESA_VALIDATION_URL` / `MPESA_CONFIRMATION_URL` are registered for C2B.
 
@@ -97,30 +99,90 @@ git -C <path> fetch origin && git -C <path> checkout <sha>
 
 Otherwise the run reports the new `APP_VERSION` while it builds the old code.
 
-## Add or change school host names (COMPLEMENT_HOSTS)
+## Serve school subdomains on termly.co.ke (COMPLEMENT_HOSTS)
 
-`COMPLEMENT_HOSTS` is a space-separated list of extra host names served by Caddy (comma and space also works). Leave it blank to serve only `DOMAIN`.
+Each school is served from `<subdomain>.termly.co.ke`, for example
+`mandongoi.termly.co.ke`. The production stack uses one Caddy certificate per
+school host, listed in `COMPLEMENT_HOSTS`. Stock Caddy cannot issue a wildcard
+certificate without a DNS provider module, so this list is the supported path.
+(Custom DNS-01 wildcard TLS is described in `docs/INFRA.md`.)
 
-1. Edit `COMPLEMENT_HOSTS` in the host `.env.prod` (or staging env), e.g. `mandongoi.termly.co.ke kitui-central.termly.co.ke`.
-2. Reload Caddy so it reads the new list:
+On the host, from the repository root:
 
-```bash
-docker compose -f infrastructure/docker/docker-compose.prod.yml up -d --force-recreate caddy
-```
-
-Caddy obtains a certificate for each new host on first request.
-
-3. Check the Caddy log for each new host:
+1. Confirm `.env.prod` sets the platform address and domain:
 
 ```bash
-docker compose -f infrastructure/docker/docker-compose.prod.yml logs --tail=50 caddy
+grep -E '^(DOMAIN|PLATFORM_DOMAIN|COMPLEMENT_HOSTS)=' infrastructure/docker/.env.prod
 ```
 
-4. Verify TLS with a request to each host:
+Expected values for production:
+
+```
+DOMAIN=app.termly.co.ke
+PLATFORM_DOMAIN=termly.co.ke
+COMPLEMENT_HOSTS=mandongoi.termly.co.ke kitui-central.termly.co.ke
+```
+
+`PLATFORM_DOMAIN` is compiled into the SPA. If you change it, rebuild the
+`web` image (`./scripts/deploy.sh` does this), not just restart.
+
+2. Add each new school host to `COMPLEMENT_HOSTS` in
+`infrastructure/docker/.env.prod`. Keep it on one line, space- or
+comma-separated. For example, to serve two schools:
+
+```
+COMPLEMENT_HOSTS=mandongoi.termly.co.ke kitui-central.termly.co.ke
+```
+
+3. Confirm DNS resolves each school host to this server. A wildcard `A`
+record `*` at `termly.co.ke` covers every school, including future ones:
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' https://<host>/health
+for h in app.termly.co.ke mandongoi.termly.co.ke kitui-central.termly.co.ke; do
+  printf '%s ' "$h"; dig +short A "$h" | head -1
+done
 ```
+
+If there is no wildcard record, add an `A` record for the school host that
+points at the same server address. Do this before the Caddy reload so the
+certificate challenge can succeed.
+
+4. Recreate Caddy so it reads the new list. Keep the rest of the stack running:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file infrastructure/docker/.env.prod \
+  up -d --force-recreate caddy
+```
+
+Caddy obtains a separate certificate for each new host over HTTP-01 the first
+time that host is requested. Ports 80 and 443 must be open from the internet.
+
+5. Check the Caddy log for each new host:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.prod.yml \
+  --env-file infrastructure/docker/.env.prod logs --tail=100 caddy
+```
+
+Look for `certificate obtained successfully` for each host.
+
+6. Verify TLS and the app on every host:
+
+```bash
+for h in app.termly.co.ke mandongoi.termly.co.ke kitui-central.termly.co.ke; do
+  printf '%s ' "$h"
+  curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' "https://$h/health"
+done
+```
+
+Each line must show `200 0` (`ssl_verify_result` is 0 when TLS verifies).
+Open `https://<subdomain>.termly.co.ke/sign-in` and check that the school code
+is filled in on the sign-in screen.
+
+The API accepts browser origins from `https://<DOMAIN>` and
+`https://*.<PLATFORM_DOMAIN>` (configured in `docker-compose.prod.yml`), so no
+API change is needed per school.
 
 If a certificate fails:
 

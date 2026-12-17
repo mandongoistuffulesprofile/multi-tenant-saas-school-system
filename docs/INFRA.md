@@ -24,19 +24,32 @@ answers on, for example `app.termly.co.ke`.
 
 1. DNS: `A` record for `DOMAIN` and a wildcard `A` record `*.<PLATFORM_DOMAIN>`
 to the same address. One wildcard record covers every school, including schools
-created later.
+created later. For `termly.co.ke`, the production values are:
+
+```
+DOMAIN=app.termly.co.ke
+PLATFORM_DOMAIN=termly.co.ke
+```
+
 2. TLS: stock Caddy cannot issue one certificate for `*.<PLATFORM_DOMAIN>`; a
-wildcard certificate needs DNS-01 (`tls { dns <provider> ... }` or
-`docker run caddy build-info` with the provider module). Two working choices:
-   - add each school host to the site address in
-     `infrastructure/docker/Caddyfile`, for example
-     `{$DOMAIN}, mandongoi.{$PLATFORM_DOMAIN}, kitui-central.{$PLATFORM_DOMAIN} {`.
-     Caddy then gets one certificate per school over HTTP-01 and renews it.
-     Add the host when the school is onboarded. Add `PLATFORM_DOMAIN` to the
-     `caddy` service environment in `docker-compose.prod.yml` when the Caddyfile
-     uses it.
-   - or use on-demand TLS with a custom Caddy build that has the DNS provider,
-     which needs no Caddyfile edit per school.
+wildcard certificate needs DNS-01 (`tls { dns <provider> ... }` with a Caddy
+build that has the DNS provider module). The supported production setup is one
+certificate per school host over HTTP-01, listed in `COMPLEMENT_HOSTS`:
+
+```
+COMPLEMENT_HOSTS=mandongoi.termly.co.ke kitui-central.termly.co.ke
+```
+
+The `Caddyfile` site address is `{$DOMAIN} {$COMPLEMENT_HOSTS}`, so every host
+in that list gets its own certificate and automatic renewal. Add a school host
+to `COMPLEMENT_HOSTS` in `.env.prod` when the school is onboarded, then
+recreate the `caddy` service. Exact commands, DNS checks and verification are
+in `docs/RUNBOOK.md`, section "Serve school subdomains on termly.co.ke
+(COMPLEMENT_HOSTS)".
+
+A custom Caddy build with a DNS provider can use wildcard DNS-01 instead and
+needs no list edit per school. That needs provider credentials and a custom
+image; the default stack does not use it.
 3. Sign-in: a visitor on a school subdomain gets that school code filled in on
    the sign-in screen. The code is read by stripping `PLATFORM_DOMAIN` from the
    address; `www`, `app`, `api`, `admin`, `platform` and `static` are not schools.

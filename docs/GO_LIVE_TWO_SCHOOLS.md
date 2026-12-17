@@ -37,7 +37,7 @@ In `infrastructure/docker/.env.prod` (0600, never committed):
 ```bash
 DOMAIN=app.termly.co.ke           # the platform's own address
 PLATFORM_DOMAIN=termly.co.ke      # the domain schools hang off
-CORS_ALLOWED_ORIGIN=https://app.termly.co.ke
+COMPLEMENT_HOSTS="mandongoi.termly.co.ke kitui-central.termly.co.ke"
 BILLING_CONTACT_EMAIL=<the address schools write to for renewals>
 BILLING_CONTACT_PHONE=<the number schools call for renewals>
 ```
@@ -46,16 +46,18 @@ BILLING_CONTACT_PHONE=<the number schools call for renewals>
 must be set before `docker compose build`. If it is missing, the build stops and
 names it.
 
-TLS: stock Caddy cannot issue one certificate for `*.termly.co.ke`. Either add
-each school host to the site address in `infrastructure/docker/Caddyfile`
+CORS is set by the Compose file to `https://$DOMAIN` plus
+`https://*.$PLATFORM_DOMAIN`, so school subdomains are allowed without another
+setting.
 
-```
-{$DOMAIN}, mandongoi.{$PLATFORM_DOMAIN}, kitui-central.{$PLATFORM_DOMAIN} {
-```
-
-and pass `PLATFORM_DOMAIN` to the `caddy` service environment, or use a Caddy
-build with the DNS provider module and wildcard DNS-01. See `docs/INFRA.md`,
-section "School subdomains".
+TLS: stock Caddy cannot issue one certificate for `*.termly.co.ke`. Each school
+host in `COMPLEMENT_HOSTS` gets its own certificate over HTTP-01, because the
+`Caddyfile` site address is `{$DOMAIN} {$COMPLEMENT_HOSTS}`. The wildcard DNS
+record `*` must already point at the VPS (step 1). When you onboard another
+school later, add its host to `COMPLEMENT_HOSTS` and recreate the `caddy`
+service; see `docs/RUNBOOK.md`, section "Serve school subdomains on termly.co.ke
+(COMPLEMENT_HOSTS)". A wildcard certificate needs a custom Caddy build with a
+DNS provider module (DNS-01); see `docs/INFRA.md`, section "School subdomains".
 
 ## 3. Bring the stack up
 
@@ -138,7 +140,16 @@ Open `https://mandongoi.termly.co.ke`.
   and their billing page at `/billing`, which shows the plan, the due date and
   the renewal contact.
 
-If the address does not load, TLS is the cause, not the app: see step 2.
+Check from the terminal that the host serves a valid certificate:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' \
+  https://mandongoi.termly.co.ke/health
+```
+
+It must print `200 0`. If the address does not load, TLS is the cause, not the
+app: see the Caddy log commands in `docs/RUNBOOK.md`, section "Serve school
+subdomains on termly.co.ke (COMPLEMENT_HOSTS)".
 
 ## 7. What is not covered here
 

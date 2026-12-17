@@ -153,7 +153,7 @@ logs outbound messages and keeps STK pushes disabled.
 
 Only Caddy publishes ports 80/443. PostgreSQL, Redis and the API stay on the private Docker network. Caddy terminates TLS, serves the SPA and proxies `/api`, `/webhooks` and `/health` to the API; `/metrics` is blocked publicly. Use `scripts/deploy.sh` for a health-gated rollout with rollback to the previous image tag.
 
-On a fresh Ubuntu/Debian VPS, `sudo bash scripts/provision_production_server.sh schools.example.com` installs Docker, configures UFW, generates `.env.prod` with fresh secrets and runs the deploy. Point the DNS record at the VPS first; the health gate uses HTTPS.
+On a fresh Ubuntu/Debian VPS, `sudo -E bash scripts/provision_production_server.sh app.termly.co.ke termly.co.ke` installs Docker, configures UFW, generates `.env.prod` with fresh secrets and runs the deploy. The second argument is `PLATFORM_DOMAIN`; set `COMPLEMENT_HOSTS` in the environment to write the first school hosts. Point DNS at the VPS first; the health gate uses HTTPS.
 
 Secrets (`DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`) must come from the environment or a secret manager. `DATABASE_URL` and `REDIS_URL` may point at external services; for the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. `DATABASE_URL_UNPOOLED` is optional for migrations through a pooler. `ADMIN_DATABASE_URL` is required for backups and role provisioning. `AWS_ENDPOINT_URL` may be blank for AWS S3. Never commit `.env.prod`.
 
