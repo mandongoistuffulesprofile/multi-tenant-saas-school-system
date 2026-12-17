@@ -256,3 +256,4 @@ visible in the tenant audit log and the platform console:
   alerts, `/metrics` with `METRICS_TOKEN`).
 - Rollout: `scripts/deploy.sh`.
 - Fresh-host rehearsal, including Caddy TLS: [docs/DEPLOY_REHEARSAL.md](docs/DEPLOY_REHEARSAL.md), checked by `scripts/verify_deployment.sh <domain>`.
+- Brand, subdomain naming, launch assets and the Termly rename checklist: [docs/BRAND_AND_LAUNCH.md](docs/BRAND_AND_LAUNCH.md).
