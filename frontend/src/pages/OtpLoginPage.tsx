@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
+import { getActiveTenantSubdomain } from "../utils/tenantResolver";
 
 type Step = "phone" | "code";
 
@@ -28,7 +29,8 @@ export default function OtpLoginPage() {
   const { setAuth } = useAuthStore();
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
-  const [tenantCode, setTenantCode] = useState("");
+  const [hostedSchool] = useState(() => getActiveTenantSubdomain());
+  const [tenantCode, setTenantCode] = useState(hostedSchool);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -199,9 +201,14 @@ export default function OtpLoginPage() {
                 placeholder={t("auth.school_code_placeholder")}
                 value={tenantCode}
                 onChange={(e) => setTenantCode(e.target.value)}
+                readOnly={hostedSchool !== ""}
                 autoComplete="organization"
               />
-              <p className="text-xs text-gray-500 mt-1">{t("auth.otp_school_code_hint")}</p>
+              <p className="text-xs text-gray-500 mt-1">
+                {hostedSchool
+                  ? "This school address only signs in to this school."
+                  : t("auth.otp_school_code_hint")}
+              </p>
             </div>
 
             <button type="submit" className="btn-primary w-full" disabled={loading}>

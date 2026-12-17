@@ -4,6 +4,7 @@ import { Building2, Calendar, Check, ChevronDown, Search } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuthStore } from "../../lib/authStore";
 import { toast } from "../../lib/toast";
+import { getActiveTenantSubdomain } from "../../utils/tenantResolver";
 
 export interface ActiveTermSummary {
   term_id: string;
@@ -62,6 +63,9 @@ interface TenantSwitcherProps {
 
 export default function TenantSwitcher({ compact = false, onSwitched }: TenantSwitcherProps) {
   const { tenantId, setAuth } = useAuthStore();
+  // A school address belongs to one school only: show the school name, never
+  // a switcher to other schools.
+  const hostedSchool = getActiveTenantSubdomain();
   const navigate = useNavigate();
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
   const [open, setOpen] = useState(false);
@@ -92,7 +96,7 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
     [memberships, tenantId],
   );
 
-  const canSwitch = memberships.length > 1;
+  const canSwitch = !hostedSchool && memberships.length > 1;
 
   const switchTo = async (school: TenantMembership) => {
     if (switchingId) return;
@@ -145,6 +149,7 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
   // Global quick switching shortcuts:
   // Cmd+Shift+S / Ctrl+Shift+S opens the switcher; Alt+1..9 switches directly.
   useEffect(() => {
+    if (hostedSchool) return;
     const onShortcut = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       const inEditable =
@@ -186,6 +191,30 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
   const schoolLabel = activeSchool?.school_name || (tenantId ? `${tenantId.slice(0, 8)}…` : "School Workspace");
   const activeTermLabel = activeSchool?.active_term?.term_label || null;
   const activeTermWindow = formatTermDates(activeSchool?.active_term);
+
+  if (hostedSchool) {
+    return (
+      <div
+        className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left whitespace-nowrap shrink-0 ${
+          compact ? "max-w-[240px]" : "max-w-[380px]"
+        }`}
+        title={
+          activeTermWindow
+            ? `${schoolLabel} · ${activeTermLabel} (${activeTermWindow})`
+            : schoolLabel
+        }
+      >
+        <Building2 className="h-3.5 w-3.5 text-brand-800 shrink-0" aria-hidden="true" />
+        <span className="text-xs font-semibold text-slate-900 truncate max-w-[170px]">{schoolLabel}</span>
+        {activeTermLabel ? (
+          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-600 shrink-0">
+            <span aria-hidden="true" className="text-slate-300">·</span>
+            <span className="font-medium text-emerald-700">{activeTermLabel}</span>
+          </span>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div ref={wrapRef} className="relative">

@@ -15,10 +15,11 @@ type Membership = TenantMembership;
 
 export default function LoginPage() {
   const [stage, setStage] = useState<Stage>("login");
-  // A school opens its own subdomain, so the code comes from the address. The
-  // field stays editable for staff who sign in from the platform address.
-  const [showSchoolCode, setShowSchoolCode] = useState(() => getActiveTenantSubdomain() !== "");
-  const [tenantCode, setTenantCode] = useState(() => getActiveTenantSubdomain());
+  // A school opens its own subdomain, so the code comes from the address and
+  // is locked. Staff on the platform address may type a school code.
+  const [hostedSchool] = useState(() => getActiveTenantSubdomain());
+  const [showSchoolCode, setShowSchoolCode] = useState(() => hostedSchool !== "");
+  const [tenantCode, setTenantCode] = useState(() => hostedSchool);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,7 +28,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { setAuth, roles } = useAuthStore();
+  const { setAuth, roles, clearAuth } = useAuthStore();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [lang, setLang] = useState(() => {
@@ -70,9 +71,12 @@ export default function LoginPage() {
         identifier: username.trim() || tenantCode.trim(),
         password,
       };
-      if (tenantCode.trim()) {
-        payload.tenant_code = tenantCode.trim();
-        payload.subdomain = tenantCode.trim();
+      // A school host always sends its own school, even if the field was
+      // tampered with. The API also enforces the host.
+      const schoolCode = hostedSchool || tenantCode.trim();
+      if (schoolCode) {
+        payload.tenant_code = schoolCode;
+        payload.subdomain = schoolCode;
       }
 
       const response = await api.post("/auth/login", payload);
@@ -90,15 +94,33 @@ export default function LoginPage() {
       try {
         const memResp = await api.get("/me/memberships");
         const memData = memResp.data;
-        const list: Membership[] = Array.isArray(memData)
+        const all: Membership[] = Array.isArray(memData)
           ? memData
           : (memData?.memberships ?? []);
+        // On a school address, only that school is visible. The API already
+        // filters; this keeps the screen safe if an older API is deployed.
+        const list = hostedSchool
+          ? all.filter((m) => (m.subdomain || "").trim().toLowerCase() === hostedSchool)
+          : all;
         setSchools(list);
         if (list.length === 1) {
           await handleSelect(list[0].tenant_id);
           return;
         }
         if (list.length === 0) {
+          if (hostedSchool) {
+            try {
+              await api.post("/auth/logout");
+            } catch {
+              /* ignore */
+            }
+            clearAuth();
+            setStage("login");
+            setError(
+              "This account is not a member of this school. Sign in at the platform address instead.",
+            );
+            return;
+          }
           routeByRole(roleList);
           return;
         }
@@ -323,19 +345,21 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <button
-                type="button"
-                onClick={() => setShowSchoolCode((v) => !v)}
-                aria-expanded={showSchoolCode}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
-              >
-                {showSchoolCode ? (
-                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                {tenantCode ? `School code: ${tenantCode}` : "Sign in to a specific school code (optional)"}
-              </button>
+              {!hostedSchool && (
+                <button
+                  type="button"
+                  onClick={() => setShowSchoolCode((v) => !v)}
+                  aria-expanded={showSchoolCode}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                >
+                  {showSchoolCode ? (
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {tenantCode ? `School code: ${tenantCode}` : "Sign in to a specific school code (optional)"}
+                </button>
+              )}
 
               {showSchoolCode && (
                 <div className="mt-2">
@@ -351,8 +375,14 @@ export default function LoginPage() {
                     })}
                     value={tenantCode}
                     onChange={(e) => setTenantCode(e.target.value)}
+                    readOnly={hostedSchool !== ""}
                     autoComplete="organization"
                   />
+                  {hostedSchool && (
+                    <p className="text-xs text-slate-500 mt-1">
+                      This school address only signs in to this school.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

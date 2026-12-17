@@ -98,6 +98,9 @@ services:
       # School subdomains (for example mandongoi.termly.co.ke) are separate
       # browser origins. The wildcard covers one label below PLATFORM_DOMAIN.
       CORS_ALLOWED_ORIGIN: https://${DOMAIN:?set DOMAIN},https://*.${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
+      # Lets the API lock a school host (for example mandongoi.termly.co.ke) to
+      # its own school on login, membership lists and school switching.
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
       # Password-reset / invite links are built from this origin.
       APP_BASE_URL: https://${DOMAIN:?set DOMAIN}
       # Optional at go-live: without credentials the API logs M-Pesa callbacks

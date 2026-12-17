@@ -157,8 +157,12 @@ subdomains on termly.co.ke (COMPLEMENT_HOSTS)". The short version:
 - Page title: `<School name> — Termly`. The browser tab names the school first.
 - Show the school's name in the header. Keep the Termly wordmark small and
   secondary; the school is the hero, Termly is the trusted platform.
-- Do not offer a "switch school" control on a school host. It belongs on
-  `app.termly.co.ke`.
+- A school host is locked to its own school. Sign-in, the membership list and
+  quick jump only use that school, and the header shows the school name with
+  no switcher. The API enforces this from the request host, not only the
+  screen. Staff who work in more than one school switch at `app.termly.co.ke`.
+- An app installed from a school host keeps that host: the PWA starts on the
+  school address and only sees that school's sign-in and data.
 - The school sign-in screen may use the school name. Do not promise custom
   colours, custom domain names or a custom logo until those features exist.
 - Report cards and receipts may carry the school's name and "Powered by Termly"

@@ -49,6 +49,7 @@ import TopBar from "../organisms/TopBar";
 import Breadcrumb, { useBreadcrumbs } from "../organisms/Breadcrumb";
 import ImpersonationBanner from "./ImpersonationBanner";
 import TenantSwitcher, { formatTermDates, type TenantMembership } from "../molecules/TenantSwitcher";
+import { getActiveTenantSubdomain } from "../../utils/tenantResolver";
 import { toast } from "../../lib/toast";
 import { hasRoleCapability, useCustomizationsStore, type RoleCapabilityKey } from "../../lib/customizations";
 import OnboardingTour from "./OnboardingTour";
@@ -362,6 +363,8 @@ export default function Layout({ children }: LayoutProps) {
   }, [roles, tenantId]);
 
   const isSaasAdmin = roles.includes("SAAS_ADMIN");
+  // Quick-jump must not offer school switching on a school address.
+  const hostedSchool = getActiveTenantSubdomain();
   const navigate = useNavigate();
   const navTo = (p: string) => navigate(p);
 
@@ -481,7 +484,7 @@ export default function Layout({ children }: LayoutProps) {
               {(() => {
                 const q = palette.query.trim().toLowerCase();
                 const schoolHits =
-                  memberships.length > 1
+                  memberships.length > 1 && !hostedSchool
                     ? memberships.filter(
                         (m) =>
                           !q ||

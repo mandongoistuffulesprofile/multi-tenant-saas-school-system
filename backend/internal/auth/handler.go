@@ -133,6 +133,12 @@ func (h *Handler) Login(c *gin.Context) {
 // for the picker. Password login and OTP login both call it, so the two
 // sign-in paths enforce identical membership, role and RLS rules.
 func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
+	// A school address only signs users in to that school. The host wins over
+	// any tenant code the client sent, so a school host cannot open another
+	// school's session.
+	if hostCode := requestSchoolCode(c); hostCode != "" {
+		tenantCode = hostCode
+	}
 	// Resolve the membership(s) that may mint a session for this user.
 	type membership struct {
 		TenantID   string `db:"tenant_id"`
@@ -191,8 +197,21 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 				return
 			}
 		}
+		if hostCode := requestSchoolCode(c); hostCode != "" {
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    "NO_ACTIVE_SCHOOL",
+				"message": "This account is not a member of this school. Sign in at the platform address instead.",
+			})
+			return
+		}
 		c.JSON(http.StatusForbidden, gin.H{"code": "NO_ACTIVE_SCHOOL", "message": "No active school membership"})
 		return
+	}
+	// A user can hold several roles in the same school, and every one of those
+	// rows matches a requested school code. Keep one entry so the client does
+	// not show the same school twice in the picker.
+	if tenantCode != "" && len(memberships) > 1 {
+		memberships = memberships[:1]
 	}
 	// Login used to mint only the selected membership's role while /auth/refresh
 	// re-read every active role in that school, so the same session changed

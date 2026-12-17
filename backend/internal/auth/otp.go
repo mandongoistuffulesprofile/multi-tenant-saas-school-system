@@ -216,7 +216,10 @@ func (h *Handler) VerifyOTP(c *gin.Context) {
 			})
 			return
 		}
-		h.issueLoginSession(c, userID, strings.TrimSpace(req.TenantCode))
+		tenantCode := strings.TrimSpace(req.TenantCode)
+		// issueLoginSession also applies the school-host lock; keep the OTP
+		// login path on the same contract as password login.
+		h.issueLoginSession(c, userID, tenantCode)
 		return
 	}
 

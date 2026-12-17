@@ -209,12 +209,34 @@ func (h *Handler) TenantSwitch(c *gin.Context) {
 		return
 	}
 
+	hostCode := requestSchoolCode(c)
 	var count int
 	err = tx.QueryRow(
-		`SELECT COUNT(*) FROM tenant_memberships WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'`,
-		userID, req.TenantID,
+		`SELECT COUNT(*)
+		   FROM tenant_memberships tm
+		   JOIN schools s ON s.tenant_id = tm.tenant_id
+		  WHERE tm.user_id = $1 AND tm.tenant_id = $2 AND tm.status = 'ACTIVE'
+		    AND ($3 = '' OR s.subdomain = $3)`,
+		userID, req.TenantID, hostCode,
 	).Scan(&count)
 	if err != nil || count == 0 {
+		if hostCode != "" {
+			// Tell a school host user who does belong to the target school that
+			// this address is locked to its own school; otherwise keep the
+			// ordinary no-membership reply.
+			var anywhere int
+			_ = tx.QueryRow(
+				`SELECT COUNT(*) FROM tenant_memberships WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'`,
+				userID, req.TenantID,
+			).Scan(&anywhere)
+			if anywhere > 0 {
+				c.JSON(http.StatusForbidden, gin.H{
+					"code":    "SCHOOL_HOST_LOCKED",
+					"message": "This school address only opens its own school. Switch schools at the platform address.",
+				})
+				return
+			}
+		}
 		c.JSON(http.StatusForbidden, gin.H{"code": "NO_MEMBERSHIP", "message": "No membership in target tenant"})
 		return
 	}
@@ -266,6 +288,7 @@ func (h *Handler) GetMyMemberships(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to load memberships"})
 		return
 	}
+	memberships = filterMembershipsForHost(memberships, requestSchoolCode(c))
 
 	c.JSON(http.StatusOK, gin.H{"memberships": memberships})
 }
@@ -295,6 +318,7 @@ func (h *Handler) GetMe(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to load memberships"})
 		return
 	}
+	memberships = filterMembershipsForHost(memberships, requestSchoolCode(c))
 
 	c.JSON(http.StatusOK, gin.H{
 		"user_id":     userID,

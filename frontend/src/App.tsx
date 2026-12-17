@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { onInstallPromptReady, requestInstall, watchInstallPrompt } from "./lib/installPrompt";
 import { PublicSealedDocument } from "./features/sealed/PublicSealedDocument";
+import { getActiveTenantSubdomain } from "./utils/tenantResolver";
 
 function useInstallPrompt() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -161,6 +162,15 @@ function page(Component: React.LazyExoticComponent<React.ComponentType<any>>) {
   );
 }
 
+// A school address opens only its own school; switching lives on the platform
+// address. Keep the picker off school hosts even when opened by URL.
+function SelectSchoolRoute() {
+  if (getActiveTenantSubdomain()) {
+    return <Navigate to="/" replace />;
+  }
+  return page(SchoolPickerPage);
+}
+
 function HomeRedirect() {
   const roles = useAuthStore((state) => state.roles);
   if (roles.includes("SAAS_ADMIN") || roles.includes("SUPER_ADMIN")) {
@@ -206,7 +216,7 @@ export default function App() {
 
         {/* Authenticated */}
         <Route element={<Protected />}>
-          <Route path="/select-school" element={page(SchoolPickerPage)} />
+          <Route path="/select-school" element={<SelectSchoolRoute />} />
 
           <Route element={<Layout />}>
             <Route path="/" element={<HomeRedirect />} />
