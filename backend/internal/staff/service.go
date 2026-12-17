@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sms"
@@ -146,7 +146,6 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 	}
 
 	tenantID := c.GetString("tenant_id")
-	userID := c.GetString("current_user_id")
 
 	tx := middleware.TxFromGin(c)
 	if tx == nil {
@@ -194,7 +193,7 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 		}
 		_, err = tx.Exec(
 			`UPDATE users SET password_hash = $1, status = 'INVITE_PENDING' WHERE user_id = $2`,
-			inviteHash, userID,
+			inviteHash, userIDExists,
 		)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to reissue invite"})
@@ -202,7 +201,7 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 		}
 		_ = inviteHash
 	}
-	userID = userIDExists
+	userID := userIDExists
 
 	// Create membership. The unique index on active staff memberships rejects a
 	// second school unless this admin ticked "Allow shared staff".
@@ -476,8 +475,8 @@ const staffSingleSchoolIndex = "uq_tenant_memberships_single_school_staff"
 // respondMembershipError turns the cross-school unique index into a clear 409
 // and reports whether it handled the error.
 func respondMembershipError(c *gin.Context, err error) bool {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != staffSingleSchoolIndex {
+	var pqErr *pq.Error
+	if !errors.As(err, &pqErr) || pqErr.Code != "23505" || pqErr.Constraint != staffSingleSchoolIndex {
 		return false
 	}
 	c.JSON(http.StatusConflict, gin.H{

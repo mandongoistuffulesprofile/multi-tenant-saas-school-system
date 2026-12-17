@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -311,12 +311,12 @@ const (
 // clear 409 and reports whether it handled the error. The database hides the
 // other school's row through RLS, so the message never names it.
 func respondLearnerIdentityConflict(c *gin.Context, err error) bool {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+	var pqErr *pq.Error
+	if !errors.As(err, &pqErr) || pqErr.Code != "23505" {
 		return false
 	}
 	var msg string
-	switch pgErr.ConstraintName {
+	switch pqErr.Constraint {
 	case learnerUPIIndex:
 		msg = "An active learner with this UPI already exists. Check the learner list before adding the learner again."
 	case learnerKEMISIndex:

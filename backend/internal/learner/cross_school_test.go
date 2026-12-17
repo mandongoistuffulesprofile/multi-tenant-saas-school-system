@@ -88,10 +88,12 @@ func TestLearnerSingleSchoolIdentity(t *testing.T) {
 	kemis := fmt.Sprintf("KEM%011d", suffix%100000000000)
 	admissionA := fmt.Sprintf("XA-%d", suffix%1000000)
 	admissionB := fmt.Sprintf("XB-%d", suffix%1000000)
+	firstName := fmt.Sprintf("Zawadi%d", suffix%10000)
+	secondName := fmt.Sprintf("Amani%d", suffix%10000)
 
 	// School A: the original active record.
 	first := call(tenantA, http.MethodPost, "/api/v1/learners",
-		fmt.Sprintf(`{"admission_number":%q,"upi_nemis_number":%q,"first_name":"Zawadi","last_name":"Mwangi","date_of_birth":"2013-04-12"}`, admissionA, upi))
+		fmt.Sprintf(`{"admission_number":%q,"upi_nemis_number":%q,"first_name":%q,"last_name":"Mwangi","date_of_birth":"2013-04-12"}`, admissionA, upi, firstName))
 	if first.Code != http.StatusCreated {
 		t.Fatalf("create in school A: status = %d body = %s", first.Code, first.Body.String())
 	}
@@ -105,20 +107,20 @@ func TestLearnerSingleSchoolIdentity(t *testing.T) {
 
 	// Same name and date of birth, different learner number, in school C: refused.
 	sameName := call(tenantC, http.MethodPost, "/api/v1/learners",
-		fmt.Sprintf(`{"admission_number":"XC-%d","first_name":"Zawadi","last_name":"Mwangi","date_of_birth":"2013-04-12"}`, suffix%1000000))
+		fmt.Sprintf(`{"admission_number":"XC-%d","first_name":%q,"last_name":"Mwangi","date_of_birth":"2013-04-12"}`, suffix%1000000, firstName))
 	if sameName.Code != http.StatusConflict || !strings.Contains(sameName.Body.String(), "LEARNER_ALREADY_EXISTS") {
 		t.Fatalf("same name and date of birth in school C: status = %d body = %s", sameName.Code, sameName.Body.String())
 	}
 
 	// Same KEMIS UPI in another school: refused.
 	aKemis := call(tenantA, http.MethodPost, "/api/v1/learners",
-		fmt.Sprintf(`{"admission_number":"XK-%d","kemis_upi":%q,"first_name":"Amani","last_name":"Njeri","date_of_birth":"2014-07-19"}`, suffix%1000000, kemis))
+		fmt.Sprintf(`{"admission_number":"XK-%d","kemis_upi":%q,"first_name":%q,"last_name":"Njeri","date_of_birth":"2014-07-19"}`, suffix%1000000, kemis, secondName))
 	if aKemis.Code != http.StatusCreated {
 		t.Fatalf("create KEMIS learner in A: status = %d body = %s", aKemis.Code, aKemis.Body.String())
 	}
 	sameKemis := call(tenantB, http.MethodPost, "/api/v1/learners",
 		fmt.Sprintf(`{"admission_number":"XK-B-%d","kemis_upi":%q,"first_name":"Neema","last_name":"Achieng","date_of_birth":"2014-09-01"}`, suffix%1000000, kemis))
-	if sameKemis.Code != http.StatusConflict {
+	if sameKemis.Code != http.StatusConflict || !strings.Contains(sameKemis.Body.String(), "LEARNER_ALREADY_EXISTS") {
 		t.Fatalf("same KEMIS UPI in school B: status = %d body = %s", sameKemis.Code, sameKemis.Body.String())
 	}
 
@@ -137,7 +139,7 @@ func TestLearnerSingleSchoolIdentity(t *testing.T) {
 		LearnerID string `json:"learner_id"`
 	}
 	transfer := call(tenantB, http.MethodPost, "/api/v1/learners",
-		fmt.Sprintf(`{"admission_number":%q,"upi_nemis_number":%q,"first_name":"Zawadi","last_name":"Mwangi","date_of_birth":"2013-04-12"}`, admissionB, upi))
+		fmt.Sprintf(`{"admission_number":%q,"upi_nemis_number":%q,"first_name":%q,"last_name":"Mwangi","date_of_birth":"2013-04-12"}`, admissionB, upi, firstName))
 	if transfer.Code != http.StatusCreated {
 		t.Fatalf("transfer to school B: status = %d body = %s", transfer.Code, transfer.Body.String())
 	}
