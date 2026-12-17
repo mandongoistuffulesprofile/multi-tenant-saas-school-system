@@ -228,6 +228,7 @@ export interface StaffRow {
   last_name?: string | null;
   role: string; // HEAD, DEPUTY, BURSAR, CLERK, TEACHER
   status: string;
+  cross_school_allowed?: boolean;
   tsc_number?: string | null;
   national_id?: string | null;
   subjects: string[];
@@ -311,6 +312,7 @@ export interface StaffCreateRequest {
   tsc_number?: string;
   subjects?: string[];
   employment_date?: string;
+  allow_shared?: boolean;
 }
 
 /* ============ Learner ============ */

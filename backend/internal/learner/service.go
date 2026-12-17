@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
@@ -300,6 +301,35 @@ func (h *Handler) ListGuardians(c *gin.Context) {
 	c.JSON(http.StatusOK, validation.List(guardians))
 }
 
+const (
+	learnerUPIIndex       = "uq_learners_active_upi_across_schools"
+	learnerKEMISIndex     = "uq_learners_active_kemis_upi_across_schools"
+	learnerIdentityIndex  = "uq_learners_active_identity_across_schools"
+)
+
+// respondLearnerIdentityConflict turns the cross-school learner indexes into a
+// clear 409 and reports whether it handled the error. The database hides the
+// other school's row through RLS, so the message never names it.
+func respondLearnerIdentityConflict(c *gin.Context, err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return false
+	}
+	var msg string
+	switch pgErr.ConstraintName {
+	case learnerUPIIndex:
+		msg = "An active learner with this UPI already exists. Check the learner list before adding the learner again."
+	case learnerKEMISIndex:
+		msg = "An active learner with this KEMIS UPI already exists. Check the learner list before adding the learner again."
+	case learnerIdentityIndex:
+		msg = "An active learner with this name and date of birth already exists. Check the learner list before adding the learner again."
+	default:
+		return false
+	}
+	c.JSON(http.StatusConflict, gin.H{"code": "LEARNER_ALREADY_EXISTS", "message": msg})
+	return true
+}
+
 // nullIfEmpty converts an empty string to nil so optional columns (dates in
 // particular) are inserted as NULL instead of failing PostgreSQL's cast.
 func nullIfEmpty(s string) interface{} {
@@ -487,6 +517,9 @@ func (h *Handler) CreateLearner(c *gin.Context) {
 		nullIfEmpty(strings.TrimSpace(req.PreviousSchool)), nullIfEmpty(reOption),
 	).Scan(&learnerID)
 	if err != nil {
+		if respondLearnerIdentityConflict(c, err) {
+			return
+		}
 		validation.DBError(c, err)
 		return
 	}
@@ -726,6 +759,9 @@ func (h *Handler) UpdateLearner(c *gin.Context) {
 			 WHERE learner_id = $3 AND tenant_id = $4`,
 			strings.TrimSpace(req.KEMISUPI), strings.TrimSpace(req.KNECAssessmentNo),
 			learnerID, tenantID); err != nil {
+			if respondLearnerIdentityConflict(c, err) {
+				return
+			}
 			validation.DBError(c, err)
 			return
 		}
@@ -746,6 +782,9 @@ func (h *Handler) UpdateLearner(c *gin.Context) {
 		if _, err := tx.Exec(
 			`UPDATE learners SET status = $1 WHERE learner_id = $2 AND tenant_id = $3`,
 			status, learnerID, tenantID); err != nil {
+			if respondLearnerIdentityConflict(c, err) {
+				return
+			}
 			validation.DBError(c, err)
 			return
 		}

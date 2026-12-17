@@ -37,6 +37,7 @@ export default function StaffPage() {
     employment_date: "",
     first_name: "",
     last_name: "",
+    allow_shared: false,
   });
   const [saving, setSaving] = useState(false);
   const [invite, setInvite] = useState<{ link: string; name: string } | null>(null);
@@ -151,6 +152,7 @@ export default function StaffPage() {
       employment_date: "",
       first_name: "",
       last_name: "",
+      allow_shared: false,
     });
     setOpen(true);
   };
@@ -167,6 +169,7 @@ export default function StaffPage() {
       employment_date: s.employment_date || "",
       first_name: s.first_name || "",
       last_name: s.last_name || "",
+      allow_shared: s.cross_school_allowed === true,
     });
     setOpen(true);
   };
@@ -365,6 +368,23 @@ export default function StaffPage() {
               }
             />
           </FormField>
+          <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 cursor-pointer">
+            <input
+              id="allow_shared"
+              type="checkbox"
+              className="mt-0.5 h-4 w-4"
+              checked={form.allow_shared === true}
+              onChange={(e) => setForm({ ...form, allow_shared: e.target.checked })}
+            />
+            <span>
+              <span className="block text-sm font-medium text-slate-900">
+                Allow shared staff (this person also belongs to another school)
+              </span>
+              <span className="block text-xs text-slate-600 mt-0.5">
+                A teacher or staff member belongs to one school by default. Tick this only when you allow them to keep an active role at another school too.
+              </span>
+            </span>
+          </label>
           <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
             <Button
               variant="secondary"

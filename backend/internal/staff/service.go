@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sms"
@@ -58,6 +60,7 @@ func (h *Handler) ListStaff(c *gin.Context) {
 	}
 	rows, err := tx.Query(
 		`SELECT tm.membership_id, tm.user_id, u.email, u.phone_number, tm.role, tm.status,
+			tm.cross_school_allowed,
 			sp.tsc_number, sp.national_id, sp.subjects, sp.employment_date
 		 FROM tenant_memberships tm
 		 JOIN users u ON tm.user_id = u.user_id
@@ -76,12 +79,13 @@ func (h *Handler) ListStaff(c *gin.Context) {
 		UserID         string   `json:"user_id"`
 		Email          string   `json:"email"`
 		PhoneNumber    string   `json:"phone_number"`
-		Role           string   `json:"role"`
-		Status         string   `json:"status"`
-		TSCNumber      string   `json:"tsc_number"`
-		NationalID     string   `json:"national_id"`
-		Subjects       []string `json:"subjects"`
-		EmploymentDate string   `json:"employment_date"`
+		Role               string   `json:"role"`
+		Status             string   `json:"status"`
+		CrossSchoolAllowed bool     `json:"cross_school_allowed"`
+		TSCNumber          string   `json:"tsc_number"`
+		NationalID         string   `json:"national_id"`
+		Subjects           []string `json:"subjects"`
+		EmploymentDate     string   `json:"employment_date"`
 	}
 	// Initialise as an empty slice so an empty result serialises to [] not null.
 	staff := make([]StaffRow, 0)
@@ -92,7 +96,7 @@ func (h *Handler) ListStaff(c *gin.Context) {
 		var email, phone, tsc, nationalID, employmentDate sql.NullString
 		var subjects []byte
 		if err := rows.Scan(&s.MembershipID, &s.UserID, &email, &phone,
-			&s.Role, &s.Status, &tsc, &nationalID, &subjects, &employmentDate); err != nil {
+			&s.Role, &s.Status, &s.CrossSchoolAllowed, &tsc, &nationalID, &subjects, &employmentDate); err != nil {
 			validation.DBError(c, err)
 			return
 		}
@@ -123,6 +127,10 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 		TSCNumber      string   `json:"tsc_number"`
 		Subjects       []string `json:"subjects"`
 		EmploymentDate string   `json:"employment_date"`
+		// AllowShared is the school admin's explicit consent for this person
+		// to belong to another school as well. Without it the database refuses
+		// a second active staff membership.
+		AllowShared bool `json:"allow_shared"`
 	}
 	var req CreateRequest
 	if errs := validation.BindJSON(c, &req); errs != nil {
@@ -196,14 +204,18 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 	}
 	userID = userIDExists
 
-	// Create membership
+	// Create membership. The unique index on active staff memberships rejects a
+	// second school unless this admin ticked "Allow shared staff".
 	var membershipID string
 	err = tx.QueryRow(
-		`INSERT INTO tenant_memberships (user_id, tenant_id, role, status)
-		 VALUES ($1, $2, $3, 'ACTIVE') RETURNING membership_id`,
-		userID, tenantID, req.Role,
+		`INSERT INTO tenant_memberships (user_id, tenant_id, role, status, cross_school_allowed)
+		 VALUES ($1, $2, $3, 'ACTIVE', $4) RETURNING membership_id`,
+		userID, tenantID, req.Role, req.AllowShared,
 	).Scan(&membershipID)
 	if err != nil {
+		if respondMembershipError(c, err) {
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to create membership"})
 		return
 	}
@@ -307,6 +319,9 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 		Subjects       []string `json:"subjects"`
 		EmploymentDate string   `json:"employment_date"`
 		Status         string   `json:"status"`
+		// AllowShared lets a school admin allow or revoke shared staff for an
+		// existing member. Omit it to leave the setting unchanged.
+		AllowShared *bool `json:"allow_shared"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -390,13 +405,30 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 		return
 	}
 
-	// If role changed, also update tenant_memberships. The two rows have to agree,
-	// so a failure here must fail the request rather than leave them divergent.
+	// If role or the shared-staff flag changed, also update tenant_memberships.
+	// The two rows have to agree, so a failure here must fail the request rather
+	// than leave them divergent.
 	if req.Role != "" {
 		if _, err := tx.Exec(
 			`UPDATE tenant_memberships SET role = $1 WHERE membership_id = $2 AND tenant_id = $3`,
 			req.Role, membershipID, tenantID,
 		); err != nil {
+			if respondMembershipError(c, err) {
+				return
+			}
+			validation.DBError(c, err)
+			return
+		}
+	}
+	if req.AllowShared != nil {
+		if _, err := tx.Exec(
+			`UPDATE tenant_memberships SET cross_school_allowed = $1, updated_at = now()
+			 WHERE membership_id = $2 AND tenant_id = $3`,
+			*req.AllowShared, membershipID, tenantID,
+		); err != nil {
+			if respondMembershipError(c, err) {
+				return
+			}
 			validation.DBError(c, err)
 			return
 		}
@@ -438,6 +470,22 @@ func (h *Handler) DeleteStaff(c *gin.Context) {
 }
 
 var _ = http.StatusOK
+
+const staffSingleSchoolIndex = "uq_tenant_memberships_single_school_staff"
+
+// respondMembershipError turns the cross-school unique index into a clear 409
+// and reports whether it handled the error.
+func respondMembershipError(c *gin.Context, err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != staffSingleSchoolIndex {
+		return false
+	}
+	c.JSON(http.StatusConflict, gin.H{
+		"code":    "CROSS_SCHOOL_NOT_ALLOWED",
+		"message": "This person already belongs to another school. Tick \"Allow shared staff\" only if you allow them to belong to this school too.",
+	})
+	return true
+}
 
 // appBaseURL is the public origin the SPA is served from. APP_BASE_URL is set in
 // deployed environments; the Vite dev server is the local default, matching the
