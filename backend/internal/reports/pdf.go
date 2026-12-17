@@ -72,7 +72,7 @@ func (r ReportCardPDF) Render() []byte {
 	}
 	pdf.object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
 	pdf.object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
-	pdf.object(fmt.Sprintf("<< /Title (%s) /Producer (Shule Yetu) /CreationDate (D:%s) >>",
+	pdf.object(fmt.Sprintf("<< /Title (%s) /Producer (Termly) /CreationDate (D:%s) >>",
 		pdfEscape(r.LearnerName+" report card"), r.GeneratedAt.Format("20060102150405")))
 	return pdf.bytes()
 }
@@ -200,7 +200,7 @@ func (r ReportCardPDF) contentStream() string {
 	y = 120
 	rule()
 	write("F1", 8, "Generated "+r.GeneratedAt.Format("2 January 2006 15:04")+
-		" · This document is issued by "+orDefault(r.SchoolName, "the school")+".")
+		" · This document is issued by "+orDefault(r.SchoolName, "the school")+". Powered by Termly.")
 	write("F1", 8, "Signature ______________________            School stamp ______________________")
 	return b.String()
 }
@@ -261,7 +261,7 @@ func (r ReportCardPDF) nationalContentStream() string {
 	rule()
 	write("F2", 9, "This page is a copy of official national results and is locked from school comments.")
 	write("F1", 8, "Generated "+r.GeneratedAt.Format("2 January 2006 15:04")+
-		" · Issued by "+orDefault(r.SchoolName, "the school")+".")
+		" · Issued by "+orDefault(r.SchoolName, "the school")+". Powered by Termly.")
 	write("F1", 8, "School stamp ______________________")
 	return b.String()
 }

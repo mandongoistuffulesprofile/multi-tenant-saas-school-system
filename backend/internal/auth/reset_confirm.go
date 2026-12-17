@@ -141,11 +141,11 @@ func (h *Handler) ConfirmPasswordReset(c *gin.Context) {
 			body := fmt.Sprintf(
 				`<div style="font-family: sans-serif; max-width: 600px; margin: 24px auto;">
 					<h2 style="color: #166534;">Password Changed</h2>
-					<p>Your Shule Yetu account password has been changed successfully.</p>
+					<p>Your Termly account password has been changed successfully.</p>
 					<p>If you did not make this change, contact your school administrator immediately.</p>
 				</div>`,
 			)
-			_ = email.Default.Send(userEmail, "Shule Yetu — Password Changed", body)
+			_ = email.Default.Send(userEmail, "Termly — Password Changed", body)
 		}
 	}()
 

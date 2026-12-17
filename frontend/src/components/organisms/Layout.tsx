@@ -588,7 +588,7 @@ export default function Layout({ children }: LayoutProps) {
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
             <span className="font-display font-bold tracking-tight text-brand-800 text-lg whitespace-nowrap">
-              Shule Yetu
+              Termly
             </span>
           </>
         }
@@ -659,7 +659,7 @@ export default function Layout({ children }: LayoutProps) {
         >
           <div className="flex h-full flex-col">
             <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-white/10 lg:hidden">
-              <span className="font-display text-sm font-bold text-white">Shule Yetu</span>
+              <span className="font-display text-sm font-bold text-white">Termly</span>
               <button
                 type="button"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
@@ -779,7 +779,7 @@ export default function Layout({ children }: LayoutProps) {
             </nav>
             <div className="p-3 border-t border-white/10">
               <div className="px-2 py-1 mb-2 text-[11px] text-slate-400 font-medium">
-                Powered by <span className="text-white font-semibold">SkulApp Technologies</span>
+                Powered by <span className="text-white font-semibold">Termly</span>
               </div>
               <button
                 type="button"

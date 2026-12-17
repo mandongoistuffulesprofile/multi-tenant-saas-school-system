@@ -116,13 +116,13 @@ func sendResetEmail(to, token string) error {
 	body := fmt.Sprintf(
 		`<div style="font-family: sans-serif; max-width: 600px; margin: 24px auto;">
 			<h2 style="color: #b91c1c;">Password Reset Request</h2>
-			<p>You requested a password reset for your Shule Yetu account.</p>
+			<p>You requested a password reset for your Termly account.</p>
 			<p>Use the link below to set a new password. It expires in 30 minutes.</p>
 			<a href="%s" style="display: inline-block; background: #b91c1c; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 6px;">Reset Password</a>
 			<p style="margin-top: 24px; font-size: 12px; color: #666;">If you did not request this, you can safely ignore this email.</p>
 		</div>`, resetURL,
 	)
-	return email.Default.Send(to, "Shule Yetu — Password Reset", body)
+	return email.Default.Send(to, "Termly — Password Reset", body)
 }
 
 func appBaseURL() string {

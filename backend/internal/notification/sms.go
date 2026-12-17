@@ -28,7 +28,7 @@ func NewSMSService(apiKey, username, senderID string) *SMSService {
 // SendFeeReceiptSMS notifies guardian when Daraja M-Pesa payment is confirmed
 func (s *SMSService) SendFeeReceiptSMS(ctx context.Context, recipientPhone, studentName, amount, receiptNumber string) error {
 	message := fmt.Sprintf(
-		"Shule Yetu: Tumepokea KES %s kwa jina la %s. Stakabadhi ya M-Pesa: %s. Asante.",
+		"Termly: Tumepokea KES %s kwa jina la %s. Stakabadhi ya M-Pesa: %s. Asante.",
 		amount, studentName, receiptNumber,
 	)
 	return s.dispatchSMS(ctx, recipientPhone, message)
@@ -37,7 +37,7 @@ func (s *SMSService) SendFeeReceiptSMS(ctx context.Context, recipientPhone, stud
 // SendAbsenteeismAlert notifies guardian if learner is absent during morning roll call
 func (s *SMSService) SendAbsenteeismAlert(ctx context.Context, recipientPhone, studentName, date string) error {
 	message := fmt.Sprintf(
-		"Shule Yetu: Mwanafunzi %s hakuwepo shuleni asubuhi ya leo tarehe %s. Tafadhali wasiliana na mwalimu mkuu.",
+		"Termly: Mwanafunzi %s hakuwepo shuleni asubuhi ya leo tarehe %s. Tafadhali wasiliana na mwalimu mkuu.",
 		studentName, date,
 	)
 	return s.dispatchSMS(ctx, recipientPhone, message)

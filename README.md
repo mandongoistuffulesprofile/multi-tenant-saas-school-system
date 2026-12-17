@@ -1,4 +1,4 @@
-# Shule Yetu — Kenyan Primary School Management SaaS
+# Termly — Kenyan Primary School Management SaaS
 Unexpected yet delightful events, which serve no purpose other than to make us smile or enhance an experience, can have a profound impact on how a person feels about or remembers your brand. 
 The same can be said for a product just working — getting the basics right. To paraphrase an analogy from a talk Jared M. Spool gave, which has stuck with me:
 

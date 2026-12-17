@@ -110,7 +110,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
 
   const title = activeTab
     ? t(activeTab.labelKey, { defaultValue: activeTab.defaultLabel })
-    : activeDrawer?.label ?? "Shule Yetu";
+    : activeDrawer?.label ?? "Termly";
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -202,7 +202,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
             className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl focus:outline-none"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
-              <span className="font-display text-base font-bold text-white">Shule Yetu</span>
+              <span className="font-display text-base font-bold text-white">Termly</span>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}

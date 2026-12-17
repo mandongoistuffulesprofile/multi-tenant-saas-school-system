@@ -21,7 +21,7 @@ export default function OnboardingTour() {
 
   const steps = [
     {
-      title: "Welcome to Shule Yetu",
+      title: "Welcome to Termly",
       desc: "Let's get your Kenyan CBC school set up in 3 simple steps: verify your school profile, pin your CBC curriculum, and configure fee structures.",
       action: "Start Tour",
     },

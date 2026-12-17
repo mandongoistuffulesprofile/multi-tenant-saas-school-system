@@ -131,7 +131,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
             <span className="font-display font-bold text-brand-800 text-lg whitespace-nowrap">
-              Shule Yetu
+              Termly
             </span>
           </>
         }

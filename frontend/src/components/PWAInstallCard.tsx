@@ -74,7 +74,7 @@ export default function PWAInstallCard({
         }
       >
         <Download className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-        Install Shule Yetu
+        Install Termly
       </button>
       <button
         type="button"

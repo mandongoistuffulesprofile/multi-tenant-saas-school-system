@@ -50,7 +50,7 @@ func Load() (*Config, error) {
 		SMTPUser:            env("SMTP_USER", ""),
 		SMTPPass:            env("SMTP_PASS", ""),
 		SMTPFrom:            env("SMTP_FROM", "no-reply@shuleyetu.local"),
-		SMTPFromName:        env("SMTP_FROM_NAME", "Shule Yetu"),
+		SMTPFromName:        env("SMTP_FROM_NAME", "Termly"),
 		BillingContactEmail: env("BILLING_CONTACT_EMAIL", "support@shuleyetu.local"),
 		BillingContactPhone: env("BILLING_CONTACT_PHONE", ""),
 	}

@@ -87,7 +87,7 @@ export default function InviteAcceptPage() {
       <Card className="w-full max-w-md p-6">
         <h1 className="text-display mb-1">Set your password</h1>
         <p className="text-body mb-6">
-          You were invited to join a school on Shule Yetu. Choose a password to activate your account.
+          You were invited to join a school on Termly. Choose a password to activate your account.
         </p>
 
         {!token && (

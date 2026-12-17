@@ -56,7 +56,7 @@ export default function KioskPage() {
       <header className="border-b border-brand-700/60 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="font-display font-bold text-base tracking-tight text-white">
-            Shule Yetu
+            Termly
           </span>
           <span className="text-slate-400" aria-hidden="true">·</span>
           <span className="font-mono font-medium text-xs tracking-wide text-status-live">

@@ -341,7 +341,7 @@ export const SaaSAdminDesk: React.FC = () => {
       <div className="card p-5 bg-slate-900 text-white border-slate-800">
         <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
-            <span className="text-emerald-400 font-mono text-xs font-semibold">Shule Yetu Control Plane</span>
+            <span className="text-emerald-400 font-mono text-xs font-semibold">Termly Control Plane</span>
             <Badge variant="success" className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
               {t("saas_desk.owner_console")}
             </Badge>

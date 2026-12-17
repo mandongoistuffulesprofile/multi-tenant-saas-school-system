@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Shule Yetu — School Management",
-  "short_name": "Shule Yetu",
+  "name": "Termly — School Management",
+  "short_name": "Termly",
   "description": "School operations for Kenyan CBC schools: attendance, assessment, finance and family communication.",
   "start_url": "/?source=pwa",
   "scope": "/",
