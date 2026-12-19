@@ -73,3 +73,24 @@
 - Set `METRICS_TOKEN` for `/metrics` access in production (endpoint denied without token in prod).
 - Set `APP_ENV=production`, configure CORS/TLS/reverse proxy, SMTP/SMS providers, and backups/monitoring.
 - Run migrations against the canonical DB only; do not run seed/demo data in production.
+
+## 2026-12-19 — migration 0084 not applied to production (blocked)
+
+Status: **incomplete**. Circle back here to finish it.
+
+- File: `migrations/0084_remove_monthly_billing_cycle.sql`
+- Target: production database.
+- Blocker: no `DATABASE_URL` project secret reached this chat. `ADMIN_DATABASE_URL` does not drive migrations; it is for backups and role provisioning.
+- No Neon connection string was provided in this chat.
+- No production data was changed.
+
+Resume steps:
+
+1. Save `DATABASE_URL` in Settings → Project settings → Secrets. On a production host, the same value lives in `infrastructure/docker/.env.prod`.
+2. Use the normal deploy path. It runs the `migrate` container before the API starts:
+   `APP_VERSION=<sha> DOMAIN=<domain> ./scripts/deploy.sh`
+3. For a direct one-off run:
+   `cd backend && DATABASE_URL=... go run ./cmd/migrate -dir ../migrations`
+4. Verify the result:
+   `SELECT billing_cycle, count(*) FROM subscriptions GROUP BY 1;` must show only `TERM` and `YEARLY`.
+   `\d+ subscriptions` must show `chk_subscriptions_billing_cycle` with only those two values.
