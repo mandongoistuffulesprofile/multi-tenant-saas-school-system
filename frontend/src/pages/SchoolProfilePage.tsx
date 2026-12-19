@@ -113,8 +113,8 @@ export default function SchoolProfilePage() {
       };
       const res = await api.patch("/school", payload);
       applySchool(res.data);
-      toast("Your school details, stamp, and signature are now updated on all future report cards and fee receipts.", {
-        title: "School profile updated",
+      toast(t("school_profile_page.saved_identity_body"), {
+        title: t("school_profile_page.saved_identity_title"),
         type: "success",
       });
     } catch (err: any) {
@@ -131,8 +131,8 @@ export default function SchoolProfilePage() {
       setCustomDraft(saved);
       toast(successBody, { title: successTitle, type: "success" });
     } catch (err: any) {
-      toast(err?.response?.data?.message || "Could not save school customisations. Please try again.", {
-        title: "Save failed",
+      toast(err?.response?.data?.message || t("school_profile_page.save_custom_failed"), {
+        title: t("school_profile_page.save_failed_title"),
         type: "error",
       });
     } finally {
@@ -169,12 +169,12 @@ export default function SchoolProfilePage() {
     try {
       const saved = await saveCustomizations(nextDraft);
       setCustomDraft(saved);
-      toast(`${roleLabel} permissions were restored to standard Kenyan school defaults.`, {
-        title: `${roleLabel} reset`,
+      toast(t("school_profile_page.role_reset_body", { role: roleLabel }), {
+        title: t("school_profile_page.role_reset_title", { role: roleLabel }),
         type: "info",
       });
     } catch {
-      toast("Failed to reset role permissions on server.", { type: "error" });
+      toast(t("school_profile_page.role_reset_failed"), { type: "error" });
     } finally {
       setSavingCustom(false);
     }
@@ -231,11 +231,8 @@ export default function SchoolProfilePage() {
         {/* Clean Page Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-heading text-slate-900">School Settings & Customisation</h1>
-            <p className="text-caption mt-1 max-w-2xl">
-              Configure your school identity once, set daily staffroom defaults to eliminate repetitive typing, and decide
-              what each staff role can open or edit.
-            </p>
+            <h1 className="text-heading text-slate-900">{t("school_profile_page.heading")}</h1>
+            <p className="text-caption mt-1 max-w-2xl">{t("school_profile_page.heading_subtitle")}</p>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={school.status === "ACTIVE" ? "success" : "warning"}>{school.status ?? "ACTIVE"}</Badge>
@@ -246,7 +243,7 @@ export default function SchoolProfilePage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="border-b border-slate-200 flex flex-wrap gap-1" role="tablist" aria-label="School setting sections">
+        <div className="border-b border-slate-200 flex flex-wrap gap-1" role="tablist" aria-label={t("school_profile_page.tablist_aria")}>
           <button
             type="button"
             role="tab"
@@ -259,7 +256,7 @@ export default function SchoolProfilePage() {
             }`}
           >
             <Building2 className="w-4 h-4" aria-hidden="true" />
-            Identity & Official Documents
+            {t("school_profile_page.tab_identity")}
           </button>
           <button
             type="button"
@@ -273,7 +270,7 @@ export default function SchoolProfilePage() {
             }`}
           >
             <Sliders className="w-4 h-4" aria-hidden="true" />
-            Daily Workflow Defaults
+            {t("school_profile_page.tab_workflows")}
           </button>
           <button
             type="button"
@@ -287,7 +284,7 @@ export default function SchoolProfilePage() {
             }`}
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            Staff Role Logic & Permissions
+            {t("school_profile_page.tab_roles")}
           </button>
         </div>
 
@@ -295,14 +292,12 @@ export default function SchoolProfilePage() {
         {tab === "identity" && (
           <form onSubmit={handleSaveIdentity} className="card p-6 space-y-6">
             <div>
-              <h2 className="text-subheading text-slate-900">Ministry & Statutory Details</h2>
-              <p className="text-xs text-slate-600 mt-0.5">
-                These details are stamped on official CBC report cards, KNEC exports, and parent fee receipts.
-              </p>
+              <h2 className="text-subheading text-slate-900">{t("school_profile_page.ministry_heading")}</h2>
+              <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.ministry_desc")}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField label={t("school_profile_page.school_name")} required helper="Official registered school name shown on headers.">
+              <FormField label={t("school_profile_page.school_name")} required helper={t("school_profile_page.name_helper")}>
                 <input
                   required
                   className="input-field"
@@ -311,10 +306,10 @@ export default function SchoolProfilePage() {
                 />
               </FormField>
 
-              <FormField label={t("school_profile_page.motto")} helper="Optional motto printed beneath the school name on report cards.">
+              <FormField label={t("school_profile_page.motto")} helper={t("school_profile_page.motto_helper")}>
                 <input
                   className="input-field italic"
-                  placeholder="e.g. Excellence Through Integrity"
+                  placeholder={t("school_profile_page.motto_placeholder")}
                   value={form.school_motto ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, school_motto: e.target.value }))}
                 />
@@ -322,17 +317,17 @@ export default function SchoolProfilePage() {
 
               <FormField
                 label={t("school_profile_page.moe_registration_number")}
-                helper="Printed on leaving certificates to verify MoE registration."
+                helper={t("school_profile_page.moe_helper")}
               >
                 <input
                   className="input-field font-mono"
-                  placeholder="e.g. MOE/PRI/12839/2018"
+                  placeholder={t("school_profile_page.moe_placeholder")}
                   value={form.moe_registration_number ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, moe_registration_number: e.target.value }))}
                 />
               </FormField>
 
-              <FormField label={t("school_profile_page.knec_code")} helper="8-digit KNEC centre code used in Grade 6 KPSEA & Grade 9 KJSEA exports.">
+              <FormField label={t("school_profile_page.knec_code")} helper={t("school_profile_page.knec_helper")}>
                 <input
                   className="input-field font-mono"
                   placeholder="e.g. 20401001"
@@ -341,7 +336,7 @@ export default function SchoolProfilePage() {
                 />
               </FormField>
 
-              <FormField label={t("school_profile_page.nemis_code")} helper="Used when syncing learner UPI numbers with MoE NEMIS.">
+              <FormField label={t("school_profile_page.nemis_code")} helper={t("school_profile_page.nemis_helper")}>
                 <input
                   className="input-field font-mono"
                   placeholder="e.g. 01012001"
@@ -350,7 +345,7 @@ export default function SchoolProfilePage() {
                 />
               </FormField>
 
-              <FormField label={t("school_profile_page.kemis_code")} helper="Kenya Education Management Information System institution identifier.">
+              <FormField label={t("school_profile_page.kemis_code")} helper={t("school_profile_page.kemis_helper")}>
                 <input
                   className="input-field font-mono"
                   placeholder="e.g. KEMIS-20401"
@@ -365,7 +360,7 @@ export default function SchoolProfilePage() {
                   value={form.county ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, county: e.target.value, sub_county: "" }))}
                 >
-                  <option value="">Select county…</option>
+                  <option value="">{t("school_profile_page.select_county")}</option>
                   {KENYA_COUNTY_NAMES.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -374,14 +369,14 @@ export default function SchoolProfilePage() {
                 </select>
               </FormField>
 
-              <FormField label={t("school_profile_page.sub_county")} helper="Automatically filtered by the selected county.">
+              <FormField label={t("school_profile_page.sub_county")} helper={t("school_profile_page.sub_county_helper")}>
                 {subCountyOptions.length > 0 ? (
                   <select
                     className="input-field"
                     value={form.sub_county ?? ""}
                     onChange={(e) => setForm((f) => ({ ...f, sub_county: e.target.value }))}
                   >
-                    <option value="">Select sub-county…</option>
+                    <option value="">{t("school_profile_page.select_sub_county")}</option>
                     {subCountyOptions.map((sc) => (
                       <option key={sc} value={sc}>
                         {sc}
@@ -391,7 +386,7 @@ export default function SchoolProfilePage() {
                 ) : (
                   <input
                     className="input-field"
-                    placeholder="e.g. Westlands"
+                    placeholder={t("school_profile_page.sub_county_placeholder")}
                     value={form.sub_county ?? ""}
                     onChange={(e) => setForm((f) => ({ ...f, sub_county: e.target.value }))}
                   />
@@ -401,7 +396,7 @@ export default function SchoolProfilePage() {
               <FormField label={t("school_profile_page.zone_ward")}>
                 <input
                   className="input-field"
-                  placeholder="e.g. Kilimani Ward"
+                  placeholder={t("school_profile_page.zone_placeholder")}
                   value={form.zone_ward ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, zone_ward: e.target.value }))}
                 />
@@ -410,13 +405,13 @@ export default function SchoolProfilePage() {
               <FormField label={t("school_profile_page.address")}>
                 <input
                   className="input-field"
-                  placeholder="P.O. Box 12345 - 00100, Nairobi"
+                  placeholder={t("school_profile_page.address_placeholder")}
                   value={form.address ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
                 />
               </FormField>
 
-              <FormField label={t("school_profile_page.kra_pin")} helper="Printed on formal tax/fee receipts when requested by sponsors or NGOs.">
+              <FormField label={t("school_profile_page.kra_pin")} helper={t("school_profile_page.kra_helper")}>
                 <input
                   className="input-field font-mono"
                   placeholder="e.g. P051234567Z"
@@ -427,31 +422,31 @@ export default function SchoolProfilePage() {
 
               <FormField
                 label={t("school_profile_page.mpesa_account_format")}
-                helper="Tell parents what to enter as the M-Pesa Paybill Account Number (e.g. Admission No)."
+                helper={t("school_profile_page.mpesa_format_helper")}
               >
                 <select
                   className="input-field"
                   value={form.mpesa_account_format ?? "STUDENT_ADM_NO"}
                   onChange={(e) => setForm((f) => ({ ...f, mpesa_account_format: e.target.value }))}
                 >
-                  <option value="STUDENT_ADM_NO">Learner Admission No (e.g. DEMO-001)</option>
-                  <option value="NEMIS_UPI">NEMIS / KEMIS UPI</option>
-                  <option value="INVOICE_NO">Invoice Number (e.g. INV-2026-0001)</option>
+                  <option value="STUDENT_ADM_NO">{t("school_profile_page.mpesa_opt_adm")}</option>
+                  <option value="NEMIS_UPI">{t("school_profile_page.mpesa_opt_upi")}</option>
+                  <option value="INVOICE_NO">{t("school_profile_page.mpesa_opt_invoice")}</option>
                 </select>
               </FormField>
 
-              <FormField label={t("school_profile_page.hosts_junior")} helper="Enables Grade 7–9 Junior School learning areas and KJSEA grading.">
+              <FormField label={t("school_profile_page.hosts_junior")} helper={t("school_profile_page.hosts_junior_helper")}>
                 <select
                   className="input-field"
                   value={form.hosts_junior ?? "false"}
                   onChange={(e) => setForm((f) => ({ ...f, hosts_junior: e.target.value }))}
                 >
-                  <option value="true">Yes — includes Grade 7 to 9 Junior School</option>
-                  <option value="false">No — ECDE & Primary (PP1 to Grade 6) only</option>
+                  <option value="true">{t("school_profile_page.junior_yes")}</option>
+                  <option value="false">{t("school_profile_page.junior_no")}</option>
                 </select>
               </FormField>
 
-              <FormField label={t("school_profile_page.default_locale")} helper="Default system language for staff and parent notices.">
+              <FormField label={t("school_profile_page.default_locale")} helper={t("school_profile_page.locale_helper")}>
                 <select
                   className="input-field"
                   value={form.default_locale ?? "en"}
@@ -466,13 +461,13 @@ export default function SchoolProfilePage() {
             {/* Official Stamps & Signatures */}
             <div className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
-                <label className="label">School Crest / Logo</label>
+                <label className="label">{t("school_profile_page.logo")}</label>
                 <div className="flex items-center gap-3">
                   {logoPreview ? (
-                    <img src={logoPreview} alt="School logo" className="w-16 h-16 rounded-lg object-cover border border-slate-200" />
+                    <img src={logoPreview} alt={t("school_profile_page.logo_alt")} className="w-16 h-16 rounded-lg object-cover border border-slate-200" />
                   ) : (
                     <div className="w-16 h-16 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
-                      No logo
+                      {t("school_profile_page.no_logo")}
                     </div>
                   )}
                   <input
@@ -482,17 +477,17 @@ export default function SchoolProfilePage() {
                     onChange={(e) => readImageFile(e.target.files?.[0], setLogoPreview)}
                   />
                 </div>
-                <p className="text-xs text-slate-600">Appears at top-left of printable report cards & receipts.</p>
+                <p className="text-xs text-slate-600">{t("school_profile_page.logo_helper")}</p>
               </div>
 
               <div className="space-y-2">
-                <label className="label">Head Teacher Signature</label>
+                <label className="label">{t("school_profile_page.head_signature")}</label>
                 <div className="flex items-center gap-3">
                   {headSigPreview ? (
-                    <img src={headSigPreview} alt="Head signature" className="w-24 h-14 rounded-lg object-contain bg-white border border-slate-200 p-1" />
+                    <img src={headSigPreview} alt={t("school_profile_page.signature_alt")} className="w-24 h-14 rounded-lg object-contain bg-white border border-slate-200 p-1" />
                   ) : (
                     <div className="w-24 h-14 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
-                      No signature
+                      {t("school_profile_page.no_signature")}
                     </div>
                   )}
                   <input
@@ -502,17 +497,17 @@ export default function SchoolProfilePage() {
                     onChange={(e) => readImageFile(e.target.files?.[0], setHeadSigPreview)}
                   />
                 </div>
-                <p className="text-xs text-slate-600">Auto-placed on published end-term report cards.</p>
+                <p className="text-xs text-slate-600">{t("school_profile_page.signature_helper")}</p>
               </div>
 
               <div className="space-y-2">
-                <label className="label">Official School Rubber Stamp</label>
+                <label className="label">{t("school_profile_page.stamp_label")}</label>
                 <div className="flex items-center gap-3">
                   {stampPreview ? (
-                    <img src={stampPreview} alt="School stamp" className="w-16 h-16 rounded-lg object-contain bg-white border border-slate-200 p-1" />
+                    <img src={stampPreview} alt={t("school_profile_page.stamp_alt")} className="w-16 h-16 rounded-lg object-contain bg-white border border-slate-200 p-1" />
                   ) : (
                     <div className="w-16 h-16 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
-                      No stamp
+                      {t("school_profile_page.no_stamp")}
                     </div>
                   )}
                   <input
@@ -522,13 +517,13 @@ export default function SchoolProfilePage() {
                     onChange={(e) => readImageFile(e.target.files?.[0], setStampPreview)}
                   />
                 </div>
-                <p className="text-xs text-slate-600">Validates sealed PDF transcripts and bursary statements.</p>
+                <p className="text-xs text-slate-600">{t("school_profile_page.stamp_helper")}</p>
               </div>
             </div>
 
             <div className="flex justify-end pt-4 border-t border-slate-100">
               <Button variant="primary" type="submit" loading={savingIdentity}>
-                Save School Identity
+                {t("school_profile_page.save")}
               </Button>
             </div>
           </form>
@@ -540,24 +535,22 @@ export default function SchoolProfilePage() {
             onSubmit={(e) => {
               e.preventDefault();
               void handleSaveCustomizations(
-                "Daily defaults updated",
-                "Teachers and clerks will now see these defaults pre-filled on attendance registers, report cards, and fee reminders.",
+                t("school_profile_page.save_defaults_title"),
+                t("school_profile_page.save_defaults_body"),
               );
             }}
             className="space-y-6"
           >
             <div className="card p-6 space-y-5">
               <div>
-                <h2 className="text-subheading text-slate-900">Attendance & Front-Office Presets</h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Configure once so teachers do not have to manually re-select session types, admission prefixes, or SMS sender IDs every morning.
-                </p>
+                <h2 className="text-subheading text-slate-900">{t("school_profile_page.attendance_heading")}</h2>
+                <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.attendance_desc")}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
-                  label="Default Attendance Register Session"
-                  helper="Pre-selected whenever a teacher opens a new daily register."
+                  label={t("school_profile_page.session_label")}
+                  helper={t("school_profile_page.session_helper")}
                 >
                   <select
                     className="input-field"
@@ -572,14 +565,14 @@ export default function SchoolProfilePage() {
                       }))
                     }
                   >
-                    <option value="MORNING">Morning Assembly Session</option>
-                    <option value="AFTERNOON">Afternoon Session</option>
+                    <option value="MORNING">{t("school_profile_page.session_morning")}</option>
+                    <option value="AFTERNOON">{t("school_profile_page.session_afternoon")}</option>
                   </select>
                 </FormField>
 
                 <FormField
-                  label="Late Arrival Cutoff (Minutes after 8:00 AM)"
-                  helper="Gate kiosk tags scanned past this window are flagged Late automatically."
+                  label={t("school_profile_page.late_label")}
+                  helper={t("school_profile_page.late_helper")}
                 >
                   <input
                     type="number"
@@ -599,7 +592,7 @@ export default function SchoolProfilePage() {
                   />
                 </FormField>
 
-                <FormField label="Admission Number Prefix" helper="Used to auto-suggest numbers when registering new learners (e.g. ADM-042).">
+                <FormField label={t("school_profile_page.prefix_label")} helper={t("school_profile_page.prefix_helper")}>
                   <input
                     type="text"
                     className="input-field font-mono uppercase"
@@ -617,7 +610,7 @@ export default function SchoolProfilePage() {
                   />
                 </FormField>
 
-                <FormField label="Fee Receipt Number Prefix" helper="Printed at the start of every Bursar & M-Pesa fee receipt.">
+                <FormField label={t("school_profile_page.receipt_prefix_label")} helper={t("school_profile_page.receipt_prefix_helper")}>
                   <input
                     type="text"
                     className="input-field font-mono"
@@ -636,8 +629,8 @@ export default function SchoolProfilePage() {
                 </FormField>
 
                 <FormField
-                  label="Minimum Arrears for SMS Reminders (KES)"
-                  helper="Parents owing less than this amount are skipped during bulk arrears SMS runs."
+                  label={t("school_profile_page.threshold_label")}
+                  helper={t("school_profile_page.threshold_helper")}
                 >
                   <input
                     type="number"
@@ -657,7 +650,7 @@ export default function SchoolProfilePage() {
                   />
                 </FormField>
 
-                <FormField label="SMS Sender Name" helper="Shown to parents on SMS alerts (max 11 characters, no spaces).">
+                <FormField label={t("school_profile_page.sms_sender_label")} helper={t("school_profile_page.sms_sender_helper")}>
                   <input
                     type="text"
                     maxLength={11}
@@ -693,24 +686,20 @@ export default function SchoolProfilePage() {
                   }
                 />
                 <div>
-                  <span className="text-sm font-medium text-slate-900">Notify parent automatically if learner is marked Absent</span>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Sends a polite attendance check SMS after the morning register is submitted.
-                  </p>
+                  <span className="text-sm font-medium text-slate-900">{t("school_profile_page.auto_sms_label")}</span>
+                  <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.auto_sms_helper")}</p>
                 </div>
               </label>
             </div>
 
             <div className="card p-6 space-y-5">
               <div>
-                <h2 className="text-subheading text-slate-900">CBC Report Card Customisation</h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Applied to every new report template and end-term batch so teachers focus only on learner remarks.
-                </p>
+                <h2 className="text-subheading text-slate-900">{t("school_profile_page.report_heading")}</h2>
+                <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.report_desc")}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField label="Default CBC Rubric Scale" helper="Auto follows the MoE standard per grade band (4-band or 8-point Junior).">
+                <FormField label={t("school_profile_page.scale_label")} helper={t("school_profile_page.scale_helper")}>
                   <select
                     className="input-field"
                     value={customDraft.report_preferences.default_scale}
@@ -724,13 +713,13 @@ export default function SchoolProfilePage() {
                       }))
                     }
                   >
-                    <option value="AUTO">Auto by Grade Band (Recommended)</option>
-                    <option value="FOUR_BAND">4-Band (EE, ME, AE, BE)</option>
-                    <option value="EIGHT_POINT">8-Point KNEC (EE1..BE2)</option>
+                    <option value="AUTO">{t("school_profile_page.scale_auto")}</option>
+                    <option value="FOUR_BAND">{t("school_profile_page.scale_four")}</option>
+                    <option value="EIGHT_POINT">{t("school_profile_page.scale_eight")}</option>
                   </select>
                 </FormField>
 
-                <FormField label="Default Closing / Next-Term Note" helper="Appears at the bottom of generated termly report cards.">
+                <FormField label={t("school_profile_page.closing_label")} helper={t("school_profile_page.closing_helper")}>
                   <input
                     type="text"
                     className="input-field"
@@ -752,23 +741,23 @@ export default function SchoolProfilePage() {
                 {[
                   {
                     key: "show_aggregate" as const,
-                    label: "Show Overall Score / Percentage",
-                    desc: "Displays learner aggregate percentage alongside CBC competency bands.",
+                    label: t("school_profile_page.show_aggregate_label"),
+                    desc: t("school_profile_page.show_aggregate_desc"),
                   },
                   {
                     key: "show_position" as const,
-                    label: "Show Class Position / Rank",
-                    desc: "Uncheck to follow KICD formative guidance (competency levels without ranking).",
+                    label: t("school_profile_page.show_position_label"),
+                    desc: t("school_profile_page.show_position_desc"),
                   },
                   {
                     key: "auto_teacher_remarks" as const,
-                    label: "Suggest CBC Teacher Remarks",
-                    desc: "Pre-fills constructive remarks based on EE/ME/AE/BE performance for teachers to edit.",
+                    label: t("school_profile_page.auto_remarks_label"),
+                    desc: t("school_profile_page.auto_remarks_desc"),
                   },
                   {
                     key: "show_fee_balance_on_report" as const,
-                    label: "Print Next-Term Fee Balance Summary",
-                    desc: "Includes current term balance at the footer of parent-facing report cards.",
+                    label: t("school_profile_page.show_balance_label"),
+                    desc: t("school_profile_page.show_balance_desc"),
                   },
                 ].map((opt) => (
                   <label
@@ -799,7 +788,7 @@ export default function SchoolProfilePage() {
 
               <div className="flex justify-end pt-3 border-t border-slate-100">
                 <Button variant="primary" type="submit" loading={savingCustom}>
-                  Save Daily Workflow Defaults
+                  {t("school_profile_page.save_defaults_btn")}
                 </Button>
               </div>
             </div>
@@ -812,10 +801,8 @@ export default function SchoolProfilePage() {
             <div className="card p-5 bg-slate-50/70">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-subheading text-slate-900">Tailor Access Per Staff Role</h2>
-                  <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
-                    Decide what teachers, bursars, clerks, and deputies see so each person gets a clean, distraction-free workspace tailored to how your school actually runs.
-                  </p>
+                  <h2 className="text-subheading text-slate-900">{t("school_profile_page.roles_heading")}</h2>
+                  <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">{t("school_profile_page.roles_desc")}</p>
                 </div>
                 <Button
                   variant="secondary"
@@ -824,7 +811,7 @@ export default function SchoolProfilePage() {
                   disabled={savingCustom}
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Reset {activeRoleMeta.label} Defaults
+                  {t("school_profile_page.reset_role_defaults", { role: activeRoleMeta.label })}
                 </Button>
               </div>
 
@@ -859,12 +846,12 @@ export default function SchoolProfilePage() {
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
                 <div>
                   <h3 className="text-body font-semibold text-slate-900">
-                    Permissions for {activeRoleMeta.label}
+                    {t("school_profile_page.permissions_for", { role: activeRoleMeta.label })}
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">{activeRoleMeta.summary}</p>
                 </div>
                 <Badge variant="info">
-                  {enabledCount} of {CAPABILITY_CATALOG.length} enabled
+                  {t("school_profile_page.enabled_count", { enabled: enabledCount, total: CAPABILITY_CATALOG.length })}
                 </Badge>
               </div>
 
@@ -905,19 +892,19 @@ export default function SchoolProfilePage() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
                 <p className="text-xs text-slate-600">
-                  Note: School Administrators always retain full governance access so your school is never locked out.
+                  {t("school_profile_page.role_note")}
                 </p>
                 <Button
                   variant="primary"
                   loading={savingCustom}
                   onClick={() =>
                     void handleSaveCustomizations(
-                      "Role permissions saved",
-                      `Updated workspace rules for ${activeRoleMeta.label}. Staff signed in with this role will immediately see the updated tools.`,
+                      t("school_profile_page.save_role_success_title"),
+                      t("school_profile_page.save_role_success_body", { role: activeRoleMeta.label }),
                     )
                   }
                 >
-                  Save Role Permissions
+                  {t("school_profile_page.save_role_btn")}
                 </Button>
               </div>
             </div>
@@ -929,10 +916,10 @@ export default function SchoolProfilePage() {
           onClose={() => setResetRoleTarget(null)}
           onConfirm={confirmResetRole}
           variant="warning"
-          title={`Reset ${activeRoleMeta.label} permissions?`}
-          description={`This restores the ${activeRoleMeta.label} role back to recommended Kenyan school defaults.`}
-          consequence="Any custom capability toggles you enabled or disabled for this role will be replaced immediately."
-          confirmLabel="Reset to Defaults"
+          title={t("school_profile_page.confirm_reset_title", { role: activeRoleMeta.label })}
+          description={t("school_profile_page.confirm_reset_desc", { role: activeRoleMeta.label })}
+          consequence={t("school_profile_page.confirm_reset_consequence")}
+          confirmLabel={t("school_profile_page.confirm_reset_label")}
           loading={savingCustom}
         />
       </div>
