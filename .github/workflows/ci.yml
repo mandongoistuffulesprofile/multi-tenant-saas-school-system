@@ -127,6 +127,9 @@ jobs:
       - name: Build
         working-directory: frontend
         run: npm run build
+      - name: Performance budget (entry JS/CSS and PWA precache)
+        working-directory: frontend
+        run: npm run budget
       - name: Type check
         working-directory: frontend
         run: npx tsc --noEmit

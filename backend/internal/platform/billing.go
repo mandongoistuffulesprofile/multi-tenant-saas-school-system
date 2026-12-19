@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -17,9 +18,9 @@ type PlanBilling struct {
 	PlanCode     string  `json:"plan_code"`
 	Name         string  `json:"name"`
 	Currency     string  `json:"currency"`
-	PriceTermly  float64 `json:"price_termly"`
-	PriceMonthly float64 `json:"price_monthly"`
-	PriceYearly  float64 `json:"price_yearly"`
+	PriceTermly  money.Decimal `json:"price_termly"`
+	PriceMonthly money.Decimal `json:"price_monthly"`
+	PriceYearly  money.Decimal `json:"price_yearly"`
 	MaxLearners  int     `json:"max_learners"`
 	MaxStaff     int     `json:"max_staff"`
 }
@@ -41,7 +42,7 @@ type SchoolBilling struct {
 	DaysLeft        *int             `json:"days_left"`
 	Overdue         bool             `json:"overdue"`
 	AutoRenew       bool             `json:"auto_renew"`
-	AmountDue       float64          `json:"amount_due"`
+	AmountDue       money.Decimal    `json:"amount_due"`
 	Currency        string           `json:"currency"`
 	RenewalContact  RenewalContact   `json:"renewal_contact"`
 	Invoices        []BillingInvoice `json:"invoices"`
@@ -49,8 +50,8 @@ type SchoolBilling struct {
 
 type BillingInvoice struct {
 	InvoiceID     string  `json:"invoice_id"`
-	InvoiceNumber string  `json:"invoice_number"`
-	Amount        float64 `json:"amount"`
+	InvoiceNumber string        `json:"invoice_number"`
+	Amount        money.Decimal `json:"amount"`
 	Currency      string  `json:"currency"`
 	Status        string  `json:"status"`
 	IssueDate     string  `json:"issue_date,omitempty"`
@@ -99,7 +100,7 @@ func (h *Handler) GetSchoolBilling(c *gin.Context) {
 		out.AutoRenew = autoRenew
 		out.Currency = plan.Currency
 		out.AmountDue = plan.PriceTermly
-		if out.AmountDue == 0 {
+		if out.AmountDue.IsZero() {
 			out.AmountDue = plan.PriceMonthly
 		}
 		if strings.EqualFold(cycle, "YEARLY") {
@@ -154,10 +155,10 @@ func (h *Handler) GetSchoolBilling(c *gin.Context) {
 // its current plan, or for the amount the operator types.
 func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 	var req struct {
-		TenantID string   `json:"tenant_id" binding:"required"`
-		Amount   *float64 `json:"amount"`
-		Currency string   `json:"currency"`
-		DueDate  string   `json:"due_date"`
+		TenantID string         `json:"tenant_id" binding:"required"`
+		Amount   *money.Decimal `json:"amount"`
+		Currency string         `json:"currency"`
+		DueDate  string         `json:"due_date"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -176,7 +177,7 @@ func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 		return
 	}
 
-	amount := 0.0
+	amount := money.Zero()
 	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
 	if req.Amount != nil {
 		amount = *req.Amount
@@ -186,7 +187,7 @@ func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 	}
 	if req.Amount == nil {
 		// Fall back to the plan price so the operator does not have to look it up.
-		var termly, monthly, yearly float64
+		var termly, monthly, yearly money.Decimal
 		var planCurrency, cycle string
 		err := q.QueryRow(
 			`SELECT COALESCE(p.price_termly, 0), COALESCE(p.price_monthly, 0), COALESCE(p.price_yearly, 0),
@@ -201,7 +202,7 @@ func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 		}
 		if err == nil {
 			amount = termly
-			if amount == 0 {
+			if amount.IsZero() {
 				amount = monthly
 			}
 			currency = planCurrency
@@ -210,7 +211,7 @@ func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 			}
 		}
 	}
-	if amount < 0 {
+	if amount.IsNegative() {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "amount", Code: "OUT_OF_RANGE", Message: "'amount' cannot be negative"},
 		})
@@ -243,7 +244,7 @@ func (h *Handler) IssuePlatformInvoice(c *gin.Context) {
 	h.auditPlatform(c, tenantID, "PLATFORM_INVOICE_ISSUED", map[string]any{
 		"invoice_id": invoiceID,
 		"number":     number,
-		"amount":     amount,
+		"amount":     amount.String(),
 		"due_date":   dueDate,
 	})
 	c.JSON(http.StatusCreated, gin.H{
@@ -287,7 +288,7 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 
 	// Settlement: the oldest unpaid invoice, if one exists.
 	var invoiceID, invoiceNumber string
-	var amount float64
+	var amount money.Decimal
 	settleErr := q.QueryRow(
 		`SELECT invoice_id, invoice_number, amount
 		   FROM platform_invoices
@@ -338,7 +339,7 @@ func (h *Handler) MarkSubscriptionPaid(c *gin.Context) {
 
 	h.auditPlatform(c, tenantID, "PLATFORM_SUBSCRIPTION_PAID", map[string]any{
 		"subscription_id": subscriptionID,
-		"amount":          amount,
+		"amount":          amount.String(),
 		"invoice":         invoiceNumber,
 		"ends_at":         newEnd,
 	})

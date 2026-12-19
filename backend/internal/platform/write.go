@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -669,8 +670,8 @@ func (h *Handler) CreatePlan(c *gin.Context) {
 		PlanCode     string         `json:"plan_code" binding:"required"`
 		Name         string         `json:"name" binding:"required"`
 		Description  string         `json:"description"`
-		PriceMonthly float64        `json:"price_monthly"`
-		PriceYearly  float64        `json:"price_yearly"`
+		PriceMonthly money.Decimal  `json:"price_monthly"`
+		PriceYearly  money.Decimal  `json:"price_yearly"`
 		MaxLearners  int            `json:"max_learners"`
 		MaxStaff     int            `json:"max_staff"`
 		Features     map[string]any `json:"features"`
@@ -708,8 +709,8 @@ func (h *Handler) UpdatePlan(c *gin.Context) {
 	var req struct {
 		Name         string  `json:"name"`
 		Description  string  `json:"description"`
-		PriceMonthly float64 `json:"price_monthly"`
-		PriceYearly  float64 `json:"price_yearly"`
+		PriceMonthly money.Decimal `json:"price_monthly"`
+		PriceYearly  money.Decimal `json:"price_yearly"`
 		MaxLearners  int     `json:"max_learners"`
 		MaxStaff     int     `json:"max_staff"`
 		IsActive     *bool   `json:"is_active"`
@@ -730,10 +731,10 @@ func (h *Handler) UpdatePlan(c *gin.Context) {
 	if req.Description != "" {
 		add("description", req.Description)
 	}
-	if req.PriceMonthly != 0 {
+	if !req.PriceMonthly.IsZero() {
 		add("price_monthly", req.PriceMonthly)
 	}
-	if req.PriceYearly != 0 {
+	if !req.PriceYearly.IsZero() {
 		add("price_yearly", req.PriceYearly)
 	}
 	if req.MaxLearners != 0 {

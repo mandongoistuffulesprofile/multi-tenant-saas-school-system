@@ -11,6 +11,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
 // queryer is a minimal interface for database queries, allowing us to swap in
@@ -84,9 +85,9 @@ type Plan struct {
 	PlanCode     string  `json:"plan_code"`
 	Name         string  `json:"name"`
 	Description  string  `json:"description,omitempty"`
-	PriceTermly  float64 `json:"price_termly"`
-	PriceMonthly float64 `json:"price_monthly"`
-	PriceYearly  float64 `json:"price_yearly"`
+	PriceTermly  money.Decimal `json:"price_termly"`
+	PriceMonthly money.Decimal `json:"price_monthly"`
+	PriceYearly  money.Decimal `json:"price_yearly"`
 	Currency     string  `json:"currency"`
 	MaxLearners  int     `json:"max_learners"`
 	MaxStaff     int     `json:"max_staff"`
@@ -171,8 +172,8 @@ func (h *Handler) ListSubscriptions(c *gin.Context) {
 type PlatformInvoice struct {
 	InvoiceID     string  `json:"invoice_id"`
 	TenantID      string  `json:"tenant_id"`
-	InvoiceNumber string  `json:"invoice_number"`
-	Amount        float64 `json:"amount"`
+	InvoiceNumber string        `json:"invoice_number"`
+	Amount        money.Decimal `json:"amount"`
 	Currency      string  `json:"currency"`
 	Status        string  `json:"status"`
 	IssueDate     string  `json:"issue_date,omitempty"`

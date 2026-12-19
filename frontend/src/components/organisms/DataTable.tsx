@@ -399,6 +399,13 @@ export default function DataTable<T extends Record<string, any>>({
               {columns.map((col) => (
                 <th
                   key={String(col.key)}
+                  aria-sort={
+                    sortable && col.sortable !== false && sortKey === String(col.key)
+                      ? sortDir === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : undefined
+                  }
                   className={`px-5 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap ${col.className ?? ""}`}
                 >
                   {sortable && col.sortable !== false ? (

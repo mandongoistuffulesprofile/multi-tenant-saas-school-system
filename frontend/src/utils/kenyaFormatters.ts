@@ -4,14 +4,11 @@
  * Kept dependency-free so it can be used from any page or component.
  */
 
-/** Format an amount as Kenyan shillings, e.g. 12500 -> "KES 12,500". */
-export function formatKES(amount: number | string | null | undefined): string {
-  const value = Number(amount ?? 0);
-  if (!Number.isFinite(value)) return "KES 0";
-  return `KES ${value.toLocaleString("en-KE", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })}`;
+import { formatMoney, type MoneyInput } from "../lib/money";
+
+/** Format an amount as Kenyan shillings, e.g. "12500" -> "KES 12,500.00". */
+export function formatKES(amount: MoneyInput): string {
+  return `KES ${formatMoney(amount)}`;
 }
 
 /** Mask a phone number for display: 0718786067 -> "0718***067". */

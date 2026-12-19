@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
 // SubscriptionGracePeriod is how long a school keeps access after its
@@ -64,7 +65,7 @@ type pendingSubscriptionReminder struct {
 	SchoolName string
 	PlanName   string
 	Currency   string
-	Amount     float64
+	Amount     money.Decimal
 	EndsAt     time.Time
 	Kind       string
 	Emails     []string
@@ -196,10 +197,10 @@ func (w *SubscriptionWorker) SendOverdueBillingReminders(ctx context.Context, no
 		return res, fmt.Errorf("find overdue invoices: %w", err)
 	}
 
-	type overdue struct {
-		ID, TenantID, Number, Currency, DueDate string
-		Amount                                  float64
-	}
+			type overdue struct {
+			ID, TenantID, Number, Currency, DueDate string
+			Amount                                  money.Decimal
+		}
 	var list []overdue
 	for rows.Next() {
 		var o overdue

@@ -98,24 +98,58 @@ type metricKey struct {
 	status int
 }
 
+// latencyKey groups request durations by method and route (not status) so the
+// SLO p95 can be checked per endpoint.
+type latencyKey struct {
+	method string
+	route  string
+}
+
+type latencyStat struct {
+	buckets [len(latencyBounds)]uint64
+	count   uint64
+	sum     float64
+}
+
+// latencyBounds are the upper bounds of the Prometheus histogram buckets in
+// seconds. 5 ms to 10 s spans edge callbacks through heavy reports.
+var latencyBounds = [...]float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
+
 var (
-	metricsMu sync.Mutex
-	metrics   = map[metricKey]uint64{}
+	metricsMu    sync.Mutex
+	metrics      = map[metricKey]uint64{}
+	latencies    = map[latencyKey]*latencyStat{}
 )
 
-// MetricsMiddleware records request counts. A dependency-free implementation
-// is enough for the single-VPS deployment; swap for prometheus/client_golang
-// when histograms or process metrics are needed.
+// MetricsMiddleware records request counts and a latency histogram. A
+// dependency-free implementation keeps the single-VPS image small while still
+// exposing the p95 the SLO in docs/SLO.md requires.
 func MetricsMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		start := time.Now()
 		c.Next()
+		elapsed := time.Since(start)
 		route := c.FullPath()
 		if route == "" {
 			route = "unmatched"
 		}
 		key := metricKey{method: c.Request.Method, route: route, status: c.Writer.Status()}
+		lkey := latencyKey{method: c.Request.Method, route: route}
+		secs := elapsed.Seconds()
 		metricsMu.Lock()
 		metrics[key]++
+		stat := latencies[lkey]
+		if stat == nil {
+			stat = &latencyStat{}
+			latencies[lkey] = stat
+		}
+		stat.count++
+		stat.sum += secs
+		for i, bound := range latencyBounds {
+			if secs <= bound {
+				stat.buckets[i]++
+			}
+		}
 		metricsMu.Unlock()
 	}
 }
@@ -158,6 +192,32 @@ func MetricsHandler() gin.HandlerFunc {
 		for _, k := range keys {
 			fmt.Fprintf(c.Writer, "skulapp_http_requests_total{method=%q,route=%q,status=%q} %d\n",
 				k.method, k.route, fmt.Sprintf("%d", k.status), metrics[k])
+		}
+
+		lkeys := make([]latencyKey, 0, len(latencies))
+		for k := range latencies {
+			lkeys = append(lkeys, k)
+		}
+		sort.Slice(lkeys, func(i, j int) bool {
+			if lkeys[i].route != lkeys[j].route {
+				return lkeys[i].route < lkeys[j].route
+			}
+			return lkeys[i].method < lkeys[j].method
+		})
+		fmt.Fprintln(c.Writer, "# HELP skulapp_http_request_duration_seconds HTTP request latency.")
+		fmt.Fprintln(c.Writer, "# TYPE skulapp_http_request_duration_seconds histogram")
+		for _, k := range lkeys {
+			stat := latencies[k]
+			for i, bound := range latencyBounds {
+				fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"%g\"} %d\n",
+					k.method, k.route, bound, stat.buckets[i])
+			}
+			fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"+Inf\"} %d\n",
+				k.method, k.route, stat.count)
+			fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_sum{method=%q,route=%q} %g\n",
+				k.method, k.route, stat.sum)
+			fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_count{method=%q,route=%q} %d\n",
+				k.method, k.route, stat.count)
 		}
 		metricsMu.Unlock()
 	}

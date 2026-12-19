@@ -11,6 +11,7 @@ import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import { formatMoney } from "../lib/money";
 
 type STKRequest = {
   stk_id: string;
@@ -206,7 +207,7 @@ export default function FinanceSTKPage() {
                 header: "Amount",
                 render: (r) => (
                   <span className="tabular-nums font-medium">
-                    {r.currency || "KES"} {Number(r.amount || 0).toLocaleString()}
+                    {r.currency || "KES"} {formatMoney(r.amount)}
                   </span>
                 ),
               },

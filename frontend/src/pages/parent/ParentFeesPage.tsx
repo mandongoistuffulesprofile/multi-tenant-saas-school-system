@@ -11,6 +11,7 @@ import { useToast } from "../../components/toast/ToastProvider";
 import { formatStatus } from "../../lib/status";
 import { normalizeKenyanPhone } from "../../utils/phone";
 import { formatKES } from "../../utils/currency";
+import { compareMoney, formatMoney, isPositiveMoney, parseMoney, sumMoney, type Money } from "../../lib/money";
 import { CheckCircle2, Clock } from "lucide-react";
 
 interface Invoice {
@@ -60,9 +61,9 @@ export default function ParentFeesPage() {
     };
   }, []);
 
-  const outstandingFor = (invoiceId: string) =>
-    Number(invoices.find((i) => i.invoice_id === invoiceId)?.amount_outstanding || 0);
-  const totalOutstanding = invoices.reduce((s, i) => s + Number(i.amount_outstanding || 0), 0);
+  const outstandingFor = (invoiceId: string): Money =>
+    parseMoney(invoices.find((i) => i.invoice_id === invoiceId)?.amount_outstanding ?? 0);
+  const totalOutstanding = sumMoney(invoices.map((i) => i.amount_outstanding));
 
   // Poll the persona-scoped STK status endpoint until the request leaves
   // PENDING (confirmed by the Safaricom callback) or attempts run out.
@@ -126,8 +127,7 @@ export default function ParentFeesPage() {
       return;
     }
     const outstanding = outstandingFor(paidInvoiceId);
-    const requested = Number(amount);
-    if (requested > outstanding) {
+    if (isPositiveMoney(amount) && compareMoney(amount, outstanding) > 0) {
       toast(t("parent.fees.exceeds_balance", { amount: formatKES(outstanding) }), { type: "error" });
       return;
     }
@@ -138,7 +138,7 @@ export default function ParentFeesPage() {
       const r = await api.post("/finance/parent/mpesa/stk-requests", {
         invoice_id: paidInvoiceId,
         phone_number: normalizedPhone,
-        amount: requested > 0 ? requested : undefined,
+        amount: isPositiveMoney(amount) ? amount : undefined,
       });
       const stkID = r.data?.stk_id;
       toast(t("parent.fees.stk_started"), { type: "success" });
@@ -211,7 +211,7 @@ export default function ParentFeesPage() {
             type="number"
             value={amount}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAmount(e.target.value)}
-            placeholder={String(outstandingFor(paidInvoiceId) || "")}
+            placeholder={formatMoney(outstandingFor(paidInvoiceId))}
           />
           <Button variant="primary" type="submit" fullWidth loading={processing} disabled={processing || !phone}>
             {processing ? t("parent.fees.sending_stk") : t("parent.initiate_mpesa")}

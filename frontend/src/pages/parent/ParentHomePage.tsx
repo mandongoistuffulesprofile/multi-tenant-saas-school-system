@@ -9,6 +9,7 @@ import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
 import { LinkedLearner } from "../../lib/types";
 import { formatKES } from "../../utils/currency";
+import { addMoney, isPositiveMoney, parseMoney, type Money } from "../../lib/money";
 
 interface ParentInvoice {
   invoice_id: string;
@@ -27,8 +28,8 @@ export default function ParentHomePage() {
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [learners, setLearners] = useState<LinkedLearner[]>([]);
-  const [balances, setBalances] = useState<Record<string, number>>({});
-  const [familyBalance, setFamilyBalance] = useState(0);
+  const [balances, setBalances] = useState<Record<string, Money>>({});
+  const [familyBalance, setFamilyBalance] = useState<Money>(parseMoney(0));
 
   const load = () => {
     setState("loading");
@@ -39,13 +40,13 @@ export default function ParentHomePage() {
       .then(([learnersRes, invoicesRes]) => {
         const linked = Array.isArray(learnersRes.data) ? learnersRes.data : [];
         const invs = Array.isArray(invoicesRes.data) ? invoicesRes.data : [];
-        const byLearner: Record<string, number> = {};
-        let total = 0;
+        const byLearner: Record<string, Money> = {};
+        let total: Money = parseMoney(0);
         for (const inv of invs) {
-          const outstanding = Number(inv.amount_outstanding || 0);
-          total += outstanding;
+          const outstanding = parseMoney(inv.amount_outstanding ?? 0);
+          total = addMoney(total, outstanding);
           if (inv.learner_id) {
-            byLearner[inv.learner_id] = (byLearner[inv.learner_id] ?? 0) + outstanding;
+            byLearner[inv.learner_id] = addMoney(byLearner[inv.learner_id] ?? parseMoney(0), outstanding);
           }
         }
         setLearners(linked);
@@ -88,7 +89,7 @@ export default function ParentHomePage() {
             {t("parent.children_summary", { defaultValue: "Your children's fees, attendance, and school updates." })}
           </p>
         </div>
-        {familyBalance > 0 && (
+        {isPositiveMoney(familyBalance) && (
           <Button variant="primary" size="md" onClick={() => navigate("/parent/fees")}>
             <CreditCard className="h-4 w-4" aria-hidden="true" />
             Pay {formatKES(familyBalance)} via M-Pesa
@@ -98,7 +99,7 @@ export default function ParentHomePage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {learners.map((child) => {
-          const balance = balances[child.learner_id] ?? 0;
+          const balance = balances[child.learner_id] ?? parseMoney(0);
           return (
             <Card key={child.learner_id} className="p-5 flex flex-col justify-between gap-4">
               <div>
@@ -124,7 +125,7 @@ export default function ParentHomePage() {
                 />
                 <KPIStatCard
                   title={t("status", { defaultValue: "Fee status" })}
-                  value={balance > 0 ? "Due" : "Settled"}
+                  value={isPositiveMoney(balance) ? "Due" : "Settled"}
                 />
               </div>
 

@@ -241,11 +241,10 @@ func (s *Service) ResolveMPESAEvent(ctx context.Context, tenantID, eventID, lear
 		return nil, err
 	}
 
-	allocatedFloat := allocated.InexactFloat64()
 	return gin.H{
 		"payment_id":       paymentID,
 		"invoice_id":       invoiceID,
-		"allocated_amount": allocatedFloat,
+		"allocated_amount": allocated,
 	}, nil
 }
 

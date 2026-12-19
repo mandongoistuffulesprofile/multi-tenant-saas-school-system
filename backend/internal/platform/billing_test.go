@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
 // Billing handlers are the platform's money path: an invoice has to be stored
@@ -80,7 +81,7 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 	seedSubscription(t, h, tenantID, "ACTIVE", "TERM", base.AddDate(0, -1, 0), ptrTime(base.AddDate(0, 1, 0)))
 	cleanupInvoices(t, h, tenantID)
 
-	var termly float64
+	var termly string
 	var currency string
 	tx := platformTx(t, h)
 	if err := tx.QueryRow(
@@ -97,8 +98,9 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 		t.Fatalf("issue invoice: got %d, want 201: %s", w.Code, w.Body.String())
 	}
 	body := decodeBody(t, w)
-	if got, _ := body["amount"].(float64); got != termly {
-		t.Fatalf("invoice amount = %v, want plan price %v", got, termly)
+	gotAmount := money.New(fmt.Sprint(body["amount"]))
+	if !gotAmount.Equal(money.New(termly)) {
+		t.Fatalf("invoice amount = %v, want plan price %v", body["amount"], termly)
 	}
 	if got, _ := body["currency"].(string); got != currency {
 		t.Fatalf("invoice currency = %q, want %q", got, currency)
@@ -115,14 +117,14 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 	invoiceID, _ := body["invoice_id"].(string)
 	tx = platformTx(t, h)
 	defer tx.Rollback()
-	var storedAmount float64
+	var storedAmount string
 	var storedStatus, storedDue string
 	if err := tx.QueryRow(
 		`SELECT amount, status, due_date::text FROM platform_invoices WHERE invoice_id = $1`,
 		invoiceID).Scan(&storedAmount, &storedStatus, &storedDue); err != nil {
 		t.Fatalf("read stored invoice: %v", err)
 	}
-	if storedAmount != termly || storedStatus != "SENT" || storedDue != wantDue {
+	if !money.New(storedAmount).Equal(money.New(termly)) || storedStatus != "SENT" || storedDue != wantDue {
 		t.Fatalf("stored invoice = %v/%s/%s, want %v/SENT/%s", storedAmount, storedStatus, storedDue, termly, wantDue)
 	}
 
@@ -134,8 +136,8 @@ func TestIssuePlatformInvoiceStoresThePlanPrice(t *testing.T) {
 		t.Fatalf("issue custom invoice: got %d, want 201: %s", w.Code, w.Body.String())
 	}
 	body = decodeBody(t, w)
-	if got, _ := body["amount"].(float64); got != 1234.5 {
-		t.Fatalf("custom invoice amount = %v, want 1234.5", got)
+	if got, _ := body["amount"].(string); got == "" || !money.New(got).Equal(money.New("1234.5")) {
+		t.Fatalf("custom invoice amount = %v, want 1234.5", body["amount"])
 	}
 	if got, _ := body["due_date"].(string); got != "2026-07-01" {
 		t.Fatalf("custom invoice due date = %q, want 2026-07-01", got)

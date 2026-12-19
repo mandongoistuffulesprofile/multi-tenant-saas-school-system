@@ -28,6 +28,7 @@ import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
 import { useToast } from "../components/toast/ToastProvider";
 import { formatKES } from "../utils/currency";
+import { sumMoney, type Money } from "../lib/money";
 
 interface FinanceSummary {
   collected: number;
@@ -264,7 +265,7 @@ export default function DashboardPage() {
       return {
         ...bucket,
         count: rows.length,
-        amount: rows.reduce((sum, row) => sum + Number(row.outstanding || 0), 0),
+        amount: sumMoney(rows.map((row) => row.outstanding)) as Money,
       };
     });
   }, [arrears]);
