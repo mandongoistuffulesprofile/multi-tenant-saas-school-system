@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log"
 	"net/smtp"
+	"os"
+	"strings"
 )
 
 // Sender delivers email. When SMTP credentials are not configured it falls
@@ -23,11 +25,15 @@ type smtpSender struct {
 }
 
 func (s *smtpSender) Send(to, subject, body string) error {
-	// No credentials configured — dev/log-only mode. The full message is
-	// written to stdout so it can be inspected and copied manually.
-	if s.user == "" || s.pass == "" {
-		log.Printf("[EMAIL MOCK] To: %s | From: %s <%s> | Subject: %s\n---\n%s\n---", to, s.fromName, s.from, subject, body)
-		return nil
+	// No credentials configured. Development may log the message; every other
+	// environment returns an error so callers do not report delivery that never
+	// happened.
+	if strings.TrimSpace(s.user) == "" || strings.TrimSpace(s.pass) == "" {
+		if strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+			log.Printf("[EMAIL MOCK] To: %s | From: %s <%s> | Subject: %s\n---\n%s\n---", to, s.fromName, s.from, subject, body)
+			return nil
+		}
+		return fmt.Errorf("smtp provider is not configured (set SMTP_USER and SMTP_PASS)")
 	}
 
 	from := fmt.Sprintf("%s <%s>", s.fromName, s.from)

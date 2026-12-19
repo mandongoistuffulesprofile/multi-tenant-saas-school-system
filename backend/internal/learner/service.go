@@ -198,9 +198,15 @@ func (h *Handler) ListLearners(c *gin.Context) {
 		argIndex++
 	}
 	if status != "" {
-		query += fmt.Sprintf(" AND l.status = $%d", argIndex)
-		args = append(args, status)
-		argIndex++
+		// INACTIVE/TERMINATED select every learner who is no longer ACTIVE,
+		// matching the three-way filter the learners screen offers.
+		if status == "INACTIVE" || status == "TERMINATED" {
+			query += " AND l.status <> 'ACTIVE'"
+		} else {
+			query += fmt.Sprintf(" AND l.status = $%d", argIndex)
+			args = append(args, status)
+			argIndex++
+		}
 	}
 	if q != "" {
 		query += fmt.Sprintf(" AND (l.first_name ILIKE $%d OR l.last_name ILIKE $%d OR l.admission_number ILIKE $%d)",
@@ -208,6 +214,15 @@ func (h *Handler) ListLearners(c *gin.Context) {
 		args = append(args, "%"+q+"%", "%"+q+"%", "%"+q+"%")
 		argIndex += 3
 	}
+
+	// Total matching rows before pagination, so a client can show "1-50 of N"
+	// and page through the rest instead of guessing from one page.
+	var total int
+	if err := tx.QueryRow("SELECT COUNT(*) FROM ("+query+") AS filtered", args...).Scan(&total); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.Header("X-Total-Count", strconv.Itoa(total))
 
 	query += fmt.Sprintf(" ORDER BY l.last_name, l.first_name LIMIT $%d OFFSET $%d", argIndex, argIndex+1)
 	args = append(args, limit, offset)

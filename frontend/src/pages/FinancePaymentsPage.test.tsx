@@ -133,8 +133,13 @@ const PAYMENTS = [
 ];
 
 function withPayments(rows: unknown[]) {
-  harness.get.mockImplementation((url: string) => {
-    if (url === "/finance/payments") return Promise.resolve({ data: rows });
+  harness.get.mockImplementation((url: string, config?: { params?: { q?: string } }) => {
+    if (url === "/finance/payments") {
+      // The list endpoint searches on the server, so a query that matches no
+      // receipt comes back as an empty page rather than filtered rows.
+      if (config?.params?.q) return Promise.resolve({ data: [] });
+      return Promise.resolve({ data: rows });
+    }
     if (url === "/learners") {
       return Promise.resolve({
         data: [

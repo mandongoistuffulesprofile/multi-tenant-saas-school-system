@@ -49,7 +49,8 @@ export default function FinancePaymentsPage() {
       toast(t("finance.payments.recorded", { defaultValue: "Payment recorded" }), { type: "success" });
       setPayModal(false);
       setPayForm({ learner_id: "", amount: "", payment_method: "CASH", reference: "" });
-      api.get("/finance/payments").then((r) => setPayments(Array.isArray(r.data) ? r.data : []));
+      setPage(1);
+      loadPayments(1, searchQ);
     } catch (err: any) {
       const status = err.response?.status;
       const code = err.response?.data?.code;
@@ -78,10 +79,14 @@ export default function FinancePaymentsPage() {
     }
   };
 
+  const PAGE_SIZE = 50;
   const [payments, setPayments] = useState<any[]>([]);
   const [selectedPayments, setSelectedPayments] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [searchQ, setSearchQ] = useState("");
   const { t } = useTranslation();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -96,12 +101,23 @@ export default function FinancePaymentsPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const loadPayments = useCallback(() => {
+  // The server pages the receipts: 50 rows at a time with the real total in
+  // X-Total-Count, so a busy school never loads its whole ledger at once.
+  const loadPayments = useCallback((pageNumber: number, search: string) => {
     setLoadFailed(false);
     api
-      .get("/finance/payments")
+      .get("/finance/payments", {
+        params: {
+          limit: PAGE_SIZE,
+          offset: (pageNumber - 1) * PAGE_SIZE,
+          ...(search.trim() ? { q: search.trim() } : {}),
+        },
+      })
       .then((res) => {
-        setPayments(Array.isArray(res.data) ? res.data : []);
+        const rows = Array.isArray(res.data) ? res.data : [];
+        const headerTotal = Number(res.headers?.["x-total-count"]);
+        setPayments(rows);
+        setTotal(Number.isFinite(headerTotal) && headerTotal >= 0 ? headerTotal : rows.length);
         setLoading(false);
       })
       .catch(() => {
@@ -112,15 +128,18 @@ export default function FinancePaymentsPage() {
   }, []);
 
   useEffect(() => {
-    loadPayments();
-    api.get("/learners").then((res) => {
+    loadPayments(page, searchQ);
+  }, [page, searchQ, loadPayments]);
+
+  useEffect(() => {
+    api.get("/learners", { params: { limit: 200, status: "ACTIVE" } }).then((res) => {
       const rows: any[] = Array.isArray(res.data) ? res.data : [];
       setLearners(rows.map((l) => ({
         id: l.learner_id,
         label: `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id,
       })));
     }).catch(() => {});
-  }, [loadPayments]);
+  }, []);
 
   return (
     <ErrorBoundary>
@@ -135,17 +154,22 @@ export default function FinancePaymentsPage() {
           {loading ? (
             <Skeleton rows={5} columns={5} />
           ) : loadFailed && payments.length === 0 ? (
-            <ViewState state="error" onRetry={loadPayments} />
+            <ViewState state="error" onRetry={() => loadPayments(page, searchQ)} />
           ) : (
             <DataTable
               data={payments}
               keyField="payment_id"
               searchable
-              searchPlaceholder="Search receipts…"
+              searchPlaceholder="Search receipts, M-Pesa code or learner…"
+              searchValue={searchQ}
+              onSearchChange={(value) => {
+                setSearchQ(value);
+                setPage(1);
+              }}
               selectable
               selectedKeys={selectedPayments}
               onSelectionChange={setSelectedPayments}
-              emptyKind={payments.length === 0 ? "first-use" : "no-results"}
+              emptyKind={searchQ.trim() ? "no-results" : "first-use"}
               bulkActions={
                 <button
                   type="button"
@@ -181,6 +205,32 @@ export default function FinancePaymentsPage() {
                 { key: "status", header: "Status" },
               ]}
             />
+          )}
+          {total > PAGE_SIZE && (
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
+              <span className="tabular-nums">
+                Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  className="btn-secondary px-3 py-1 text-xs"
+                  disabled={page <= 1}
+                  onClick={() => setPage(Math.max(1, page - 1))}
+                >
+                  Previous
+                </button>
+                <span className="px-2 tabular-nums">Page {page} of {Math.max(1, Math.ceil(total / PAGE_SIZE))}</span>
+                <button
+                  type="button"
+                  className="btn-secondary px-3 py-1 text-xs"
+                  disabled={page >= Math.ceil(total / PAGE_SIZE)}
+                  onClick={() => setPage(Math.min(Math.ceil(total / PAGE_SIZE), page + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           )}
           <Dialog
             open={payModal}

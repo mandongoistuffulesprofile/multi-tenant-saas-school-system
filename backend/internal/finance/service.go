@@ -597,9 +597,9 @@ type Payment struct {
 	LearnerID        string  `json:"learner_id"`
 	Source           string  `json:"source"`
 	ChannelID        string  `json:"channel_id,omitempty"`
-	Amount           float64 `json:"amount"`
-	Currency         string  `json:"currency"`
-	Status           string  `json:"status"`
+	Amount           money.Decimal `json:"amount"`
+	Currency         string        `json:"currency"`
+	Status           string        `json:"status"`
 	MPESATransID     string  `json:"mpesa_trans_id,omitempty"`
 	ReceivedAt       string  `json:"received_at"`
 	RecordedBy       string  `json:"recorded_by,omitempty"`
@@ -608,7 +608,7 @@ type Payment struct {
 	UpdatedAt        string  `json:"updated_at"`
 }
 
-func (s *Service) ListPayments(ctx context.Context, tenantID string, limit, offset int) ([]Payment, error) {
+func (s *Service) ListPayments(ctx context.Context, tenantID string, limit, offset int, search string) ([]Payment, error) {
 	q := middleware.TxFromContext(ctx)
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -616,13 +616,20 @@ func (s *Service) ListPayments(ctx context.Context, tenantID string, limit, offs
 	if offset < 0 {
 		offset = 0
 	}
+	search = strings.TrimSpace(search)
+	like := "%" + search + "%"
 	rows, err := q.Query(
-		`SELECT payment_id, tenant_id, payment_reference, learner_id, source,
-			COALESCE(channel_id::text, ''), amount, currency, status, COALESCE(mpesa_trans_id, ''),
-			received_at, COALESCE(recorded_by::text, ''), COALESCE(idempotency_key, ''), created_at, updated_at
-		 FROM payments WHERE tenant_id = $1 ORDER BY received_at DESC
+		`SELECT p.payment_id, p.tenant_id, p.payment_reference, p.learner_id, p.source,
+			COALESCE(p.channel_id::text, ''), p.amount, p.currency, p.status, COALESCE(p.mpesa_trans_id, ''),
+			p.received_at, COALESCE(p.recorded_by::text, ''), COALESCE(p.idempotency_key, ''), p.created_at, p.updated_at
+		 FROM payments p
+		 LEFT JOIN learners l ON l.learner_id = p.learner_id
+		 WHERE p.tenant_id = $1
+		   AND ($4 = '' OR p.payment_reference ILIKE $5 OR COALESCE(p.mpesa_trans_id, '') ILIKE $5
+		        OR (l.first_name || ' ' || l.last_name) ILIKE $5)
+		 ORDER BY p.received_at DESC
 		 LIMIT $2 OFFSET $3`,
-		tenantID, limit, offset,
+		tenantID, limit, offset, search, like,
 	)
 	if err != nil {
 		return nil, err
@@ -643,6 +650,26 @@ func (s *Service) ListPayments(ctx context.Context, tenantID string, limit, offs
 		payments = append(payments, p)
 	}
 	return payments, nil
+}
+
+// CountPayments returns the total number of payments (matching the optional
+// search) for the X-Total-Count header on the paginated list.
+func (s *Service) CountPayments(ctx context.Context, tenantID, search string) (int, error) {
+	q := middleware.TxFromContext(ctx)
+	if q == nil {
+		return 0, errors.New("no tenant transaction")
+	}
+	search = strings.TrimSpace(search)
+	like := "%" + search + "%"
+	var total int
+	err := q.QueryRow(`
+		SELECT COUNT(*) FROM payments p
+		LEFT JOIN learners l ON l.learner_id = p.learner_id
+		WHERE p.tenant_id = $1
+		  AND ($2 = '' OR p.payment_reference ILIKE $3 OR COALESCE(p.mpesa_trans_id, '') ILIKE $3
+		       OR (l.first_name || ' ' || l.last_name) ILIKE $3)`,
+		tenantID, search, like).Scan(&total)
+	return total, err
 }
 
 // ErrFeesNotPermitted is returned when a guardian may not see fee information:
@@ -1075,10 +1102,10 @@ func logInvoiceTransition(tx *sqlx.Tx, tenantID, invoiceID, fromState, toState, 
 type Credit struct {
 	CreditID        string  `json:"credit_id"`
 	TenantID        string  `json:"tenant_id"`
-	LearnerID       string  `json:"learner_id"`
-	Amount          float64 `json:"amount"`
-	Currency        string  `json:"currency"`
-	Reason          string  `json:"reason"`
+	LearnerID       string        `json:"learner_id"`
+	Amount          money.Decimal `json:"amount"`
+	Currency        string        `json:"currency"`
+	Reason          string        `json:"reason"`
 	SourcePaymentID string  `json:"source_payment_id,omitempty"`
 	ExpiresAt       string  `json:"expires_at,omitempty"`
 	CreatedBy       string  `json:"created_by,omitempty"`
@@ -1148,8 +1175,8 @@ type Adjustment struct {
 	AdjustmentID   string  `json:"adjustment_id"`
 	TenantID       string  `json:"tenant_id"`
 	InvoiceID      string  `json:"invoice_id"`
-	AdjustmentType string  `json:"adjustment_type"` // DISCOUNT, SURCHARGE, WAIVER, CORRECTION
-	Amount         float64 `json:"amount"`
+	AdjustmentType string        `json:"adjustment_type"` // DISCOUNT, SURCHARGE, WAIVER, CORRECTION
+	Amount         money.Decimal `json:"amount"`
 	Reason         string  `json:"reason"`
 	CreatedBy      string  `json:"created_by,omitempty"`
 	CreatedAt      string  `json:"created_at"`
@@ -1213,8 +1240,8 @@ func (s *Service) CreateAdjustment(ctx context.Context, tenantID string, a Adjus
 type Refund struct {
 	RefundID          string  `json:"refund_id"`
 	TenantID          string  `json:"tenant_id"`
-	PaymentID         string  `json:"payment_id"`
-	Amount            float64 `json:"amount"`
+	PaymentID         string        `json:"payment_id"`
+	Amount            money.Decimal `json:"amount"`
 	Currency          string  `json:"currency"`
 	Reason            string  `json:"reason"`
 	Status            string  `json:"status"`
@@ -1292,8 +1319,8 @@ type MPESATransaction struct {
 	Shortcode       string  `json:"shortcode"`
 	ChannelType     string  `json:"channel_type"`
 	BillRef         string  `json:"bill_ref,omitempty"`
-	MSISDNMasked    string  `json:"msisdn_masked,omitempty"`
-	Amount          float64 `json:"amount"`
+	MSISDNMasked    string        `json:"msisdn_masked,omitempty"`
+	Amount          money.Decimal `json:"amount"`
 	Currency        string  `json:"currency"`
 	Status          string  `json:"status"`
 	TransactionDate string  `json:"transaction_date,omitempty"`
@@ -1365,8 +1392,8 @@ type MPESASTKRequest struct {
 	ChannelID          string  `json:"channel_id"`
 	CheckoutRequestID  string  `json:"checkout_request_id"`
 	MerchantRequestID  string  `json:"merchant_request_id"`
-	PhoneNumber        string  `json:"phone_number"`
-	Amount             float64 `json:"amount"`
+	PhoneNumber        string        `json:"phone_number"`
+	Amount             money.Decimal `json:"amount"`
 	Currency           string  `json:"currency"`
 	AccountReference   string  `json:"account_reference,omitempty"`
 	TransactionDesc    string  `json:"transaction_desc,omitempty"`
@@ -1772,9 +1799,9 @@ type ReconciliationRun struct {
 	RunDate               string  `json:"run_date"`
 	PeriodStart           string  `json:"period_start"`
 	PeriodEnd             string  `json:"period_end"`
-	TotalExpected         float64 `json:"total_expected"`
-	TotalReceived         float64 `json:"total_received"`
-	TotalOutstanding      float64 `json:"total_outstanding"`
+	TotalExpected         money.Decimal `json:"total_expected"`
+	TotalReceived         money.Decimal `json:"total_received"`
+	TotalOutstanding      money.Decimal `json:"total_outstanding"`
 	UnmatchedTransactions int     `json:"unmatched_transactions"`
 	Status                string  `json:"status"`
 	ExceptionCount        int     `json:"exception_count"`
@@ -2392,10 +2419,14 @@ func (h *Handler) CreateInvoiceLine(c *gin.Context) {
 func (h *Handler) ListPayments(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	limit, offset := paginationParams(c)
-	payments, err := h.service.ListPayments(c.Request.Context(), tenantID, limit, offset)
+	search := strings.TrimSpace(c.Query("q"))
+	payments, err := h.service.ListPayments(c.Request.Context(), tenantID, limit, offset, search)
 	if err != nil {
 		validation.DBError(c, err)
 		return
+	}
+	if total, cerr := h.service.CountPayments(c.Request.Context(), tenantID, search); cerr == nil {
+		c.Header("X-Total-Count", strconv.Itoa(total))
 	}
 	c.JSON(http.StatusOK, validation.List(payments))
 }
@@ -2590,9 +2621,9 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 	userID := c.GetString("user_id")
 
 	var req struct {
-		InvoiceID   string  `json:"invoice_id" binding:"required"`
-		PhoneNumber string  `json:"phone_number" binding:"required"`
-		Amount      float64 `json:"amount"`
+		InvoiceID   string        `json:"invoice_id" binding:"required"`
+		PhoneNumber string        `json:"phone_number" binding:"required"`
+		Amount      money.Decimal `json:"amount"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -2620,7 +2651,7 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 	// The invoice must belong to a learner linked to this guardian user, and the
 	// link has to allow fee visibility: a guardian who may not see balances must
 	// not be able to pay against an invoice they cannot see.
-	var outstanding float64
+	var outstanding money.Decimal
 	var admissionNo string
 	err := tx.QueryRow(
 		`SELECT i.amount_outstanding, l.admission_number
@@ -2642,18 +2673,26 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 	}
 
 	amount := req.Amount
-	if amount <= 0 {
+	if !amount.IsPositive() {
 		amount = outstanding
 	}
-	if amount <= 0 {
+	if !amount.IsPositive() {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "amount", Code: "INVALID_VALUE", Message: "amount must be greater than zero"},
 		})
 		return
 	}
-	if amount > outstanding+0.001 {
+	if amount.GreaterThan(outstanding) {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "amount", Code: "INVALID_VALUE", Message: "amount exceeds the outstanding balance"},
+		})
+		return
+	}
+	// Safaricom STK only charges whole shillings. Reject cents here rather than
+	// rounding or truncating them in the background pusher.
+	if !amount.IsInteger() {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "amount", Code: "INVALID_VALUE", Message: "amount must be a whole number of shillings"},
 		})
 		return
 	}

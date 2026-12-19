@@ -33,10 +33,12 @@ export default {
         "danger-50": "#F6EBEB",
         // Legacy keys retained for backwards compatibility during incremental cleanup
       },
+      // System font stacks: no external font request, readable on low-end
+      // Android and iOS, and the app shell renders fully offline.
       fontFamily: {
-        sans: ['"DM Sans"', "system-ui", "sans-serif"],
-        display: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],
-        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+        sans: ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "'Noto Sans'", "'Helvetica Neue'", "Arial", "sans-serif"],
+        display: ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "'Noto Sans'", "'Helvetica Neue'", "Arial", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       borderRadius: {
         lg: "0.5rem",

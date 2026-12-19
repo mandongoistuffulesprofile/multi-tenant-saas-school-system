@@ -26,6 +26,10 @@ interface DataTableProps<T extends Record<string, any>> {
   expandable?: (row: T) => React.ReactNode;
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** Controlled search: when onSearchChange is set the caller owns filtering
+   * (for example a server-side search on a paginated list). */
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
   pageSize?: number;
   exportFilename?: string;
   /** Adds a checkbox column and a bulk bar. The caller owns the list. */
@@ -84,6 +88,8 @@ export default function DataTable<T extends Record<string, any>>({
   expandable,
   searchable = false,
   searchPlaceholder = "Filter rows…",
+  searchValue,
+  onSearchChange,
   pageSize = 0,
   exportFilename,
   selectable = false,
@@ -119,12 +125,14 @@ export default function DataTable<T extends Record<string, any>>({
   const sortable = columns.some((c) => c.sortable !== false);
 
   const filtered = useMemo(() => {
+    // A controlled search means the caller already filtered on the server.
+    if (onSearchChange) return data;
     const q = query.trim().toLowerCase();
     if (!q) return data;
     return data.filter((row) =>
       Object.values(row).some((v) => String(v ?? "").toLowerCase().includes(q)),
     );
-  }, [data, query]);
+  }, [data, query, onSearchChange]);
 
   const sorted = useMemo(() => {
     if (!sortKey) return filtered;
@@ -207,7 +215,8 @@ export default function DataTable<T extends Record<string, any>>({
         description: "No records match the current search or filters.",
         actionLabel: "Clear filters",
         onAction: () => {
-          setQuery("");
+          if (onSearchChange) onSearchChange("");
+          else setQuery("");
           setPage(1);
         },
       };
@@ -235,9 +244,13 @@ export default function DataTable<T extends Record<string, any>>({
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
               <input
                 type="search"
-                value={query}
+                value={onSearchChange ? (searchValue ?? "") : query}
                 onChange={(e) => {
-                  setQuery(e.target.value);
+                  if (onSearchChange) {
+                    onSearchChange(e.target.value);
+                  } else {
+                    setQuery(e.target.value);
+                  }
                   setPage(1);
                 }}
                 placeholder={searchPlaceholder}
@@ -378,6 +391,11 @@ export default function DataTable<T extends Record<string, any>>({
                   />
                 </th>
               )}
+              {onRowClick && (
+                <th className="px-5 py-3 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
               {columns.map((col) => (
                 <th
                   key={String(col.key)}
@@ -413,7 +431,7 @@ export default function DataTable<T extends Record<string, any>>({
           ) : visibleRows.length === 0 ? (
             <tbody>
               <tr>
-                <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-4">
+                <td colSpan={columns.length + (selectable ? 1 : 0) + (onRowClick ? 1 : 0)} className="p-4">
                   <InstitutionalEmptyState
                     title={emptyCopy.title}
                     description={emptyCopy.description}
@@ -432,21 +450,9 @@ export default function DataTable<T extends Record<string, any>>({
                   <React.Fragment key={k}>
                     <tr
                       className={`hover:bg-slate-50/80 transition-colors ${
-                        onRowClick ? "cursor-pointer focus-visible:outline-none focus-visible:bg-slate-100" : ""
+                        onRowClick ? "cursor-pointer" : ""
                       }`}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
-                      role={onRowClick ? "button" : undefined}
-                      tabIndex={onRowClick ? 0 : undefined}
-                      onKeyDown={
-                        onRowClick
-                          ? (e: React.KeyboardEvent) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                onRowClick(row);
-                              }
-                            }
-                          : undefined
-                      }
                     >
                       {selectable && (
                         <td className="px-4 py-3">
@@ -468,10 +474,27 @@ export default function DataTable<T extends Record<string, any>>({
                           {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
                         </td>
                       ))}
+                      {onRowClick && (
+                        <td className={`${cellPad} text-right`}>
+                          {/* A real button keeps the table's row semantics: a
+                              <tr> must not take role="button". */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRowClick(row);
+                            }}
+                            className="rounded px-2 py-1 text-xs font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+                            aria-label={`Open ${keyOf(row)}`}
+                          >
+                            Open
+                          </button>
+                        </td>
+                      )}
                     </tr>
                     {expandable && (
                       <tr key={k + "-expanded"} className="bg-slate-50/60">
-                        <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-5 py-3 text-sm text-slate-700 border-t border-slate-100">
+                        <td colSpan={columns.length + (selectable ? 1 : 0) + (onRowClick ? 1 : 0)} className="px-5 py-3 text-sm text-slate-700 border-t border-slate-100">
                           <details className="group">
                             <summary className="cursor-pointer list-none inline-flex items-center gap-2 text-xs font-medium text-slate-600 group-open:text-slate-900">
                               <span className="inline-block transition-transform group-open:rotate-90">›</span>

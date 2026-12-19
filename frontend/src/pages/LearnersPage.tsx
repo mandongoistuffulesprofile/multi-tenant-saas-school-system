@@ -174,35 +174,68 @@ export default function LearnersPage() {
   // The last good rows. A failed refresh keeps them on screen and says so.
   const learnersRef = useRef<Learner[]>([]);
   const [stale, setStale] = useState(false);
+  const PAGE_SIZE = 50;
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  const loadLearners = async () => {
-    const r = await api.get<Learner[]>("/learners");
+  // Filters and paging run on the server. A school with thousands of learners
+  // must not download the whole register to show the first fifty rows.
+  const loadLearners = async (pageNumber: number) => {
+    const params: Record<string, string | number> = {
+      limit: PAGE_SIZE,
+      offset: (pageNumber - 1) * PAGE_SIZE,
+    };
+    if (q.trim()) params.q = q.trim();
+    if (gradeFilter) params.grade = gradeFilter;
+    if (streamFilter) params.stream = streamFilter;
+    if (activeStatusFilter === "INACTIVE" || activeStatusFilter === "terminated") {
+      params.status = "INACTIVE";
+    } else if (activeStatusFilter) {
+      params.status = activeStatusFilter;
+    }
+    const r = await api.get<Learner[]>("/learners", { params });
     const rows = Array.isArray(r.data) ? r.data : [];
+    const headerTotal = Number(r.headers?.["x-total-count"]);
+    const count = Number.isFinite(headerTotal) && headerTotal >= 0 ? headerTotal : rows.length;
     learnersRef.current = rows;
     setLearners(rows);
+    setTotal(count);
     setStale(false);
     setState("content");
   };
 
   useEffect(() => {
     void loadCustomizations(tenantId);
-    loadLearners().catch((err: { response?: { status?: number } }) => {
-      const status = err?.response?.status;
-      // A role that may not read learners must be told, not shown an error.
-      if (status === 401 || status === 403) {
-        setState("forbidden");
-        return;
-      }
-      if (learnersRef.current.length > 0) {
-        setStale(true);
-        setState("content");
-        return;
-      }
-      setState("error");
-    });
     const safety = setTimeout(() => setState((s) => (s === "loading" ? "content" : s)), 2500);
     return () => clearTimeout(safety);
   }, [tenantId, loadCustomizations]);
+
+  // Reload from page 1 when a filter changes, or the requested page when the
+  // pager moves. Debounced so typing in the search box does not fire per key.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadLearners(page).catch((err: { response?: { status?: number } }) => {
+        const status = err?.response?.status;
+        // A role that may not read learners must be told, not shown an error.
+        if (status === 401 || status === 403) {
+          setState("forbidden");
+          return;
+        }
+        if (learnersRef.current.length > 0) {
+          setStale(true);
+          setState("content");
+          return;
+        }
+        setState("error");
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, q, gradeFilter, streamFilter, activeStatusFilter, page]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, gradeFilter, streamFilter, activeStatusFilter]);
 
   // Load the school's real structure + fee categories so the wizard offers
   // only the categories that actually have a fee structure for the selected
@@ -267,20 +300,10 @@ export default function LearnersPage() {
 
   const isSelected = (id: string) => selected.has(id);
 
-  const filtered = learners.filter((l) => {
-    const matchQ =
-      l.first_name.toLowerCase().includes(q.toLowerCase()) ||
-      l.last_name.toLowerCase().includes(q.toLowerCase()) ||
-      l.admission_number.toLowerCase().includes(q.toLowerCase());
-    if (!matchQ) return false;
-    if (gradeFilter && l.grade_label !== gradeFilter) return false;
-    if (streamFilter && l.stream_name !== streamFilter) return false;
-    if (activeStatusFilter === "ACTIVE" && l.status !== "ACTIVE") return false;
-    if (activeStatusFilter === "INACTIVE" && l.status === "ACTIVE") return false;
-    if (activeStatusFilter === "terminated" && l.status === "ACTIVE") return false;
-    return true;
-  });
-  const departedLearners = filtered.filter((l) => l.status !== "ACTIVE");
+  // Rows are already filtered and paged by the API.
+  const filtered = learners;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const departedLearners = learners.filter((l) => l.status !== "ACTIVE");
 
   const isLastStep = step === 2;
   const nextStep = () => {
@@ -403,7 +426,7 @@ export default function LearnersPage() {
           can_view_fees: true,
         });
         await refreshGuardianLinks(editingLearner.learner_id);
-        loadLearners().catch(() => undefined);
+        loadLearners(page).catch(() => undefined);
         toast("Guardian linked", { type: "success" });
       } catch (err: any) {
         toast(err.response?.data?.message || "Failed to link guardian", { type: "error" });
@@ -442,7 +465,7 @@ export default function LearnersPage() {
       try {
         await api.delete(`/learners/${editingLearner.learner_id}/guardians/${guardian.guardian_id}`);
         await refreshGuardianLinks(editingLearner.learner_id);
-        loadLearners().catch(() => undefined);
+        loadLearners(page).catch(() => undefined);
         toast("Guardian unlinked", { type: "success" });
       } catch (err: any) {
         toast(err.response?.data?.message || "Failed to unlink guardian", { type: "error" });
@@ -637,7 +660,7 @@ export default function LearnersPage() {
         type: "success",
       });
       setDeactivateTarget(null);
-      await loadLearners();
+      await loadLearners(page);
     } catch (err: any) {
       toast(err.response?.data?.message || "Could not update the learner's status right now.", {
         title: "Deactivation failed",
@@ -736,12 +759,12 @@ export default function LearnersPage() {
   };
 
   if (state === "loading") return <ViewState state="loading" />;
-  if (state === "error") return <ViewState state="error" onRetry={() => loadLearners()} />;
+  if (state === "error") return <ViewState state="error" onRetry={() => loadLearners(page)} />;
   if (state === "forbidden") return <ViewState state="forbidden" onDismiss={() => history.back()} />;
 
   return (
     <div className="space-y-6">
-      {stale && <StaleBanner onRetry={() => void loadLearners()} />}
+      {stale && <StaleBanner onRetry={() => void loadLearners(page)} />}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-display">{t("learners")}</h1>
@@ -882,9 +905,25 @@ export default function LearnersPage() {
             )},
           ]}
           emptyMessage={t("no_learners")}
-          emptyKind={learners.length === 0 ? "first-use" : "no-results"}
+          emptyKind={(q || gradeFilter || streamFilter || activeStatusFilter) ? "no-results" : "first-use"}
           keyField="learner_id"
         />
+        {total > PAGE_SIZE && (
+          <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
+            <span className="tabular-nums">
+              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                Previous
+              </Button>
+              <span className="px-2 tabular-nums">Page {page} of {totalPages}</span>
+              <Button variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="mt-4 flex gap-2 flex-wrap">
           <Button variant="secondary" size="sm" onClick={toggleSelectAll}>
             {selected.size > 0 ? t("clear_selection") : t("select_all")}
@@ -1497,7 +1536,7 @@ export default function LearnersPage() {
       </Dialog>
 
       <div className="text-caption text-muted">
-        {t("learner_count", { count: learners.length })}
+        {t("learner_count", { count: total })}
         {selected.size > 0 && ` · ${selected.size} selected`}
         {departedLearners.length > 0 && (
           <div className="mt-2 text-sm text-slate-600">

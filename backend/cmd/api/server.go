@@ -40,6 +40,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/knec"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/learner"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/openingbalance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/platform"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/reports"
@@ -89,11 +90,18 @@ func Run() error {
 		cfg.SMTPFrom, cfg.SMTPFromName,
 	)
 
-	// In development there is no SMS provider, so OTPs are printed to stdout.
-	// This keeps the phone sign-in and password-reset flows usable locally.
+	// OTP delivery: the real Africa's Talking sender outside development. In
+	// development there is no SMS provider, so OTPs are printed to stdout to
+	// keep the phone sign-in and password-reset flows usable locally.
+	smsService := sms.NewSMSService()
 	if cfg.AppEnv == "development" {
 		auth.SetDevSMSSender()
 		log.Printf("OTP delivery: stdout logger (development only)")
+	} else {
+		auth.SetSMSSender(smsService)
+		if !smsService.Configured() {
+			log.Printf("OTP delivery: SMS provider not configured; OTP requests will return OTP_SEND_FAILED")
+		}
 	}
 
 	auditService := audit.NewService(database)
@@ -106,7 +114,6 @@ func Run() error {
 	calendarHandler := calendar.NewHandler(calendarService)
 
 	staffService := staff.NewService(database)
-	smsService := sms.NewSMSService()
 	staffHandler := staff.NewHandler(staffService, smsService)
 
 	learnerService := learner.NewService(database)
@@ -224,7 +231,7 @@ func Run() error {
 					continue
 				}
 				rows, err := tx.QueryContext(ctx, `
-					SELECT stk_id, tenant_id, phone_number, amount, account_reference
+					SELECT stk_id, tenant_id, phone_number, amount::text, account_reference
 					FROM mpesa_stk_requests
 					WHERE status = 'PENDING' AND checkout_request_id IS NULL
 					ORDER BY created_at ASC
@@ -236,7 +243,7 @@ func Run() error {
 				}
 				type stkReq struct {
 					id, tenant, phone, ref string
-					amount                 float64
+					amount                 string
 				}
 				var reqs []stkReq
 				for rows.Next() {
@@ -255,11 +262,18 @@ func Run() error {
 				// Push outside any transaction (no HTTP-in-tx).
 				for _, r := range reqs {
 					tenantUUID, _ := uuid.Parse(r.tenant)
-					pushed, pushErr := mpesaSvc.InitiateSTKPush(ctx, tenantUUID, daraja.STKPushRequest{
-						PhoneNumber: r.phone,
-						AmountKES:   int64(r.amount),
-						AdmissionNo: r.ref,
-					})
+					amountDec := money.New(r.amount)
+					var pushErr error
+					pushed := map[string]interface{}{}
+					if !amountDec.IsPositive() || !amountDec.IsInteger() {
+						pushErr = fmt.Errorf("STK amount must be a positive whole number of shillings, got %q", r.amount)
+					} else {
+						pushed, pushErr = mpesaSvc.InitiateSTKPush(ctx, tenantUUID, daraja.STKPushRequest{
+							PhoneNumber: r.phone,
+							AmountKES:   amountDec.IntPart(),
+							AdmissionNo: r.ref,
+						})
+					}
 					updTx, err := database.BeginTxx(ctx, nil)
 					if err != nil {
 						continue

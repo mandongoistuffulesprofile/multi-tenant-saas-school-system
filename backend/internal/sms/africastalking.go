@@ -19,6 +19,13 @@ type SMSService struct {
 	client   *http.Client
 }
 
+// Configured reports whether gateway credentials are present. Production
+// workers use this to refuse to report a message as sent when no provider is
+// set up.
+func (s *SMSService) Configured() bool {
+	return strings.TrimSpace(s.username) != "" && strings.TrimSpace(s.apiKey) != ""
+}
+
 func NewSMSService() *SMSService {
 	username := os.Getenv("AT_USERNAME")
 	apiKey := os.Getenv("AT_API_KEY")
@@ -52,9 +59,15 @@ func FormatKenyanPhone(phone string) string {
 
 // SendSMS dispatches SMS asynchronously via Africa's Talking API
 func (s *SMSService) SendSMS(ctx context.Context, to, message string) error {
-	if s.username == "" || s.apiKey == "" {
-		log.Printf("[SMS MOCK] To: %s | Message: %s", to, message)
-		return nil
+	if !s.Configured() {
+		// Only development may pretend a message was sent. Everywhere else a
+		// missing provider is an error so the outbox marks the row FAILED
+		// instead of reporting delivery that never happened.
+		if strings.EqualFold(os.Getenv("APP_ENV"), "development") {
+			log.Printf("[SMS MOCK] To: %s | Message: %s", to, message)
+			return nil
+		}
+		return fmt.Errorf("sms provider is not configured (set AT_USERNAME and AT_API_KEY)")
 	}
 
 	endpoint := "https://api.africastalking.com/version1/messaging"
@@ -90,6 +103,15 @@ func (s *SMSService) SendSMS(ctx context.Context, to, message string) error {
 	}
 
 	return nil
+}
+
+// SendOTP delivers a one-time code. It satisfies auth.SMSSender so phone
+// sign-in and password reset use the same provider as receipts and alerts.
+func (s *SMSService) SendOTP(phone, code string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	msg := fmt.Sprintf("Your Termly verification code is %s. It expires in 5 minutes. Do not share it with anyone.", code)
+	return s.SendSMS(ctx, phone, msg)
 }
 
 // SendFeeReceiptAsync dispatches fee payment receipt without blocking HTTP thread

@@ -166,8 +166,22 @@ export default function DashboardPage() {
     if (initial) setLoading(true);
     else setRefreshing(true);
 
+    // The dashboard only needs the count. X-Total-Count gives the whole school
+    // total without downloading the register (the list endpoint caps at 200).
+    const learnerTotal = api
+      .get("/learners", { params: { limit: 1 } })
+      .then((res) => ({
+        data: Number(res.headers?.["x-total-count"] ?? (Array.isArray(res.data) ? res.data.length : 0)),
+        ok: true,
+      }))
+      .catch((err: { response?: { status?: number } }) => ({
+        data: 0,
+        ok: false,
+        status: err?.response?.status,
+      }));
+
     const tasks: Promise<{ data: any; ok: boolean; status?: number }>[] = [
-      safe(api.get("/learners"), []),
+      learnerTotal,
       safe(api.get("/staff"), []),
       safe(api.get("/attendance/registers"), []),
       safe(api.get("/assessment/events"), []),
@@ -190,13 +204,13 @@ export default function DashboardPage() {
     const results = await Promise.all(tasks);
     const byIndex = (i: number) => results[i]?.data;
 
-    const learners = Array.isArray(byIndex(0)) ? byIndex(0) : [];
+    const learnerCount = Number(byIndex(0) || 0);
     const staff = Array.isArray(byIndex(1)) ? byIndex(1) : [];
     const registers = Array.isArray(byIndex(2)) ? byIndex(2) : [];
     const assessments = Array.isArray(byIndex(3)) ? byIndex(3) : [];
 
     setCounts({
-      learners: learners.length,
+      learners: learnerCount,
       staff: staff.length,
       registers: registers.length,
       assessments: assessments.filter((e: any) => String(e.status || "").toUpperCase() === "OPEN").length,

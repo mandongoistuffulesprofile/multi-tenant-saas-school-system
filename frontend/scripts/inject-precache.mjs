@@ -29,11 +29,20 @@ function walk(dir) {
   });
 }
 
+// Precache only the entry graph the browser needs to boot the shell offline:
+// the module script, its modulepreload dependencies and the stylesheet named
+// in index.html. Lazy route chunks are cached at runtime as the user opens
+// them, so the install download stays small on metered mobile data instead of
+// pulling every screen's code before first use.
 const assetsDir = path.join(dist, "assets");
+const indexHtml = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+const entryRefs = new Set(
+  [...indexHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]),
+);
 const assets = fs.existsSync(assetsDir)
   ? walk(assetsDir)
-      .filter((file) => /\.(js|css|woff2?|ttf|png|jpe?g|svg|webp|ico)$/i.test(file))
       .map((file) => `/${path.relative(dist, file).split(path.sep).join("/")}`)
+      .filter((url) => entryRefs.has(url))
       .sort()
   : [];
 
