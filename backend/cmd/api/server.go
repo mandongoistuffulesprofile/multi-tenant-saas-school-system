@@ -209,6 +209,12 @@ func Run() error {
 	subscriptionWorker.SetBillingContact(cfg.BillingContactEmail, cfg.BillingContactPhone)
 	go subscriptionWorker.Run(allocCtx)
 
+	// Retention enforcement: apply each school's active retention policies
+	// (DELETE / ARCHIVE / ANONYMIZE) to expired rows on a daily cadence.
+	// Per-tenant RLS keeps each school's data isolated inside the sweep.
+	retentionWorker := compliance.NewRetentionWorker(database.DB.DB, slog.Default())
+	go retentionWorker.Run(allocCtx)
+
 	// STK pusher: dispatches pending M-Pesa STK pushes outside any transaction
 	// (no HTTP-in-tx). Picks up requests with status PENDING and no
 	// checkout_request_id, calls Daraja, then updates the row in a separate
