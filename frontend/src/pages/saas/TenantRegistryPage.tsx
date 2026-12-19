@@ -10,13 +10,14 @@ import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { api } from "../../lib/api";
 import { schoolHost } from "../../lib/platformDomain";
+import { Tenant } from "../../lib/types";
 
 export default function TenantRegistryPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
-  const [tenants, setTenants] = useState<any[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
   const [pendingAction, setPendingAction] = useState<{
@@ -137,7 +138,7 @@ export default function TenantRegistryPage() {
             {
               key: "school_name",
               header: "School",
-              render: (row: any) => (
+              render: (row: Tenant) => (
                 <div>
                   <span className="font-medium text-slate-900 block">{row.school_name}</span>
                   <span className="text-xs text-slate-500">{row.county || "Kenya"}</span>
@@ -147,17 +148,17 @@ export default function TenantRegistryPage() {
             {
               key: "subdomain",
               header: t("subdomain"),
-              render: (row: any) => <span className="font-mono text-xs">{schoolHost(row.subdomain)}</span>,
+              render: (row: Tenant) => <span className="font-mono text-xs">{schoolHost(row.subdomain)}</span>,
             },
             {
               key: "learners",
               header: "Learners",
-              render: (row: any) => <span className="font-mono tabular-nums">{row.learners ?? 0}</span>,
+              render: (row: Tenant) => <span className="font-mono tabular-nums">{row.learners ?? 0}</span>,
             },
             {
               key: "onboarding_status",
               header: "Setup",
-              render: (row: any) => (
+              render: (row: Tenant) => (
                 <span className="text-xs text-slate-600">
                   {row.onboarding_status || "ACTIVE"}
                   {row.onboarding_step ? ` · ${row.onboarding_step}` : ""}
@@ -167,7 +168,7 @@ export default function TenantRegistryPage() {
             {
               key: "status",
               header: t("status"),
-              render: (row: any) => {
+              render: (row: Tenant) => {
                 const st = row.status || "ACTIVE";
                 return (
                   <Badge variant={st === "ACTIVE" ? "success" : st === "SUSPENDED" ? "danger" : "warning"}>
@@ -179,7 +180,7 @@ export default function TenantRegistryPage() {
             {
               key: "actions",
               header: t("actions"),
-              render: (row: any) => {
+              render: (row: Tenant) => {
                 const st = row.status || "ACTIVE";
                 const nextStatus = st === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
                 return (
@@ -197,7 +198,7 @@ export default function TenantRegistryPage() {
                       onClick={() =>
                         setPendingAction({
                           tenantId: row.tenant_id,
-                          schoolName: row.school_name || row.subdomain,
+                          schoolName: row.school_name || row.subdomain || "",
                           currentStatus: st,
                           nextStatus,
                         })
