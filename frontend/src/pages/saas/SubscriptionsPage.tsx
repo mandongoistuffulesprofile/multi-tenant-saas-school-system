@@ -12,7 +12,7 @@ import { FormField } from "../../components/molecules/FormField";
 import { formatStatus } from "../../lib/status";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
-import { Plan, Subscription } from "../../lib/types";
+import { Plan, Subscription, Tenant } from "../../lib/types";
 
 export default function SubscriptionsPage() {
   const { t } = useTranslation();
@@ -20,7 +20,7 @@ export default function SubscriptionsPage() {
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subs, setSubs] = useState<Subscription[]>([]);
-  const [tenants, setTenants] = useState<any[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -88,13 +88,13 @@ export default function SubscriptionsPage() {
     setBillingBusy(`bill:${row.subscription_id}`);
     try {
       const res = await api.post("/platform/invoices", { tenant_id: row.tenant_id });
-      toast(`Invoice ${res.data?.invoice_number || ""} issued for ${(row as any).school_name || row.tenant_id}.`, {
+      toast(`Invoice ${res.data?.invoice_number || ""} issued for ${row.school_name || row.tenant_id}.`, {
         title: "Invoice issued",
         type: "success",
       });
       await load();
-    } catch (err: any) {
-      toast(err?.response?.data?.message || "Could not issue the invoice.", { type: "error" });
+    } catch (err: unknown) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not issue the invoice.", { type: "error" });
     } finally {
       setBillingBusy(null);
     }
@@ -107,12 +107,12 @@ export default function SubscriptionsPage() {
       const res = await api.post(`/platform/subscriptions/${row.subscription_id}/mark-paid`);
       const when = res.data?.ends_at ? new Date(res.data.ends_at).toLocaleDateString() : "";
       toast(
-        `${(row as any).school_name || row.tenant_id} is paid up${when ? ` until ${when}` : ""}.`,
+        `${row.school_name || row.tenant_id} is paid up${when ? ` until ${when}` : ""}.`,
         { title: "Payment recorded", type: "success" },
       );
       await load();
-    } catch (err: any) {
-      toast(err?.response?.data?.message || "Could not record the payment.", { type: "error" });
+    } catch (err: unknown) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not record the payment.", { type: "error" });
     } finally {
       setBillingBusy(null);
     }
@@ -130,8 +130,8 @@ export default function SubscriptionsPage() {
         `${sent} reminder(s) sent, ${skipped} skipped, ${failed} failed.`,
         { title: "Overdue reminders", type: failed > 0 ? "warning" : "success" },
       );
-    } catch (err: any) {
-      toast(err?.response?.data?.message || "Could not send the reminders.", { type: "error" });
+    } catch (err: unknown) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not send the reminders.", { type: "error" });
     } finally {
       setReminding(false);
     }
@@ -243,7 +243,7 @@ export default function SubscriptionsPage() {
             {
               key: "school_name",
               header: "School",
-              render: (row: any) => (
+              render: (row: Subscription) => (
                 <div>
                   <span className="font-semibold text-slate-900 block">{row.school_name}</span>
                   {row.subdomain && <span className="text-xs text-slate-500 font-mono">{schoolHost(row.subdomain)}</span>}
@@ -254,7 +254,7 @@ export default function SubscriptionsPage() {
             {
               key: "status",
               header: t("status"),
-              render: (row: any) => (
+              render: (row: Subscription) => (
                 <Badge
                   variant={
                     row.status === "ACTIVE"
@@ -273,35 +273,35 @@ export default function SubscriptionsPage() {
             {
               key: "started_at",
               header: t("saas.started_at"),
-              render: (row: any) => (row.started_at ? new Date(row.started_at).toLocaleDateString() : "—"),
+              render: (row: Subscription) => (row.started_at ? new Date(row.started_at).toLocaleDateString() : "—"),
             },
             {
               key: "ends_at",
               header: "End date",
-              render: (row: any) => (row.ends_at ? new Date(row.ends_at).toLocaleDateString() : "—"),
+              render: (row: Subscription) => (row.ends_at ? new Date(row.ends_at).toLocaleDateString() : "—"),
             },
             {
               key: "ends_at_source",
               header: "End date from",
-              render: (row: any) => {
+              render: (row: Subscription) => {
                 if (!row.ends_at) return "—";
                 const labels: Record<string, string> = {
                   ACTIVATION: "Activation",
                   RENEWAL: "Renewal",
                   INITIAL: "Initial period",
                 };
-                return labels[row.ends_at_source] || "Not recorded";
+                return labels[row.ends_at_source ?? ""] || "Not recorded";
               },
             },
             {
               key: "auto_renew",
               header: t("saas.auto_renew"),
-              render: (row: any) => (row.auto_renew ? t("yes") : t("no")),
+              render: (row: Subscription) => (row.auto_renew ? t("yes") : t("no")),
             },
             {
               key: "actions",
               header: t("actions"),
-              render: (row: any) => (
+              render: (row: Subscription) => (
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="secondary" onClick={() => openManage(row)}>
                     Manage Plan

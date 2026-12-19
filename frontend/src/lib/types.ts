@@ -1067,6 +1067,8 @@ export interface Plan {
 export interface Subscription {
   subscription_id: ID;
   tenant_id: ID;
+  school_name?: string;
+  subdomain?: string;
   plan_id: ID;
   status: string; // ACTIVE, PAST_DUE, CANCELLED, SUSPENDED
   started_at: Timestamp;
