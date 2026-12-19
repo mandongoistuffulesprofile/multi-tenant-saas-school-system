@@ -101,6 +101,8 @@ export const translations = {
       event_type: "Event type",
       // Sidebar labels that bypass t() in Layout.tsx
       mpesa_ledger: "M-Pesa Ledger",
+      mpesa_stk: "M-Pesa STK",
+      learner_statement: "Fee Statement",
       board_pack: "Board Pack",
       reconciliation: "Reconciliation",
       // Audit trail — human-readable column headers (no raw snake_case)
@@ -1116,6 +1118,8 @@ export const translations = {
       mark: "Maa",
       // Sidebar labels that bypass t() in Layout.tsx
       mpesa_ledger: "M-Pesa Ledger",
+      mpesa_stk: "M-Pesa STK",
+      learner_statement: "Taarifa ya Ada",
       board_pack: "Board Pack",
       reconciliation: "Sawarisha",
       // Audit trail — human-readable column headers
