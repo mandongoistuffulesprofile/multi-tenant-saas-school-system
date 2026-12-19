@@ -74,6 +74,56 @@
 - Set `APP_ENV=production`, configure CORS/TLS/reverse proxy, SMTP/SMS providers, and backups/monitoring.
 - Run migrations against the canonical DB only; do not run seed/demo data in production.
 
+## 2026-12-19 — audit closure slices landed on `main` (verified locally)
+
+Commits `04a6c24` through `d707a69` close the code-level audit findings that
+do not need a live host or secrets:
+
+- **Paging and counts:** `GET /learners` and `GET /finance/payments` return
+  `X-Total-Count`; both pages page and filter on the server. CORS exposes the
+  header. The dashboard reads the learner total from the header.
+- **Money:** finance, platform billing, subscriptions and the M-Pesa resolve
+  response use `money.Decimal` end to end. The SPA formats and sums with
+  `lib/money.ts` (`sumMoney`, `parseMoney`, `compareMoney`, `formatMoney`)
+instead of `Number()`/`Intl`. The parent STK request rejects fractional
+  shillings; the STK worker requires a positive whole-shilling amount.
+- **Comms fail-closed:** SMS and email senders return an error when they are
+  unconfigured outside `APP_ENV=development`; OTP sign-in uses the SMS sender
+  and fails closed in production. Outbound SMS rows retry twice before FAILED.
+- **M-Pesa recovery:** `POST /finance/reconciliation/statement-import` parses a
+  Safaricom M-Pesa statement CSV into `mpesa_inbox` with the live callback's
+  idempotence, exposed on the Reconciliation page with a dry-run preview. Stale
+  `PENDING`/`SENDING` STK requests older than 24 hours become `EXPIRED`.
+  Covered by parser unit tests; the DB round trip is not run here (no Postgres).
+- **Observability:** `/metrics` now exposes `skulapp_http_request_duration_seconds`
+  (buckets 5 ms–10 s, `_sum`, `_count`) alongside `skulapp_http_requests_total`,
+  with a middleware unit test. `docs/SLO.md` and `docs/MONITORING.md` name the
+  metric and show the p95 query.
+- **PWA and performance:** the service worker precaches only the 9 entry-graph
+  bundles (about 172 KB gzip) instead of the whole build; Google Fonts links and
+  CSP entries are gone (system font stack); `npm run budget` in CI gates entry
+  JS (160.3 KB gzip / 170 KB), entry CSS (11.8 KB / 20 KB), precache (172.1 KB /
+  250 KB) and the largest chunk (58.3 KB / 80 KB).
+- **Accessibility and i18n:** sortable table headers carry `aria-sort`; the
+  desktop row is a normal row with a trailing `Open` button instead of
+  `role=button` on `<tr>`. Parent fees and the whole School Settings page use
+  `t()` keys in English and Kiswahili, and the Swahili glossary errors are fixed.
+  M-Pesa STK and Fee Statement are now in finance navigation.
+- **DR schedule:** `infrastructure/systemd/skulapp-backup.{service,timer}` and
+  `docs/DR.md` (RPO 15 min, RTO 4 h, nightly backup at 02:15 UTC) are in the
+  repo. The timer is not installed on a host and PITR/WAL archiving is not
+  provisioned.
+
+Checks run here: `go build ./...`, `go vet ./...`, focused `go test` for the
+statement parser and metrics histogram, `npx tsc --noEmit`, full Vitest (33
+files / 200 tests), `npm run build`, `npm run budget`. Backend DB-backed tests
+need `TEST_DATABASE_URL`, which is not available in this environment.
+
+Still blocked or not verified here: production deploy (missing SSH/Domain
+settings and the `production` environment), migration 0084 on production, live
+Daraja/Safaricom callbacks and TLS checks, installing the backup timer and PITR
+on a real host, and a full DB round trip for statement import.
+
 ## 2026-12-19 — migration 0084 not applied to production (blocked)
 
 Status: **incomplete**. Circle back here to finish it.

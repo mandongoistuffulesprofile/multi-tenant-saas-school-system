@@ -76,7 +76,7 @@ monitor that reads the endpoint directly and supplies the token as a header:
 | Type | HTTP(s) – Keyword |
 | URL | `http://api:8080/metrics` |
 | Headers | `Authorization: Bearer <METRICS_TOKEN from .env.prod>` |
-| Keyword | `app_http_requests_total` |
+| Keyword | `skulapp_http_requests_total` |
 | Interval | 300s |
 
 The monitor should expect `200`. A `401` means the token header is missing or
@@ -101,9 +101,21 @@ docker run --rm --network docker_internal curlimages/curl -fsS \
 ```
 
 Counters are labelled by method, route and status, e.g.
-`app_http_requests_total{method="GET",route="/health/ready",status="200"} 42`.
-They reset when the API restarts; alert on the readiness monitor, not on a
-counter being absent.
+`skulapp_http_requests_total{method="GET",route="/health/ready",status="200"} 42`.
+
+The same endpoint exposes a latency histogram per method and route:
+`skulapp_http_request_duration_seconds_bucket{method="GET",route="/api/v1/learners",le="0.5"}`
+with `_sum` and `_count`, in seconds, buckets from 5 ms to 10 s. Use it to
+compute p95 for the SLO in `docs/SLO.md`:
+
+```promql
+histogram_quantile(0.95,
+  sum by (le, route) (rate(skulapp_http_request_duration_seconds_bucket[5m]))
+)
+```
+
+Counters and histogram buckets reset when the API restarts; alert on the
+readiness monitor, not on a counter being absent.
 
 ## Alert setup
 
