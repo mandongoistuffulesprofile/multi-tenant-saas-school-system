@@ -344,6 +344,9 @@ export interface Learner {
   sne_category?: string | null;
   transport_zone_id?: ID | null;
   transport_trip_type?: string | null;
+  sponsor_name?: string | null;
+  grant_code?: string | null;
+  split_ratio?: string | null;
 }
 
 export interface LearnerCreateRequest {

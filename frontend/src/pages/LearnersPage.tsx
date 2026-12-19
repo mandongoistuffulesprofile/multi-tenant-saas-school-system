@@ -14,7 +14,7 @@ import Dialog from "../components/dialog/Dialog";
 import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import { useToast } from "../components/toast/ToastProvider";
 import { useCustomizationsStore } from "../lib/customizations";
-import { Learner } from "../lib/types";
+import { Learner, FeeStructure, FeeCategory } from "../lib/types";
 import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import { SponsorshipBadge } from "../components/learners/SponsorshipBadge";
 import { FloatingBulkDock } from "../components/ui/FloatingBulkDock";
@@ -34,6 +34,21 @@ const EMPTY_LEARNER_FORM = {
   house_dorm: "", medical_conditions: "", previous_school: "", re_option: "",
   fee_category: "TUITION", fee_agreed: true,
 };
+type LearnerForm = typeof EMPTY_LEARNER_FORM;
+
+type GuardianDetail = {
+  id_number?: string | null;
+  alt_phone?: string | null;
+  village?: string | null;
+  occupation?: string | null;
+  consent_photo?: boolean | null;
+  consent_medical?: boolean | null;
+  consent_data?: boolean | null;
+};
+
+type GradeRow = { grade_id: string; grade_label: string };
+type StreamRow = { stream_name: string };
+
 const RE_OPTIONS = [
   { value: "", label: "Not selected" },
   { value: "CRE", label: "Christian Religious Education (CRE)" },
@@ -106,6 +121,11 @@ const EMPTY_NEW_GUARDIAN = {
   relationship: "PARENT",
 };
 
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { response?: { data?: { message?: string } }; message?: string };
+  return e?.response?.data?.message || e?.message || fallback;
+}
+
 export default function LearnersPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -116,14 +136,14 @@ export default function LearnersPage() {
   const admissionPrefix = customizations.school_preferences.admissions_prefix || "ADM";
   // Teachers and clerks may read the register, but POST /learners (and the
   // CSV import) are restricted to school administrators.
-  const canManageLearners = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as any));
+  const canManageLearners = roles.some((r) => (SCHOOL_ADMIN_ROLES as string[]).includes(r));
   const [state, setState] = useState<"loading" | "content" | "error" | "forbidden">("loading");
   const [learners, setLearners] = useState<Learner[]>([]);
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingLearner, setEditingLearner] = useState<Learner | null>(null);
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<any>({ ...EMPTY_LEARNER_FORM });
+  const [form, setForm] = useState<LearnerForm>({ ...EMPTY_LEARNER_FORM });
   const resetWizard = () => {
     setForm({ ...EMPTY_LEARNER_FORM });
     setFeeChecks({});
@@ -136,7 +156,7 @@ export default function LearnersPage() {
   };
   const [zones, setZones] = useState<TransportZone[]>([]);
   const [categories, setCategories] = useState<{ category_id: string; name: string; is_tuition?: boolean }[]>([]);
-  const [structures, setStructures] = useState<any[]>([]);
+  const [structures, setStructures] = useState<FeeStructure[]>([]);
   const [gradeOptions, setGradeOptions] = useState<string[]>(GRADES);
   const [streamOptions, setStreamOptions] = useState<string[]>(STREAMS);
   const [gradeIdByLabel, setGradeIdByLabel] = useState<Record<string, string>>({});
@@ -251,26 +271,26 @@ export default function LearnersPage() {
     ]).then(([cats, structs, grades, streams, transportZones]) => {
       if (Array.isArray(transportZones)) setZones(transportZones);
       const list = Array.isArray(cats) ? cats : [];
-      setCategories(list.map((c: any) => ({ category_id: c.category_id, name: c.name || c.code, is_tuition: c.is_tuition })));
+      setCategories(list.map((c: FeeCategory) => ({ category_id: c.category_id, name: c.name || c.code, is_tuition: c.is_tuition })));
       const defaults: Record<string, boolean> = {};
-      list.forEach((c: any) => { defaults[c.category_id] = Boolean(c.is_tuition); });
+      list.forEach((c: FeeCategory) => { defaults[c.category_id] = Boolean(c.is_tuition); });
       setFeeChecks(defaults);
       if (Array.isArray(structs)) setStructures(structs);
       if (Array.isArray(grades) && grades.length > 0) {
-        const labels = grades.map((g: any) => g.grade_label).filter(Boolean);
+        const labels = (grades as GradeRow[]).map((g) => g.grade_label).filter(Boolean);
         const map: Record<string, string> = {};
-        grades.forEach((g: any) => { if (g.grade_label && g.grade_id) map[g.grade_label] = g.grade_id; });
+        (grades as GradeRow[]).forEach((g) => { if (g.grade_label && g.grade_id) map[g.grade_label] = g.grade_id; });
         setGradeIdByLabel(map);
         if (labels.length) {
           setGradeOptions(labels);
-          setForm((f: any) => (labels.includes(f.grade_label) ? f : { ...f, grade_label: labels[0] }));
+          setForm((f) => (labels.includes(f.grade_label) ? f : { ...f, grade_label: labels[0] }));
         }
       }
       if (Array.isArray(streams) && streams.length > 0) {
-        const names = streams.map((s: any) => s.stream_name).filter(Boolean);
+        const names = (streams as StreamRow[]).map((s) => s.stream_name).filter(Boolean);
         if (names.length) {
           setStreamOptions(names);
-          setForm((f: any) => (names.includes(f.stream_name) ? f : { ...f, stream_name: names[0] }));
+          setForm((f) => (names.includes(f.stream_name) ? f : { ...f, stream_name: names[0] }));
         }
       }
     });
@@ -337,7 +357,7 @@ export default function LearnersPage() {
     // Load the full card so the form starts from the saved onboarding values,
     // which the joined learner-guardian row may not carry.
     try {
-      const r = await api.get<any>(`/guardians/${g.guardian_id}`);
+      const r = await api.get<GuardianDetail>(`/guardians/${g.guardian_id}`);
       const data = r?.data || {};
       setEditGuardianForm({
         id_number: data.id_number || "",
@@ -397,8 +417,8 @@ export default function LearnersPage() {
           ),
         );
       }
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to update guardian", { type: "error" });
+    } catch (err) {
+      toast(apiErrorMessage(err, "Failed to update guardian"), { type: "error" });
     } finally {
       setSavingGuardian(false);
     }
@@ -428,8 +448,8 @@ export default function LearnersPage() {
         await refreshGuardianLinks(editingLearner.learner_id);
         loadLearners(page).catch(() => undefined);
         toast("Guardian linked", { type: "success" });
-      } catch (err: any) {
-        toast(err.response?.data?.message || "Failed to link guardian", { type: "error" });
+      } catch (err) {
+        toast(apiErrorMessage(err, "Failed to link guardian"), { type: "error" });
       } finally {
         setGuardianBusy(false);
       }
@@ -467,8 +487,8 @@ export default function LearnersPage() {
         await refreshGuardianLinks(editingLearner.learner_id);
         loadLearners(page).catch(() => undefined);
         toast("Guardian unlinked", { type: "success" });
-      } catch (err: any) {
-        toast(err.response?.data?.message || "Failed to unlink guardian", { type: "error" });
+      } catch (err) {
+        toast(apiErrorMessage(err, "Failed to unlink guardian"), { type: "error" });
       } finally {
         setGuardianBusy(false);
       }
@@ -489,8 +509,8 @@ export default function LearnersPage() {
       const found = Array.isArray(r.data) ? r.data : [];
       setGuardianResults(found.filter((g) => !guardianLinks.some((l) => l.guardian_id === g.guardian_id)));
       if (found.length === 0) toast("No guardian matched that phone or email", { type: "info" });
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Guardian search failed", { type: "error" });
+    } catch (err) {
+      toast(apiErrorMessage(err, "Guardian search failed"), { type: "error" });
     } finally {
       setGuardianSearching(false);
     }
@@ -528,13 +548,14 @@ export default function LearnersPage() {
       );
       setNewGuardian({ ...EMPTY_NEW_GUARDIAN });
       setGuardianMode("search");
-    } catch (err: any) {
-      if (err.response?.status === 409 && err.response.data?.guardian_id) {
+    } catch (err) {
+      const e = err as { response?: { status?: number; data?: { guardian_id?: string; message?: string } } };
+      if (e.response?.status === 409 && e.response.data?.guardian_id) {
         // The phone already belongs to a guardian card. Link that card rather
         // than creating a duplicate person for the same family.
         await linkGuardian(
           {
-            guardian_id: err.response.data.guardian_id,
+            guardian_id: e.response?.data?.guardian_id || "",
             full_name: `${draft.first_name.trim()} ${draft.last_name.trim()}`,
             phone_number: draft.phone_number.trim(),
             email: draft.email.trim(),
@@ -544,7 +565,7 @@ export default function LearnersPage() {
         setNewGuardian({ ...EMPTY_NEW_GUARDIAN });
         setGuardianMode("search");
       } else {
-        toast(err.response?.data?.message || "Failed to add guardian", { type: "error" });
+        toast(e.response?.data?.message || "Failed to add guardian", { type: "error" });
       }
     } finally {
       setGuardianBusy(false);
@@ -555,7 +576,7 @@ export default function LearnersPage() {
   const structureForCategory = (categoryId: string) => {
     const gradeId = gradeIdByLabel[form.grade_label];
     if (!gradeId) return null;
-    return structures.find((s: any) => s.category_id === categoryId && s.grade_id === gradeId) || null;
+    return structures.find((s) => s.category_id === categoryId && s.grade_id === gradeId) || null;
   };
   const availableCategories = categories.filter((c) => Boolean(structureForCategory(c.category_id)));
 
@@ -643,8 +664,8 @@ export default function LearnersPage() {
       resetWizard();
       const r = await api.get<Learner[]>("/learners").catch(() => null);
       if (r) setLearners(Array.isArray(r.data) ? r.data : []);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to save learner", { type: "error" });
+    } catch (err) {
+      toast(apiErrorMessage(err, "Failed to save learner"), { type: "error" });
     } finally {
       setSaving(false);
     }
@@ -661,8 +682,8 @@ export default function LearnersPage() {
       });
       setDeactivateTarget(null);
       await loadLearners(page);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Could not update the learner's status right now.", {
+    } catch (err) {
+      toast(apiErrorMessage(err, "Could not update the learner's status right now."), {
         title: "Deactivation failed",
         type: "error",
       });
@@ -705,6 +726,8 @@ export default function LearnersPage() {
       re_option: l.re_option || "",
       grade_label: l.grade_label || "",
       stream_name: l.stream_name || "",
+      fee_category: "TUITION",
+      fee_agreed: true,
     });
     setGuardianLinks([]);
     setGuardianResults([]);
@@ -737,8 +760,8 @@ export default function LearnersPage() {
       if (r) setLearners(Array.isArray(r.data) ? r.data : []);
       setTerminationOpen(false);
       setTerminationTarget([]);
-    } catch (err: any) {
-      toast(err.response?.data?.message || "Failed to terminate learner record(s)", { type: "error" });
+    } catch (err) {
+      toast(apiErrorMessage(err, "Failed to terminate learner record(s)"), { type: "error" });
     } finally {
       setTerminationLoading(false);
     }
@@ -873,9 +896,9 @@ export default function LearnersPage() {
               sortable: false,
               render: (row) => (
                 <SponsorshipBadge
-                  sponsorName={(row as any).sponsor_name}
-                  grantCode={(row as any).grant_code}
-                  splitRatio={(row as any).split_ratio}
+                  sponsorName={row.sponsor_name}
+                  grantCode={row.grant_code}
+                  splitRatio={row.split_ratio ?? undefined}
                 />
               ),
             },

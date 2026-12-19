@@ -370,10 +370,29 @@ function SaveHint({ savedAt, dirty }: { savedAt?: string; dirty?: boolean }) {
   return <span className="text-[13px] text-gray-500">Not saved yet</span>;
 }
 
+type SetupSchool = Record<string, string | null | undefined>;
+type SetupPayload = {
+  school?: SetupSchool;
+  grades?: Grade[];
+  readiness?: { checks?: Check[] };
+  onboarding?: { draft?: Record<string, unknown>; steps?: Record<string, string>; status?: string; handed_off_at?: string };
+  staff_access?: StaffAccessRow[];
+  curriculum_versions?: { version_id: string; version_label: string }[];
+  other_schools?: {
+    tenant_id: string;
+    school_name: string;
+    county?: string;
+    subdomain?: string;
+    has_structure?: boolean;
+    has_finance?: boolean;
+    has_calendar?: boolean;
+  }[];
+} | null;
+
 export default function TenantSetupPage() {
   const { tenantId = "" } = useParams();
 
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<SetupPayload>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -433,8 +452,8 @@ export default function TenantSetupPage() {
     setStepErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const hydrate = (payload: any) => {
-    const school = payload?.school || {};
+  const hydrate = (payload: SetupPayload) => {
+    const school = (payload?.school || {}) as SetupSchool;
     const gradeList: Grade[] = Array.isArray(payload?.grades) ? payload.grades : [];
     setProfile({
       school_name: school.school_name || "",
@@ -448,9 +467,17 @@ export default function TenantSetupPage() {
       knec_code: school.knec_code || "",
     });
 
-    const draft = payload?.onboarding?.draft || {};
+    const draft = (payload?.onboarding?.draft || {}) as Record<string, unknown>;
 
-    const cal = draft.calendar;
+    const cal = draft.calendar as
+      | {
+          year_label?: string;
+          start_date?: string;
+          end_date?: string;
+          set_current?: boolean;
+          terms?: { term_name?: string; start_date?: string; end_date?: string }[];
+        }
+      | undefined;
     if (cal && typeof cal === "object") {
       setCalendar({
         year_label: cal.year_label || `${new Date().getFullYear()}`,
@@ -459,7 +486,7 @@ export default function TenantSetupPage() {
         set_current: cal.set_current !== false,
         terms:
           Array.isArray(cal.terms) && cal.terms.length > 0
-            ? cal.terms.map((t: any) => ({
+            ? cal.terms.map((t) => ({
                 term_name: t.term_name || "",
                 start_date: isoToDmy(t.start_date || ""),
                 end_date: isoToDmy(t.end_date || ""),
@@ -468,14 +495,21 @@ export default function TenantSetupPage() {
       });
     }
 
-    const structure = draft.structure;
+    const structure = draft.structure as
+      | {
+          streams?: unknown[];
+          class_groups?: { grade_id?: string; stream_name?: string }[];
+          curriculum_version_id?: string;
+          grading_mode?: string;
+        }
+      | undefined;
     if (structure && typeof structure === "object") {
       const savedStreams: string[] = Array.isArray(structure.streams)
-        ? structure.streams.filter((s: unknown) => typeof s === "string" && s.trim())
+        ? structure.streams.filter((s: unknown) => typeof s === "string" && s.trim()) as string[]
         : [];
       setStreams(savedStreams);
       const map: Record<string, string[]> = {};
-      const groups: any[] = Array.isArray(structure.class_groups) ? structure.class_groups : [];
+      const groups = Array.isArray(structure.class_groups) ? structure.class_groups : [];
       for (const group of groups) {
         if (!group?.grade_id) continue;
         if (!(group.grade_id in map)) map[group.grade_id] = [];
@@ -488,16 +522,23 @@ export default function TenantSetupPage() {
       if (structure.grading_mode) setGradingMode(structure.grading_mode);
     }
 
-    if (draft.curriculum && typeof draft.curriculum === "object") {
-      if (draft.curriculum.version_id) setCurriculumVersionId(draft.curriculum.version_id);
-      if (draft.curriculum.grading_mode) setGradingMode(draft.curriculum.grading_mode);
+    const curriculum = draft.curriculum as { version_id?: string; grading_mode?: string } | undefined;
+    if (curriculum && typeof curriculum === "object") {
+      if (curriculum.version_id) setCurriculumVersionId(curriculum.version_id);
+      if (curriculum.grading_mode) setGradingMode(curriculum.grading_mode);
     }
 
-    const fin = draft.finance;
+    const fin = draft.finance as
+      | {
+          categories?: { code?: string; name?: string; is_mandatory?: boolean }[];
+          structures?: { category_code?: string; grade_id?: string; amount?: unknown }[];
+          channels?: { channel_type?: string; shortcode_or_account?: string }[];
+        }
+      | undefined;
     if (fin && typeof fin === "object") {
-      const cats: any[] = Array.isArray(fin.categories) ? fin.categories : [];
-      const structures: any[] = Array.isArray(fin.structures) ? fin.structures : [];
-      const channels: any[] = Array.isArray(fin.channels) ? fin.channels : [];
+      const cats = Array.isArray(fin.categories) ? fin.categories : [];
+      const structures = Array.isArray(fin.structures) ? fin.structures : [];
+      const channels = Array.isArray(fin.channels) ? fin.channels : [];
       const paybill = channels.find((c) => String(c.channel_type).toUpperCase() === "PAYBILL");
       const till = channels.find((c) => String(c.channel_type).toUpperCase() === "TILL");
 
@@ -519,7 +560,7 @@ export default function TenantSetupPage() {
               for (const st of structures) {
                 const stCode = String(st.category_code || cats[0]?.code || "TUITION").toUpperCase();
                 if (stCode !== code) continue;
-                const band = bandByGrade.get(st.grade_id);
+                const band = bandByGrade.get(st.grade_id || "");
                 if (band && !amounts[band] && st.amount !== undefined && st.amount !== null) {
                   amounts[band] = String(st.amount);
                 } else if (!band && st.amount !== undefined && !amounts.UPPER_PRIMARY) {
@@ -541,16 +582,16 @@ export default function TenantSetupPage() {
       });
     }
 
-    const seeds = draft.seeds;
+    const seeds = draft.seeds as { staff?: { first_name?: string; last_name?: string; phone_number?: string; email?: string }[]; learners?: { first_name?: string; last_name?: string; admission_number?: string }[] } | undefined;
     if (seeds && typeof seeds === "object") {
-      const staff: StaffRow[] = (Array.isArray(seeds.staff) ? seeds.staff : []).map((s: any) => ({
+      const staff: StaffRow[] = (Array.isArray(seeds.staff) ? seeds.staff : []).map((s) => ({
         id: newId(),
         first_name: s.first_name || "",
         last_name: s.last_name || "",
         phone: s.phone_number || "",
         email: s.email || "",
       }));
-      const learners: LearnerRow[] = (Array.isArray(seeds.learners) ? seeds.learners : []).map((l: any) => ({
+      const learners: LearnerRow[] = (Array.isArray(seeds.learners) ? seeds.learners : []).map((l) => ({
         id: newId(),
         first_name: l.first_name || "",
         last_name: l.last_name || "",
@@ -573,8 +614,9 @@ export default function TenantSetupPage() {
         initializedRef.current = true;
       }
       loadedRef.current = true;
-    } catch (e: any) {
-      setError(e?.response?.data?.message || "Failed to load onboarding state");
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string } } };
+      setError(err?.response?.data?.message || "Failed to load onboarding state");
     } finally {
       setLoading(false);
     }
@@ -585,11 +627,11 @@ export default function TenantSetupPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId]);
 
-  const school = data?.school || {};
+  const school = (data?.school || {}) as SetupSchool;
   const grades: Grade[] = Array.isArray(data?.grades) ? data.grades : [];
-  const checks: Check[] = data?.readiness?.checks || [];
-  const draft = data?.onboarding?.draft || {};
-  const steps: Record<string, string> = data?.onboarding?.steps || {};
+  const checks: Check[] = (data?.readiness?.checks || []) as Check[];
+  const draft = (data?.onboarding?.draft || {}) as Record<string, unknown>;
+  const steps: Record<string, string> = (data?.onboarding?.steps || {}) as Record<string, string>;
   const onboardingStatus: string = data?.onboarding?.status || "PENDING_SETUP";
   const handedOff = onboardingStatus === "HANDED_OFF";
   const isReadyForHandoff = onboardingStatus === "READY_FOR_HANDOFF";
@@ -782,8 +824,9 @@ export default function TenantSetupPage() {
         setDirty((d) => ({ ...d, [key]: false }));
       }
       return true;
-    } catch (e: any) {
-      const message = e?.response?.data?.message || e?.response?.data?.error || "Action failed";
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string; error?: string } } };
+      const message = err?.response?.data?.message || err?.response?.data?.error || "Action failed";
       if (key === "complete" || key === "handoff") setError(message);
       else setStepErrors((prev) => ({ ...prev, [key]: message }));
       return false;
@@ -1007,8 +1050,9 @@ export default function TenantSetupPage() {
         finance: nowTime(),
       }));
       setDirty((d) => ({ ...d, calendar: false, structure: false, finance: false }));
-    } catch (e: any) {
-      setError(e?.response?.data?.message || "Failed to copy configuration from selected school");
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string } } };
+      setError(err?.response?.data?.message || "Failed to copy configuration from selected school");
     } finally {
       setCloning(false);
     }
@@ -1077,7 +1121,7 @@ export default function TenantSetupPage() {
       return;
     }
 
-    const channels: any[] = [];
+    const channels: { channel_type: string; shortcode_or_account: string; label: string; is_default: boolean }[] = [];
     if (finance.paybill.trim()) {
       channels.push({
         channel_type: "PAYBILL",
@@ -1153,8 +1197,9 @@ export default function TenantSetupPage() {
         setManualInvite({ userId, url });
       }
       await load();
-    } catch (e: any) {
-      setError(e?.response?.data?.message || e?.message || "Could not create an invite link");
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string } }; message?: string };
+      setError(err?.response?.data?.message || err?.message || "Could not create an invite link");
     } finally {
       setInviteBusy(null);
     }
@@ -1191,7 +1236,7 @@ export default function TenantSetupPage() {
               label="School name"
               value={profile.school_name}
               placeholder="e.g. Mwangaza Primary School"
-              onChange={(e: any) => {
+              onChange={(e) => {
                 setProfile({ ...profile, school_name: e.target.value });
                 touch("profile");
               }}
@@ -1228,7 +1273,7 @@ export default function TenantSetupPage() {
                     className="mt-2"
                     value={profile.sub_county}
                     placeholder="Type the sub-county"
-                    onChange={(e: any) => {
+                    onChange={(e) => {
                       setProfile({ ...profile, sub_county: e.target.value });
                       touch("profile");
                     }}
@@ -1260,7 +1305,7 @@ export default function TenantSetupPage() {
               label="Physical address"
               value={profile.address}
               placeholder="e.g. Off Thika Road, Ruiru"
-              onChange={(e: any) => {
+              onChange={(e) => {
                 setProfile({ ...profile, address: e.target.value });
                 touch("profile");
               }}
@@ -1270,7 +1315,7 @@ export default function TenantSetupPage() {
                 label="NEMIS code"
                 value={profile.nemis_code}
                 placeholder="Optional"
-                onChange={(e: any) => {
+                onChange={(e) => {
                   setProfile({ ...profile, nemis_code: e.target.value });
                   touch("profile");
                 }}
@@ -1279,7 +1324,7 @@ export default function TenantSetupPage() {
                 label="KEMIS code"
                 value={profile.kemis_code}
                 placeholder="Optional"
-                onChange={(e: any) => {
+                onChange={(e) => {
                   setProfile({ ...profile, kemis_code: e.target.value });
                   touch("profile");
                 }}
@@ -1288,7 +1333,7 @@ export default function TenantSetupPage() {
                 label="KNEC code"
                 value={profile.knec_code}
                 placeholder="Optional"
-                onChange={(e: any) => {
+                onChange={(e) => {
                   setProfile({ ...profile, knec_code: e.target.value });
                   touch("profile");
                 }}
@@ -1331,7 +1376,7 @@ export default function TenantSetupPage() {
                 label="Year label"
                 value={calendar.year_label}
                 placeholder={String(new Date().getFullYear() + 1)}
-                onChange={(e: any) => {
+                onChange={(e) => {
                   setCalendar({ ...calendar, year_label: e.target.value });
                   touch("calendar");
                 }}
@@ -1376,7 +1421,7 @@ export default function TenantSetupPage() {
                     <Input
                       label={`Term ${index + 1} name`}
                       value={term.term_name}
-                      onChange={(e: any) => {
+                      onChange={(e) => {
                         const terms = [...calendar.terms];
                         terms[index] = { ...terms[index], term_name: e.target.value };
                         setCalendar({ ...calendar, terms });
@@ -1879,7 +1924,7 @@ export default function TenantSetupPage() {
                   value={finance.paybill}
                   placeholder="Optional (e.g. 522522)"
                   inputMode="numeric"
-                  onChange={(e: any) => {
+                  onChange={(e) => {
                     setFinance({ ...finance, paybill: e.target.value });
                     touch("finance");
                   }}
@@ -1889,7 +1934,7 @@ export default function TenantSetupPage() {
                   value={finance.till}
                   placeholder="Optional"
                   inputMode="numeric"
-                  onChange={(e: any) => {
+                  onChange={(e) => {
                     setFinance({ ...finance, till: e.target.value });
                     touch("finance");
                   }}
@@ -1939,7 +1984,7 @@ export default function TenantSetupPage() {
                         aria-label={`Staff ${index + 1} first name`}
                         value={row.first_name}
                         placeholder="Wanjiku"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...staffRows];
                           next[index] = { ...row, first_name: e.target.value };
                           setStaffRows(next);
@@ -1950,7 +1995,7 @@ export default function TenantSetupPage() {
                         aria-label={`Staff ${index + 1} last name`}
                         value={row.last_name}
                         placeholder="Kamau"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...staffRows];
                           next[index] = { ...row, last_name: e.target.value };
                           setStaffRows(next);
@@ -1962,7 +2007,7 @@ export default function TenantSetupPage() {
                         value={row.phone}
                         placeholder="0712 345 678"
                         inputMode="tel"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...staffRows];
                           next[index] = { ...row, phone: e.target.value };
                           setStaffRows(next);
@@ -1974,7 +2019,7 @@ export default function TenantSetupPage() {
                         value={row.email}
                         placeholder="Optional"
                         type="email"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...staffRows];
                           next[index] = { ...row, email: e.target.value };
                           setStaffRows(next);
@@ -2042,7 +2087,7 @@ export default function TenantSetupPage() {
                         aria-label={`Learner ${index + 1} first name`}
                         value={row.first_name}
                         placeholder="Amani"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...learnerRows];
                           next[index] = { ...row, first_name: e.target.value };
                           setLearnerRows(next);
@@ -2053,7 +2098,7 @@ export default function TenantSetupPage() {
                         aria-label={`Learner ${index + 1} last name`}
                         value={row.last_name}
                         placeholder="Otieno"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...learnerRows];
                           next[index] = { ...row, last_name: e.target.value };
                           setLearnerRows(next);
@@ -2064,7 +2109,7 @@ export default function TenantSetupPage() {
                         aria-label={`Learner ${index + 1} admission number`}
                         value={row.admission_number}
                         placeholder="Optional"
-                        onChange={(e: any) => {
+                        onChange={(e) => {
                           const next = [...learnerRows];
                           next[index] = { ...row, admission_number: e.target.value };
                           setLearnerRows(next);
@@ -2386,7 +2431,7 @@ export default function TenantSetupPage() {
       )}
 
       {Array.isArray(data?.other_schools) &&
-        data.other_schools.some((s: any) => s.has_structure || s.has_finance) &&
+        data.other_schools.some((s: { has_structure?: boolean; has_finance?: boolean }) => s.has_structure || s.has_finance) &&
         !handedOff && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
             <div className="min-w-0">
@@ -2404,8 +2449,8 @@ export default function TenantSetupPage() {
               >
                 <option value="">Select source school…</option>
                 {data.other_schools
-                  .filter((s: any) => s.has_structure || s.has_finance || s.has_calendar)
-                  .map((s: any) => (
+                  .filter((s: { has_structure?: boolean; has_finance?: boolean; has_calendar?: boolean }) => s.has_structure || s.has_finance || s.has_calendar)
+                  .map((s: { tenant_id: string; school_name: string; county?: string; subdomain?: string }) => (
                     <option key={s.tenant_id} value={s.tenant_id}>
                       {s.school_name} ({s.county || s.subdomain})
                     </option>
