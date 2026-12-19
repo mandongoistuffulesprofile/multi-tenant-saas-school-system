@@ -2,6 +2,7 @@ package compliance
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -30,6 +31,14 @@ func (h *Handler) UpdateRetentionPolicy(c *gin.Context) {
 			{Field: "retention_days", Code: "OUT_OF_RANGE", Message: "'retention_days' must be greater than zero"},
 		})
 		return
+	}
+	if a := strings.ToUpper(strings.TrimSpace(req.ActionAfterRetention)); a != "" {
+		if a != "DELETE" && a != "ARCHIVE" && a != "ANONYMIZE" {
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{
+				{Field: "action_after_retention", Code: "INVALID", Message: "'action_after_retention' must be DELETE, ARCHIVE or ANONYMIZE"},
+			})
+			return
+		}
 	}
 	tenantID := c.GetString("tenant_id")
 

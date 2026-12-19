@@ -127,6 +127,25 @@ func (w *RetentionWorker) Start(ctx context.Context, interval time.Duration) {
 	go w.RunEvery(ctx, interval)
 }
 
+// Enforce applies every active retention policy once for the given clock.
+func (w *RetentionWorker) Enforce(ctx context.Context, now ...time.Time) (RetentionSweepResult, error) {
+	t := time.Now().UTC()
+	if len(now) > 0 { t = now[0] }
+	return w.run(ctx, t, false)
+}
+
+// Preview counts the rows a sweep would touch without changing any data.
+func (w *RetentionWorker) Preview(ctx context.Context, now ...time.Time) (RetentionSweepResult, error) {
+	t := time.Now().UTC()
+	if len(now) > 0 { t = now[0] }
+	return w.run(ctx, t, true)
+}
+
+// DryRun is an alias for Preview.
+func (w *RetentionWorker) DryRun(ctx context.Context, now ...time.Time) (RetentionSweepResult, error) {
+	return w.Preview(ctx, now...)
+}
+
 // Sweep applies every active retention policy once for the given clock.
 func (w *RetentionWorker) Sweep(ctx context.Context, now ...time.Time) (RetentionSweepResult, error) {
 	t := time.Now().UTC()
@@ -134,11 +153,26 @@ func (w *RetentionWorker) Sweep(ctx context.Context, now ...time.Time) (Retentio
 	return w.Enforce(ctx, t)
 }
 
-func (w *RetentionWorker) Enforce(ctx context.Context, now ...time.Time) (RetentionSweepResult, error) {
-	t := time.Now().UTC()
-	if len(now) > 0 { t = now[0] }
-	nowTime := t
+func (w *RetentionWorker) run(ctx context.Context, nowTime time.Time, dryRun bool) (RetentionSweepResult, error) {
 	var res RetentionSweepResult
+
+	// Cross-instance guard: only one sweep runs at a time so two API
+	// instances cannot race on the same expired rows. The lock is held on
+	// a dedicated connection for the whole sweep and released on return.
+	lockConn, err := w.db.Conn(ctx)
+	if err != nil {
+		return res, fmt.Errorf("open retention lock connection: %w", err)
+	}
+	defer lockConn.Close()
+	var acquired bool
+	if err := lockConn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtext('retention_sweep'))").Scan(&acquired); err != nil {
+		return res, fmt.Errorf("acquire retention lock: %w", err)
+	}
+	if !acquired {
+		w.logger.Info("Retention sweep skipped: another instance holds the lock")
+		return res, nil
+	}
+	defer func() { _, _ = lockConn.ExecContext(ctx, "SELECT pg_advisory_unlock(hashtext('retention_sweep'))") }()
 
 	// Read every active policy. The retention_policies table carries the
 	// platform-admin bypass, so the SAAS_ADMIN role sees all tenants.
@@ -186,7 +220,7 @@ func (w *RetentionWorker) Enforce(ctx context.Context, now ...time.Time) (Retent
 	res.Tenants = len(byTenant)
 
 	for tenantID, ps := range byTenant {
-		if err := w.enforceTenant(ctx, tenantID, ps, nowTime, &res); err != nil {
+		if err := w.enforceTenant(ctx, tenantID, ps, nowTime, dryRun, &res); err != nil {
 			w.logger.Error("Retention enforcement failed for tenant", "tenant_id", tenantID, "error", err)
 		}
 	}
@@ -233,13 +267,18 @@ func EnforceRetentionPolicies(ctx context.Context, db *sql.DB, now ...time.Time)
 	return w.Enforce(ctx, now...)
 }
 
+func PreviewRetentionPolicies(ctx context.Context, db *sql.DB, now ...time.Time) (RetentionSweepResult, error) {
+	w := NewRetentionWorker(db, nil)
+	return w.Preview(ctx, now...)
+}
+
 func RunRetention(ctx context.Context, db *sql.DB) error {
 	w := NewRetentionWorker(db, nil)
 	go w.Run(ctx)
 	return nil
 }
 
-func (w *RetentionWorker) enforceTenant(ctx context.Context, tenantID string, policies []retentionPolicyRow, now time.Time, res *RetentionSweepResult) error {
+func (w *RetentionWorker) enforceTenant(ctx context.Context, tenantID string, policies []retentionPolicyRow, now time.Time, dryRun bool, res *RetentionSweepResult) error {
 	tx, err := w.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin tenant tx: %w", err)
@@ -265,6 +304,34 @@ func (w *RetentionWorker) enforceTenant(ctx context.Context, tenantID string, po
 		}
 		cutoff := now.Add(-time.Duration(p.RetentionDays) * 24 * time.Hour)
 		action := strings.ToUpper(strings.TrimSpace(p.ActionAfterRetention))
+
+		if dryRun {
+			var cnt int64
+			if err := tx.QueryRowContext(ctx,
+				fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND %s < $2", target.Table, target.TimeColumn),
+				tenantID, cutoff).Scan(&cnt); err != nil {
+				return fmt.Errorf("count expired %s: %w", target.Table, err)
+			}
+			switch action {
+			case "DELETE":
+				res.RowsDeleted += int(cnt)
+				res.Deleted += int(cnt)
+			case "ARCHIVE":
+				res.RowsArchived += int(cnt)
+				res.Archived += int(cnt)
+			case "ANONYMIZE":
+				res.RowsAnonymized += int(cnt)
+				res.Anonymized += int(cnt)
+			default:
+				res.PoliciesSkipped++
+				continue
+			}
+			res.Affected += int(cnt)
+			res.Total += int(cnt)
+			res.PoliciesProcessed++
+			res.PoliciesApplied++
+			continue
+		}
 
 		var n int64
 		switch action {

@@ -421,6 +421,19 @@ func (h *Handler) UpsertRetentionPolicy(c *gin.Context) {
 		})
 		return
 	}
+	if _, ok := retentionTargets[strings.ToUpper(strings.TrimSpace(req.ResourceType))]; !ok {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "resource_type", Code: "INVALID", Message: "'resource_type' is not a supported retention target"},
+		})
+		return
+	}
+	action := strings.ToUpper(strings.TrimSpace(req.ActionAfterRetention))
+	if action != "DELETE" && action != "ARCHIVE" && action != "ANONYMIZE" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "action_after_retention", Code: "INVALID", Message: "'action_after_retention' must be DELETE, ARCHIVE or ANONYMIZE"},
+		})
+		return
+	}
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 

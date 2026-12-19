@@ -947,6 +947,7 @@ func Run() error {
 		complianceGroup.GET("/retention-policies", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.ListRetentionPolicies)
 		complianceGroup.POST("/retention-policies", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.UpsertRetentionPolicy)
 		complianceGroup.PATCH("/retention-policies/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.UpdateRetentionPolicy)
+		complianceGroup.POST("/retention-policies/run", middleware.RequireRole(middleware.RolePlatformAdministrators...), complianceHandler.RunRetentionPolicies)
 		complianceGroup.GET("/dpia", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.ListDPIAs)
 		complianceGroup.POST("/dpia", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.CreateDPIA)
 		complianceGroup.GET("/summary", middleware.RequireRole(middleware.RoleSchoolAdministrators...), complianceHandler.ComplianceSummary)
