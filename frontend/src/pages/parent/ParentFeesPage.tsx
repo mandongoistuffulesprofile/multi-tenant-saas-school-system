@@ -90,10 +90,10 @@ export default function ParentFeesPage() {
           setPollSecondsRemaining(0);
           if (status === "FAILED" || status === "REJECTED") {
             setLastStatus("failed");
-            toast("M-Pesa could not confirm this payment — try again", { type: "error" });
+            toast(t("parent.fees.stk_confirm_failed"), { type: "error" });
           } else {
             setLastStatus("confirmed");
-            toast("Payment received — find the receipt under Receipts", { type: "success" });
+            toast(t("parent.fees.stk_received"), { type: "success" });
           }
           return;
         }
@@ -118,17 +118,17 @@ export default function ParentFeesPage() {
     try {
       normalizedPhone = normalizeKenyanPhone(phone);
     } catch {
-      toast("Enter a valid Safaricom number (07XXXXXXXX)", { type: "error" });
+      toast(t("parent.fees.invalid_phone"), { type: "error" });
       return;
     }
     if (!paidInvoiceId) {
-      toast("Select an invoice to pay", { type: "error" });
+      toast(t("parent.fees.select_invoice"), { type: "error" });
       return;
     }
     const outstanding = outstandingFor(paidInvoiceId);
     const requested = Number(amount);
     if (requested > outstanding) {
-      toast(`Amount exceeds the outstanding balance of ${formatKES(outstanding)}`, { type: "error" });
+      toast(t("parent.fees.exceeds_balance", { amount: formatKES(outstanding) }), { type: "error" });
       return;
     }
     setProcessing(true);
@@ -141,19 +141,19 @@ export default function ParentFeesPage() {
         amount: requested > 0 ? requested : undefined,
       });
       const stkID = r.data?.stk_id;
-      toast("STK push initiated — check your phone", { type: "success" });
+      toast(t("parent.fees.stk_started"), { type: "success" });
       if (stkID) pollStkStatus(stkID);
     } catch (err: any) {
       const code = err.response?.data?.code;
       setLastStatus(code === "MPESA_NOT_CONFIGURED" ? "rejected" : "failed");
-      toast(err.response?.data?.message || "Could not initiate STK push", { type: "error" });
+      toast(err.response?.data?.message || t("parent.fees.could_not_start"), { type: "error" });
     } finally {
       setProcessing(false);
     }
   };
 
   if (state === "loading") return <ViewState state="loading" />;
-  if (state === "error") return <ViewState state="error" message={'Failed to load your fees'} />;
+  if (state === "error") return <ViewState state="error" message={t("parent.fees.error_load")} />;
 
   return (
     <div className="p-4 space-y-4">
@@ -161,7 +161,7 @@ export default function ParentFeesPage() {
       <Card className="p-4">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-heading">{'Total Outstanding'}</h2>
+            <h2 className="text-heading">{t("parent.total_outstanding")}</h2>
             <div className="text-3xl font-bold tabular-nums text-brand-800">{formatKES(totalOutstanding)}</div>
           </div>
         </div>
@@ -174,23 +174,23 @@ export default function ParentFeesPage() {
             { key: "amount_outstanding", header: t("amount_outstanding"), render: (row: any) => formatKES(row.amount_outstanding) },
             { key: "due_date", header: t("due_date") },
           ]}
-          emptyMessage={'No invoices'}
+          emptyMessage={t("parent.fees.no_invoices")}
           keyField="invoice_id"
         />
       </Card>
 
       <Card className="p-4">
-        <h3 className="text-heading mb-3">{'Pay Now (M-Pesa STK Push)'}</h3>
+        <h3 className="text-heading mb-3">{t("parent.pay_now")}</h3>
         <form onSubmit={handlePay} className="space-y-4">
           <div>
-            <label className="label">{'Invoice to pay'}</label>
+            <label className="label">{t("parent.fees.invoice_to_pay")}</label>
             <select
               className="input-field"
               value={paidInvoiceId}
               onChange={(e) => { setPaidInvoiceId(e.target.value); setAmount(""); }}
             >
               {invoices.filter((i) => Number(i.amount_outstanding) > 0).length === 0 && (
-                <option value="">No outstanding invoices</option>
+                <option value="">{t("parent.fees.no_outstanding_invoices")}</option>
               )}
               {invoices.filter((i) => Number(i.amount_outstanding) > 0).map((i) => (
                 <option key={i.invoice_id} value={i.invoice_id}>
@@ -200,44 +200,46 @@ export default function ParentFeesPage() {
             </select>
           </div>
           <Input
-            label={'M-Pesa Phone (07XXXXXXXX)'}
+            label={t("parent.fees.mpesa_phone")}
             type="tel"
             value={phone}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPhone(e.target.value)}
             placeholder="07XX XXX XXX"
           />
           <Input
-            label={'Amount (KES)'}
+            label={t("parent.amount")}
             type="number"
             value={amount}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAmount(e.target.value)}
             placeholder={String(outstandingFor(paidInvoiceId) || "")}
           />
           <Button variant="primary" type="submit" fullWidth loading={processing} disabled={processing || !phone}>
-            {processing ? 'Sending STK PIN…' : 'Initiate M-Pesa Payment'}
+            {processing ? t("parent.fees.sending_stk") : t("parent.initiate_mpesa")}
           </Button>
           {lastStatus === "pending" && (
             <div className="text-sm text-amber-800 flex items-center gap-2" role="status">
               <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>STK PIN sent to your phone. Enter it to complete — your receipt will appear under Receipts.</span>
+              <span>{t("parent.fees.stk_pending")}</span>
               {pollSecondsRemaining > 0 && (
-                <span className="font-mono font-semibold ml-1 tabular-nums">({pollSecondsRemaining}s remaining)</span>
+                <span className="font-mono font-semibold ml-1 tabular-nums">
+                  ({t("parent.fees.seconds_remaining", { count: pollSecondsRemaining })})
+                </span>
               )}
             </div>
           )}
           {lastStatus === "confirmed" && (
             <div className="text-sm text-emerald-700 flex items-center gap-2" role="status">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Payment confirmed by Safaricom. Find the receipt under Receipts.</span>
+              <span>{t("parent.fees.confirmed")}</span>
             </div>
           )}
           {lastStatus === "rejected" && (
-            <div className="text-sm text-amber-600">{'M-Pesa STK is not enabled for this school yet.'}</div>
+            <div className="text-sm text-amber-600">{t("parent.fees.not_enabled")}</div>
           )}
           {lastStatus === "failed" && (
-            <div className="text-sm text-red-600">{'Payment could not be initiated.'}</div>
+            <div className="text-sm text-red-600">{t("parent.fees.could_not_initiate")}</div>
           )}
-          <p className="text-caption text-muted">{'Payments confirm via the Safaricom callback; live M-Pesa requires Daraja credentials.'}</p>
+          <p className="text-caption text-muted">{t("parent.fees.callback_note")}</p>
         </form>
       </Card>
     </div>

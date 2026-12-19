@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Termly database backup every night
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+Unit=skulapp-backup.service
+
+[Install]
+WantedBy=timers.target

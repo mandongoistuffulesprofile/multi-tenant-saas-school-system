@@ -417,9 +417,12 @@ func Run() error {
 					continue
 				}
 				rows, err := tx.QueryContext(ctx, `
-					SELECT message_id, tenant_id, recipient_address, body_text
+					SELECT message_id, tenant_id, recipient_address, body_text,
+					       COALESCE((provider_response->>'attempts')::int, 0)
 					FROM outbound_messages
-					WHERE status = 'QUEUED' AND channel = 'SMS'
+					WHERE channel = 'SMS' AND COALESCE((provider_response->>'attempts')::int, 0) < 3
+					  AND (status = 'QUEUED'
+					       OR (status IN ('FAILED', 'SENDING') AND updated_at < now() - INTERVAL '10 minutes'))
 					ORDER BY created_at
 					LIMIT 50
 					FOR UPDATE SKIP LOCKED`)
@@ -427,11 +430,14 @@ func Run() error {
 					_ = tx.Rollback()
 					continue
 				}
-				type msg struct{ id, tenant, to, body string }
+				type msg struct {
+					id, tenant, to, body string
+					attempts             int
+				}
 				msgs := []msg{}
 				for rows.Next() {
 					var m msg
-					if err := rows.Scan(&m.id, &m.tenant, &m.to, &m.body); err == nil {
+					if err := rows.Scan(&m.id, &m.tenant, &m.to, &m.body, &m.attempts); err == nil {
 						msgs = append(msgs, m)
 					}
 				}
@@ -481,19 +487,28 @@ func Run() error {
 					}
 					sendErr := svc.SendSMS(ctx, m.to, m.body)
 					if sendErr != nil {
+						// Retry twice more, then leave the row FAILED for the school to
+						// see. A failed attempt is never reported as SENT.
+						attempts := m.attempts + 1
+						status := "QUEUED"
+						if attempts >= 3 {
+							status = "FAILED"
+						}
 						_, _ = dispatchTx.ExecContext(ctx, `
 							UPDATE outbound_messages
-							SET status = 'FAILED',
-							    provider_response = jsonb_set(COALESCE(provider_response,'{}'::jsonb), '{attempts}', to_jsonb(1), true),
+							SET status = $4,
+							    provider_response = jsonb_set(COALESCE(provider_response,'{}'::jsonb), '{attempts}', to_jsonb($5::int), true),
 							    error_message = $2, updated_at = now()
-							WHERE message_id = $1 AND tenant_id = $3`, m.id, sendErr.Error(), m.tenant)
+							WHERE message_id = $1 AND tenant_id = $3`, m.id, sendErr.Error(), m.tenant, status, attempts)
 						dispatchTx.Commit()
 						continue
 					}
 					_, _ = dispatchTx.ExecContext(ctx, `
 						UPDATE outbound_messages
-						SET status = 'SENT', sent_at = now(), error_message = NULL, updated_at = now()
-						WHERE message_id = $1 AND tenant_id = $2`, m.id, m.tenant)
+						SET status = 'SENT', sent_at = now(), error_message = NULL,
+						    provider_response = jsonb_set(COALESCE(provider_response,'{}'::jsonb), '{attempts}', to_jsonb($3::int), true),
+						    updated_at = now()
+						WHERE message_id = $1 AND tenant_id = $2`, m.id, m.tenant, m.attempts+1)
 					dispatchTx.Commit()
 				}
 			}

@@ -1,0 +1,15 @@
+[Unit]
+Description=Termly nightly encrypted database backup
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+# Load DATABASE_URL, ADMIN_DATABASE_URL, BACKUP_DIR, BACKUP_AGE_RECIPIENT,
+# BACKUP_S3, AWS_*, BACKUP_PING_URL from the host environment file.
+EnvironmentFile=/etc/skulapp/backup.env
+WorkingDirectory=/opt/skulapp
+ExecStart=/opt/skulapp/scripts/backup.sh
+TimeoutStartSec=2h
+Nice=10
