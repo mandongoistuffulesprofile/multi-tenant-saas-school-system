@@ -40,7 +40,48 @@ export default function FinanceReconciliationPage() {
   const [refundTxn, setRefundTxn] = useState<Txn | null>(null);
   const [refundReason, setRefundReason] = useState("");
   const [flagging, setFlagging] = useState(false);
+  const [statementCsv, setStatementCsv] = useState("");
+  const [statementBusy, setStatementBusy] = useState<"preview" | "import" | null>(null);
+  const [statementError, setStatementError] = useState("");
   const { toast } = useToast();
+
+  const onStatementFile = async (file: File | undefined) => {
+    if (!file) return;
+    setStatementError("");
+    try {
+      setStatementCsv(await file.text());
+    } catch {
+      setStatementError(t("reconciliation_page.statement_invalid"));
+    }
+  };
+
+  const submitStatement = async (dryRun: boolean) => {
+    if (!statementCsv.trim()) {
+      toast(t("reconciliation_page.statement_invalid"), { type: "error" });
+      return;
+    }
+    setStatementBusy(dryRun ? "preview" : "import");
+    setStatementError("");
+    try {
+      const res = await api.post("/finance/reconciliation/statement-import", { csv: statementCsv, dry_run: dryRun });
+      const d = res.data || {};
+      if (dryRun) {
+        toast(t("reconciliation_page.statement_preview_done", { ready: d.ready ?? 0, skipped: d.skipped ?? 0, invalid: d.invalid ?? 0 }), { type: "info" });
+        if (Array.isArray(d.errors) && d.errors.length > 0) setStatementError(d.errors.join("\n"));
+      } else {
+        toast(t("reconciliation_page.statement_imported", { imported: d.imported ?? 0, duplicates: d.duplicates ?? 0, skipped: d.skipped ?? 0, invalid: d.invalid ?? 0 }), { type: "success" });
+        if (Array.isArray(d.errors) && d.errors.length > 0) setStatementError(d.errors.join("\n"));
+        setStatementCsv("");
+        await load();
+      }
+    } catch (e: any) {
+      const msg = e?.response?.data?.message || t("reconciliation_page.statement_preview_failed");
+      setStatementError(msg);
+      toast(msg, { type: "error" });
+    } finally {
+      setStatementBusy(null);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -152,6 +193,43 @@ export default function FinanceReconciliationPage() {
                 ]}
               />
             )}
+          </section>
+
+          <section>
+            <h3 className="text-sm font-semibold text-gray-900 mb-1">{t("reconciliation_page.statement_title")}</h3>
+            <p className="text-xs text-gray-500 mb-3 max-w-3xl">{t("reconciliation_page.statement_hint")}</p>
+            <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+              <label className="block text-xs font-medium text-gray-700">
+                {t("reconciliation_page.statement_csv_label")}
+                <textarea
+                  rows={3}
+                  value={statementCsv}
+                  onChange={(e) => { setStatementCsv(e.target.value); setStatementError(""); }}
+                  placeholder="Receipt No.,Completion Time,Details,Transaction Status,Paid In,Withdrawn,Balance"
+                  className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono"
+                />
+              </label>
+              {statementError && (
+                <pre className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2 whitespace-pre-wrap">{statementError}</pre>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center px-3 py-1.5 text-xs border border-gray-300 rounded cursor-pointer hover:bg-gray-50">
+                  {t("reconciliation_page.statement_choose_file")}
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={(e) => { void onStatementFile(e.target.files?.[0]); e.target.value = ""; }}
+                  />
+                </label>
+                <Button size="sm" variant="secondary" loading={statementBusy === "preview"} disabled={!statementCsv.trim() || statementBusy !== null} onClick={() => submitStatement(true)}>
+                  {t("reconciliation_page.statement_preview")}
+                </Button>
+                <Button size="sm" loading={statementBusy === "import"} disabled={!statementCsv.trim() || statementBusy !== null} onClick={() => submitStatement(false)}>
+                  {statementBusy === "import" ? t("reconciliation_page.statement_importing") : t("reconciliation_page.statement_import")}
+                </Button>
+              </div>
+            </div>
           </section>
 
           <section>

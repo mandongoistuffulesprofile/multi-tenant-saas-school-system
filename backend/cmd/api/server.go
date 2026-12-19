@@ -230,6 +230,17 @@ func Run() error {
 					tx.Rollback()
 					continue
 				}
+				// Safaricom STK prompts expire within minutes of the push. A request
+				// still PENDING/SENDING after 24h can no longer be confirmed on the
+				// handset, so mark it EXPIRED instead of showing it as live forever.
+				// If a late success callback does arrive, it still records the receipt.
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE mpesa_stk_requests SET status = 'EXPIRED', updated_at = NOW()
+					 WHERE status IN ('PENDING', 'SENDING')
+					   AND COALESCE(created_at, NOW()) < NOW() - interval '24 hours'`); err != nil {
+					tx.Rollback()
+					continue
+				}
 				rows, err := tx.QueryContext(ctx, `
 					SELECT stk_id, tenant_id, phone_number, amount::text, account_reference
 					FROM mpesa_stk_requests
@@ -846,6 +857,7 @@ func Run() error {
 		financeGroup.POST("/arrears/reminders", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.SendArrearsReminders)
 		financeGroup.POST("/reconciliation/transactions/:txn_id/match", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.MatchReconciliation)
 		financeGroup.POST("/reconciliation/transactions/:txn_id/flag-refund", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.FlagRefundForReconciliation)
+		financeGroup.POST("/reconciliation/statement-import", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ImportMpesaStatement)
 		financeGroup.GET("/learners/:learner_id/statement", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.LearnerStatement)
 		financeGroup.GET("/dashboard", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.FinanceDashboard)
 		financeGroup.POST("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateCapitationReceipt)
