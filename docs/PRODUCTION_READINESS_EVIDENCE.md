@@ -81,7 +81,6 @@ Status: **incomplete**. Circle back here to finish it.
 - File: `migrations/0084_remove_monthly_billing_cycle.sql`
 - Target: production database.
 - Blocker: no `DATABASE_URL` project secret reached this chat. `ADMIN_DATABASE_URL` does not drive migrations; it is for backups and role provisioning.
-- No Neon connection string was provided in this chat.
 - No production data was changed.
 
 Resume steps:
@@ -94,3 +93,45 @@ Resume steps:
 4. Verify the result:
    `SELECT billing_cycle, count(*) FROM subscriptions GROUP BY 1;` must show only `TERM` and `YEARLY`.
    `\d+ subscriptions` must show `chk_subscriptions_billing_cycle` with only those two values.
+
+## 2026-12-19 — Deploy workflow blockers
+
+The Deploy workflow (`.github/workflows/deploy.yml`) cannot deploy yet. Every
+recent run fails at the remote SSH step.
+
+- **Missing staging secrets.** `STAGING_SSH_HOST`, `STAGING_SSH_USER`,
+  `STAGING_SSH_KEY`, `STAGING_DEPLOY_PATH` are not set. The action
+  `.github/actions/remote-deploy/action.yml` stops with
+  `ssh-private-key argument is empty`.
+- **Missing staging variable.** The `staging` environment has no
+  `STAGING_DOMAIN` variable, so the URL and smoke test are empty.
+- **Missing production environment.** The `production` environment does not
+  exist in GitHub. It must be created with a required reviewer, plus
+  `PRODUCTION_SSH_HOST`, `PRODUCTION_SSH_USER`, `PRODUCTION_SSH_KEY`,
+  `PRODUCTION_DEPLOY_PATH` secrets and a `PRODUCTION_DOMAIN` variable.
+- **No runner access.** This chat has no `gh` CLI and no GitHub token, so it
+  cannot start the workflow by hand. Use Actions → Deploy → Run workflow after
+  the settings above exist, and after CI is green on the commit.
+- **Migration 0084 is still unapplied** (see the section above). The workflow
+  runs `migrate` before the API starts, so the first successful deploy also
+  applies it.
+
+Fix the settings, then re-run the workflow. No production data has changed.
+
+## 2026-12-19 — migration 0084 tested on local PostgreSQL 18
+
+A scratch PostgreSQL 18.7 server (port 55433) ran migrations `0000`–`0083`
+cleanly. Three test subscriptions were seeded: `MONTHLY`, `TERM`, `YEARLY`.
+Then `0084_remove_monthly_billing_cycle.sql` applied once through
+`cmd/migrate`:
+
+- `MONTHLY` became `TERM`; `TERM` and `YEARLY` were unchanged.
+  `SELECT billing_cycle, count(*) FROM subscriptions GROUP BY 1` gave
+  `TERM 2`, `YEARLY 1`.
+- The column default is `'TERM'`.
+- `chk_subscriptions_billing_cycle` allows only `TERM` and `YEARLY`.
+- An insert with `MONTHLY` now fails with a check constraint error.
+- The column comment and the `schema_migrations` row are present.
+
+This proves the SQL on PostgreSQL 18. It does not change production; the
+production run is still blocked as listed above.
