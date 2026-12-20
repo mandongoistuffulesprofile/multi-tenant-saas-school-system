@@ -220,5 +220,7 @@ func MetricsHandler() gin.HandlerFunc {
 				k.method, k.route, stat.count)
 		}
 		metricsMu.Unlock()
+
+		writeWebVitalsMetrics(c.Writer)
 	}
 }

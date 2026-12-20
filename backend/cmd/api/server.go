@@ -412,6 +412,11 @@ func Run() error {
 		return "ip:" + c.ClientIP()
 	}), sealed.NewHandler(sealedService).VerifyDocument)
 
+	// Field Core Web Vitals samples from the SPA. Public because sign-in and
+	// signed-out pages report timings too; the client sends no cookies and the
+	// handler accepts only bounded, non-identifying values.
+	router.POST("/api/v1/web-vitals", middleware.WebVitalsHandler())
+
 	// Outbound SMS dispatcher: drains QUEUED outbound_messages (SMS) with retries.
 	// Follows the outbox pattern: claim inside tx, commit, dispatch outside tx,
 	// then resolve status. Never performs HTTP inside an open transaction.

@@ -26,6 +26,7 @@ var publicRoutes = map[string]string{
 	"POST /webhooks/mpesa/c2b": "M-Pesa callback; authenticated by MPESA_WEBHOOK_TOKEN and the IP allowlist",
 	"POST /webhooks/mpesa/stk": "M-Pesa callback; authenticated by MPESA_WEBHOOK_TOKEN and the IP allowlist",
 	"GET /v/:token":            "public result verification for a printed report card",
+	"POST /api/v1/web-vitals":  "field Core Web Vitals sample from the SPA; unauthenticated, bounded, no cookies",
 
 	"GET /health":       "load-balancer liveness probe",
 	"GET /health/ready": "load-balancer readiness probe",

@@ -11,8 +11,10 @@ import { installSyncHooks, registerBackgroundSync } from "./lib/sync";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
 import { bootstrapSession } from "./lib/bootstrapSession";
 import { captureClientSource } from "./lib/clientSource";
+import { initWebVitals } from "./lib/webVitals";
 
 captureClientSource();
+initWebVitals();
 installSyncHooks();
 registerServiceWorker();
 // After the SW is ready, ask the browser to flush the outbox when the
