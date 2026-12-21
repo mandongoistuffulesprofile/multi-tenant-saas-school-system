@@ -1124,6 +1124,26 @@ export interface TenantUsage {
   updated_at: Timestamp;
 }
 
+export interface IntegrationHealth {
+  name: string;
+  channel?: string;
+  status: string; // healthy, degraded, down, unconfigured
+  success_rate: number | null;
+  callback_lag: string | null;
+  queue_depth?: number | null;
+}
+
+export interface IntegrationPingResult {
+  name: string;
+  ok?: boolean;
+  status?: string;
+  latency_ms?: number;
+  message?: string;
+  configured_channels?: number;
+  checked?: string;
+  note?: string;
+}
+
 export interface Export {
   export_id: ID;
   tenant_id: ID;

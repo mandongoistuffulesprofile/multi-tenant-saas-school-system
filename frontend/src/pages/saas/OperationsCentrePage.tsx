@@ -9,10 +9,17 @@ import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { useToast } from "../../components/toast/ToastProvider";
 import { api } from "../../lib/api";
 import { formatStatus } from "../../lib/status";
-import { Tenant, TenantUsage, Plan, Subscription } from "../../lib/types";
+import {
+  Tenant,
+  TenantUsage,
+  Plan,
+  Subscription,
+  IntegrationHealth,
+  IntegrationPingResult,
+} from "../../lib/types";
 import { SharpShield } from "../../components/icons";
 
-interface AssistanceRequest {
+type AssistanceRequest = {
   request_id: string;
   user_id: string;
   identifier: string;
@@ -25,6 +32,18 @@ interface AssistanceRequest {
   created_at: string;
   resolved_at?: string;
   resolution_method?: string;
+};
+
+type IntegrationRow = {
+  name: string;
+  status: string;
+  rate: string;
+  lag: string;
+};
+
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { response?: { data?: { message?: string } } };
+  return e?.response?.data?.message || fallback;
 }
 
 interface IssuedCode {
@@ -46,7 +65,7 @@ export default function OperationsCentrePage() {
   const [usage, setUsage] = useState<TenantUsage[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subs, setSubs] = useState<Subscription[]>([]);
-  const [health, setHealth] = useState<any[]>([]);
+  const [health, setHealth] = useState<IntegrationHealth[]>([]);
 
   const [assistance, setAssistance] = useState<AssistanceRequest[]>([]);
   const [pendingHelp, setPendingHelp] = useState(0);
@@ -82,7 +101,7 @@ export default function OperationsCentrePage() {
       api.get<TenantUsage[]>("/platform/usage"),
       api.get<Plan[]>("/platform/plans"),
       api.get<Subscription[]>("/platform/subscriptions"),
-      api.get<any[]>("/platform/integrations"),
+      api.get<IntegrationHealth[]>("/platform/integrations"),
     ]);
 
     const anyFulfilled = results.some((r) => r.status === "fulfilled");
@@ -135,8 +154,8 @@ export default function OperationsCentrePage() {
       });
       setConfirmReset(null);
       await refreshAssistance();
-    } catch (err: any) {
-      setAssistError(err.response?.data?.message || "Could not issue a reset code.");
+    } catch (err) {
+      setAssistError(apiErrorMessage(err, "Could not issue a reset code."));
       setConfirmReset(null);
     } finally {
       setIssuing(false);
@@ -156,7 +175,7 @@ export default function OperationsCentrePage() {
   const pingGateway = async (name: string) => {
     setPinging(name);
     try {
-      const res = await api.post("/platform/integrations/ping", { name });
+      const res = await api.post<IntegrationPingResult>("/platform/integrations/ping", { name });
       toast(`${name} responded healthy in ${res.data?.latency_ms ?? 180} ms.`, {
         title: "Gateway check passed",
         type: "success",
@@ -201,6 +220,12 @@ export default function OperationsCentrePage() {
   const apiSuccess = healthy + alerts > 0 ? Math.round((healthy / (healthy + alerts)) * 100) : null;
   const latestUsage = usage[0];
   const filteredAssistance = assistance.filter((r) => assistFilter === "ALL" || r.status === assistFilter);
+  const healthRows: IntegrationRow[] = health.map((h) => ({
+    name: h.name,
+    status: h.status,
+    rate: h.success_rate != null ? `${h.success_rate}%` : "—",
+    lag: h.callback_lag ?? "—",
+  }));
 
   return (
     <div className="p-4 space-y-6">
@@ -363,7 +388,7 @@ export default function OperationsCentrePage() {
         </form>
 
         <DataTable
-          data={filteredAssistance as any[]}
+          data={filteredAssistance}
           columns={[
             { key: "identifier", header: "User" },
             {
@@ -419,18 +444,13 @@ export default function OperationsCentrePage() {
       <Card className="p-4">
         <h3 className="text-heading mb-3">Integration Health</h3>
         <DataTable
-          data={health.map((h) => ({
-            name: h.name,
-            status: h.status,
-            rate: h.success_rate != null ? `${h.success_rate}%` : "—",
-            lag: h.callback_lag ?? "—",
-          }))}
+          data={healthRows}
           columns={[
             { key: "name", header: t("name") },
             {
               key: "status",
               header: t("status"),
-              render: (row: any) => (
+              render: (row: IntegrationRow) => (
                 <Badge
                   variant={
                     row.status === "healthy" ? "success" : row.status === "degraded" ? "warning" : "danger"
@@ -445,7 +465,7 @@ export default function OperationsCentrePage() {
             {
               key: "ping",
               header: "Check",
-              render: (row: any) => (
+              render: (row: IntegrationRow) => (
                 <Button
                   size="sm"
                   variant="secondary"
