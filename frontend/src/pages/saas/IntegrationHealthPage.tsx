@@ -5,18 +5,19 @@ import Card from "../../components/atoms/Card";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { formatStatus } from "../../lib/status";
+import type { IntegrationHealth } from "../../lib/types";
 
 export default function IntegrationHealthPage() {
   const { t } = useTranslation();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
-  const [integrations, setIntegrations] = useState<any[]>([]);
+  const [integrations, setIntegrations] = useState<IntegrationHealth[]>([]);
 
   useEffect(() => {
     let alive = true;
     // Derived from real data: M-Pesa rows come from mpesa_stk_requests and
     // fee_payments callback lag; unconfigured providers are reported as such.
     api
-      .get("/platform/integrations")
+      .get<IntegrationHealth[]>("/platform/integrations")
       .then((r) => {
         if (!alive) return;
         setIntegrations(Array.isArray(r.data) ? r.data : []);
@@ -39,9 +40,9 @@ export default function IntegrationHealthPage() {
           data={integrations}
           columns={[
             { key: "name", header: t("name") },
-            { key: "channel", header: t("saas.channel"), render: (row: any) => row.channel || "—" },
-            { key: "status", header: t("status"), render: (row: any) => <BadgeVariant row={row} /> },
-            { key: "success_rate", header: t("saas.success_rate"), render: (row: any) => row.success_rate != null ? `${row.success_rate}%` : "—" },
+            { key: "channel", header: t("saas.channel"), render: (row: IntegrationHealth) => row.channel || "—" },
+            { key: "status", header: t("status"), render: (row: IntegrationHealth) => <BadgeVariant row={row} /> },
+            { key: "success_rate", header: t("saas.success_rate"), render: (row: IntegrationHealth) => row.success_rate != null ? `${row.success_rate}%` : "—" },
             { key: "callback_lag", header: t("saas.callback_lag") },
             { key: "queue_depth", header: t("saas.queue_depth") },
           ]}
@@ -53,7 +54,7 @@ export default function IntegrationHealthPage() {
   );
 }
 
-function BadgeVariant({ row }: { row: any }) {
+function BadgeVariant({ row }: { row: IntegrationHealth }) {
   const colors: Record<string, string> = {
     healthy: "bg-emerald-100 text-emerald-800 border-emerald-200",
     degraded: "bg-amber-100 text-amber-700",
