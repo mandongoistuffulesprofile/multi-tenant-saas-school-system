@@ -76,6 +76,17 @@ const PLANS = [
   },
 ];
 
+interface CreatedTenant {
+  tenant_id?: string;
+  plan_code?: string;
+  temp_password?: string;
+}
+
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { response?: { data?: { message?: string } } };
+  return e?.response?.data?.message || fallback;
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -90,7 +101,7 @@ export default function TenantOnboardingPage() {
   const navigate = useNavigate();
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createdTenant, setCreatedTenant] = useState<any>(null);
+  const [createdTenant, setCreatedTenant] = useState<CreatedTenant | null>(null);
   const [form, setForm] = useState({
     school_name: "",
     subdomain: "",
@@ -133,7 +144,7 @@ export default function TenantOnboardingPage() {
     setProcessing(true);
     setError(null);
     try {
-      const res = await api.post("/platform/tenants", {
+      const res = await api.post<CreatedTenant>("/platform/tenants", {
         school_name: form.school_name.trim(),
         subdomain: form.subdomain.toLowerCase().trim(),
         county: form.county.trim(),
@@ -143,8 +154,8 @@ export default function TenantOnboardingPage() {
         plan: form.plan,
       });
       setCreatedTenant(res.data);
-    } catch (err: any) {
-      setError(err.response?.data?.message || t("errors.failed_to_create_tenant", { defaultValue: "Failed to create tenant" }));
+    } catch (err: unknown) {
+      setError(apiErrorMessage(err, t("errors.failed_to_create_tenant", { defaultValue: "Failed to create tenant" })));
     } finally {
       setProcessing(false);
     }

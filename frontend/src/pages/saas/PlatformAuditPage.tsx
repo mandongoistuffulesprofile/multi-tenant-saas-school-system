@@ -5,23 +5,24 @@ import Card from "../../components/atoms/Card";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import EventsLog, { fetchPlatformEvents, type EventRow } from "../../components/organisms/EventsLog";
-import { AccessLog } from "../../lib/types";
 import Input from "../../components/atoms/Input";
 import { formatAuditNarrative } from "../../lib/auditNarrative";
 
 type View = "trail" | "live";
 
+type PlatformAuditRow = EventRow & { user_agent?: string };
+
 export default function PlatformAuditPage() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("trail");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
-  const [logs, setLogs] = useState<AccessLog[]>([]);
+  const [logs, setLogs] = useState<PlatformAuditRow[]>([]);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
     let alive = true;
     api
-      .get("/platform/audit")
+      .get<PlatformAuditRow[]>("/platform/audit")
       .then((r) => {
         if (!alive) return;
         setLogs(Array.isArray(r.data) ? r.data : []);
@@ -32,7 +33,7 @@ export default function PlatformAuditPage() {
   }, []);
 
   const filtered = logs.filter((l) =>
-    formatAuditNarrative(l as any).toLowerCase().includes(search.toLowerCase()) ||
+    formatAuditNarrative(l).toLowerCase().includes(search.toLowerCase()) ||
     (l.tenant_id || "").toString().toLowerCase().includes(search.toLowerCase())
   );
 
@@ -40,7 +41,7 @@ export default function PlatformAuditPage() {
   // to hand it the same endpoint this page already reads.
   const fetchEvents = useCallback(
     (params: { limit: number; offset: number; signal: AbortSignal }) =>
-      fetchPlatformEvents(params, api as unknown as { get: (url: string, cfg?: unknown) => Promise<{ data: unknown }> }) as Promise<EventRow[]>,
+      fetchPlatformEvents(params, api),
     [],
   );
 
@@ -95,12 +96,12 @@ export default function PlatformAuditPage() {
                 <DataTable
                   data={filtered}
                   columns={[
-                    { key: "accessed_at", header: t("common.timestamp"), render: (row: any) => String(row.accessed_at || "").replace("T", " ").slice(0, 19) },
-                    { key: "narrative", header: t("common.audit_what_happened"), render: (row: any) => formatAuditNarrative(row) },
-                    { key: "tenant_id", header: t("common.audit_school"), render: (row: any) => row.tenant_code || row.tenant_id || "—" },
+                    { key: "accessed_at", header: t("common.timestamp"), render: (row: PlatformAuditRow) => String(row.accessed_at || "").replace("T", " ").slice(0, 19) },
+                    { key: "narrative", header: t("common.audit_what_happened"), render: (row: PlatformAuditRow) => formatAuditNarrative(row) },
+                    { key: "tenant_id", header: t("common.audit_school"), render: (row: PlatformAuditRow) => row.tenant_code || row.tenant_id || "—" },
                     { key: "ip_address", header: t("common.audit_source_ip") },
                   ]}
-                  expandable={(row: any) => (
+                  expandable={(row: PlatformAuditRow) => (
                     <div className="text-xs space-y-1 font-mono">
                       <div><b>{t("common.audit_record")}:</b> {row.resource_type} / {row.resource_id}</div>
                       <div><b>{t("common.audit_source_ip")}:</b> {row.ip_address}</div>

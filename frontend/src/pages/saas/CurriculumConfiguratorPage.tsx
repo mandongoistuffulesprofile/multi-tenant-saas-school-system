@@ -10,30 +10,36 @@ import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { FormField } from "../../components/molecules/FormField";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
+import type { CurriculumVersion, LearningArea, Strand } from "../../lib/types";
+
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { response?: { data?: { message?: string } } };
+  return e?.response?.data?.message || fallback;
+}
 
 export default function SaaSCurriculumPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
-  const [versions, setVersions] = useState<any[]>([]);
-  const [areas, setAreas] = useState<any[]>([]);
-  const [strands, setStrands] = useState<any[]>([]);
+  const [versions, setVersions] = useState<CurriculumVersion[]>([]);
+  const [areas, setAreas] = useState<LearningArea[]>([]);
+  const [strands, setStrands] = useState<Strand[]>([]);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ version_label: "", description: "", effective_from: "2026-01-01" });
   const [saving, setSaving] = useState(false);
 
-  const [inspectVersion, setInspectVersion] = useState<any | null>(null);
-  const [toggleTarget, setToggleTarget] = useState<any | null>(null);
+  const [inspectVersion, setInspectVersion] = useState<CurriculumVersion | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<CurriculumVersion | null>(null);
   const [toggling, setToggling] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
     try {
       const [verRes, areaRes, strandRes] = await Promise.all([
-        api.get("/curriculum/versions"),
-        api.get("/curriculum/areas"),
-        api.get("/curriculum/strands"),
+        api.get<CurriculumVersion[]>("/curriculum/versions"),
+        api.get<LearningArea[]>("/curriculum/areas"),
+        api.get<Strand[]>("/curriculum/strands"),
       ]);
       setVersions(Array.isArray(verRes.data) ? verRes.data : []);
       setAreas(Array.isArray(areaRes.data) ? areaRes.data : []);
@@ -60,8 +66,8 @@ export default function SaaSCurriculumPage() {
       setCreateOpen(false);
       setForm({ version_label: "", description: "", effective_from: "2026-01-01" });
       await load();
-    } catch (err: any) {
-      toast(err?.response?.data?.message || "Could not create curriculum version.", { type: "error" });
+    } catch (err: unknown) {
+      toast(apiErrorMessage(err, "Could not create curriculum version."), { type: "error" });
     } finally {
       setSaving(false);
     }
@@ -89,8 +95,8 @@ export default function SaaSCurriculumPage() {
       );
       setToggleTarget(null);
       await load();
-    } catch (err: any) {
-      toast(err?.response?.data?.message || "Failed to update curriculum publication status.", { type: "error" });
+    } catch (err: unknown) {
+      toast(apiErrorMessage(err, "Failed to update curriculum publication status."), { type: "error" });
     } finally {
       setToggling(false);
     }
@@ -135,7 +141,7 @@ export default function SaaSCurriculumPage() {
             {
               key: "is_published",
               header: t("status"),
-              render: (row: any) => (
+              render: (row: CurriculumVersion) => (
                 <Badge variant={row.is_published ? "success" : "warning"}>
                   {row.is_published ? t("published") : t("draft")}
                 </Badge>
@@ -144,7 +150,7 @@ export default function SaaSCurriculumPage() {
             {
               key: "actions",
               header: t("actions"),
-              render: (row: any) => (
+              render: (row: CurriculumVersion) => (
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="secondary" onClick={() => setInspectVersion(row)}>
                     Inspect Areas

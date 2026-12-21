@@ -167,8 +167,8 @@ export default function SubscriptionsPage() {
     const plan = plans.find((p) => p.plan_id === s.plan_id);
     return {
       ...s,
-      school_name: (s as any).school_name || school?.school_name || s.tenant_id,
-      subdomain: (s as any).subdomain || school?.subdomain || "",
+      school_name: s.school_name || school?.school_name || s.tenant_id,
+      subdomain: s.subdomain || school?.subdomain || "",
       plan_name: plan?.name || s.plan_id,
     };
   });
