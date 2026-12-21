@@ -1,13 +1,14 @@
 package main
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 )
 
 func main() {
-	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	if err := Run(); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("Server stopped: %v", err)
+		slog.Error("server_stopped", "error", err)
+		os.Exit(1)
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -64,7 +64,7 @@ func (s *SMSService) SendSMS(ctx context.Context, to, message string) error {
 		// missing provider is an error so the outbox marks the row FAILED
 		// instead of reporting delivery that never happened.
 		if strings.EqualFold(os.Getenv("APP_ENV"), "development") {
-			log.Printf("[SMS MOCK] To: %s | Message: %s", to, message)
+			slog.Info("sms_mock", "to", to, "message", message)
 			return nil
 		}
 		return fmt.Errorf("sms provider is not configured (set AT_USERNAME and AT_API_KEY)")
@@ -125,7 +125,7 @@ func (s *SMSService) SendFeeReceiptAsync(phone, studentName, admNo, amountKES, b
 			amountKES, studentName, admNo, balanceKES, schoolName,
 		)
 		if err := s.SendSMS(ctx, phone, msg); err != nil {
-			log.Printf("[SMS ERROR] Failed sending receipt to %s: %v", phone, err)
+			slog.Error("sms_receipt_failed", "phone", phone, "error", err)
 		}
 	}()
 }

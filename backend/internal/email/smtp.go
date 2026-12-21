@@ -2,7 +2,7 @@ package email
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/smtp"
 	"os"
 	"strings"
@@ -30,7 +30,7 @@ func (s *smtpSender) Send(to, subject, body string) error {
 	// happened.
 	if strings.TrimSpace(s.user) == "" || strings.TrimSpace(s.pass) == "" {
 		if strings.EqualFold(os.Getenv("APP_ENV"), "development") {
-			log.Printf("[EMAIL MOCK] To: %s | From: %s <%s> | Subject: %s\n---\n%s\n---", to, s.fromName, s.from, subject, body)
+			slog.Info("email_mock", "to", to, "from_name", s.fromName, "from", s.from, "subject", subject, "body", body)
 			return nil
 		}
 		return fmt.Errorf("smtp provider is not configured (set SMTP_USER and SMTP_PASS)")

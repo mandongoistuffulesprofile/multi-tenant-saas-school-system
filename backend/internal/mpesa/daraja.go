@@ -13,7 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -117,7 +117,7 @@ func (s *Service) HandleC2B(c *gin.Context) {
 	if tx := middleware.TxFromGin(c); tx != nil && c.GetString(middleware.ContextTenantID) != "" {
 		if err := s.insertRawInbox(ctx, tx, c.GetString(middleware.ContextTenantID), amount, payload); err != nil {
 			// Do NOT acknowledge: a 5xx makes Safaricom retry.
-			log.Printf("mpesa: persist failed for trans %s: %v", payload.TransID, err)
+			slog.Error("mpesa_persist_failed", "trans_id", payload.TransID, "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"ResultCode": 1, "ResultDesc": "Temporary failure"})
 			return
 		}
@@ -131,7 +131,7 @@ func (s *Service) HandleC2B(c *gin.Context) {
 	if err != nil {
 		// Unknown shortcode: accept and park it for manual review rather than
 		// making Safaricom retry forever.
-		log.Printf("mpesa: unknown shortcode %s for trans %s: %v", payload.BusinessShortCode, payload.TransID, err)
+		slog.Warn("mpesa_unknown_shortcode", "shortcode", payload.BusinessShortCode, "trans_id", payload.TransID, "error", err)
 		c.JSON(http.StatusOK, gin.H{"ResultCode": 0, "ResultDesc": "Accepted for review"})
 		return
 	}
@@ -141,7 +141,7 @@ func (s *Service) HandleC2B(c *gin.Context) {
 	})
 	if err != nil {
 		// Do NOT acknowledge: a 5xx makes Safaricom retry.
-		log.Printf("mpesa: persist failed for trans %s: %v", payload.TransID, err)
+		slog.Error("mpesa_persist_failed", "trans_id", payload.TransID, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"ResultCode": 1, "ResultDesc": "Temporary failure"})
 		return
 	}
@@ -291,9 +291,9 @@ func (s *Service) ProcessInbox(ctx context.Context, limit int) (int, error) {
 					    next_attempt_at = now() + (LEAST(3600, power(2, attempts)) || ' seconds')::interval,
 					    processing_status = CASE WHEN attempts + 1 >= 10 THEN 'MANUAL_REVIEW' ELSE 'PENDING' END
 					WHERE inbox_id = $2`, processErr.Error(), it.id)
-				log.Printf("mpesa: allocation failed for %s: %v", it.transID, processErr)
+				slog.Error("mpesa_allocation_failed", "trans_id", it.transID, "error", processErr)
 				if recordErr != nil {
-					log.Printf("mpesa: could not record failure for %s: %v", it.transID, recordErr)
+					slog.Error("mpesa_failure_record_failed", "trans_id", it.transID, "error", recordErr)
 					return recordErr // don't fail the whole batch; the caller logs it
 				}
 				return nil
@@ -309,7 +309,7 @@ func (s *Service) ProcessInbox(ctx context.Context, limit int) (int, error) {
 		})
 		if err != nil {
 			// Log error but continue processing other tenants
-			log.Printf("mpesa: tenant tx failed for %s: %v", it.tenantID, err)
+			slog.Error("mpesa_tenant_tx_failed", "tenant_id", it.tenantID, "error", err)
 			continue
 		}
 		processed++
@@ -453,9 +453,9 @@ func (s *Service) StartWorker(ctx context.Context, interval time.Duration) {
 			return
 		case <-ticker.C:
 			if n, err := s.ProcessInbox(ctx, 50); err != nil {
-				log.Printf("mpesa worker: %v", err)
+				slog.Error("mpesa_worker_failed", "error", err)
 			} else if n > 0 {
-				log.Printf("mpesa worker: allocated %d payment(s)", n)
+				slog.Info("mpesa_worker_allocated", "count", n)
 			}
 		}
 	}

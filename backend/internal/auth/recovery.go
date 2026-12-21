@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -349,9 +349,9 @@ func (h *Handler) RequestPasswordAssistance(c *gin.Context) {
 	if userID, err := h.findActiveUser(ctx, identifier); err == nil {
 		tenantID := h.userTenant(ctx, userID)
 		if err := h.queuePasswordAssistance(ctx, userID, tenantID, note); err != nil {
-			log.Printf("password assistance: could not queue request for user %s: %v", userID, err)
+			slog.Error("password_assistance_queue_failed", "user_id", userID, "error", err)
 		} else {
-			log.Printf("password assistance: request queued for tenant %q", tenantID)
+			slog.Info("password_assistance_queued", "tenant_id", tenantID)
 		}
 	}
 
@@ -569,7 +569,7 @@ func (h *Handler) IssueResetCodeForRequest(c *gin.Context) {
 		       resolved_at = now(), resolution_method = 'CODE_ISSUED'
 		 WHERE user_id = $1 AND status = 'PENDING'`, userID, adminID)
 
-	log.Printf("password assistance: admin %s issued a reset code for user %s", adminID, userID)
+	slog.Info("password_reset_code_issued", "admin_id", adminID, "user_id", userID)
 	c.JSON(http.StatusOK, gin.H{
 		"code":               code,
 		"expires_at":         expiresAt,
@@ -618,7 +618,7 @@ func (h *Handler) IssueResetCodeByEmail(c *gin.Context) {
 		       resolved_at = now(), resolution_method = 'CODE_ISSUED'
 		 WHERE user_id = $1 AND status = 'PENDING'`, userID, adminID)
 
-	log.Printf("password assistance: admin %s issued a reset code for user %s", adminID, userID)
+	slog.Info("password_reset_code_issued", "admin_id", adminID, "user_id", userID)
 	c.JSON(http.StatusOK, gin.H{
 		"code":               code,
 		"expires_at":         expiresAt,
@@ -757,11 +757,11 @@ func (h *Handler) resolvePendingAssistance(ctx context.Context, userID string) {
 		   SET status = 'RESOLVED', resolved_at = now(),
 		       resolution_method = COALESCE(NULLIF(resolution_method, ''), 'PASSWORD_CHANGED')
 		 WHERE user_id = $1 AND status = 'PENDING'`, userID); err != nil {
-		log.Printf("auth: could not resolve password assistance for %s: %v", userID, err)
+		slog.Error("password_assistance_resolve_failed", "user_id", userID, "error", err)
 		return
 	}
 	if err := tx.Commit(); err != nil {
-		log.Printf("auth: could not commit password assistance resolution for %s: %v", userID, err)
+		slog.Error("password_assistance_resolve_commit_failed", "user_id", userID, "error", err)
 	}
 }
 

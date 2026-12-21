@@ -6,7 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -216,9 +216,9 @@ func (s *MpesaService) ProcessSTKCallback(ctx context.Context, tenantID uuid.UUI
 						    callback_received_at = NOW(), callback_payload = $4, updated_at = NOW()
 						WHERE tenant_id = $1 AND checkout_request_id = $2`,
 						tenantID.String(), stk.CheckoutRequestID, stk.ResultCode, body); err != nil {
-						log.Printf("daraja: could not mark STK %s failed: %v", stk.CheckoutRequestID, err)
+						slog.Error("stk_mark_failed_failed", "checkout_request_id", stk.CheckoutRequestID, "error", err)
 					} else if err := tx.Commit(); err != nil {
-						log.Printf("daraja: could not commit failed STK %s: %v", stk.CheckoutRequestID, err)
+						slog.Error("stk_failed_commit_failed", "checkout_request_id", stk.CheckoutRequestID, "error", err)
 					}
 				}
 			}

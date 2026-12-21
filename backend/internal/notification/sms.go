@@ -3,7 +3,7 @@ package notification
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -46,7 +46,7 @@ func (s *SMSService) SendAbsenteeismAlert(ctx context.Context, recipientPhone, s
 func (s *SMSService) dispatchSMS(ctx context.Context, phone, message string) error {
 	if s.apiKey == "" || s.apiKey == "sandbox" {
 		// Log in development/sandbox mode without spending real SMS credits
-		log.Printf("📢 [SMS DISPATCH SIMULATION] To: %s | Message: %s", phone, message)
+		slog.Info("sms_dispatch_simulated", "to", phone, "message", message)
 		return nil
 	}
 

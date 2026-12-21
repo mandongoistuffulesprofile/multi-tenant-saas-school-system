@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
-	"log"
+	"log/slog"
 	"math/rand"
 	"sync"
 	"time"
@@ -66,7 +66,7 @@ func ConnectWithSettings(databaseURL string, ps poolSettings) (*DB, error) {
 	}
 
 	d := &DB{DB: db, cb: newCircuitBreaker(5, 30*time.Second)}
-	log.Printf("Database connected (max_open=%d max_idle=%d)", ps.MaxOpenConns, ps.MaxIdleConns)
+	slog.Info("database_connected", "max_open", ps.MaxOpenConns, "max_idle", ps.MaxIdleConns)
 	return d, nil
 }
 

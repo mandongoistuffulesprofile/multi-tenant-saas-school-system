@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"regexp"
@@ -1077,7 +1077,7 @@ func logInvoiceTransition(tx *sqlx.Tx, tenantID, invoiceID, fromState, toState, 
 	// failed insert aborts the caller's transaction and the invoice change it was
 	// logging fails with an error that points at the wrong statement.
 	if _, err := tx.ExecContext(ctx, `SAVEPOINT invoice_transition_log`); err != nil {
-		log.Printf("finance: could not open savepoint for invoice transition log: %v", err)
+		slog.Error("invoice_transition_savepoint_failed", "error", err)
 		return
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -1086,14 +1086,14 @@ func logInvoiceTransition(tx *sqlx.Tx, tenantID, invoiceID, fromState, toState, 
 		VALUES ($1, 'invoice', $2, $3, $4, $5, $6, $7)`,
 		tenantID, invoiceID, fromState, toState, event, actorID, reason,
 	); err != nil {
-		log.Printf("finance: could not log invoice transition %s->%s: %v", fromState, toState, err)
+		slog.Error("invoice_transition_log_failed", "from", fromState, "to", toState, "error", err)
 		if _, rbErr := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT invoice_transition_log`); rbErr != nil {
-			log.Printf("finance: could not roll back transition-log savepoint: %v", rbErr)
+			slog.Error("invoice_transition_savepoint_rollback_failed", "error", rbErr)
 		}
 		return
 	}
 	if _, err := tx.ExecContext(ctx, `RELEASE SAVEPOINT invoice_transition_log`); err != nil {
-		log.Printf("finance: could not release transition-log savepoint: %v", err)
+		slog.Error("invoice_transition_savepoint_release_failed", "error", err)
 	}
 }
 

@@ -3,7 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -29,7 +29,7 @@ func RunMigrations(ctx context.Context, pool *pgxpool.Pool, migrationsDir string
 	// 2. Discover ONLY root-level migration files (non-recursive)
 	entries, err := os.ReadDir(migrationsDir)
 	if err != nil {
-		log.Printf("⚠️ Notice: Could not read migrations directory (%s): %v. Skipping auto-migrations.", migrationsDir, err)
+		slog.Warn("migrations_directory_unreadable", "dir", migrationsDir, "error", err)
 		return nil
 	}
 
@@ -52,7 +52,7 @@ func RunMigrations(ctx context.Context, pool *pgxpool.Pool, migrationsDir string
 	sort.Strings(files)
 
 	if len(files) == 0 {
-		log.Printf("⚠️ No root-level migration files (00XX_*.sql) found in %s", migrationsDir)
+		slog.Warn("migrations_not_found", "dir", migrationsDir)
 		return nil
 	}
 
@@ -75,7 +75,7 @@ func RunMigrations(ctx context.Context, pool *pgxpool.Pool, migrationsDir string
 			return fmt.Errorf("failed reading migration file %s: %w", relName, err)
 		}
 
-		log.Printf("⚡ Applying database migration: %s", relName)
+		slog.Info("migration_applying", "file", relName)
 		_, err = pool.Exec(ctx, string(content))
 		if err != nil {
 			return fmt.Errorf("migration failed in %s: %w", relName, err)
@@ -85,7 +85,7 @@ func RunMigrations(ctx context.Context, pool *pgxpool.Pool, migrationsDir string
 		if err != nil {
 			return fmt.Errorf("failed recording migration %s: %w", relName, err)
 		}
-		log.Printf("✅ Migration successfully applied: %s", relName)
+		slog.Info("migration_applied", "file", relName)
 	}
 
 	return nil

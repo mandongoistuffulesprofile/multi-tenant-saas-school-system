@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"log/slog"
 	"net/http"
 	"os"
@@ -96,11 +95,11 @@ func Run() error {
 	smsService := sms.NewSMSService()
 	if cfg.AppEnv == "development" {
 		auth.SetDevSMSSender()
-		log.Printf("OTP delivery: stdout logger (development only)")
+		slog.Info("otp_delivery_stdout", "app_env", cfg.AppEnv)
 	} else {
 		auth.SetSMSSender(smsService)
 		if !smsService.Configured() {
-			log.Printf("OTP delivery: SMS provider not configured; OTP requests will return OTP_SEND_FAILED")
+			slog.Warn("otp_delivery_sms_not_configured")
 		}
 	}
 
@@ -1164,9 +1163,10 @@ func Run() error {
 	}
 
 	go func() {
-		log.Printf("Server starting on port %s", cfg.Port)
+		slog.Info("server_starting", "port", cfg.Port)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Server failed: %v", err)
+			slog.Error("server_failed", "error", err)
+			os.Exit(1)
 		}
 	}()
 
@@ -1174,7 +1174,7 @@ func Run() error {
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
 
-	log.Println("Shutting down server...")
+	slog.Info("server_shutting_down")
 	stopAlloc()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
