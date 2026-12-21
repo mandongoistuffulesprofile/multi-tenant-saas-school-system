@@ -361,9 +361,8 @@ Change any of them only as its own planned slice with a migration:
   `shuleyetu-` in `frontend/public/sw.js`. Change them only with a cache
   migration.
 - **Developer defaults and demo data** — `no-reply@shuleyetu.local` and
-  `support@shuleyetu.local` defaults in `backend/internal/config/config.go`,
-  `DEMO_LOGINS.txt`, `server/mockApi.ts`, demo passwords in
-  `scripts/ui-screenshots/routes.mjs`, and package names in `package.json`.
+  `support@shuleyetu.local` defaults in   `backend/internal/config/config.go`, `server/mockApi.ts`, demo passwords
+  in `scripts/ui-screenshots/routes.mjs`, and package names in `package.json`.
   Production sets real values in `.env.prod`, and none of these show on a
   public surface.
 - **History and notes** — old names in audit notes, handover docs and archived

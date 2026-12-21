@@ -1,11 +1,38 @@
-# Termly — Kenyan Primary School Management SaaS
-Unexpected yet delightful events, which serve no purpose other than to make us smile or enhance an experience, can have a profound impact on how a person feels about or remembers your brand. 
-The same can be said for a product just working — getting the basics right. To paraphrase an analogy from a talk Jared M. Spool gave, which has stuck with me:
+# Termly — school management SaaS for Kenyan CBC schools
 
-You expect your hotel room to have basic things like toilet paper, bed sheets and a towel. You wouldn’t thank the hotel, or refer your friends based on this — but you’d be annoyed if they didn’t meet these basic needs. Similarly, you may be delighted by and grateful for things like a warm welcome on check-in, extra luxuries like free toiletries, or nice art on the wall… You wouldn’t necessarily be disappointed if you didn’t get those extra things, as you didn’t need or expect them — but you may be more likely to return to, or refer the hotel.
+Termly runs the school day, the term and the fee book in one place for Kenyan
+CBC schools (PP1 to Grade 9). Teachers mark attendance and record CBC
+assessments. School administrators manage enrolment, fees, M-Pesa receipts and
+report cards. Parents see progress, fees and consent notices on a phone. The
+interface is in English and Kiswahili, and it keeps working when the network
+drops.
 
+One deployment serves many schools. Each school gets its own address
+(`<school>.termly.co.ke`), its own sign-in and its own data boundary, enforced
+by PostgreSQL row-level security. A platform console onboards schools, manages
+subscriptions and handles support. The reference deployment is 10 schools on
+one VPS (4 vCPU, 8 GB RAM, 100 GB SSD).
 
-Multi-tenant school management system: **Go + Gin + PostgreSQL 18 + Redis** API and a **React + TypeScript + Vite** frontend.
+**Stack:** Go 1.26 + Gin + PostgreSQL 18 + Redis 7 API; React 18 + TypeScript
++ Vite SPA shipped as an installable PWA; Docker Compose behind Caddy with
+automatic TLS.
+
+**Status:** production-ready for a school group of about 10 schools. CI
+builds the API and SPA, applies every migration twice, checks tenant isolation
+and checks that SPA API calls match registered routes, runs the Go and Vitest
+suites, runs a real backup-and-restore drill, brings up the production Compose
+stack and signs in through it, scans the built images, and runs dependency and
+secret scans. See [docs/PROD_READINESS.md](docs/PROD_READINESS.md) for the
+evidence checklist and [SECURITY.md](SECURITY.md) for the security model.
+
+**Public brand:** Termly (`termly.co.ke`). Older names (Shule Yetu, SkulApp)
+remain only in internal identifiers and history so live data and sessions are
+not broken; see [docs/BRAND_AND_LAUNCH.md](docs/BRAND_AND_LAUNCH.md).
+
+**Project docs:** [Architecture](ARCHITECTURE.md) ·
+[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
+[Changelog](CHANGELOG.md) · [Runbook](docs/RUNBOOK.md) ·
+[Monitoring](docs/MONITORING.md) · [Service levels](docs/SLO.md).
 
 ## Repository layout
 
@@ -155,7 +182,7 @@ Only Caddy publishes ports 80/443. PostgreSQL, Redis and the API stay on the pri
 
 On a fresh Ubuntu/Debian VPS, `sudo -E bash scripts/provision_production_server.sh app.termly.co.ke termly.co.ke` installs Docker, configures UFW, generates `.env.prod` with fresh secrets and runs the deploy. The second argument is `PLATFORM_DOMAIN`; set `COMPLEMENT_HOSTS` in the environment to write the first school hosts. Point DNS at the VPS first; the health gate uses HTTPS.
 
-Secrets (`DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`) must come from the environment or a secret manager. `DATABASE_URL` and `REDIS_URL` may point at external services; for the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. `DATABASE_URL_UNPOOLED` is optional for migrations through a pooler. `ADMIN_DATABASE_URL` is required for backups and role provisioning. `AWS_ENDPOINT_URL` may be blank for AWS S3. Never commit `.env.prod`.
+Secrets (`DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`) must come from the environment or a secret manager. `DATABASE_URL` and `REDIS_URL` may point at external services; for the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. `DATABASE_URL_UNPOOLED` is optional for migrations through a pooler. `ADMIN_DATABASE_URL` is required for backups and role provisioning. `AWS_ENDPOINT_URL` may be blank for AWS S3. Never commit `.env.prod`.
 
 ## Report cards and PDFs
 

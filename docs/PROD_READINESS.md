@@ -1,115 +1,109 @@
-# Production readiness — verified 2026-11-11
+# Production readiness
 
-This is the evidence-backed status, not a feature wish list.
+Verified on 2026-12-21 for the reference deployment: **about 10 schools on one
+VPS** (4 vCPU, 8 GB RAM, 100 GB SSD, Docker Compose, Caddy TLS). This is the
+evidence-backed status, not a feature wish list.
 
-## Verified now
+## Covered by CI on every push
 
-| Check | Result |
+| Check | Where |
 | --- | --- |
-| `go build ./...`, `go vet ./...` | Pass |
-| `go test ./... -count=1` with `TEST_DATABASE_URL` (migrated database) | Pass: RLS, finance/mpesa/outbox isolation + concurrency, reports |
-| Frontend `npx tsc --noEmit` | Pass |
-| Frontend `npm run build` | Pass (lockfile committed; `npm ci` reproducible) |
-| Frontend `npm test` (Vitest) | Pass: 8 tests covering cached-session restore/expiry and the session bootstrap (expired access cookie, offline, explicit refresh rejection); run in CI after the build and type check |
-| `GET /reports/cards/:card_id/pdf` | Pass: server-side PDF from the stored card, role-gated and audited (see *Report card PDFs*) |
-| SPA auth | HttpOnly cookies (`withCredentials`), CSRF double-submit header on unsafe methods, single-flight refresh; no token persisted to localStorage |
-| Offline-first auth | Non-sensitive identity/roles cached (never tokens) so an offline reload still renders the app and can flush the sync queue; explicit 401/403 clears it |
-| Credential lifecycle | No passwords in seeds or docs; `cmd/devuser`/`cmd/setpassword` generate 24-char unambiguous passwords (argon2id, unique per-user salt) and print them once; passwords persist and are reusable for normal logins (no rotation per sign-in). Login lockout + tenant membership resolution tested under FORCE RLS; email reset token is hashed, one-shot, policy-checked, and revokes sessions/refresh tokens. UI covers email link (`/auth/reset?token=…`), security questions, and platform-issued support codes (`/forgot-password`); SMS is not used for password recovery. |
-| Password recovery | Free self-service via three security questions (argon2id-hashed answers) plus a SaaS-admin last-resort queue with one-time codes. Flow, controls and runbook below. |
-| Docker images | `skulapp-api:latest` and `skulapp-web:latest` build from the committed Dockerfiles |
-| Compose stack (`infrastructure/docker/docker-compose.prod.yml`) on a fresh PostgreSQL 18 volume | Previously verified with 24 migrations, 127 tables, 107 policies. Migrations 0026–0027 (password recovery) also apply cleanly with `cmd/migrate`; a full fresh-volume re-run is pending. |
-| `GET /health` / `GET /health/ready` inside the stack | `{"status":"healthy"}` / `{"status":"ready"}` |
-| Web container | Serves the built SPA (`index.html`) |
-| FORCE RLS | `relrowsecurity=true` and `relforcerowsecurity=true` on every tenant table, including the five enrolled by `0030_rls_remaining_tables.sql`; `0028`/`0030` add platform-admin bypass policies |
-| `TestTenantRLS` | Pass: no-context reads return 0 rows; cross-tenant update affects 0 rows |
-| M-Pesa inbox / outbox workers | Started by the API (`mpesa.StartWorker`, `outbox.StartWorker`) |
-| CI (`.github/workflows/ci.yml`) | Postgres 18 + Redis services; build, vet, migrations (twice), full test suite; frontend `npm ci`, build, blocking type check and `npm test` |
-| Monitoring (optional profile) | `uptime-kuma` in `infrastructure/docker/docker-compose.prod.yml`; runbook in `docs/MONITORING.md` |
+| `go build ./...`, `go vet ./...`, `go test ./... -count=1` | `backend` job |
+| Fresh database migration, idempotency and table count | `migrations` job |
+| Tenant isolation through a non-superuser role (`cmd/rlscheck`) | `backend` job |
+| Offline JWT rejection, route guards, tenant middleware | Go unit/integration tests |
+| `npm ci`, Vite build, bundle budget, `tsc --noEmit`, Vitest | `frontend` job |
+| SPA API calls match registered API routes | `frontend` job |
+| Screenshot manifest matches `App.tsx` | `frontend` job |
+| Seeded stack, real build and critical routes over HTTP | `screenshot-smoke` job |
+| Real `pg_dump`, checksum check and restore into a scratch database | `restore-drill` job |
+| Production Compose: build, migrate twice, ready gate, bootstrap login | `prod-compose` job |
+| Trivy scan of the built API and web images (CRITICAL/HIGH) | `image-scan` job |
+| `govulncheck`, `npm audit`, `golangci-lint`, secret scan | `security` job |
+| Proxy/health behaviour of the root preview server | `node-proxy` job |
 
-### Deployment fixes verified in this pass
+Deploy and rollback workflows exist in `.github/workflows/deploy.yml` and
+`rollback.yml`. They need the environment secrets and domain variables before
+they can run against a real host.
 
-- Postgres 18 requires the data volume at `/var/lib/postgresql` (not `.../data`); the prod compose file now uses the correct path.
-- The baseline dump references `extensions.uuid_generate_v4()`. `cmd/migrate` now bootstraps `CREATE SCHEMA IF NOT EXISTS extensions` and `uuid-ossp` before applying migrations, so a brand-new database migrates unattended.
-- FORCE RLS hid `tenant_memberships` during login, so every sign-in failed on an RLS-enforced database. Migration `0025_tenant_membership_self_access.sql` adds a self-select policy; login now reads memberships in a transaction scoped by `app.current_user_id`, and `TestTenantRLS` covers it.
-- The ETag middleware buffered every response but flushed only GET bodies, so login and reset calls returned `200` with `Content-Length: 0`; the SPA could not read `token_pair` or reset confirmations. Only GET responses are buffered now, and `middleware/cache_test.go` covers write bodies, ETags, and 304s.
+## Production baseline
 
-### Password recovery (free, no SMS)
+| Area | State |
+| --- | --- |
+| Schema | `migrations/0001_baseline.sql` plus 80 incremental migrations (81 total); checksummed, advisory-locked runner. |
+| Tenant isolation | FORCE RLS on every tenant table; transaction-local `set_config`; platform-admin bypass policies; explicit `tenant_id` predicates as a second layer. |
+| Auth | Argon2id; 15-minute HS256 JWT with issuer/audience check; rotating refresh tokens; HttpOnly cookies with CSRF double-submit; Redis rate limits and lockouts. |
+| Recovery | Three hashed security questions, or a one-time code issued by a platform admin after verification; codes are single-use, 30-minute expiry. |
+| Money | Exact decimals (`NUMERIC` + `shopspring/decimal`), JSON strings on the wire, integer minor-unit handling where used; M-Pesa durable inbox with idempotent allocation; outbox with `SKIP LOCKED` and backoff. |
+| Report cards | Server-side PDF from the stored card, role-gated and audited. |
+| Database guards | `statement_timeout=30s`, `idle_in_transaction_session_timeout=600s`, pool 20 open / 8 idle per API instance. |
+| Backups | Nightly `pg_dump -Fc`, SHA-256, optional `age` encryption, optional S3/R2 upload, 14-day local retention, optional dead-man ping. CI restores a real dump every push. |
+| Monitoring | `/health`, `/health/ready`, JSON request logs with request and tenant IDs, Prometheus metrics behind `METRICS_TOKEN`, optional Uptime Kuma profile. |
+| Edge | Caddy TLS + HSTS + security headers; `/metrics` blocked publicly; only ports 80/443 published; distroless non-root API image. |
+| Images | API: distroless static, non-root, no shell. Web: nginx with precompressed assets and immutable hashed assets. |
+| Brand | Public product name is **Termly**. Old names remain only in internal identifiers and history (see `docs/BRAND_AND_LAUNCH.md`). |
 
-- **User path:** `POST /api/v1/auth/password/reset/questions` returns the account's three configured questions. `POST /api/v1/auth/password/reset/answers` verifies all three answers and sets a policy-checked password. Answers are normalised (trim, lowercase, collapse whitespace) and stored as argon2id hashes; the API never returns them. A successful reset revokes sessions and refresh tokens.
-- **Setup:** Profile → *Account recovery* (or the dismissible banner in the app shell). Requires the current password and exactly three distinct questions from `security_questions`; re-saving replaces the set.
-- **Last resort (SaaS admin):** a user who cannot answer their questions presses *Ask a platform administrator* (`POST /auth/password/reset/assistance`), which opens a row in `password_assistance_requests`. `/platform/operations` polls `GET /platform/password-assistance` every 30 seconds, shows a pending badge/banner, and issues a one-time code (`POST /platform/password-assistance/:id/code`). Codes are `XXXXX-XXXXX`, stored argon2id-hashed, expire after 30 minutes, are single-use, invalidate any older outstanding code for the account, and are invalidated by any password change. Admins can also issue directly by email/phone (`POST /platform/password-reset-codes`).
-- **Resolution runbook:**
-  1. Open **Operations Centre → Password assistance**; use the pending banner/KPI as the notification.
-  2. Verify the request against the school's registered contact (call the school office/number). Never read a code to an unverified address or into a voicemail.
-  3. Click **Issue code**, copy the code, and read it to the verified user.
-  4. The user opens `/forgot-password` → **Support code**, enters their email/phone, the code, and a new password. The code works once and expires in 30 minutes.
-  5. The queue row becomes `RESOLVED` with method `CODE_ISSUED`. Any successful password change also resolves open requests via `trg_users_password_assistance` and the reset handler.
-- **Abuse controls:** unknown accounts and accounts without questions return the identical `404 RECOVERY_NOT_SETUP`; five wrong answers/codes per account per 15 minutes return `429 RECOVERY_LOCKED`; every step has per-IP and per-identifier Redis limits. Codes are never logged; answer/code hashes are never returned.
-- **Verified locally (2026-11-11):** set questions (IDs 2/5/8) → wrong answers `401` → correct answers `200` → new password login `200`, old password `401`; assistance request → queue pending `1` → admin code → redeem (case-insensitive) `200` → login `200` → queue `RESOLVED`, code reuse `401`. `go build ./...`, `go vet ./...`, `go test ./...`, `npx tsc --noEmit` and `npm run build` pass.
+## What still needs the real host
 
-## Before the first paying tenant
+These steps need credentials, DNS or a host and cannot be proven in CI:
 
-1. Point `DOMAIN` at the VPS and run `scripts/deploy.sh`; verify TLS, login, M-Pesa callback, a learner update and a backup/restore drill (Caddy TLS was not exercised locally because it needs a real domain).
-2. Configure real Daraja credentials and `MPESA_ALLOWED_IPS` (or `MPESA_WEBHOOK_TOKEN`) in `.env.prod`; without them STK requests are recorded `PENDING` and never pushed.
-3. Start the self-hosted monitoring profile (`docs/MONITORING.md`): Uptime Kuma watches `https://$DOMAIN/health/ready` and the SPA, with email/push alerts; optionally add Sentry (Go + React) and log aggregation.
-4. Encrypt off-host backups (`age`/`gpg` pipe before the S3/R2 upload) and schedule them with a dead-man's-switch ping.
-5. Extend the frontend test suite beyond the auth/session unit tests (one E2E login + route check once an E2E runner is chosen).
+1. Point DNS at the VPS, run `scripts/provision_production_server.sh`, and
+   verify TLS and the bootstrap sign-in.
+2. Enable disk encryption on the VPS and fill real `JWT_SIGNING_KEY`,
+   `METRICS_TOKEN` and M-Pesa secrets in `.env.prod`.
+3. Configure Daraja credentials (and `MPESA_WEBHOOK_TOKEN` and/or
+   `MPESA_ALLOWED_IPS`). Without them callbacks are recorded as unverified and
+   STK pushes stay disabled.
+4. Configure SMTP and SMS credentials. Without them outbound messages are
+   logged, not sent.
+5. Set `BACKUP_S3` (or R2) with `BACKUP_AGE_RECIPIENT`, schedule the backup
+   cron entry, and confirm the dead-man ping arrives.
+6. Start the optional Uptime Kuma profile, add the monitors in
+   `docs/MONITORING.md`, and configure an alert channel.
+7. Run one restore drill on the host and record its duration and date.
+8. Run `scripts/verify_deployment.sh <domain>` against the live host.
 
-## Deferred until after the pilot
+## Known limits for this scale
 
-PgBouncer, k6 load tests, HTTP ETag/caching, staging environment, PWA/offline sync (`sw.js`/`/sync/*`), feature flags, and product-name cleanup.
+- Single VPS: one host failure takes the service down until restore or
+  redeploy. RPO 24 hours, RTO 4 hours (`docs/INFRA.md`, `docs/DR.md`).
+- Point-in-time recovery (WAL archiving) is documented, not enabled by default.
+- One API instance; background workers use `SKIP LOCKED`, so a second instance
+  is safe to add later.
+- No third-party penetration test, ISO 27001 or SOC 2 audit yet.
+- No browser end-to-end suite or automated accessibility audit yet; the
+  screenshot smoke job covers critical routes over HTTP.
+- Application-level column encryption is not implemented; data at rest relies
+  on host disk encryption and encrypted backups.
 
 ## Report card PDFs
 
 `GET /api/v1/reports/cards/:card_id/pdf` returns the stored report card as a
-real PDF (`application/pdf`, inline filename `report-card-<card_number>.pdf`,
-`Cache-Control: private, no-store`). It is generated server-side by
-`internal/reports` from the `report_cards` row with a standard-library writer,
-so the distroless API image needs no fonts, browser or PDF toolchain.
+PDF (`application/pdf`, inline filename `report-card-<card_number>.pdf`,
+`Cache-Control: private, no-store`), generated by `internal/reports` with the
+standard library, so the distroless image needs no fonts or PDF toolchain.
 
-- **Who can call it:** `SCHOOL_ADMIN`/academic staff, parents and guardians
-  (the same role gate as `GET /reports/cards/:card_id`). A parent or guardian
-  may download only cards for learners linked to their account; any other
-  card, unknown `card_id`, or another tenant's card returns `404` without
-  disclosing whether it exists. Parent/guardian downloads are audited as
-  `REPORT_CARD_PDF_DOWNLOAD`; card views remain `REPORT_CARD_VIEW`.
-- **What it returns:** a one-page A4 document with school name, learner name,
-admission number, grade, term and year, overall grade, total/max score,
-percentage, class position, class-teacher and head-teacher remarks, the
-status, and a generation timestamp plus signature/stamp lines. It is rendered
-from the stored card, including cards that are still `DRAFT` (the school sees
-what it will publish).
-- **Difference from the print page:** `/reports/cards/:card_id/print` is the
-  SPA's browser review surface. It has no authoritative content of its own;
-  the "Download PDF" action calls this endpoint. A screenshot or browser print
-  of that page is not the issued document and may omit server-side fields.
+- **Who can call it:** school administrators/academic staff, parents and
+  guardians (same role gate as `GET /reports/cards/:card_id`). Parents and
+  guardians can download only cards for linked learners; other cards return
+  `404`. Parent/guardian downloads are audited as
+  `REPORT_CARD_PDF_DOWNLOAD`.
+- **What it contains:** school name, learner name, admission number, grade,
+  term and year, overall grade, total/max score, percentage, class position,
+  class-teacher and head-teacher remarks, status, generation timestamp and
+  signature/stamp lines. Draft cards are included so the school sees what it
+  will publish.
+- **Print page:** `/reports/cards/:card_id/print` is the SPA review surface. It
+  is not the issued document; its download action calls this endpoint.
 
 ## Year-end rollover and learner import
 
-- `POST /api/v1/academic/rollover` is **preview-only unless the request
-  explicitly opts into writing** with `{"apply": true}` or `{"dry_run":
-  false}`. Omitting both flags (or sending `dry_run: true`, or `?dry_run=true`)
-  returns the plan and changes nothing, so a missing flag can never promote
-  learners; `apply` wins if a client sends both. The plan maps the Kenyan
-  ladder (PP1 → PP2 → Grade 1 … → Grade 9), reports per-grade learner and
-  stream counts, and treats Grade 9 as graduation: those enrolments are marked
-  `COMPLETED`, not deleted. Applying creates missing class groups in the
-  target year and moves each learner's active enrolment.
-- `POST /api/v1/imports/learners` takes `{csv, dry_run}` and classifies every
-  row as `IMPORTABLE`, `DUPLICATE` (admission number already exists or repeats
-  in the file) or `INVALID` (missing names/admission number or unknown grade).
-  Duplicates and invalid rows are reported with reasons and never inserted;
-  applying inserts only importable rows and enrols them when a matching class
-  group exists. The SPA screen is `/imports/learners` (school administrators),
-  linked from the learners directory.
-- Both routes require `SCHOOL_ADMIN` (or another `RoleSchoolAdministrators`
-  member) and a tenant-scoped transaction, so RLS applies to every read and
-  write.
-- **Audit.** Applied operations write an `audit_events` row attributed to the
-  signed-in administrator, with the request IP and request ID; previews and
-  dry runs write nothing. `ACADEMIC_ROLLOVER_APPLIED` records the from/to
-  academic years plus promoted, graduating and total learner counts (the
-  target year is the event's record). `LEARNER_IMPORT_APPLIED` records rows
-  created, total rows, duplicates and invalid rows. Both are readable through
-  the tenant audit log and the platform console, and the SPA renders them as
-  sentences rather than raw action codes.
+- `POST /api/v1/academic/rollover` is preview-only unless the request sends
+  `{"apply": true}` or `{"dry_run": false}`. The plan maps the Kenyan ladder
+  (PP1 → PP2 → Grade 1 … → Grade 9); Grade 9 enrolments are marked `COMPLETED`.
+  Applying creates missing class groups and moves active enrolments.
+- `POST /api/v1/imports/learners` takes `{csv, dry_run}` and classifies rows as
+  `IMPORTABLE`, `DUPLICATE` or `INVALID`. Only importable rows are inserted.
+- Both routes require `SCHOOL_ADMIN` and a tenant-scoped transaction. Applied
+  operations are audited (`ACADEMIC_ROLLOVER_APPLIED`,
+  `LEARNER_IMPORT_APPLIED`); previews write nothing.
