@@ -11,6 +11,7 @@ import Badge from "../../components/atoms/Badge";
 import DataTable from "../../components/organisms/DataTable";
 import ViewState from "../../components/organisms/ViewState";
 import { formatStatus } from "../../lib/status";
+import type { Tenant } from "../../lib/types";
 import { FormField } from "../../components/molecules/FormField";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 
@@ -26,6 +27,11 @@ interface ImpersonationRecord {
   status: string;
 }
 
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { response?: { data?: { message?: string } } };
+  return e?.response?.data?.message || fallback;
+}
+
 function formatRemaining(expiresAt: string | undefined, nowMs: number): string {
   if (!expiresAt) return "60:00";
   const diffSec = Math.max(0, Math.floor((new Date(expiresAt).getTime() - nowMs) / 1000));
@@ -39,7 +45,7 @@ export default function ImpersonationPage() {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const [tenants, setTenants] = useState<any[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
   const [sessions, setSessions] = useState<ImpersonationRecord[]>([]);
   const [selectedTenantId, setSelectedTenantId] = useState("");
   const [reason, setReason] = useState("");
@@ -58,8 +64,8 @@ export default function ImpersonationPage() {
   const loadData = useCallback(async () => {
     try {
       const [tenRes, impRes] = await Promise.all([
-        api.get("/platform/tenants"),
-        api.get("/platform/impersonations"),
+        api.get<Tenant[]>("/platform/tenants"),
+        api.get<ImpersonationRecord[]>("/platform/impersonations"),
       ]);
       const tList = Array.isArray(tenRes.data) ? tenRes.data : [];
       const sList = Array.isArray(impRes.data) ? impRes.data : [];
@@ -119,8 +125,8 @@ export default function ImpersonationPage() {
         type: "info",
       });
       await loadData();
-    } catch (err: any) {
-      toast(err?.response?.data?.message || "Failed to start support session.", { type: "error" });
+    } catch (err: unknown) {
+      toast(apiErrorMessage(err, "Failed to start support session."), { type: "error" });
     } finally {
       setProcessing(false);
     }
@@ -241,7 +247,7 @@ export default function ImpersonationPage() {
       <Card className="p-4">
         <h2 className="text-subheading text-slate-900 mb-3">Recent Support Sessions</h2>
         <DataTable
-          data={sessions as any[]}
+          data={sessions}
           columns={[
             {
               key: "school_name",
