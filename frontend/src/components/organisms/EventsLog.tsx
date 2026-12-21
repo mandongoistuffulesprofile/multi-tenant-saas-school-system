@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pause, Play, RefreshCw, Search, Terminal, X } from "lucide-react";
+import type { AxiosInstance } from "axios";
 
 /**
  * Analytics events log for monitoring surfaces.
@@ -26,6 +27,16 @@ export interface EventRow {
   resource_id?: string;
   ip_address?: string;
   accessed_at: string;
+}
+
+function isAbortError(err: unknown): boolean {
+  const name = (err as { name?: string } | null)?.name;
+  return name === "CanceledError" || name === "AbortError";
+}
+
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { response?: { data?: { message?: string } } };
+  return e?.response?.data?.message || fallback;
 }
 
 type SortKey = "accessed_at" | "action" | "user_id" | "ip_address";
@@ -124,14 +135,14 @@ export default function EventsLog({
         setStatus("ready");
         setErrorMsg("");
         setLastUpdated(new Date());
-      } catch (err: any) {
-        if (err?.name === "CanceledError" || err?.name === "AbortError") return;
+      } catch (err: unknown) {
+        if (isAbortError(err)) return;
         if (seq !== requestSeq.current) return;
         // A failed poll keeps the last good rows on screen; only a cold failure
         // replaces the table with an error state.
         if (mode === "initial") {
           setStatus("error");
-          setErrorMsg(err?.response?.data?.message || "Could not load events.");
+          setErrorMsg(apiErrorMessage(err, "Could not load events."));
         } else {
           setErrorMsg("Live refresh failed — showing the last successful fetch.");
         }
@@ -468,10 +479,10 @@ export default function EventsLog({
 /** Ready-made fetcher for the platform audit endpoint. */
 export async function fetchPlatformEvents(
   params: { limit: number; offset: number; signal: AbortSignal },
-  api: { get: (url: string, config?: any) => Promise<{ data: any }> }
+  api: Pick<AxiosInstance, "get">
 ): Promise<EventRow[]> {
-  const res = await api.get("/platform/audit", { signal: params.signal });
-  const all = Array.isArray(res.data) ? (res.data as EventRow[]) : [];
+  const res = await api.get<EventRow[]>("/platform/audit", { signal: params.signal });
+  const all = Array.isArray(res.data) ? res.data : [];
   // The endpoint returns the full set; paginate client-side until it accepts
   // limit/offset (see the implementation notes).
   return all.slice(params.offset, params.offset + params.limit);

@@ -3,7 +3,7 @@ import { useAuthStore } from "./authStore";
 import { getClientSource } from "./clientSource";
 import { noteApiError } from "./accountStatus";
 
-const API_BASE = (import.meta as any).env.VITE_API_BASE || "/api/v1";
+const API_BASE = import.meta.env.VITE_API_BASE || "/api/v1";
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -15,7 +15,7 @@ export const api = axios.create({
   withCredentials: true,
 });
 
-const PUBLIC_API_BASE = (import.meta as any).env.VITE_PUBLIC_API_BASE || "";
+const PUBLIC_API_BASE = import.meta.env.VITE_PUBLIC_API_BASE || "";
 
 export const publicApi = PUBLIC_API_BASE
   ? axios.create({ baseURL: PUBLIC_API_BASE, headers: { "Content-Type": "application/json" } })
@@ -26,8 +26,8 @@ export async function fetchPublicSealedDocument(token: string) {
   try {
     const { data } = await publicApi.get("/v/" + encodeURIComponent(token));
     return { kind: "verified", data: data as PublicSealedDocumentPayload } as const;
-  } catch (error: any) {
-    if (!error.response) return null;
+  } catch (error: unknown) {
+    if (!axios.isAxiosError(error) || !error.response) return null;
     if (error.response.status === 404) return { kind: "not_found" } as const;
     if (error.response.status === 410)
       return { kind: "revoked", data: error.response.data as PublicSealedDocumentPayload } as const;
@@ -178,11 +178,11 @@ api.interceptors.response.use(
       const accessToken = await refreshPromise;
       // Retry the original request; the cookie is re-attached automatically.
       return api(originalRequest);
-    } catch (refreshError: any) {
+    } catch (refreshError: unknown) {
       // Network error while refreshing: keep the session alive for read-only
       // offline use. Only log out when the server explicitly rejects the
       // refresh token (401/403).
-      if (!refreshError?.response) {
+      if (!axios.isAxiosError(refreshError) || !refreshError.response) {
         return Promise.reject(error);
       }
       clearSession();
