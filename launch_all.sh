@@ -49,7 +49,6 @@ PWA="${PWA:-0}"
 RESET_DEMO_PASSWORD="${RESET_DEMO_PASSWORD:-0}"
 
 JWT_SIGNING_KEY="${JWT_SIGNING_KEY:-dev-signing-key-change-in-production-min-32-chars}"
-ENCRYPTION_KEY="${ENCRYPTION_KEY:-dev-encryption-key-32-chars-long}"
 
 MODE=run; VERBOSE=0; ASSUME_YES=0; REDIS_UP=0
 for arg in "$@"; do
@@ -514,7 +513,6 @@ else
     PORT="$API_PORT" \
     APP_ENV=development \
     JWT_SIGNING_KEY="$JWT_SIGNING_KEY" \
-    ENCRYPTION_KEY="$ENCRYPTION_KEY" \
     CORS_ALLOWED_ORIGIN="http://127.0.0.1:${WEB_PORT}" \
     "$BIN_DIR/api"
   ) >"$LOG_DIR/backend.log" 2>&1 &

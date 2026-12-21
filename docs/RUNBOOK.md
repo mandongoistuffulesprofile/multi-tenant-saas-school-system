@@ -66,7 +66,6 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. The 
 | `AWS_ENDPOINT_URL` | S3-compatible endpoint, such as R2. Leave blank for AWS S3. |
 | `POSTGRES_PASSWORD` | Password for the bundled Postgres. It is still required to start that container, but the API does not use it when `DATABASE_URL` is external. |
 | `JWT_SIGNING_KEY` | See "Rotate JWT signing key" |
-| `ENCRYPTION_KEY` | See "Encryption key" |
 | `METRICS_TOKEN` | Bearer token for `/metrics` |
 | `MPESA_SHORTCODE` | Paybill or till number used for STK pushes. |
 | `MPESA_PASSKEY` | Daraja passkey for the shortcode. |
@@ -84,7 +83,7 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. The 
 
 The callback handlers use `X-Webhook-Token` and compare it with `MPESA_WEBHOOK_TOKEN`. If `MPESA_ALLOWED_IPS` is set, the caller IP must also be in that list. If both are empty, callbacks fail closed. The callback URL settings do not authenticate callbacks. `MPESA_STK_CALLBACK_URL` is sent with STK pushes, and `MPESA_VALIDATION_URL` / `MPESA_CONFIRMATION_URL` are registered for C2B.
 
-Compose refuses to start when `DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `METRICS_TOKEN`, `DOMAIN`, or one of `MPESA_WEBHOOK_TOKEN` / `MPESA_ALLOWED_IPS` is missing.
+Compose refuses to start when `DATABASE_URL`, `REDIS_URL`, `JWT_SIGNING_KEY`, `METRICS_TOKEN`, `DOMAIN`, or one of `MPESA_WEBHOOK_TOKEN` / `MPESA_ALLOWED_IPS` is missing.
 
 Start from `infrastructure/docker/.env.prod.example`.
 
@@ -240,7 +239,7 @@ Rotating the key logs every user out. Set the new `JWT_SIGNING_KEY` in `.env.pro
 
 ## Encryption key
 
-`ENCRYPTION_KEY` protects encrypted learner/guardian fields. Changing it without re-encrypting data makes those fields unreadable. There is no automated rotation yet: take a backup, write a re-encryption migration, test on a scratch restore, then deploy. Do not rotate casually.
+At-rest protection comes from the host disk (enable disk encryption when the VPS is created) and from encrypted off-host backups (`BACKUP_AGE_RECIPIENT`). The API does not encrypt individual columns, so an old `ENCRYPTION_KEY` entry in `.env.prod` is unused and can be removed. TLS protects data in transit.
 
 ## Rotate the database password
 

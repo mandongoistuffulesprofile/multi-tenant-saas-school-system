@@ -41,7 +41,7 @@ cd infrastructure/docker
 cp .env.prod.example .env.prod
 chmod 600 .env.prod
 # Fill every required key (docs/RUNBOOK.md lists them):
-#   DOMAIN, POSTGRES_PASSWORD, JWT_SIGNING_KEY, ENCRYPTION_KEY,
+#   DOMAIN, POSTGRES_PASSWORD, JWT_SIGNING_KEY,
 #   MPESA_WEBHOOK_TOKEN, METRICS_TOKEN, ADMIN_DATABASE_URL
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 

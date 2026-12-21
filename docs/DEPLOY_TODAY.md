@@ -17,7 +17,6 @@
 - `AWS_ENDPOINT_URL=https://<accountid>.r2.cloudflarestorage.com` (blank for AWS S3)
 - `REDIS_URL=<redis>` (required for OTP/rate-limit paths; use an external URL or `redis://redis:6379/0`)
 - `JWT_SIGNING_KEY=<strong secret>` (rotation logs users out)
-- `ENCRYPTION_KEY=<strong secret>` (do not rotate without re-encryption plan)
 - `MPESA_WEBHOOK_TOKEN=<secret>` and/or `MPESA_ALLOWED_IPS=<safaricom IPs>` (**required**; callbacks fail closed if neither set)
 - `METRICS_TOKEN=<secret>` (metrics rejected/hidden in prod without proper auth; Caddy blocks `/metrics` publicly)
 - `CORS`/allowed origins and public `DOMAIN` configured

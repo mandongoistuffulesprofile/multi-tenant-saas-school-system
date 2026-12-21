@@ -86,9 +86,8 @@ AWS_SECRET_ACCESS_KEY=
 AWS_DEFAULT_REGION=auto
 AWS_ENDPOINT_URL=
 
-# Rotating either key invalidates sessions or encrypted learner fields.
+# Rotating the JWT key invalidates every active session.
 JWT_SIGNING_KEY=$(openssl rand -hex 32)
-ENCRYPTION_KEY=$(openssl rand -hex 32)
 
 # Set this same value in the Daraja portal callback header.
 MPESA_WEBHOOK_TOKEN=$(openssl rand -hex 32)

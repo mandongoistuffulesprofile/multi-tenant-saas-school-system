@@ -66,7 +66,7 @@
    public DNS, so it has not been run here.
 
 ## Production configuration requirements
-- Set strong `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `DATABASE_URL`, `REDIS_URL`.
+- Set strong `JWT_SIGNING_KEY`, `DATABASE_URL`, `REDIS_URL`.
 - Set `ADMIN_DATABASE_URL` (superuser) for backups; `DATABASE_URL` for the app.
 - Set `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, and `AWS_ENDPOINT_URL` for off-host backups. `AWS_ENDPOINT_URL` may be blank for AWS S3.
 - Set `MPESA_WEBHOOK_TOKEN` and/or `MPESA_ALLOWED_IPS` (required in production; callbacks fail closed otherwise).

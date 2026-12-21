@@ -94,7 +94,6 @@ services:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       REDIS_URL: ${REDIS_URL:?set REDIS_URL}
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
       # School subdomains (for example mandongoi.termly.co.ke) are separate
       # browser origins. The wildcard covers one label below PLATFORM_DOMAIN.
       CORS_ALLOWED_ORIGIN: https://${DOMAIN:?set DOMAIN},https://*.${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}

@@ -14,7 +14,6 @@ type Config struct {
 	DatabaseURL   string
 	RedisURL      string
 	JWTSigningKey string
-	EncryptionKey string
 	OTPExpiryMin  int
 	OTPMaxAttempt int
 	Port          string
@@ -30,8 +29,8 @@ type Config struct {
 }
 
 // Load reads configuration from the process environment. Every value has a
-// development-safe default except the three secrets the application cannot
-// invent: the database URL, the JWT signing key and the encryption key.
+// development-safe default except the secrets the application cannot invent:
+// the database URL, the Redis URL and the JWT signing key.
 func Load() (*Config, error) {
 	cfg := &Config{
 		AppEnv:              env("APP_ENV", "development"),
@@ -41,7 +40,6 @@ func Load() (*Config, error) {
 		DatabaseURL:         os.Getenv("DATABASE_URL"),
 		RedisURL:            os.Getenv("REDIS_URL"),
 		JWTSigningKey:       os.Getenv("JWT_SIGNING_KEY"),
-		EncryptionKey:       os.Getenv("ENCRYPTION_KEY"),
 		OTPExpiryMin:        envInt("OTP_EXPIRY_MIN", 5),
 		OTPMaxAttempt:       envInt("OTP_MAX_ATTEMPT", 5),
 		Port:                env("PORT", "8080"),
@@ -61,9 +59,6 @@ func Load() (*Config, error) {
 	if cfg.JWTSigningKey == "" {
 		return nil, fmt.Errorf("JWT_SIGNING_KEY is required")
 	}
-	if cfg.EncryptionKey == "" {
-		return nil, fmt.Errorf("ENCRYPTION_KEY is required")
-	}
 	if cfg.RedisURL == "" {
 		return nil, fmt.Errorf("REDIS_URL is required")
 	}
@@ -72,9 +67,6 @@ func Load() (*Config, error) {
 		// accepting a development placeholder in production.
 		if len(cfg.JWTSigningKey) < 32 {
 			return nil, fmt.Errorf("JWT_SIGNING_KEY must be at least 32 bytes in production")
-		}
-		if len(cfg.EncryptionKey) < 32 {
-			return nil, fmt.Errorf("ENCRYPTION_KEY must be at least 32 bytes in production")
 		}
 	}
 

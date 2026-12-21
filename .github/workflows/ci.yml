@@ -189,7 +189,6 @@ jobs:
       DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_smoke?sslmode=disable
       REDIS_URL: redis://localhost:6379/0
       JWT_SIGNING_KEY: ci-screenshot-smoke-jwt-signing-key
-      ENCRYPTION_KEY: ci-screenshot-smoke-encryption-key
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -341,7 +340,6 @@ jobs:
           REDIS_URL=redis://redis:6379/0
           POSTGRES_PASSWORD=ci_postgres_password
           JWT_SIGNING_KEY=$(openssl rand -hex 32)
-          ENCRYPTION_KEY=$(openssl rand -hex 32)
           MPESA_WEBHOOK_TOKEN=$(openssl rand -hex 32)
           METRICS_TOKEN=$(openssl rand -hex 32)
           BOOTSTRAP_EMAIL=owner@ci.test

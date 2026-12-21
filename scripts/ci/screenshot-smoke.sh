@@ -3,7 +3,7 @@
 # screenshot harness over a critical route set: a non-2xx response or missing
 # endpoint on those pages fails the run. Assumes frontend dependencies are
 # installed, `npm run build` has run, and DATABASE_URL, REDIS_URL,
-# JWT_SIGNING_KEY and ENCRYPTION_KEY are set.
+# and JWT_SIGNING_KEY are set.
 #
 # Environment overrides: DEMO_EMAIL, DEMO_PASSWORD, DEMO_TENANT, API_PORT,
 # PREVIEW_PORT, CHROME, PUPPETEER_ROOT, CAPTURE_ONLY.
