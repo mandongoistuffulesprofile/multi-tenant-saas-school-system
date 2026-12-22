@@ -1286,12 +1286,6 @@ func nullableString(s string) interface{} {
 	return s
 }
 
-func parseFloat(s string) float64 {
-	var f float64
-	_, _ = fmt.Sscanf(s, "%f", &f)
-	return f
-}
-
 // shortID trims a uuid to a short, human-friendly reference fragment.
 func shortID(id string) string {
 	clean := strings.ReplaceAll(id, "-", "")

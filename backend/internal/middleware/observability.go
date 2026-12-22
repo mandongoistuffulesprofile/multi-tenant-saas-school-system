@@ -187,10 +187,10 @@ func MetricsHandler() gin.HandlerFunc {
 		})
 
 		c.Header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		fmt.Fprintln(c.Writer, "# HELP skulapp_http_requests_total HTTP requests by method, route and status.")
-		fmt.Fprintln(c.Writer, "# TYPE skulapp_http_requests_total counter")
+		_, _ = fmt.Fprintln(c.Writer, "# HELP skulapp_http_requests_total HTTP requests by method, route and status.")
+		_, _ = fmt.Fprintln(c.Writer, "# TYPE skulapp_http_requests_total counter")
 		for _, k := range keys {
-			fmt.Fprintf(c.Writer, "skulapp_http_requests_total{method=%q,route=%q,status=%q} %d\n",
+			_, _ = fmt.Fprintf(c.Writer, "skulapp_http_requests_total{method=%q,route=%q,status=%q} %d\n",
 				k.method, k.route, fmt.Sprintf("%d", k.status), metrics[k])
 		}
 
@@ -204,19 +204,19 @@ func MetricsHandler() gin.HandlerFunc {
 			}
 			return lkeys[i].method < lkeys[j].method
 		})
-		fmt.Fprintln(c.Writer, "# HELP skulapp_http_request_duration_seconds HTTP request latency.")
-		fmt.Fprintln(c.Writer, "# TYPE skulapp_http_request_duration_seconds histogram")
+		_, _ = fmt.Fprintln(c.Writer, "# HELP skulapp_http_request_duration_seconds HTTP request latency.")
+		_, _ = fmt.Fprintln(c.Writer, "# TYPE skulapp_http_request_duration_seconds histogram")
 		for _, k := range lkeys {
 			stat := latencies[k]
 			for i, bound := range latencyBounds {
-				fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"%g\"} %d\n",
+				_, _ = fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"%g\"} %d\n",
 					k.method, k.route, bound, stat.buckets[i])
 			}
-			fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"+Inf\"} %d\n",
+			_, _ = fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_bucket{method=%q,route=%q,le=\"+Inf\"} %d\n",
 				k.method, k.route, stat.count)
-			fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_sum{method=%q,route=%q} %g\n",
+			_, _ = fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_sum{method=%q,route=%q} %g\n",
 				k.method, k.route, stat.sum)
-			fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_count{method=%q,route=%q} %d\n",
+			_, _ = fmt.Fprintf(c.Writer, "skulapp_http_request_duration_seconds_count{method=%q,route=%q} %d\n",
 				k.method, k.route, stat.count)
 		}
 		metricsMu.Unlock()

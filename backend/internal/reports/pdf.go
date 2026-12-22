@@ -82,12 +82,12 @@ func (r ReportCardPDF) contentStream() string {
 	var b strings.Builder
 	y := 800.0
 	write := func(font string, size float64, text string) {
-		b.WriteString(fmt.Sprintf("BT /%s %.1f Tf %.1f %.1f Td (%s) Tj ET\n",
-			font, size, 56.0, y, pdfEscape(text)))
+		fmt.Fprintf(&b, "BT /%s %.1f Tf %.1f %.1f Td (%s) Tj ET\n",
+			font, size, 56.0, y, pdfEscape(text))
 		y -= size + 8
 	}
 	rule := func() {
-		b.WriteString(fmt.Sprintf("0.6 w 56 %.1f m 539 %.1f l S\n", y+4, y+4))
+		fmt.Fprintf(&b, "0.6 w 56 %.1f m 539 %.1f l S\n", y+4, y+4)
 		y -= 16
 	}
 
@@ -117,10 +117,10 @@ func (r ReportCardPDF) contentStream() string {
 	// area is printed once per group so the table stays compact.
 	if len(r.Results) > 0 {
 		write("F2", 10, "LEARNING AREAS")
-		b.WriteString(fmt.Sprintf("BT /F2 8 Tf 56 %.1f Td (Learning area) Tj ET\n", y))
-		b.WriteString(fmt.Sprintf("BT /F2 8 Tf 245 %.1f Td (Strand / assessment) Tj ET\n", y))
-		b.WriteString(fmt.Sprintf("BT /F2 8 Tf 400 %.1f Td (Level) Tj ET\n", y))
-		b.WriteString(fmt.Sprintf("BT /F2 8 Tf 450 %.1f Td (Descriptor) Tj ET\n", y))
+		fmt.Fprintf(&b, "BT /F2 8 Tf 56 %.1f Td (Learning area) Tj ET\n", y)
+		fmt.Fprintf(&b, "BT /F2 8 Tf 245 %.1f Td (Strand / assessment) Tj ET\n", y)
+		fmt.Fprintf(&b, "BT /F2 8 Tf 400 %.1f Td (Level) Tj ET\n", y)
+		fmt.Fprintf(&b, "BT /F2 8 Tf 450 %.1f Td (Descriptor) Tj ET\n", y)
 		y -= 6
 		rule()
 
@@ -151,10 +151,10 @@ func (r ReportCardPDF) contentStream() string {
 			if level == "" {
 				level = "—"
 			}
-			b.WriteString(fmt.Sprintf("BT /F1 8 Tf 56 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(area, 34))))
-			b.WriteString(fmt.Sprintf("BT /F1 8 Tf 245 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(detail, 27))))
-			b.WriteString(fmt.Sprintf("BT /F2 8 Tf 400 %.1f Td (%s) Tj ET\n", y, pdfEscape(level)))
-			b.WriteString(fmt.Sprintf("BT /F1 8 Tf 450 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(result.Descriptor, 23))))
+			fmt.Fprintf(&b, "BT /F1 8 Tf 56 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(area, 34)))
+			fmt.Fprintf(&b, "BT /F1 8 Tf 245 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(detail, 27)))
+			fmt.Fprintf(&b, "BT /F2 8 Tf 400 %.1f Td (%s) Tj ET\n", y, pdfEscape(level))
+			fmt.Fprintf(&b, "BT /F1 8 Tf 450 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(result.Descriptor, 23)))
 			y -= 13
 			printed++
 		}
@@ -175,16 +175,16 @@ func (r ReportCardPDF) contentStream() string {
 			{"Percentage", fmt.Sprintf("%.1f%%", r.Percentage)},
 		}
 		for _, row := range rows {
-			b.WriteString(fmt.Sprintf("BT /F1 10 Tf 56 %.1f Td (%s) Tj ET\n", y, pdfEscape(row[0])))
-			b.WriteString(fmt.Sprintf("BT /F2 10 Tf 220 %.1f Td (%s) Tj ET\n", y, pdfEscape(row[1])))
+			fmt.Fprintf(&b, "BT /F1 10 Tf 56 %.1f Td (%s) Tj ET\n", y, pdfEscape(row[0]))
+			fmt.Fprintf(&b, "BT /F2 10 Tf 220 %.1f Td (%s) Tj ET\n", y, pdfEscape(row[1]))
 			y -= 18
 		}
 	} else {
 		write("F1", 9, "Achievement levels only. No total, percentage, mean grade or rank is reported.")
 	}
 	if r.ShowPosition && r.Position > 0 {
-		b.WriteString(fmt.Sprintf("BT /F1 10 Tf 56 %.1f Td (Position in class) Tj ET\n", y))
-		b.WriteString(fmt.Sprintf("BT /F2 10 Tf 220 %.1f Td (%s) Tj ET\n", y, positionText(r.Position)))
+		fmt.Fprintf(&b, "BT /F1 10 Tf 56 %.1f Td (Position in class) Tj ET\n", y)
+		fmt.Fprintf(&b, "BT /F2 10 Tf 220 %.1f Td (%s) Tj ET\n", y, positionText(r.Position))
 		y -= 18
 	}
 	write("F1", 9, "Status: "+orDefault(r.Status, "—"))
@@ -215,12 +215,12 @@ func (r ReportCardPDF) nationalContentStream() string {
 
 	y := 790.0
 	write := func(font string, size float64, text string) {
-		b.WriteString(fmt.Sprintf("BT /%s %.1f Tf 60 %.1f Td (%s) Tj ET\n",
-			font, size, y, pdfEscape(text)))
+		fmt.Fprintf(&b, "BT /%s %.1f Tf 60 %.1f Td (%s) Tj ET\n",
+			font, size, y, pdfEscape(text))
 		y -= size + 8
 	}
 	rule := func() {
-		b.WriteString(fmt.Sprintf("0.6 w 60 %.1f m 535 %.1f l S\n", y+4, y+4))
+		fmt.Fprintf(&b, "0.6 w 60 %.1f m 535 %.1f l S\n", y+4, y+4)
 		y -= 16
 	}
 
@@ -233,9 +233,9 @@ func (r ReportCardPDF) nationalContentStream() string {
 	write("F1", 8, "Official KNEC bands only. Percentages, totals, means and ranks are not reported.")
 	y -= 4
 
-	b.WriteString(fmt.Sprintf("BT /F2 9 Tf 60 %.1f Td (Subject) Tj ET\n", y))
-	b.WriteString(fmt.Sprintf("BT /F2 9 Tf 330 %.1f Td (Band) Tj ET\n", y))
-	b.WriteString(fmt.Sprintf("BT /F2 9 Tf 400 %.1f Td (Descriptor) Tj ET\n", y))
+	fmt.Fprintf(&b, "BT /F2 9 Tf 60 %.1f Td (Subject) Tj ET\n", y)
+	fmt.Fprintf(&b, "BT /F2 9 Tf 330 %.1f Td (Band) Tj ET\n", y)
+	fmt.Fprintf(&b, "BT /F2 9 Tf 400 %.1f Td (Descriptor) Tj ET\n", y)
 	y -= 6
 	rule()
 
@@ -251,9 +251,9 @@ func (r ReportCardPDF) nationalContentStream() string {
 		if result.AssessmentType != "" {
 			subject = strings.TrimSpace(subject + " (" + result.AssessmentType + ")")
 		}
-		b.WriteString(fmt.Sprintf("BT /F1 9 Tf 60 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(subject, 44))))
-		b.WriteString(fmt.Sprintf("BT /F2 9 Tf 330 %.1f Td (%s) Tj ET\n", y, pdfEscape(result.RawBand)))
-		b.WriteString(fmt.Sprintf("BT /F1 9 Tf 400 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(result.Descriptor, 24))))
+		fmt.Fprintf(&b, "BT /F1 9 Tf 60 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(subject, 44)))
+		fmt.Fprintf(&b, "BT /F2 9 Tf 330 %.1f Td (%s) Tj ET\n", y, pdfEscape(result.RawBand))
+		fmt.Fprintf(&b, "BT /F1 9 Tf 400 %.1f Td (%s) Tj ET\n", y, pdfEscape(truncateText(result.Descriptor, 24)))
 		y -= 16
 	}
 
@@ -337,7 +337,7 @@ type pdfWriter struct {
 
 func (w *pdfWriter) object(body string) {
 	w.offsets = append(w.offsets, w.buf.Len())
-	w.buf.WriteString(fmt.Sprintf("%d 0 obj\n%s\nendobj\n", len(w.offsets), body))
+	fmt.Fprintf(&w.buf, "%d 0 obj\n%s\nendobj\n", len(w.offsets), body)
 }
 
 func (w *pdfWriter) streamObject(content string) {
@@ -347,8 +347,8 @@ func (w *pdfWriter) streamObject(content string) {
 	_ = zw.Close()
 
 	w.offsets = append(w.offsets, w.buf.Len())
-	w.buf.WriteString(fmt.Sprintf("%d 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n",
-		len(w.offsets), compressed.Len()))
+	fmt.Fprintf(&w.buf, "%d 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n",
+		len(w.offsets), compressed.Len())
 	w.buf.Write(compressed.Bytes())
 	w.buf.WriteString("\nendstream\nendobj\n")
 }

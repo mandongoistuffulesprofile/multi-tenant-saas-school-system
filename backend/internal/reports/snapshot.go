@@ -2,7 +2,6 @@ package reports
 
 import (
 	"database/sql"
-	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
@@ -322,10 +321,6 @@ func AssignPositions(snapshots []*CardSnapshot) {
 		}
 		e.snapshot.Position = position
 	}
-}
-
-func marshalSnapshot(snapshot CardSnapshot) ([]byte, error) {
-	return json.Marshal(snapshot)
 }
 
 func snapshotGrade(def grading.ScaleDefinition, agg *SnapshotAggregate) string {

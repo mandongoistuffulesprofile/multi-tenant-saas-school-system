@@ -98,7 +98,7 @@ func main() {
 	if err != nil {
 		fatal("open database: %v", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	if err := run(db, *dir, *seed, *dryRun, *baseline); err != nil {
 		fatal("%v", err)

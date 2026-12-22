@@ -154,7 +154,7 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Database error"})
 		return
 	}
-	defer tx2.Rollback()
+	defer func() { _ = tx2.Rollback() }()
 	if _, err := tx2.Exec(
 		`SELECT set_config('app.current_user_id', $1, true)`, userID,
 	); err != nil {

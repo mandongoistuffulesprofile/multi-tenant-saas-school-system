@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures that contain fake keys or tokens"
+paths = [
+  '''backend/internal/middleware/tenant_test.go''',
+  '''frontend/src/pages/SaaSAdminDesk.test.tsx''',
+]

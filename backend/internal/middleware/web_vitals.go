@@ -91,11 +91,6 @@ func recordWebVital(payload WebVitalPayload) error {
 	default:
 		return errors.New("invalid navigation type")
 	}
-	source := strings.ToLower(strings.TrimSpace(payload.ClientSource))
-	if source != "pwa" {
-		source = "web"
-	}
-
 	rating := webVitalRating(def, payload.Value)
 
 	webVitalsMu.Lock()
@@ -163,10 +158,10 @@ func writeWebVitalsMetrics(w io.Writer) {
 	webVitalsMu.Lock()
 	defer webVitalsMu.Unlock()
 
-	fmt.Fprintln(w, "# HELP skulapp_web_vitals_milliseconds Field Core Web Vitals timings in milliseconds.")
-	fmt.Fprintln(w, "# TYPE skulapp_web_vitals_milliseconds histogram")
-	fmt.Fprintln(w, "# HELP skulapp_web_vitals_cls Field Cumulative Layout Shift samples.")
-	fmt.Fprintln(w, "# TYPE skulapp_web_vitals_cls histogram")
+	_, _ = fmt.Fprintln(w, "# HELP skulapp_web_vitals_milliseconds Field Core Web Vitals timings in milliseconds.")
+	_, _ = fmt.Fprintln(w, "# TYPE skulapp_web_vitals_milliseconds histogram")
+	_, _ = fmt.Fprintln(w, "# HELP skulapp_web_vitals_cls Field Cumulative Layout Shift samples.")
+	_, _ = fmt.Fprintln(w, "# TYPE skulapp_web_vitals_cls histogram")
 	for _, name := range webVitalNames {
 		stat := webVitalStats[name]
 		if stat == nil {
@@ -175,25 +170,25 @@ func writeWebVitalsMetrics(w io.Writer) {
 		def := webVitalDefs[name]
 		if def.unit == "score" {
 			for i, bound := range def.bounds {
-				fmt.Fprintf(w, "skulapp_web_vitals_cls_bucket{le=%q} %d\n",
+				_, _ = fmt.Fprintf(w, "skulapp_web_vitals_cls_bucket{le=%q} %d\n",
 					strconv.FormatFloat(bound, 'g', -1, 64), stat.buckets[i])
 			}
-			fmt.Fprintf(w, "skulapp_web_vitals_cls_bucket{le=\"+Inf\"} %d\n", stat.count)
-			fmt.Fprintf(w, "skulapp_web_vitals_cls_sum %g\n", stat.sum)
-			fmt.Fprintf(w, "skulapp_web_vitals_cls_count %d\n", stat.count)
+			_, _ = fmt.Fprintf(w, "skulapp_web_vitals_cls_bucket{le=\"+Inf\"} %d\n", stat.count)
+			_, _ = fmt.Fprintf(w, "skulapp_web_vitals_cls_sum %g\n", stat.sum)
+			_, _ = fmt.Fprintf(w, "skulapp_web_vitals_cls_count %d\n", stat.count)
 			continue
 		}
 		for i, bound := range def.bounds {
-			fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_bucket{metric=%q,le=%q} %d\n",
+			_, _ = fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_bucket{metric=%q,le=%q} %d\n",
 				name, strconv.FormatFloat(bound, 'g', -1, 64), stat.buckets[i])
 		}
-		fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_bucket{metric=%q,le=\"+Inf\"} %d\n", name, stat.count)
-		fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_sum{metric=%q} %g\n", name, stat.sum)
-		fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_count{metric=%q} %d\n", name, stat.count)
+		_, _ = fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_bucket{metric=%q,le=\"+Inf\"} %d\n", name, stat.count)
+		_, _ = fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_sum{metric=%q} %g\n", name, stat.sum)
+		_, _ = fmt.Fprintf(w, "skulapp_web_vitals_milliseconds_count{metric=%q} %d\n", name, stat.count)
 	}
 
-	fmt.Fprintln(w, "# HELP skulapp_web_vitals_samples_total Field Core Web Vitals samples by rating.")
-	fmt.Fprintln(w, "# TYPE skulapp_web_vitals_samples_total counter")
+	_, _ = fmt.Fprintln(w, "# HELP skulapp_web_vitals_samples_total Field Core Web Vitals samples by rating.")
+	_, _ = fmt.Fprintln(w, "# TYPE skulapp_web_vitals_samples_total counter")
 	for _, name := range webVitalNames {
 		stat := webVitalStats[name]
 		if stat == nil {
@@ -201,7 +196,7 @@ func writeWebVitalsMetrics(w io.Writer) {
 		}
 		for _, rating := range []string{"good", "needs-improvement", "poor"} {
 			if n := stat.ratings[rating]; n > 0 {
-				fmt.Fprintf(w, "skulapp_web_vitals_samples_total{metric=%q,rating=%q} %d\n", name, rating, n)
+				_, _ = fmt.Fprintf(w, "skulapp_web_vitals_samples_total{metric=%q,rating=%q} %d\n", name, rating, n)
 			}
 		}
 	}

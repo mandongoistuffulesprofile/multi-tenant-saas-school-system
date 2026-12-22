@@ -158,7 +158,7 @@ func (s *Service) BurnDown(ctx context.Context, tenantID string, windowDays, ale
 	if err != nil {
 		return nil, err
 	}
-	defer itemRows.Close()
+	defer func() { _ = itemRows.Close() }()
 
 	report := &BurnDownReport{
 		WindowDays:  windowDays,

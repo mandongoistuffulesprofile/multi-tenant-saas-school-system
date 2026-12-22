@@ -292,7 +292,9 @@ func (s *Service) ListPaymentChannels(ctx context.Context, tenantID string) ([]P
 		); err != nil {
 			return nil, err
 		}
-		json.Unmarshal(cats, &c.RoutedFeeCategories)
+		if err := json.Unmarshal(cats, &c.RoutedFeeCategories); err != nil {
+			return nil, err
+		}
 		channels = append(channels, c)
 	}
 	return channels, nil
@@ -359,7 +361,9 @@ func (s *Service) GetFinanceSettings(ctx context.Context, tenantID string) (*Fin
 		}
 		return nil, err
 	}
-	json.Unmarshal(cats, &fs.AllowedFeeCategories)
+	if err := json.Unmarshal(cats, &fs.AllowedFeeCategories); err != nil {
+		return nil, err
+	}
 	return &fs, nil
 }
 

@@ -64,7 +64,7 @@ func main() {
 	if err != nil {
 		fatal("open database: %v", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	var result sql.Result
 	if *userID != "" {

@@ -54,7 +54,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "rlscheck: connect: %v\n", err)
 		os.Exit(2)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	var super, bypass bool
 	var role string

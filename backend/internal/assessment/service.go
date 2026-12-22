@@ -191,7 +191,6 @@ func (h *Handler) ListAssessmentResults(c *gin.Context) {
 	if learnerID != "" {
 		query += fmt.Sprintf(" AND learner_id = $%d", argIndex)
 		args = append(args, learnerID)
-		argIndex++
 	}
 	query += " ORDER BY server_ts DESC"
 

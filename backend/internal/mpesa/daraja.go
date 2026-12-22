@@ -267,12 +267,12 @@ func (s *Service) ProcessInbox(ctx context.Context, limit int) (int, error) {
 	for rows.Next() {
 		var it item
 		if err := rows.Scan(&it.id, &it.tenantID, &it.transID, &it.amount, &it.ref); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return 0, err
 		}
 		items = append(items, it)
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	processed := 0
 	for _, it := range items {
@@ -366,7 +366,7 @@ func (s *Service) allocate(ctx context.Context, tx *sqlx.Tx, tenantID, transID, 
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return "", err
 		}
 		invoiceIDs = append(invoiceIDs, id)

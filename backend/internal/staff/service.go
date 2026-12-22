@@ -391,7 +391,7 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 		return
 	}
 
-	setParts = append(setParts, fmt.Sprintf("updated_at = now()"))
+	setParts = append(setParts, "updated_at = now()")
 	args = append(args, membershipID, tenantID)
 
 	query := fmt.Sprintf(

@@ -73,7 +73,7 @@ func (s *SMSService) dispatchSMS(ctx context.Context, phone, message string) err
 	if err != nil {
 		return fmt.Errorf("SMS gateway network error: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("SMS gateway rejected request with status: %d", resp.StatusCode)

@@ -78,7 +78,7 @@ func (h *Handler) RequestPasswordReset(c *gin.Context) {
 		prefix := TokenPrefix(token)
 		expiresAt := time.Now().Add(30 * time.Minute)
 
-		h.database.Exec(
+		_, _ = h.database.Exec(
 			`INSERT INTO password_reset_tokens
 			 (user_id, token_hash, token_prefix, expires_at, created_by_ip, created_by_ua, request_id)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,

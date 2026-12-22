@@ -71,7 +71,7 @@ func (h *Handler) DownloadExportJob(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil {
 		validation.DBError(c, err)
@@ -132,8 +132,8 @@ func (h *Handler) doExport(ctx context.Context, tenantID string, job *exportJob)
 		return
 	}
 	if _, err := f.Write(data); err != nil {
-		f.Close()
-		os.Remove(f.Name())
+		_ = f.Close()
+		_ = os.Remove(f.Name())
 		h.exportMu.Lock()
 		job.Status = "failed"
 		job.Error = err.Error()
@@ -142,7 +142,7 @@ func (h *Handler) doExport(ctx context.Context, tenantID string, job *exportJob)
 		return
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(f.Name())
+		_ = os.Remove(f.Name())
 		h.exportMu.Lock()
 		job.Status = "failed"
 		job.Error = err.Error()
@@ -163,7 +163,7 @@ func (h *Handler) evictExportJobsLocked() {
 	for id, j := range h.exportJobs {
 		if j.Status == "done" || j.Status == "failed" {
 			if now.Sub(j.UpdatedAt) > exportJobTTL {
-				os.Remove(j.FilePath)
+				_ = os.Remove(j.FilePath)
 				delete(h.exportJobs, id)
 			}
 		}
@@ -190,7 +190,7 @@ func (h *Handler) evictExportJobsLocked() {
 	toRemove := len(h.exportJobs) - exportJobMax
 	for i := 0; i < toRemove && i < len(cands); i++ {
 		if j, ok := h.exportJobs[cands[i].id]; ok {
-			os.Remove(j.FilePath)
+			_ = os.Remove(j.FilePath)
 		}
 		delete(h.exportJobs, cands[i].id)
 	}

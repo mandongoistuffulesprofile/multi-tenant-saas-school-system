@@ -216,7 +216,9 @@ func (s *Service) CreateRate(ctx context.Context, tenantID, userID string, req C
 		return nil, err
 	}
 	// Look up item name
-	q.QueryRow(`SELECT name, unit FROM inventory_items WHERE tenant_id = $1 AND id = $2`, tenantID, req.InventoryItemID).Scan(&r.CommodityName, &r.Unit)
+	if err := q.QueryRow(`SELECT name, unit FROM inventory_items WHERE tenant_id = $1 AND id = $2`, tenantID, req.InventoryItemID).Scan(&r.CommodityName, &r.Unit); err != nil {
+		return nil, err
+	}
 	return &r, nil
 }
 

@@ -270,7 +270,7 @@ func (h *Handler) setupSchool(ctx context.Context, tenantID string) (*SetupSchoo
 // way to sign in. Like computeReadiness it pins one connection because the RLS
 // settings are session-local.
 func (h *Handler) setupStaffAccess(ctx context.Context, tenantID string) ([]SetupStaffAccess, error) {
-	tx, err := h.service.database.DB.BeginTx(ctx, nil)
+	tx, err := h.service.database.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -361,7 +361,7 @@ func (h *Handler) computeReadiness(ctx context.Context, tenantID string) (Readin
 	// *sql.DB pool hands out a different connection to each Exec/Query, so the
 	// counts would silently see zero rows and report false "block"s. Run the
 	// whole evaluation on one pinned connection instead.
-	tx, err := h.service.database.DB.BeginTx(ctx, nil)
+	tx, err := h.service.database.BeginTx(ctx, nil)
 	if err != nil {
 		return ReadinessResult{}, err
 	}
@@ -485,7 +485,7 @@ func (h *Handler) computeReadiness(ctx context.Context, tenantID string) (Readin
 }
 
 func (h *Handler) withTenantTx(ctx context.Context, tenantID, actor string, fn func(*sql.Tx) error) error {
-	tx, err := h.service.database.DB.BeginTx(ctx, nil)
+	tx, err := h.service.database.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}

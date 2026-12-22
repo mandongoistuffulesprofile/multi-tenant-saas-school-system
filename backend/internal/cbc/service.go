@@ -45,7 +45,7 @@ func (s *Service) RecordAssessmentBatch(ctx context.Context, tx *sqlx.Tx, tenant
 	if err != nil {
 		return err
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 
 	for _, ev := range events {
 		if ev.PerformanceLevel < 1 || ev.PerformanceLevel > 8 {

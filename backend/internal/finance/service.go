@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -1843,12 +1842,6 @@ func (s *Service) ListReconciliationRuns(ctx context.Context, tenantID string) (
 
 // ============ Service & Handler ============
 
-type queryer interface {
-	Query(query string, args ...interface{}) (*sql.Rows, error)
-	QueryRow(query string, args ...interface{}) *sql.Row
-	Exec(query string, args ...interface{}) (sql.Result, error)
-}
-
 type Service struct {
 	database *db.DB
 }
@@ -2742,7 +2735,6 @@ func (h *Handler) CreateParentMPESASTKRequest(c *gin.Context) {
 		"daraja_pushed":       false,
 		"checkout_request_id": "",
 	})
-	return
 }
 
 // ParentMPESASTKStatus returns the polling-safe status of an STK request
@@ -2841,26 +2833,6 @@ func paginationParams(c *gin.Context) (limit, offset int) {
 		}
 	}
 	return limit, offset
-}
-
-// darajaConfigured reports whether the live M-Pesa STK path is provisioned
-// via environment credentials (see internal/daraja/stk.go).
-func darajaConfigured() bool {
-	return os.Getenv("MPESA_SHORTCODE") != "" &&
-		os.Getenv("MPESA_PASSKEY") != "" &&
-		os.Getenv("MPESA_CONSUMER_KEY") != "" &&
-		os.Getenv("MPESA_CONSUMER_SECRET") != "" &&
-		os.Getenv("MPESA_STK_CALLBACK_URL") != ""
-}
-
-// uuidMustParse converts a tenant_id string to a UUID; the middleware has
-// already validated it as a UUID, so failure here is terminal.
-func uuidMustParse(s string) uuid.UUID {
-	id, err := uuid.Parse(s)
-	if err != nil {
-		panic("invalid tenant uuid: " + s)
-	}
-	return id
 }
 
 var _ = http.StatusOK

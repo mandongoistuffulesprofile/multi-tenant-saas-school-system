@@ -70,7 +70,7 @@ func tenantSchoolStatus(ctx context.Context, db *sqlx.DB, tenantID string) (stri
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true)"); err != nil {
 		return "", err
 	}
@@ -86,7 +86,7 @@ func tenantSubscriptionExpired(ctx context.Context, db *sqlx.DB, tenantID string
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
 		return false, err
 	}
@@ -201,7 +201,7 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 		// Set read-only mode if the token has read_only claim
 		if readOnly {
 			if _, err := tx.ExecContext(c.Request.Context(), "SET TRANSACTION READ ONLY"); err != nil {
-				tx.Rollback()
+				_ = tx.Rollback()
 				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "failed to set read-only transaction"})
 				return
 			}
@@ -233,9 +233,8 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 			tx.Rollback()
 			return
 		}
-		if err := tx.Commit(); err != nil {
-			// best effort; response already sent
-		}
+		// Best effort: the response has already been sent.
+		_ = tx.Commit()
 	}
 }
 

@@ -305,7 +305,7 @@ func loadGrades(tx *sqlx.Tx) ([]Grade, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	grades := make([]Grade, 0, 12)
 	for rows.Next() {
 		var g Grade
@@ -331,7 +331,7 @@ func loadSourceGroups(tx *sqlx.Tx, tenantID, yearID string) ([]SourceGroup, erro
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	groups := []SourceGroup{}
 	for rows.Next() {
 		var src SourceGroup

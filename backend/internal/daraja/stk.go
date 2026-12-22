@@ -112,7 +112,7 @@ func GetOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, 
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var tokenResp struct {
 		AccessToken string `json:"access_token"`
@@ -186,7 +186,7 @@ func (s *MpesaService) InitiateSTKPush(ctx context.Context, tenantID uuid.UUID, 
 	if err != nil {
 		return nil, fmt.Errorf("stk push failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var result map[string]interface{}
 	_ = json.NewDecoder(resp.Body).Decode(&result)
@@ -331,7 +331,7 @@ func RegisterC2BURLs(consumerKey, consumerSecret, shortcode, validationURL, conf
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var result map[string]interface{}
 	_ = json.NewDecoder(resp.Body).Decode(&result)

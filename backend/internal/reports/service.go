@@ -332,7 +332,6 @@ func (h *Handler) ListReportCards(c *gin.Context) {
 	if !isParent && learnerID != "" {
 		query += fmt.Sprintf(" AND rc.learner_id = $%d", argIndex)
 		args = append(args, learnerID)
-		argIndex++
 	}
 	query += " ORDER BY rc.created_at DESC"
 

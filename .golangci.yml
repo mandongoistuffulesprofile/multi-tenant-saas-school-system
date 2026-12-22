@@ -1,0 +1,21 @@
+version: "2"
+
+linters:
+  default: standard
+  settings:
+    errcheck:
+      # Closing read-only rows/connections and rolling back an already-ending
+      # transaction are cleanup paths; their error cannot change the response
+      # and is ignored on purpose. Business calls (Exec, Scan, Commit,
+      # Unmarshal, ...) are still checked.
+      exclude-functions:
+        - (io.Closer).Close
+        - (*database/sql.Rows).Close
+        - (*database/sql.Tx).Rollback
+  exclusions:
+    rules:
+      # Tests intentionally ignore rollback/close errors while tearing down.
+      # Production code is still checked by errcheck.
+      - path: _test\.go
+        linters:
+          - errcheck

@@ -472,12 +472,47 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           done
 
+  # Dependency, static-analysis and secret checks. Versions are pinned so a
+  # new tool release cannot turn a green build red without a reviewed change.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.4"
+      - name: Go vulnerability check
+        working-directory: backend
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: Go lint
+        working-directory: backend
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          "$(go env GOPATH)/bin/golangci-lint" run --timeout 5m ./...
+      - name: Frontend dependency audit
+        run: npm audit --audit-level=high
+      - name: Secret scan
+        run: |
+          set -euo pipefail
+          GITLEAKS_VERSION=8.30.1
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks dir . --config .gitleaks.toml --no-banner --redact
+
   # Names the stage that broke, so a red build does not need a click-through.
   # Slack being down must not turn a green run red, hence the trailing `|| exit 0`.
   notify:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [backend, frontend, screenshot-smoke, migrations, restore-drill, prod-compose, image-scan]
+    needs: [backend, frontend, screenshot-smoke, migrations, restore-drill, prod-compose, image-scan, security]
     if: always()
     steps:
       - name: Slack result
@@ -490,6 +525,7 @@ jobs:
           DRILL: ${{ needs.restore-drill.result }}
           COMPOSE: ${{ needs.prod-compose.result }}
           SCAN: ${{ needs.image-scan.result }}
+          SEC: ${{ needs.security.result }}
           REF: ${{ github.ref_name }}
           ACTOR: ${{ github.actor }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -498,7 +534,7 @@ jobs:
           [ -n "${WEBHOOK:-}" ] || { echo "SLACK_WEBHOOK_URL not set; skipping"; exit 0; }
           failed=""
           for pair in "backend:$BASE" "frontend:$FRONT" "screenshot-smoke:$SMOKE" \
-                      "migrations:$MIGR" "restore-drill:$DRILL" "prod-compose:$COMPOSE" "image-scan:$SCAN"; do
+                      "migrations:$MIGR" "restore-drill:$DRILL" "prod-compose:$COMPOSE" "image-scan:$SCAN" "security:$SEC"; do
             name="${pair%%:*}"; result="${pair#*:}"
             case "$result" in failure|cancelled) failed="${failed:+$failed, }$name" ;; esac
           done

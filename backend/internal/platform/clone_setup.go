@@ -72,7 +72,7 @@ type setupSnapshot struct {
 // because the row-level security policy keys on one tenant at a time, and the
 // clone reads a different tenant than the one it writes.
 func (h *Handler) readSetupSnapshot(ctx context.Context, tenantID string) (*setupSnapshot, error) {
-	tx, err := h.service.database.DB.BeginTx(ctx, nil)
+	tx, err := h.service.database.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

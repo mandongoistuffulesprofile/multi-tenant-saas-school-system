@@ -192,13 +192,13 @@ func (h *Handler) VerifyOTP(c *gin.Context) {
 	}
 
 	if !h.service.VerifyOTP(codeHash, req.Code) {
-		h.database.Exec(`UPDATE otp_challenges SET attempts = attempts + 1 WHERE phone_number = $1 AND purpose = $2`, phone, req.Purpose)
+		_, _ = h.database.Exec(`UPDATE otp_challenges SET attempts = attempts + 1 WHERE phone_number = $1 AND purpose = $2`, phone, req.Purpose)
 		c.JSON(http.StatusUnauthorized, gin.H{"code": "OTP_INVALID", "message": "Invalid OTP code"})
 		return
 	}
 
 	// Mark as used
-	h.database.Exec(`UPDATE otp_challenges SET used_at = $1 WHERE phone_number = $2 AND purpose = $3`, time.Now(), phone, req.Purpose)
+	_, _ = h.database.Exec(`UPDATE otp_challenges SET used_at = $1 WHERE phone_number = $2 AND purpose = $3`, time.Now(), phone, req.Purpose)
 
 	// A verified login code signs the user in. auth_lookup_credentials matches
 	// the phone the same way password login matches an identifier and returns no

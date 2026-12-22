@@ -61,10 +61,7 @@ func memAllow(cfg *redisLimiterConfig, key string) bool {
 		return true
 	}
 	e.count++
-	if e.count > int64(cfg.limit) {
-		return false
-	}
-	return true
+	return e.count <= int64(cfg.limit)
 }
 
 func redisAllowWithFallback(ctx context.Context, cfg *redisLimiterConfig, key string) bool {

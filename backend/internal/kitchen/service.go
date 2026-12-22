@@ -450,16 +450,16 @@ func (s *Service) ProcessRequisition(ctx context.Context, tenantID, userID, requ
 			for lotRows.Next() {
 				var l lot
 				if err := lotRows.Scan(&l.id, &l.qty, &l.cost); err != nil {
-					lotRows.Close()
+					_ = lotRows.Close()
 					return nil, err
 				}
 				lots = append(lots, l)
 			}
 			if err := lotRows.Err(); err != nil {
-				lotRows.Close()
+				_ = lotRows.Close()
 				return nil, err
 			}
-			lotRows.Close()
+			_ = lotRows.Close()
 			for _, l := range lots {
 				if remaining <= 0 {
 					break
@@ -475,7 +475,7 @@ func (s *Service) ProcessRequisition(ctx context.Context, tenantID, userID, requ
 					consume, tenantID, lotID,
 				)
 				if err != nil {
-					lotRows.Close()
+					_ = lotRows.Close()
 					return nil, err
 				}
 				// Create movement
@@ -485,7 +485,7 @@ func (s *Service) ProcessRequisition(ctx context.Context, tenantID, userID, requ
 					tenantID, lotID, ri.InventoryItemID, -consume, lotCost, requisitionID,
 				)
 				if err != nil {
-					lotRows.Close()
+					_ = lotRows.Close()
 					return nil, err
 				}
 				remaining -= consume

@@ -8,9 +8,11 @@ All notable changes to Termly are recorded here. The format follows
 ### Added
 
 - `SECURITY.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md` and this changelog.
-- CI security job: `govulncheck`, `npm audit`, secret scanning and dependency
-  review.
+- CI security job: `govulncheck`, `golangci-lint`, `npm audit` and gitleaks
+  secret scanning, wired into the Slack result notification.
 - Dependabot configuration for Go modules, npm, GitHub Actions and Docker.
+- `.golangci.yml` and `.gitleaks.toml` so the checks run the same on every
+  machine and in CI.
 
 ### Changed
 
@@ -20,6 +22,8 @@ All notable changes to Termly are recorded here. The format follows
 - Database connection pools set statement and idle-in-transaction timeouts.
 - Docker log rotation limits on every production service.
 - PostgreSQL tuned for the 10-school single-VPS deployment.
+- Golangci-lint findings fixed: unchecked business errors (Exec, Scan, Commit,
+  JSON decoding), dead code removed, and `slog` kept as the only logger.
 
 ### Removed
 

@@ -77,7 +77,7 @@ func main() {
 	if err != nil {
 		fail("connect: %v", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	if err := db.Ping(); err != nil {
 		fail("connect: %v", err)
 	}
@@ -86,7 +86,7 @@ func main() {
 	if err != nil {
 		fail("begin: %v", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Tenant tables are FORCE-RLS protected, including on their owner. Scope
 	// this bootstrap transaction to the tenant it is creating.

@@ -65,14 +65,14 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 
 	// Redis — required for rate limiting across multiple instances.
 	redisClient, err := middleware.NewRedisClient(cfg.RedisURL)
 	if err != nil {
 		return fmt.Errorf("redis: %w", err)
 	}
-	defer redisClient.Close()
+	defer func() { _ = redisClient.Close() }()
 
 	// Redis-backed rate limiters (fail-closed — deny if Redis is down).
 	authLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:auth:ip", 600, time.Minute)
@@ -268,7 +268,7 @@ func Run() error {
 						reqs = append(reqs, r)
 					}
 				}
-				rows.Close()
+				_ = rows.Close()
 				for _, r := range reqs {
 					_, _ = tx.ExecContext(ctx, `UPDATE mpesa_stk_requests SET status = 'SENDING' WHERE stk_id = $1`, r.id)
 				}
@@ -295,7 +295,7 @@ func Run() error {
 						continue
 					}
 					if _, err := updTx.ExecContext(ctx, "SELECT set_config('app.current_tenant_id', $1, true)", r.tenant); err != nil {
-						updTx.Rollback()
+						_ = updTx.Rollback()
 						continue
 					}
 					if pushErr != nil {
@@ -311,14 +311,18 @@ func Run() error {
 								callback_payload = COALESCE(callback_payload, '{}'::jsonb) || $4::jsonb
 								WHERE stk_id = $1`, r.id, checkoutID, merchantID, string(payloadJSON))
 					}
-					updTx.Commit()
+					if err := updTx.Commit(); err != nil {
+						slog.Error("stk_update_commit_failed", "error", err)
+					}
 				}
 			}
 		}
 	}(allocCtx)
 
 	router := gin.New()
-	router.SetTrustedProxies([]string{"127.0.0.1", "::1", "172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"})
+	if err := router.SetTrustedProxies([]string{"127.0.0.1", "::1", "172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"}); err != nil {
+		return fmt.Errorf("set trusted proxies: %w", err)
+	}
 	router.Use(gin.Recovery())
 	router.Use(middleware.RequestIDMiddleware())
 	router.Use(middleware.RequestLogger())
@@ -482,7 +486,7 @@ func Run() error {
 						continue
 					}
 					if _, err := dispatchTx.ExecContext(ctx, "SELECT set_config('app.current_tenant_id', $1, true)", m.tenant); err != nil {
-						dispatchTx.Rollback()
+						_ = dispatchTx.Rollback()
 						continue
 					}
 					// Respect SMS opt-outs (guardian/user linked by phone).
@@ -503,7 +507,9 @@ func Run() error {
 						_, _ = dispatchTx.ExecContext(ctx, `
 							UPDATE outbound_messages SET status = 'SKIPPED', error_message = 'opted_out', updated_at = now()
 							WHERE message_id = $1 AND tenant_id = $2`, m.id, m.tenant)
-						dispatchTx.Commit()
+						if err := dispatchTx.Commit(); err != nil {
+							slog.Error("outbound_message_commit_failed", "message_id", m.id, "error", err)
+						}
 						continue
 					}
 					sendErr := svc.SendSMS(ctx, m.to, m.body)
@@ -521,7 +527,9 @@ func Run() error {
 							    provider_response = jsonb_set(COALESCE(provider_response,'{}'::jsonb), '{attempts}', to_jsonb($5::int), true),
 							    error_message = $2, updated_at = now()
 							WHERE message_id = $1 AND tenant_id = $3`, m.id, sendErr.Error(), m.tenant, status, attempts)
-						dispatchTx.Commit()
+						if err := dispatchTx.Commit(); err != nil {
+							slog.Error("outbound_message_commit_failed", "message_id", m.id, "error", err)
+						}
 						continue
 					}
 					_, _ = dispatchTx.ExecContext(ctx, `
@@ -530,7 +538,9 @@ func Run() error {
 						    provider_response = jsonb_set(COALESCE(provider_response,'{}'::jsonb), '{attempts}', to_jsonb($3::int), true),
 						    updated_at = now()
 						WHERE message_id = $1 AND tenant_id = $2`, m.id, m.tenant, m.attempts+1)
-					dispatchTx.Commit()
+					if err := dispatchTx.Commit(); err != nil {
+						slog.Error("outbound_message_commit_failed", "message_id", m.id, "error", err)
+					}
 				}
 			}
 		}
@@ -1132,7 +1142,7 @@ func Run() error {
 
 	// Readiness check - verifies DB and Redis dependencies
 	router.GET("/health/ready", func(c *gin.Context) {
-		if err := database.DB.PingContext(c); err != nil {
+		if err := database.PingContext(c); err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "database", "error": "database unreachable"})
 			return
 		}

@@ -99,7 +99,9 @@ func (s *Service) GetPending(ctx context.Context, tenantID string, limit int) ([
 		if err := rows.Scan(&e.OutboxID, &e.AggregateType, &e.AggregateID, &e.EventType, &e.EventID, &payloadJSON, &e.TenantID, &e.Status, &e.CreatedAt); err != nil {
 			return nil, err
 		}
-		json.Unmarshal(payloadJSON, &e.Payload)
+		if err := json.Unmarshal(payloadJSON, &e.Payload); err != nil {
+			return nil, fmt.Errorf("unmarshal outbox payload: %w", err)
+		}
 		events = append(events, e)
 	}
 	return events, rows.Err()

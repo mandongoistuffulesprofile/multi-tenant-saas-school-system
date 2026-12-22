@@ -456,7 +456,7 @@ func (h *Handler) Pull(c *gin.Context) {
 			var version int
 			if err := rows.Scan(&id, &eventID, &learnerID, &subStrand, &levelCode, &points,
 				&rawScore, &maxScore, &remarks, &state, &version, &changedAt); err != nil {
-				rows.Close()
+				_ = rows.Close()
 				validation.DBError(c, err)
 				return
 			}
@@ -478,7 +478,7 @@ func (h *Handler) Pull(c *gin.Context) {
 				ChangedAt: changedAt,
 			})
 		}
-		rows.Close()
+		_ = rows.Close()
 	}
 
 	if entityType == "" || entityType == EntityAttendanceMark {
@@ -498,7 +498,7 @@ func (h *Handler) Pull(c *gin.Context) {
 		for rows.Next() {
 			var id, registerID, learnerID, status, notes, changedAt string
 			if err := rows.Scan(&id, &registerID, &learnerID, &status, &notes, &changedAt); err != nil {
-				rows.Close()
+				_ = rows.Close()
 				validation.DBError(c, err)
 				return
 			}

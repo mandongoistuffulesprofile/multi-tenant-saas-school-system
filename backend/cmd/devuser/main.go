@@ -78,14 +78,14 @@ func main() {
 		fmt.Fprintf(os.Stderr, "connect: %v\n", err)
 		os.Exit(1)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	tx, err := db.Begin()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "begin: %v\n", err)
 		os.Exit(1)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Tenant tables are FORCE-RLS protected. Scope this bootstrap transaction to
 	// the tenant it is creating; otherwise the school insert is rejected.
@@ -124,13 +124,14 @@ func main() {
 	var userID string
 	lookup, lookupArgs := credentialLookup(email, phone)
 	err = tx.QueryRow(lookup, lookupArgs...).Scan(&userID)
-	if err == sql.ErrNoRows {
+	switch err {
+	case sql.ErrNoRows:
 		err = tx.QueryRow(
 			`INSERT INTO users (email, phone_number, password_hash, status, email_norm)
 			 VALUES ($1, $2, $3, 'ACTIVE', $4) RETURNING user_id`,
 			email, phone, hash, strings.ToLower(email),
 		).Scan(&userID)
-	} else if err == nil {
+	case nil:
 		_, err = tx.Exec(
 			`UPDATE users SET password_hash = $1, status = 'ACTIVE', email_norm = LOWER(email)
 			 WHERE user_id = $2`,

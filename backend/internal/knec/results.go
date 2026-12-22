@@ -75,7 +75,6 @@ func (h *Handler) ListNationalResults(c *gin.Context) {
 	if year != "" {
 		query += " AND n.assessment_year = $" + itoa(argIndex)
 		args = append(args, year)
-		argIndex++
 	}
 	query += " ORDER BY n.assessment_year DESC, l.last_name, l.first_name, la.sort_order"
 

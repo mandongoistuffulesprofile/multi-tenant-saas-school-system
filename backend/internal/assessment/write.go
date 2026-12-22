@@ -819,7 +819,7 @@ func (h *Handler) EventGrid(c *gin.Context) {
 			validation.DBError(c, err)
 			return
 		}
-		defer resultRows.Close()
+		defer func() { _ = resultRows.Close() }()
 		for resultRows.Next() {
 			var learnerID, subStrandID string
 			var levelCode, remarks sql.NullString
@@ -1115,9 +1115,3 @@ func nullableString(s string) interface{} {
 	return s
 }
 
-func nullableStrings(values []string) interface{} {
-	if len(values) == 0 {
-		return nil
-	}
-	return values
-}

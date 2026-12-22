@@ -67,7 +67,7 @@ func (h *APIHandlers) RegisterSchoolHandler(w http.ResponseWriter, r *http.Reque
 		http.Error(w, `{"error":"database unavailable"}`, http.StatusInternalServerError)
 		return
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var tenantID uuid.UUID
 	err = tx.QueryRowContext(r.Context(), `

@@ -238,7 +238,7 @@ func (w *SubscriptionWorker) SendOverdueBillingReminders(ctx context.Context, no
 			}
 		}
 		emailErr := emailRows.Err()
-		emailRows.Close()
+		_ = emailRows.Close()
 		if emailErr != nil || len(emails) == 0 || w.sendEmail == nil {
 			res.Skipped++
 			continue

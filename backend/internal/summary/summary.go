@@ -40,7 +40,7 @@ func RefreshLearnerFeeBalances(tx *sqlx.Tx, tenantID string) error {
 	if err != nil {
 		return err
 	}
-	defer learners.Close()
+	defer func() { _ = learners.Close() }()
 	var ids []string
 	for learners.Next() {
 		var id string

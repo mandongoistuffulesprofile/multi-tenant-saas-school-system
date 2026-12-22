@@ -163,7 +163,7 @@ func (w *RetentionWorker) run(ctx context.Context, nowTime time.Time, dryRun boo
 	if err != nil {
 		return res, fmt.Errorf("open retention lock connection: %w", err)
 	}
-	defer lockConn.Close()
+	defer func() { _ = lockConn.Close() }()
 	var acquired bool
 	if err := lockConn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(hashtext('retention_sweep'))").Scan(&acquired); err != nil {
 		return res, fmt.Errorf("acquire retention lock: %w", err)
@@ -180,7 +180,7 @@ func (w *RetentionWorker) run(ctx context.Context, nowTime time.Time, dryRun boo
 	if err != nil {
 		return res, fmt.Errorf("begin retention read: %w", err)
 	}
-	defer readTx.Rollback()
+	defer func() { _ = readTx.Rollback() }()
 	if _, err := readTx.ExecContext(ctx, "SET LOCAL app.worker = 'on'"); err != nil {
 		return res, fmt.Errorf("set worker flag: %w", err)
 	}

@@ -511,23 +511,7 @@ func (h *Handler) CreateImpersonation(c *gin.Context) {
 		return
 	}
 
-	// Generate a read-only impersonation token for the admin to use
-	// Fetch target user's roles in the target tenant
-	var roles []string
-	rows, err := h.q(c).Query(
-		`SELECT role FROM tenant_memberships
-		 WHERE user_id = $1 AND tenant_id = $2 AND status = 'ACTIVE'`,
-		targetUserID, targetTenantID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var role string
-			if err := rows.Scan(&role); err == nil {
-				roles = append(roles, role)
-			}
-		}
-	}
-
+	// Generate a read-only impersonation token for the admin to use.
 	// Get the JWT manager from the handler (we need to add it to the handler struct)
 	// For now, we'll return the session info and the frontend will call a separate endpoint
 	// to get the impersonation token. But let's add a method to get the token.

@@ -61,7 +61,7 @@ func ConnectWithSettings(databaseURL string, ps poolSettings) (*DB, error) {
 	db.SetConnMaxLifetime(ps.ConnMaxLife)
 
 	if err := db.Ping(); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
@@ -123,11 +123,11 @@ func (db *DB) BeginTenantTx(tenantID, userID string) (*Tx, error) {
 		return nil, err
 	}
 	if _, err := tx.Exec("SELECT set_config('app.current_tenant_id', $1, true)", tenantID); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return nil, err
 	}
 	if _, err := tx.Exec("SELECT set_config('app.current_user_id', $1, true)", userID); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return nil, err
 	}
 	return &Tx{Tx: tx, tenantID: tenantID, userID: userID}, nil
@@ -141,15 +141,15 @@ func (db *DB) BeginReadTx(tenantID, userID string) (*Tx, error) {
 		return nil, err
 	}
 	if _, err := tx.Exec("SET TRANSACTION READ ONLY"); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return nil, err
 	}
 	if _, err := tx.Exec("SELECT set_config('app.current_tenant_id', $1, true)", tenantID); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return nil, err
 	}
 	if _, err := tx.Exec("SELECT set_config('app.current_user_id', $1, true)", userID); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return nil, err
 	}
 	return &Tx{Tx: tx, tenantID: tenantID, userID: userID}, nil
@@ -332,7 +332,7 @@ func (g *guardedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 		"SET application_name = 'skulapp-api'",
 	} {
 		if _, err := c.(interface{ Exec(string, []driver.Value) (driver.Result, error) }).Exec(q, nil); err != nil {
-			c.Close()
+			_ = c.Close()
 			return nil, err
 		}
 	}

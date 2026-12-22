@@ -95,7 +95,7 @@ func (s *SMSService) SendSMS(ctx context.Context, to, message string) error {
 	if err != nil {
 		return fmt.Errorf("sms dispatch network error: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(resp.Body)

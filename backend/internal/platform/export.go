@@ -15,7 +15,7 @@ import (
 // data and learner/guardian records. It is used by both the synchronous export
 // endpoint and the asynchronous export job runner.
 func (h *Handler) buildTenantExport(ctx context.Context, tenantID string) ([]byte, error) {
-	tx, err := h.service.database.DB.BeginTxx(ctx, nil)
+	tx, err := h.service.database.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

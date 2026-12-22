@@ -52,7 +52,7 @@ func (s *smtpSender) Send(to, subject, body string) error {
 	if err != nil {
 		return fmt.Errorf("smtp dial: %w", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	if err := conn.Hello(s.host); err != nil {
 		return fmt.Errorf("smtp helo: %w", err)
