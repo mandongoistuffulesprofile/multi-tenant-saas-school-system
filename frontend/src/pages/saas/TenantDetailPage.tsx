@@ -195,6 +195,7 @@ export default function TenantDetailPage() {
           bare
           title="Setup progress"
           value={`${prog.percent}%`}
+          progress={prog.percent}
           footnote={prog.label}
           tone={prog.variant === "success" ? "success" : prog.variant === "warning" ? "warning" : "default"}
           icon={Building2}
@@ -209,7 +210,7 @@ export default function TenantDetailPage() {
               ? platformStatusLabel(subscription.status)
               : "No subscription"
           }
-          tone={subscription?.status === "PAST_DUE" ? "warning" : "default"}
+          tone={subscription?.status === "PAST_DUE" ? "warning" : subscription?.status === "ACTIVE" ? "success" : "default"}
           icon={CreditCard}
           to="/platform/subscriptions"
         />
@@ -217,6 +218,7 @@ export default function TenantDetailPage() {
           bare
           title="Termly fee"
           value={plan?.price_termly != null ? formatKESCompact(Number(plan.price_termly)) : "—"}
+          subtitle={plan?.price_termly != null ? "/term" : undefined}
           footnote={subscription?.ends_at ? `Ends ${formatShortDate(subscription.ends_at)}` : undefined}
           icon={ShieldCheck}
         />

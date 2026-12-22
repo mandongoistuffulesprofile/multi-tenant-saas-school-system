@@ -137,10 +137,14 @@
 
   /* Tabular figures for money, counts and dates so columns line up. */
   .tnum,
-  .amount,
-  .kpi-value {
+  .amount {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum";
+    font-feature-settings: "tnum" 1;
+  }
+  .kpi-value {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+    letter-spacing: -0.025em;
   }
 
   /* Legacy helper classes mapped safely to unified institutional tokens */

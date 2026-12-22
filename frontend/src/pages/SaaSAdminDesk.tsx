@@ -357,35 +357,66 @@ export const SaaSAdminDesk: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Strip — unified hairline layout across Platform and Tenant consoles */}
-      <KPIStrip columns={4}>
-        <KPIStatCard
-          bare
-          title={t("saas_desk.metric_schools")}
-          value={t("saas_desk.metric_schools_value", { count: tenants.length })}
-          footnote={loading ? "Syncing…" : undefined}
-          icon={Building2}
-        />
-        <KPIStatCard
-          bare
-          title={t("saas_desk.metric_learners")}
-          value={totalLearners.toLocaleString()}
-          icon={Users}
-        />
-        <KPIStatCard
-          bare
-          title={t("saas_desk.metric_mrr")}
-          value={formatKESCompact(totalProjectedRevenue)}
-          subtitle="/term"
-          icon={CreditCard}
-        />
-        <KPIStatCard
-          bare
-          title={t("saas_desk.metric_staff")}
-          value={totalStaff.toLocaleString()}
-          icon={UserCog}
-        />
-      </KPIStrip>
+      {/* KPI Strip — high-contrast hairline layout with live trend indicators */}
+      {(() => {
+        const activeSchools = tenants.filter((item) => item.license_status === "ACTIVE").length;
+        const suspendedSchools = tenants.filter((item) => item.license_status === "SUSPENDED").length;
+        const activePct = tenants.length > 0 ? Math.round((activeSchools / tenants.length) * 100) : null;
+        const avgLearners = tenants.length > 0 ? Math.round(totalLearners / tenants.length) : null;
+        const learnerStaffRatio =
+          totalLearners > 0 && totalStaff > 0
+            ? `1 : ${Math.round(totalLearners / totalStaff)}`
+            : null;
+        const billingSchools = tenants.filter((item) => item.license_status !== "SUSPENDED").length;
+
+        return (
+          <KPIStrip columns={4}>
+            <KPIStatCard
+              bare
+              title={t("saas_desk.metric_schools")}
+              value={t("saas_desk.metric_schools_value", { count: tenants.length })}
+              tone={suspendedSchools > 0 ? "warning" : tenants.length > 0 ? "success" : "default"}
+              progress={activePct}
+              trend={
+                loading
+                  ? { label: "syncing", value: "…", positive: true, direction: "flat" }
+                  : suspendedSchools > 0
+                    ? { label: "suspended", value: suspendedSchools, positive: false }
+                    : tenants.length > 0
+                      ? { label: "active", value: activeSchools, positive: true }
+                      : undefined
+              }
+              icon={Building2}
+            />
+            <KPIStatCard
+              bare
+              title={t("saas_desk.metric_learners")}
+              value={totalLearners.toLocaleString()}
+              footnote={avgLearners != null ? `Avg ${avgLearners.toLocaleString()} / school` : undefined}
+              icon={Users}
+            />
+            <KPIStatCard
+              bare
+              title={t("saas_desk.metric_mrr")}
+              value={formatKESCompact(totalProjectedRevenue)}
+              subtitle="/term"
+              footnote={
+                billingSchools > 0
+                  ? `${billingSchools} active licence${billingSchools === 1 ? "" : "s"}`
+                  : "No active licences"
+              }
+              icon={CreditCard}
+            />
+            <KPIStatCard
+              bare
+              title={t("saas_desk.metric_staff")}
+              value={totalStaff.toLocaleString()}
+              footnote={learnerStaffRatio ? `Learner ratio ${learnerStaffRatio}` : undefined}
+              icon={UserCog}
+            />
+          </KPIStrip>
+        );
+      })()}
 
       {licenseConflict && (
         <div

@@ -79,16 +79,38 @@ export default function IntegrationHealthPage() {
       </div>
 
       <KPIStrip columns={3}>
-        <KPIStatCard bare title="Healthy" value={healthyCount} icon={CheckCircle2} />
+        <KPIStatCard
+          bare
+          title="Healthy"
+          value={healthyCount}
+          tone={integrations.length > 0 && issueCount === 0 && healthyCount > 0 ? "success" : "default"}
+          progress={
+            healthyCount + issueCount > 0
+              ? Math.round((healthyCount / (healthyCount + issueCount)) * 100)
+              : null
+          }
+          footnote={`of ${healthyCount + issueCount} active gateways`}
+          icon={CheckCircle2}
+        />
         <KPIStatCard
           bare
           title="Degraded / down"
           value={issueCount}
           tone={issueCount > 0 ? "warning" : "default"}
-          trend={issueCount > 0 ? { label: "needs attention", value: issueCount, positive: false } : undefined}
+          trend={
+            issueCount > 0
+              ? { label: "needs attention", value: issueCount, positive: false }
+              : { label: "incidents", value: 0, positive: true, direction: "flat" }
+          }
           icon={AlertTriangle}
         />
-        <KPIStatCard bare title="Not configured" value={unconfiguredCount} icon={HelpCircle} />
+        <KPIStatCard
+          bare
+          title="Not configured"
+          value={unconfiguredCount}
+          footnote={`of ${integrations.length} total`}
+          icon={HelpCircle}
+        />
       </KPIStrip>
 
       <Card padded={false}>

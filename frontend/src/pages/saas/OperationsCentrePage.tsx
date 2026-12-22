@@ -278,12 +278,27 @@ export default function OperationsCentrePage() {
       )}
 
       <KPIStrip columns={5}>
-        <KPIStatCard bare title="Active schools" value={activeTenants} icon={Building2} to="/platform/tenants" />
+        <KPIStatCard
+          bare
+          title="Active schools"
+          value={activeTenants}
+          tone={schoolTenants.length > 0 && activeTenants === schoolTenants.length ? "success" : "default"}
+          progress={schoolTenants.length > 0 ? Math.round((activeTenants / schoolTenants.length) * 100) : null}
+          footnote={`of ${schoolTenants.length} registered`}
+          icon={Building2}
+          to="/platform/tenants"
+        />
         <KPIStatCard
           bare
           title="API success rate"
           value={apiSuccess != null ? `${apiSuccess}%` : "—"}
-          footnote={apiSuccess == null ? "No traffic yet" : undefined}
+          tone={apiSuccess == null ? "default" : apiSuccess >= 95 ? "success" : "warning"}
+          progress={apiSuccess}
+          footnote={
+            apiSuccess == null
+              ? "No traffic yet"
+              : `${healthy} of ${healthy + alerts} healthy`
+          }
           icon={Activity}
           to="/platform/integrations"
         />
@@ -291,6 +306,15 @@ export default function OperationsCentrePage() {
           bare
           title="Termly revenue"
           value={formatKESCompact(termlyRevenue)}
+          subtitle="/term"
+          trend={(() => {
+            const pastDue = subs.filter(
+              (s) => !internalTenantIds.has(s.tenant_id) && String(s.status || "").toUpperCase() === "PAST_DUE",
+            ).length;
+            return pastDue > 0
+              ? { label: "past due", value: pastDue, positive: false }
+              : undefined;
+          })()}
           icon={CreditCard}
           to="/platform/subscriptions"
         />
@@ -298,8 +322,14 @@ export default function OperationsCentrePage() {
           bare
           title="Gateway alerts"
           value={alerts}
-          tone={alerts > 0 ? "warning" : "default"}
-          trend={alerts > 0 ? { label: "providers degraded", value: alerts, positive: false } : undefined}
+          tone={alerts > 0 ? "warning" : healthy > 0 ? "success" : "default"}
+          trend={
+            alerts > 0
+              ? { label: "degraded", value: alerts, positive: false }
+              : healthy > 0
+                ? { label: "healthy", value: healthy, positive: true, direction: "flat" }
+                : undefined
+          }
           icon={ShieldAlert}
           to="/platform/integrations"
         />
@@ -308,7 +338,11 @@ export default function OperationsCentrePage() {
           title="Password help"
           value={pendingHelp}
           tone={pendingHelp > 0 ? "warning" : "default"}
-          trend={pendingHelp > 0 ? { label: "awaiting review", value: pendingHelp, positive: false } : undefined}
+          trend={
+            pendingHelp > 0
+              ? { label: "pending", value: pendingHelp, positive: false }
+              : { label: "queue clear", value: 0, positive: true, direction: "flat" }
+          }
           icon={KeyRound}
         />
       </KPIStrip>

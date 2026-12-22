@@ -217,22 +217,46 @@ export default function SubscriptionsPage() {
       </div>
 
       <KPIStrip columns={4}>
-        <KPIStatCard bare title={t("saas.total_plans", { defaultValue: "Total plans" })} value={plans.length} />
+        <KPIStatCard
+          bare
+          title={t("saas.total_plans", { defaultValue: "Total plans" })}
+          value={plans.length}
+          footnote={`${visibleSubs.length} subscribed school${visibleSubs.length === 1 ? "" : "s"}`}
+        />
         <KPIStatCard
           bare
           title={t("saas.active_subs", { defaultValue: "Active subscriptions" })}
           value={visibleSubs.filter((s) => s.status === "ACTIVE").length}
+          tone={
+            visibleSubs.length > 0 && visibleSubs.every((s) => s.status === "ACTIVE")
+              ? "success"
+              : "default"
+          }
+          progress={
+            visibleSubs.length > 0
+              ? Math.round((visibleSubs.filter((s) => s.status === "ACTIVE").length / visibleSubs.length) * 100)
+              : null
+          }
+          footnote={`of ${visibleSubs.length} total`}
         />
         <KPIStatCard
           bare
           title="Termly revenue"
           value={formatKESCompact(termlyRevenue)}
+          subtitle="/term"
+          footnote="Active & past-due plans"
         />
         <KPIStatCard
           bare
           title={t("saas.arrears", { defaultValue: "Past due" })}
           value={visibleSubs.filter((s) => s.status === "PAST_DUE").length}
-          tone={visibleSubs.some((s) => s.status === "PAST_DUE") ? "warning" : "default"}
+          tone={visibleSubs.some((s) => s.status === "PAST_DUE") ? "warning" : "success"}
+          trend={(() => {
+            const overdue = visibleSubs.filter((s) => s.status === "PAST_DUE").length;
+            return overdue > 0
+              ? { label: "overdue", value: overdue, positive: false }
+              : { label: "current", value: "All", positive: true, direction: "flat" };
+          })()}
         />
       </KPIStrip>
 

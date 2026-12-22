@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import HelpTip from "./HelpTip";
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -30,13 +31,13 @@ const STRIP_COLS: Record<number, string> = {
 };
 
 /**
- * Single hairline-divided executive metric strip (Stripe/Linear style).
- * Avoids floating card clutter while preserving strict tabular alignment.
+ * High-contrast hairline-divided executive metric strip (Stripe/Linear standard).
+ * Preserves crisp borders and strict tabular alignment with zero card clutter.
  */
 export function KPIStrip({ children, columns = 4, className = "", ...props }: KPIStripProps) {
   return (
     <div
-      className={`card grid ${STRIP_COLS[columns]} divide-y sm:divide-y-0 sm:divide-x divide-slate-200 ${className}`}
+      className={`grid ${STRIP_COLS[columns]} overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xs divide-y sm:divide-y-0 sm:divide-x divide-slate-200 ${className}`}
       {...props}
     >
       {children}
@@ -53,7 +54,14 @@ export interface KPIStatCardProps {
   footnote?: string;
   hint?: string;
   tone?: KPITone;
-  trend?: { label: string; value: number; positive: boolean };
+  trend?: {
+    label: string;
+    value: number | string;
+    positive: boolean;
+    direction?: "up" | "down" | "flat";
+  };
+  /** Optional 0–100 ratio bar rendered smoothly along the bottom of the metric cell. */
+  progress?: number | null;
   icon?: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   /** When true, omits the outer card border/shadow (used inside KPIStrip). */
   bare?: boolean;
@@ -64,10 +72,24 @@ export interface KPIStatCardProps {
 }
 
 const FOOTNOTE_TONES: Record<KPITone, string> = {
-  default: "text-slate-500",
+  default: "text-slate-600",
   success: "text-success",
   warning: "text-warning-700",
   danger: "text-danger",
+};
+
+const TOP_ACCENT_TONES: Record<KPITone, string> = {
+  default: "border-t-transparent",
+  success: "border-t-success",
+  warning: "border-t-warning",
+  danger: "border-t-danger",
+};
+
+const PROGRESS_TONES: Record<KPITone, string> = {
+  default: "bg-brand-800",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
 };
 
 export function KPIStatCard({
@@ -78,56 +100,107 @@ export function KPIStatCard({
   hint,
   tone = "default",
   trend,
+  progress,
   icon: Icon,
   bare = false,
   to,
   onClick,
   className = "",
 }: KPIStatCardProps) {
-  const trendText = trend
-    ? `${trend.value} ${trend.label}`
-    : undefined;
+  const interactive = Boolean(to || onClick);
+  const clampedProgress =
+    progress != null && Number.isFinite(progress)
+      ? Math.max(0, Math.min(100, progress))
+      : null;
+
+  const TrendIcon =
+    trend?.direction === "flat"
+      ? Minus
+      : trend?.positive
+        ? TrendingUp
+        : TrendingDown;
+
+  const trendBadgeClass =
+    trend?.direction === "flat"
+      ? "bg-slate-100 border-slate-200 text-slate-600"
+      : trend?.positive
+        ? "bg-success-50 border-success/25 text-success"
+        : "bg-warning-50 border-warning/30 text-warning-700";
 
   const content = (
-    <div className="flex h-full flex-col justify-between gap-2">
+    <div className="flex h-full flex-col justify-between gap-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-slate-500">
+        <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-slate-600">
           <span className="truncate">{title}</span>
           {hint && <HelpTip text={hint} />}
         </span>
         {Icon && (
-          <Icon className="h-4 w-4 shrink-0 text-slate-400 stroke-[1.75]" aria-hidden="true" />
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200/80 bg-slate-50 text-slate-500 transition-colors duration-150 group-hover:border-slate-300 group-hover:text-brand-800">
+            <Icon className="h-3.5 w-3.5 stroke-[1.75]" aria-hidden="true" />
+          </span>
         )}
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        <span className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums leading-none">
+        <span className="kpi-value text-[1.625rem] font-semibold text-slate-900 leading-none">
           {value}
         </span>
         {subtitle && (
-          <span className="text-xs font-normal text-slate-500 whitespace-nowrap">{subtitle}</span>
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap tabular-nums">
+            {subtitle}
+          </span>
         )}
       </div>
 
-      {(footnote || trendText) && (
-        <p
-          className={`text-xs leading-snug tabular-nums ${
-            trend
-              ? trend.positive
-                ? "text-success font-medium"
-                : "text-warning-700 font-medium"
-              : FOOTNOTE_TONES[tone]
-          }`}
+      {clampedProgress !== null && (
+        <div
+          className="h-1 w-full overflow-hidden rounded-full bg-slate-100"
+          role="progressbar"
+          aria-valuenow={Math.round(clampedProgress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={title}
         >
-          {footnote || trendText}
-        </p>
+          <div
+            className={`h-full rounded-full ${PROGRESS_TONES[tone]} transition-[width] duration-300 ease-out`}
+            style={{ width: `${clampedProgress}%` }}
+          />
+        </div>
+      )}
+
+      {(trend || footnote) && (
+        <div className="flex flex-wrap items-center gap-2 min-h-[1.25rem]">
+          {trend && (
+            <span
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium leading-tight tabular-nums lining-nums transition-colors duration-150 ${trendBadgeClass}`}
+            >
+              <TrendIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>
+                {trend.value} {trend.label}
+              </span>
+            </span>
+          )}
+          {footnote && (
+            <span className={`text-xs leading-snug tabular-nums lining-nums ${FOOTNOTE_TONES[tone]}`}>
+              {footnote}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
 
   const shellClass = bare
-    ? `p-5 ${to || onClick ? "transition-colors hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-800" : ""} ${className}`
-    : `card p-5 h-full ${to || onClick ? "transition-colors hover:bg-slate-50/70 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800" : ""} ${className}`;
+    ? `group p-5 border-t-2 ${TOP_ACCENT_TONES[tone]} transition-[background-color,border-color] duration-150 ease-out ${
+        interactive
+          ? "hover:bg-slate-50/80 hover:border-t-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-800"
+          : ""
+      } ${className}`
+    : `group rounded-xl border border-slate-300 border-t-2 ${TOP_ACCENT_TONES[tone]} bg-white p-5 h-full shadow-xs transition-[background-color,border-color] duration-150 ease-out ${
+        interactive
+          ? "hover:bg-slate-50/80 hover:border-slate-400 hover:border-t-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+          : ""
+      } ${className}`;
 
   if (to) {
     return (
