@@ -1731,9 +1731,12 @@ export default function TenantSetupPage() {
               </div>
             </div>
 
+            <p className="text-sm font-medium text-slate-800">
+              Enter the fee amount in KES for each grade band below. At least one non-zero value is required.
+            </p>
             <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
                   <tr>
                     <th className="px-3 py-2.5 font-semibold">Category</th>
                     <th className="px-3 py-2.5 font-semibold">Code</th>
@@ -1801,7 +1804,7 @@ export default function TenantSetupPage() {
                             aria-label={`${item.name || "Category"} ${b.shortLabel} amount`}
                             type="number"
                             min={0}
-                            className="input-field py-1.5 text-xs text-right font-mono tabular-nums"
+                            className="input-field py-2 text-sm text-right font-mono tabular-nums bg-slate-50"
                             value={item.amounts[b.key]}
                             placeholder="0"
                             onChange={(e) => {
@@ -1837,7 +1840,7 @@ export default function TenantSetupPage() {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t border-slate-200 text-xs">
+                <tfoot className="bg-slate-50 border-t border-slate-200 text-sm">
                   <tr>
                     <td colSpan={3} className="px-3 py-2 font-semibold text-slate-700">
                       Mandatory total / term
