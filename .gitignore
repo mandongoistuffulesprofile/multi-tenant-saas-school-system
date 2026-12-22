@@ -50,6 +50,7 @@ docs/ui-design/screenshots.previous/
 
 # Agent scratch notes and local plans (never part of the product)
 .kilo/
+.agents/
 
 # One-off scripts and audit scratch files
 *.orig

@@ -17,6 +17,7 @@
     "lint": "npm --prefix frontend run typecheck"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "cookie-parser": "^1.4.7",
     "express": "^4.21.2"
   },
