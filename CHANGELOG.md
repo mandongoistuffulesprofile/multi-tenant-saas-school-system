@@ -15,11 +15,16 @@ All notable changes to Termly are recorded here. The format follows
   machine and in CI.
 - `scripts/backup_compose.sh` and a cron entry installed by the VPS
   provisioning script, so the nightly backup runs without manual steps.
+- `docs/WINDOWS.md`: a complete guide to run the full stack on a fresh Windows
+  PC (tools, clone, database, API, web app, checks, troubleshooting).
 
 ### Changed
 
 - README rewritten around the product, users, architecture and verified
   production status.
+- Vite development server proxies `/api`, `/webhooks` and `/health` to the
+  local Go API, so the default relative `VITE_API_BASE` works without CORS
+  setup on Linux, macOS and Windows.
 - `docs/PROD_READINESS.md` refreshed to match the current repository.
 - Database connection pools set statement and idle-in-transaction timeouts.
 - Docker log rotation limits (10 MB x 5 files per service) on every

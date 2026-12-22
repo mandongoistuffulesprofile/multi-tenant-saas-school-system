@@ -17,6 +17,9 @@
 # Restore a dump with scripts/restore.sh against a maintenance URL, or drop
 # it into scripts/verify_backup.sh to prove it restores.
 set -Eeuo pipefail
+# Cron starts with a minimal PATH; keep existing entries first so local tests
+# can stub docker, and add the usual host install directories.
+export PATH="${PATH}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"

@@ -60,6 +60,26 @@ export default defineConfig(({ command }) => {
       host: "0.0.0.0",
       allowedHosts: true,
       hmr: false,
+      // Forward the API paths to the local Go API so the default relative
+      // VITE_API_BASE=/api/v1 works during development on any OS.
+      proxy: {
+        "/api": {
+          target: "http://localhost:8080",
+          changeOrigin: true,
+          ws: true,
+          agent: keepAliveAgent,
+        },
+        "/webhooks": {
+          target: "http://localhost:8080",
+          changeOrigin: true,
+          agent: keepAliveAgent,
+        },
+        "/health": {
+          target: "http://localhost:8080",
+          changeOrigin: true,
+          agent: keepAliveAgent,
+        },
+      },
     },
     // The service worker only registers in a production build, so offline
     // testing needs `vite preview`. Preview does not inherit `server.proxy`;

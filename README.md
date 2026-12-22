@@ -84,6 +84,12 @@ The launcher exports its own local `DATABASE_URL`, so a stale `backend/.env`
 cannot silently point the API at a remote database. It never kills whatever is
 already listening on 5432/6379.
 
+## Quick start (Windows)
+
+Windows is supported for development, testing and demos. The full step-by-step
+guide (tools, clone, database, API, web app, checks and troubleshooting) is in
+[docs/WINDOWS.md](docs/WINDOWS.md).
+
 ## Quick start (Docker)
 
 ```bash
@@ -140,7 +146,7 @@ lockfile that drifts).
 npm ci                     # from the repository root, from package-lock.json
 cd frontend
 cp .env.example .env       # VITE_API_BASE=/api/v1
-npm run dev                # http://localhost:5173, proxies /api to :8080
+npm run dev                # http://localhost:3000, proxies /api to :8080
 npm run build
 npx tsc --noEmit           # type check
 npm test                   # Vitest: auth store + session bootstrap
