@@ -8,6 +8,8 @@ import Skeleton from "../components/atoms/Skeleton";
 import { FormField } from "../components/molecules/FormField";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
+import Card from "../components/atoms/Card";
+import { InstitutionalEmptyState } from "../components/ui/InstitutionalEmptyState";
 import { formatMoney } from "../lib/money";
 import { formatStatus } from "../lib/status";
 
@@ -109,8 +111,11 @@ export default function FinanceLearnerStatementPage() {
         </div>
 
         {!selectedLearner && !loading && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            Select a learner above to view or print their official fee statement.
+          <div className="card">
+            <InstitutionalEmptyState
+              title="Select a learner"
+              description="Choose a learner above to view or print their official fee statement."
+            />
           </div>
         )}
 
@@ -148,10 +153,13 @@ export default function FinanceLearnerStatementPage() {
               </div>
             </div>
 
-            <section className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">Invoices</h2>
+            <Card padded={false} className="print:border-slate-300 print:shadow-none">
+              <div className="px-5 py-3.5 border-b border-slate-200">
+                <h2 className="text-heading">Invoices</h2>
+              </div>
               {statement.invoices && statement.invoices.length > 0 ? (
                 <DataTable
+                  embedded
                   data={statement.invoices}
                   emptyMessage="No invoices"
                   columns={[
@@ -186,26 +194,29 @@ export default function FinanceLearnerStatementPage() {
                     },
                     {
                       key: "due_date",
-                      header: "Due Date",
+                      header: "Due date",
                       render: (r) => (r.due_date ? new Date(r.due_date).toLocaleDateString() : "—"),
                     },
                   ]}
                 />
               ) : (
-                <p className="text-sm text-slate-500">No invoices billed for this learner yet.</p>
+                <p className="px-5 py-6 text-sm text-slate-500">No invoices billed for this learner yet.</p>
               )}
-            </section>
+            </Card>
 
-            <section className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">Payments Received</h2>
+            <Card padded={false} className="print:border-slate-300 print:shadow-none">
+              <div className="px-5 py-3.5 border-b border-slate-200">
+                <h2 className="text-heading">Payments received</h2>
+              </div>
               {statement.payments && statement.payments.length > 0 ? (
                 <DataTable
+                  embedded
                   data={statement.payments}
                   emptyMessage="No payments"
                   columns={[
                     {
                       key: "payment_reference",
-                      header: "Receipt / M-Pesa Ref",
+                      header: "Receipt / M-Pesa ref",
                       render: (r) => <span className="font-mono text-xs">{r.payment_reference}</span>,
                     },
                     { key: "source", header: "Method" },
@@ -229,14 +240,17 @@ export default function FinanceLearnerStatementPage() {
                   ]}
                 />
               ) : (
-                <p className="text-sm text-slate-500">No payments recorded yet.</p>
+                <p className="px-5 py-6 text-sm text-slate-500">No payments recorded yet.</p>
               )}
-            </section>
+            </Card>
 
-            <section className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">Credit Notes &amp; Adjustments</h2>
+            <Card padded={false} className="print:border-slate-300 print:shadow-none">
+              <div className="px-5 py-3.5 border-b border-slate-200">
+                <h2 className="text-heading">Credit notes &amp; adjustments</h2>
+              </div>
               {statement.adjustments && statement.adjustments.length > 0 ? (
                 <DataTable
+                  embedded
                   data={statement.adjustments}
                   emptyMessage="No adjustments"
                   columns={[
@@ -255,9 +269,9 @@ export default function FinanceLearnerStatementPage() {
                   ]}
                 />
               ) : (
-                <p className="text-sm text-slate-500">No waivers or adjustments recorded.</p>
+                <p className="px-5 py-6 text-sm text-slate-500">No waivers or adjustments recorded.</p>
               )}
-            </section>
+            </Card>
           </div>
         )}
       </div>

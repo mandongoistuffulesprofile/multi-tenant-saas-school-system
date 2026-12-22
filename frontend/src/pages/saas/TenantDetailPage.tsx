@@ -1,0 +1,325 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Building2, CreditCard, ShieldCheck, Theater, Users, Wrench } from "lucide-react";
+import { api } from "../../lib/api";
+import { schoolHost } from "../../lib/platformDomain";
+import {
+  describeOnboardingProgress,
+  formatKESCompact,
+  formatShortDate,
+  formatShortDateTime,
+  platformStatusLabel,
+  platformStatusTone,
+} from "../../lib/platform";
+import { formatAuditNarrative } from "../../lib/auditNarrative";
+import Card, { KPIStatCard, KPIStrip } from "../../components/atoms/Card";
+import Badge from "../../components/atoms/Badge";
+import Button from "../../components/atoms/Button";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+import ViewState from "../../components/organisms/ViewState";
+import { useToast } from "../../components/toast/ToastProvider";
+import type { EventRow } from "../../components/organisms/EventsLog";
+import type { Plan, Subscription, Tenant } from "../../lib/types";
+
+export default function TenantDetailPage() {
+  const { tenantId } = useParams<{ tenantId: string }>();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const [state, setState] = useState<"loading" | "content" | "error" | "not_found">("loading");
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [auditRows, setAuditRows] = useState<EventRow[]>([]);
+  const [confirmToggle, setConfirmToggle] = useState(false);
+  const [updating, setUpdating] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!tenantId) return;
+    setState("loading");
+    try {
+      const [tRes, sRes, pRes, aRes] = await Promise.all([
+        api.get<Tenant[]>("/platform/tenants"),
+        api.get<Subscription[]>("/platform/subscriptions").catch(() => ({ data: [] as Subscription[] })),
+        api.get<Plan[]>("/platform/plans").catch(() => ({ data: [] as Plan[] })),
+        api.get<EventRow[]>("/platform/audit").catch(() => ({ data: [] as EventRow[] })),
+      ]);
+
+      const tenants = Array.isArray(tRes.data) ? tRes.data : [];
+      const found = tenants.find((item) => item.tenant_id === tenantId);
+      if (!found) {
+        setState("not_found");
+        return;
+      }
+
+      const subs = Array.isArray(sRes.data) ? sRes.data : [];
+      const plans = Array.isArray(pRes.data) ? pRes.data : [];
+      const audits = Array.isArray(aRes.data) ? aRes.data : [];
+      const sub = subs.find((s) => s.tenant_id === tenantId) ?? null;
+      const matchedPlan = sub ? plans.find((p) => p.plan_id === sub.plan_id) ?? null : null;
+
+      setTenant(found);
+      setSubscription(sub);
+      setPlan(matchedPlan);
+      setAuditRows(
+        audits.filter((row) => String(row.tenant_id || "") === tenantId).slice(0, 8),
+      );
+      setState("content");
+    } catch {
+      setState("error");
+    }
+  }, [tenantId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleToggleStatus = async () => {
+    if (!tenant) return;
+    const currentStatus = String(tenant.status || "ACTIVE").toUpperCase();
+    const nextStatus = currentStatus === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+    setUpdating(true);
+    try {
+      await api.put(`/platform/tenants/${tenant.tenant_id}/status`, {
+        status: nextStatus,
+        expected_status: currentStatus,
+      });
+      toast(
+        nextStatus === "SUSPENDED"
+          ? `${tenant.school_name} has been suspended.`
+          : `${tenant.school_name} is now active.`,
+        {
+          title: nextStatus === "SUSPENDED" ? "School suspended" : "School activated",
+          type: nextStatus === "SUSPENDED" ? "warning" : "success",
+        },
+      );
+      setConfirmToggle(false);
+      await load();
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast(e?.response?.data?.message || "Failed to update school status.", { type: "error" });
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  if (state === "loading") return <ViewState state="loading" />;
+  if (state === "error") {
+    return (
+      <ViewState
+        state="error"
+        message="Unable to load school overview."
+        onRetry={() => void load()}
+      />
+    );
+  }
+  if (state === "not_found" || !tenant) {
+    return (
+      <div className="space-y-4">
+        <Link to="/platform/tenants" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to schools
+        </Link>
+        <ViewState
+          state="empty"
+          message="School not found. It may have been removed or the link may be out of date."
+        />
+      </div>
+    );
+  }
+
+  const currentStatus = String(tenant.status || "ACTIVE").toUpperCase();
+  const isSuspended = currentStatus === "SUSPENDED";
+  const prog = describeOnboardingProgress(tenant.onboarding_status, tenant.onboarding_step);
+  const schoolSlug = tenant.subdomain || tenant.tenant_id;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <Link
+          to="/platform/tenants"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Schools
+        </Link>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-display">{tenant.school_name}</h1>
+              <Badge variant={platformStatusTone(currentStatus)}>
+                {platformStatusLabel(currentStatus)}
+              </Badge>
+            </div>
+            <p className="text-caption mt-1 font-mono">
+              {schoolHost(tenant.subdomain)}
+              {tenant.county ? ` · ${tenant.county}` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(`/platform/tenants/${tenant.tenant_id}/setup`)}
+            >
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+              Open setup
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(`/platform/impersonate`)}
+            >
+              <Theater className="h-3.5 w-3.5" aria-hidden="true" />
+              Support access
+            </Button>
+            <Button
+              size="sm"
+              variant={isSuspended ? "primary" : "danger-outline"}
+              onClick={() => setConfirmToggle(true)}
+            >
+              {isSuspended ? "Activate school" : "Suspend school"}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <KPIStrip columns={4}>
+        <KPIStatCard
+          bare
+          title="Learners"
+          value={Number(tenant.learners ?? 0).toLocaleString()}
+          icon={Users}
+        />
+        <KPIStatCard
+          bare
+          title="Setup progress"
+          value={`${prog.percent}%`}
+          footnote={prog.label}
+          tone={prog.variant === "success" ? "success" : prog.variant === "warning" ? "warning" : "default"}
+          icon={Building2}
+          to={`/platform/tenants/${tenant.tenant_id}/setup`}
+        />
+        <KPIStatCard
+          bare
+          title="Plan"
+          value={plan?.name || subscription?.plan_id || "—"}
+          footnote={
+            subscription?.status
+              ? platformStatusLabel(subscription.status)
+              : "No subscription"
+          }
+          tone={subscription?.status === "PAST_DUE" ? "warning" : "default"}
+          icon={CreditCard}
+          to="/platform/subscriptions"
+        />
+        <KPIStatCard
+          bare
+          title="Termly fee"
+          value={plan?.price_termly != null ? formatKESCompact(Number(plan.price_termly)) : "—"}
+          footnote={subscription?.ends_at ? `Ends ${formatShortDate(subscription.ends_at)}` : undefined}
+          icon={ShieldCheck}
+        />
+      </KPIStrip>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card padded={false} className="lg:col-span-2">
+          <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+            <h2 className="text-heading">Recent school activity</h2>
+            <Link to="/platform/audit" className="text-xs font-medium text-brand-800 hover:underline">
+              Full audit log
+            </Link>
+          </div>
+          {auditRows.length === 0 ? (
+            <div className="px-5 py-8 text-center text-sm text-slate-500">
+              No operator audit events recorded for this school yet.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {auditRows.map((row) => (
+                <li key={row.log_id} className="px-5 py-3 flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm text-slate-900">{formatAuditNarrative(row)}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 font-mono">
+                      {row.user_id || "Operator"}
+                    </p>
+                  </div>
+                  <span className="text-xs text-slate-500 whitespace-nowrap tabular-nums">
+                    {formatShortDateTime(row.accessed_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card padded={false}>
+          <div className="px-5 py-3.5 border-b border-slate-200">
+            <h2 className="text-heading">Workspace details</h2>
+          </div>
+          <dl className="divide-y divide-slate-100 text-sm">
+            <div className="px-5 py-3 flex justify-between gap-4">
+              <dt className="text-slate-500">Subdomain</dt>
+              <dd className="font-mono text-xs text-slate-900 truncate">{schoolHost(tenant.subdomain)}</dd>
+            </div>
+            <div className="px-5 py-3 flex justify-between gap-4">
+              <dt className="text-slate-500">County</dt>
+              <dd className="text-slate-900">{tenant.county || "—"}</dd>
+            </div>
+            <div className="px-5 py-3 flex justify-between gap-4">
+              <dt className="text-slate-500">School type</dt>
+              <dd className="text-slate-900">{tenant.school_type ? platformStatusLabel(tenant.school_type) : "—"}</dd>
+            </div>
+            <div className="px-5 py-3 flex justify-between gap-4">
+              <dt className="text-slate-500">Auto-renew</dt>
+              <dd className="text-slate-900">
+                {subscription ? (subscription.auto_renew ? "Enabled" : "Off") : "—"}
+              </dd>
+            </div>
+            <div className="px-5 py-3 flex justify-between gap-4">
+              <dt className="text-slate-500">Onboarding</dt>
+              <dd className="text-slate-900 tabular-nums">{prog.percent}%</dd>
+            </div>
+          </dl>
+          <div className="px-5 pb-4 pt-1">
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  prog.variant === "success"
+                    ? "bg-success"
+                    : prog.variant === "info"
+                      ? "bg-brand-800"
+                      : prog.variant === "warning"
+                        ? "bg-warning"
+                        : "bg-slate-300"
+                }`}
+                style={{ width: `${prog.percent}%` }}
+              />
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <ConfirmDialog
+        open={confirmToggle}
+        onClose={() => setConfirmToggle(false)}
+        onConfirm={handleToggleStatus}
+        loading={updating}
+        variant={isSuspended ? "primary" : "danger"}
+        requireTypedMatch={isSuspended ? undefined : schoolSlug}
+        title={isSuspended ? `Activate ${tenant.school_name}?` : `Suspend ${tenant.school_name}?`}
+        description={
+          isSuspended
+            ? "This restores sign-in access for all staff and parents at this school."
+            : `Every user at this school (${Number(tenant.learners ?? 0).toLocaleString()} learners' parents and staff) will be locked out until reactivated.`
+        }
+        consequence={
+          isSuspended
+            ? undefined
+            : "Existing learner, fee, and assessment records remain safely stored."
+        }
+        confirmLabel={isSuspended ? "Activate School" : "Suspend School"}
+      />
+    </div>
+  );
+}

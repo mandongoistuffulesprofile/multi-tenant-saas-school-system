@@ -468,7 +468,12 @@ export const SaaSAdminDesk: React.FC = () => {
                   return (
                     <tr key={tenant.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-5 py-3.5">
-                        <div className="font-medium text-slate-900">{tenant.name}</div>
+                        <Link
+                          to={`/platform/tenants/${tenant.id}`}
+                          className="font-medium text-slate-900 hover:text-brand-800 hover:underline block"
+                        >
+                          {tenant.name}
+                        </Link>
                         <div className="text-xs font-mono text-slate-500">{schoolHost(tenant.slug)}</div>
                       </td>
                       <td className="px-5 py-3.5 text-slate-600">{tenant.county || "—"}</td>

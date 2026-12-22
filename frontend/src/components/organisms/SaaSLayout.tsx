@@ -16,9 +16,12 @@ import {
   Menu,
   X,
   LogOut,
+  Search,
 } from "lucide-react";
 import TopBar from "../organisms/TopBar";
 import SkipLink from "../atoms/SkipLink";
+import { isPlatformInternalTenant } from "../../lib/platform";
+import type { Tenant } from "../../lib/types";
 
 interface Tab {
   path: string;
@@ -74,6 +77,9 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const [pendingHelp, setPendingHelp] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [schools, setSchools] = useState<Tenant[]>([]);
   const [lang, setLang] = useState(() => {
     try {
       return localStorage.getItem("app_lang") || i18n.language || "en";
@@ -116,6 +122,43 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
       clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+      if (e.key === "Escape") {
+        setPaletteOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!paletteOpen || schools.length > 0) return;
+    let alive = true;
+    api
+      .get<Tenant[]>("/platform/tenants")
+      .then((res) => {
+        if (!alive) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        setSchools(list.filter((item) => !isPlatformInternalTenant(item)));
+      })
+      .catch(() => {
+        /* page shortcuts still work */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [paletteOpen, schools.length]);
+
+  useEffect(() => {
+    setPaletteOpen(false);
+    setPaletteQuery("");
+  }, [location.pathname]);
 
   const toggleLang = () => {
     const next = lang === "en" ? "sw" : "en";
@@ -166,6 +209,19 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
             </div>
           </>
         }
+        center={
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 hover:bg-white hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+          >
+            <Search className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Quick jump…</span>
+            <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-xs text-slate-500 border border-slate-200">
+              ⌘K
+            </kbd>
+          </button>
+        }
         right={
           <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
             <button
@@ -187,6 +243,134 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
           </div>
         }
       />
+
+      {paletteOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-24 px-4"
+          onClick={() => setPaletteOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Platform quick jump"
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-slate-200 px-4">
+              <Search className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+              <input
+                autoFocus
+                type="search"
+                value={paletteQuery}
+                onChange={(e) => setPaletteQuery(e.target.value)}
+                placeholder="Jump to a console page or school…"
+                className="w-full py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    const q = paletteQuery.trim().toLowerCase();
+                    const allNav = NAV_GROUPS.flatMap((g) => g.items);
+                    const navMatch = allNav.find((item) =>
+                      t(item.labelKey).toLowerCase().includes(q) || item.path.toLowerCase().includes(q),
+                    );
+                    const schoolMatch = schools.find((s) =>
+                      String(s.school_name || "").toLowerCase().includes(q) ||
+                      String(s.subdomain || "").toLowerCase().includes(q),
+                    );
+                    const dest = schoolMatch && q
+                      ? `/platform/tenants/${schoolMatch.tenant_id}`
+                      : navMatch?.path;
+                    if (dest) {
+                      setPaletteOpen(false);
+                      setPaletteQuery("");
+                      navigate(dest);
+                    }
+                  }
+                }}
+              />
+            </div>
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-sm">
+              {(() => {
+                const q = paletteQuery.trim().toLowerCase();
+                const navHits = NAV_GROUPS.flatMap((g) => g.items).filter(
+                  (item) =>
+                    !q ||
+                    t(item.labelKey).toLowerCase().includes(q) ||
+                    item.path.toLowerCase().includes(q),
+                );
+                const schoolHits = q
+                  ? schools.filter(
+                      (s) =>
+                        String(s.school_name || "").toLowerCase().includes(q) ||
+                        String(s.subdomain || "").toLowerCase().includes(q) ||
+                        String(s.county || "").toLowerCase().includes(q),
+                    )
+                  : schools.slice(0, 4);
+
+                if (navHits.length === 0 && schoolHits.length === 0) {
+                  return <p className="px-4 py-6 text-center text-xs text-slate-500">No matches</p>;
+                }
+
+                return (
+                  <>
+                    {schoolHits.slice(0, 5).map((school) => (
+                      <div
+                        key={school.tenant_id}
+                        className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaletteOpen(false);
+                            setPaletteQuery("");
+                            navigate(`/platform/tenants/${school.tenant_id}`);
+                          }}
+                          className="text-left min-w-0 flex-1"
+                        >
+                          <span className="font-medium text-slate-900 block truncate">
+                            {school.school_name}
+                          </span>
+                          <span className="text-xs font-mono text-slate-500 truncate block">
+                            {school.subdomain || school.county || "School"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaletteOpen(false);
+                            setPaletteQuery("");
+                            navigate(`/platform/tenants/${school.tenant_id}/setup`);
+                          }}
+                          className="text-xs font-medium text-brand-800 hover:underline shrink-0"
+                        >
+                          Setup
+                        </button>
+                      </div>
+                    ))}
+                    {navHits.map((item) => (
+                      <button
+                        key={item.path}
+                        type="button"
+                        onClick={() => {
+                          setPaletteOpen(false);
+                          setPaletteQuery("");
+                          navigate(item.path);
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-3"
+                      >
+                        <span className="flex items-center gap-2.5 text-slate-900 font-medium">
+                          <item.icon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                          {t(item.labelKey)}
+                        </span>
+                        <span className="text-xs font-mono text-slate-400">{item.path}</span>
+                      </button>
+                    ))}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-1">
         {menuOpen && (

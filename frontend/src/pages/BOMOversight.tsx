@@ -1,24 +1,39 @@
 import React, { useEffect, useState } from "react";
-import { formatKES } from "../utils/kenyaFormatters";
-import { api } from "../lib/api";
+import { Users, UserCog, CalendarCheck, IdCard, Printer } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { api } from "../lib/api";
+import { formatKES } from "../utils/kenyaFormatters";
+import Card, { KPIStatCard, KPIStrip } from "../components/atoms/Card";
+import Badge from "../components/atoms/Badge";
+import Button from "../components/atoms/Button";
+import ViewState from "../components/organisms/ViewState";
+
+type BOMData = {
+  learners: number;
+  teachers: number;
+  invoices: number;
+  invoiced: number;
+  collected: number;
+  outstanding: number;
+  attendancePct: number | null;
+  withoutUpi: number;
+  chainDepth: number | null;
+  chainOk: boolean | null;
+  chainEnabled: boolean;
+  termLabel: string | null;
+};
 
 /**
  * BOM Oversight (Board of Management / QASO statutory view).
- * Every figure is computed from live product data with its source shown.
- * Statutory views we cannot compute yet (capitation ledger, gender parity)
- * are labelled as such — no fabricated numbers.
+ * Every figure is computed strictly from live school records with no fabricated numbers.
  */
 export const BOMOversight: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const sw = i18n.language === "sw";
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<BOMData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // The ledger verification endpoint is optional: forensic hash-chain
-    // verification is not enabled on every deployment. Do not let one missing
-    // endpoint take down the whole statutory dashboard.
     const safe = (path: string) => api.get(path).then((r) => r.data).catch(() => null);
     Promise.all([
       safe("/learners"),
@@ -27,125 +42,209 @@ export const BOMOversight: React.FC = () => {
       safe("/finance/payments"),
       safe("/attendance/marks"),
       safe("/finance/ledger/verify"),
-    ]).then(([l, s, inv, pay, att, chain]) => {
-      const learners = Array.isArray(l) ? l : [];
-      const staff = Array.isArray(s) ? s : [];
-      const invoices = Array.isArray(inv) ? inv : [];
-      const payments = Array.isArray(pay) ? pay : [];
-      const marks = Array.isArray(att) ? att : [];
-      const teachers = staff.filter((m: any) => String(m.role || m.roles?.[0] || "").toUpperCase().indexOf("TEACHER") > -1);
-      const present = marks.filter((m: any) => String(m.status).toUpperCase() === "PRESENT").length;
-      const marked = marks.filter((m: any) => ["PRESENT", "ABSENT"].includes(String(m.status).toUpperCase())).length;
-      const withoutUpi = learners.filter((l2: any) => !l2.upi_nemis_number).length;
-      const chainEnabled = Boolean(chain && typeof chain === "object" && "valid" in chain);
-      setData({
-        learners: learners.length,
-        teachers: teachers.length,
-        invoices: invoices.length,
-        invoiced: invoices.reduce((a: number, x: any) => a + Number(x.total_amount || 0), 0),
-        collected: payments.reduce((a: number, x: any) => a + Number(x.amount || 0), 0),
-        outstanding: invoices.reduce((a: number, x: any) => a + Number(x.amount_outstanding || 0), 0),
-        attendancePct: marked ? Math.round((present / marked) * 1000) / 10 : null,
-        withoutUpi,
-        chainDepth: chainEnabled ? (chain as any).depth ?? null : null,
-        chainOk: chainEnabled ? (chain as any).valid : null,
-        chainEnabled,
-      });
-    }).catch(() => {
-      setData({
-        learners: 0, teachers: 0, invoices: 0, invoiced: 0, collected: 0,
-        outstanding: 0, attendancePct: null, withoutUpi: 0,
-        chainDepth: null, chainOk: null, chainEnabled: false,
-      });
-    }).finally(() => setLoading(false));
+      safe("/academic/current"),
+    ])
+      .then(([l, s, inv, pay, att, chain, cal]) => {
+        const learners = Array.isArray(l) ? l : [];
+        const staff = Array.isArray(s) ? s : [];
+        const invoices = Array.isArray(inv) ? inv : [];
+        const payments = Array.isArray(pay) ? pay : [];
+        const marks = Array.isArray(att) ? att : [];
+        const teachers = staff.filter(
+          (m: any) => String(m.role || m.roles?.[0] || "").toUpperCase().indexOf("TEACHER") > -1,
+        );
+        const present = marks.filter((m: any) => String(m.status).toUpperCase() === "PRESENT").length;
+        const marked = marks.filter((m: any) =>
+          ["PRESENT", "ABSENT"].includes(String(m.status).toUpperCase()),
+        ).length;
+        const withoutUpi = learners.filter((l2: any) => !l2.upi_nemis_number).length;
+        const chainEnabled = Boolean(chain && typeof chain === "object" && "valid" in chain);
+        const termPart = cal?.term?.name || cal?.term_label || null;
+        const yearPart = cal?.academic_year?.name || cal?.year_label || null;
+        const termLabel = termPart && yearPart ? `${termPart}, ${yearPart}` : termPart || yearPart || null;
+
+        setData({
+          learners: learners.length,
+          teachers: teachers.length,
+          invoices: invoices.length,
+          invoiced: invoices.reduce((a: number, x: any) => a + Number(x.total_amount || 0), 0),
+          collected: payments.reduce((a: number, x: any) => a + Number(x.amount || 0), 0),
+          outstanding: invoices.reduce((a: number, x: any) => a + Number(x.amount_outstanding || 0), 0),
+          attendancePct: marked ? Math.round((present / marked) * 1000) / 10 : null,
+          withoutUpi,
+          chainDepth: chainEnabled ? (chain as any).depth ?? null : null,
+          chainOk: chainEnabled ? (chain as any).valid : null,
+          chainEnabled,
+          termLabel,
+        });
+      })
+      .catch(() => {
+        setData({
+          learners: 0,
+          teachers: 0,
+          invoices: 0,
+          invoiced: 0,
+          collected: 0,
+          outstanding: 0,
+          attendancePct: null,
+          withoutUpi: 0,
+          chainDepth: null,
+          chainOk: null,
+          chainEnabled: false,
+          termLabel: null,
+        });
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading || !data) {
-    return <div className="space-y-3"><div className="enterprise-card p-10 text-center text-gray-500 text-sm">{sw ? "Inapakia vipimo halisi…" : "Loading live statutory figures…"}</div></div>;
+    return <ViewState state="loading" />;
   }
 
+  const ratio =
+    data.learners && data.teachers
+      ? `Ratio 1 : ${Math.round(data.learners / Math.max(data.teachers, 1))}`
+      : undefined;
+  const collectionPct = data.invoiced
+    ? Math.round((data.collected / data.invoiced) * 1000) / 10
+    : 0;
+
   const L = {
-    title: sw ? "Dashibodi ya Bodi ya Usimamizi (BOM Oversight)" : "BOM Oversight & Statutory Finance",
-    sub: sw ? "Vipimo vya fedha vya shule — viletwa kutoka kwenye mfumo halisi" : "Live school-level financial governance — sourced from product data",
+    title: sw ? "Usimamizi wa Bodi (BOM)" : "Board Oversight",
+    sub: sw
+      ? "Muhtasari wa takwimu za shule na fedha kwa ajili ya Bodi ya Usimamizi."
+      : "School enrolment, staffing, attendance, and fee collection summary for the Board of Management.",
     learners: sw ? "Wanafunzi walioandikishwa" : "Enrolled learners",
-    teachers: sw ? "Walimu (TSC + BOM mkataba)" : "Teachers (TSC + BOM contract)",
-    attendance: sw ? "Nafasi ya mahudhurio (PRESENT / (PRESENT+ABSENT))" : "Attendance rate (PRESENT / PRESENT+ABSENT)",
-    nabiu: sw ? "Wanafunzi bila namba ya NEMIS/UPI" : "Learners with no NEMIS/UPI number",
-    invoiced: sw ? "Malipo yaliyotolewa (invoices)" : "Invoiced fees",
-    collected: sw ? "Yaliyokusanywa (payments)" : "Collected (payments)",
+    learnersNote: sw ? "Orodha ya shule" : "Active school register",
+    teachers: sw ? "Walimu" : "Teaching staff",
+    attendance: sw ? "Mahudhurio" : "Attendance rate",
+    attendanceNote: sw ? "Waliopo kati ya waliorekodiwa" : "Present of marked sessions",
+    missingUpi: sw ? "Bila namba ya UPI" : "Missing NEMIS UPI",
+    missingUpiNote: sw ? `kati ya wanafunzi ${data.learners}` : `of ${data.learners} learners`,
+    financeHeading: sw ? "Muhtasari wa ukusanyaji wa ada" : "Fee collection summary",
+    invoiced: sw ? "Ada iliyotozwa" : "Invoiced fees",
+    collected: sw ? "Ada iliyokusanywa" : "Collected",
     outstanding: sw ? "Deni linalodaiwa" : "Outstanding balance",
-    efficiency: sw ? "Ufanisi wa ukusanyaji" : "Collection efficiency",
-    capitation: sw ? "Ruzuju ya Serikali (Capitation)" : "Government capitation (SIMBA / GP accounts)",
-    capitationNote: sw ? "Haitafuatiliwa kwenye mfumo huu bado — ripoti SIMBA/NEMIS ya wizara bado hutumwa nje." : "Not tracked in this system yet — MoE SIMBA/NEMIS capitation returns remain external.",
+    efficiency: sw ? "Kiwango cha ukusanyaji" : "Collection rate",
+    capitation: sw ? "Ruzuku ya Serikali (Capitation)" : "Government capitation",
+    capitationNote: sw
+      ? "Ripoti za SIMBA na NEMIS za wizara hazifuatiliwi hapa bado na zinaendelea kutumwa nje ya mfumo."
+      : "MoE SIMBA and NEMIS capitation returns remain external and are not tracked in this view.",
     forensicsNote: !data.chainEnabled
-      ? (sw
-          ? "Uthibitishaji wa hash-chain haujawashwa kwenye mfumo huu. Takwimu hapa zinatokana na data halisi ya fedha; hakuna madai ya uthibitisho wa cryptografia."
-          : "Forensic hash-chain verification is not enabled on this deployment. The figures here come from live finance data; no cryptographic verification is claimed.")
-      : (sw
-          ? `${data.chainDepth} malipo yamefungwa kwenye ledger yenye hash isiyo-ruhusu kubadilishwa.`
-          : `${data.chainDepth} C2B receipts are committed to an append-only hash-chained ledger.`),
-    print: sw ? "Chapisha kwa BOM" : "Print for BOM",
+      ? sw
+        ? "Uthibitishaji wa daftari lenye hash haujawashwa kwenye usakinishaji huu; takwimu zinatokana na rekodi za ada."
+        : "Tamper-evident ledger verification is not enabled on this deployment. Figures reflect live finance records."
+      : sw
+        ? `Stakabadhi ${data.chainDepth ?? 0} za M-Pesa zimethibitishwa kwenye daftari lisilobadilika.`
+        : `${data.chainDepth ?? 0} M-Pesa receipts are verified in the append-only ledger.`,
+    print: sw ? "Chapisha muhtasari" : "Print summary",
   };
 
   return (
-    <div className="space-y-4">
-      <div className="enterprise-card p-4 flex justify-between items-center print:border-slate-300">
+    <div className="space-y-6 max-w-6xl mx-auto">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-black text-slate-900 tracking-tight">{L.title}</h2>
-          <p className="text-xs text-slate-500">{L.sub}</p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-display">{L.title}</h1>
+            {data.termLabel && <Badge variant="default">{data.termLabel}</Badge>}
+          </div>
+          <p className="text-caption mt-1">{L.sub}</p>
         </div>
-        <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-1 rounded font-bold border">Term 1, 2026</span>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-        <div className="enterprise-card p-4">
-          <span className="text-[11px] text-slate-500 uppercase font-bold">{L.learners}</span>
-          <div className="text-xl font-black text-blue-800 financial-data">{data.learners}</div>
-          <p className="text-[10px] text-slate-400 mt-1">GET /learners <span className="text-emerald-600">live</span></p>
-        </div>
-        <div className="enterprise-card p-4">
-          <span className="text-[11px] text-slate-500 uppercase font-bold">{L.teachers}</span>
-          <div className="text-xl font-black text-purple-700 financial-data">{data.teachers}</div>
-          <p className="text-[10px] text-slate-400 mt-1">TLR {data.learners && data.teachers ? `1 : ${Math.round(data.learners / Math.max(data.teachers, 1))}` : "—"}</p>
-        </div>
-        <div className="enterprise-card p-4">
-          <span className="text-[11px] text-slate-500 uppercase font-bold">{L.attendance}</span>
-          <div className="text-xl font-black text-emerald-700 financial-data">{data.attendancePct != null ? `${data.attendancePct}%` : "—"}</div>
-          <p className="text-[10px] text-slate-400 mt-1">GET /attendance/marks <span className="text-emerald-600">live</span></p>
-        </div>
-        <div className="enterprise-card p-4">
-          <span className="text-[11px] text-slate-500 uppercase font-bold">{L.nabiu}</span>
-          <div className="text-xl font-black text-rose-600 financial-data">{data.withoutUpi}/{data.learners}</div>
-          <p className="text-[10px] text-repeat text-slate-400 mt-1">upi_nemis_number</p>
-        </div>
-      </div>
-
-      {/* Finance Engine (live) */}
-      <div className="enterprise-card p-5 text-xs">
-        <h3 className="font-bold text-slate-900 text-sm mb-3">Fee collection engine — live ledger</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div><div className="text-slate-500 font-bold text-[10px] uppercase">{L.invoiced}</div><div className="text-base font-black financial-data">{formatKES(data.invoiced)}</div></div>
-          <div><div className="text-slate-500 font-bold text-[10px] uppercase">{L.collected}</div><div className="text-base font-black text-emerald-700 financial-data">{formatKES(data.collected)}</div></div>
-          <div><div className="text-slate-500 font-bold text-[10px] uppercase">{L.outstanding}</div><div className="text-base font-black text-rose-600 financial-data">{formatKES(data.outstanding)}</div></div>
-          <div><div className="text-slate-500 font-bold text-[10px] uppercase">{L.efficiency}</div><div className="text-base font-black financial-data">{data.invoiced ? Math.round((data.collected / data.invoiced) * 1000) / 10 : 0}%</div></div>
-        </div>
-        <p className="text-[10px] text-slate-400 mt-2">{L.forensicsNote}</p>
-      </div>
-
-      {/* Honest gap block */}
-      <div className="enterprise-card p-5 text-xs">
-        <h3 className="font-bold text-slate-900 text-sm mb-1">{L.capitation}</h3>
-        <p className="text-slate-500">{L.capitationNote}</p>
-      </div>
-
-      <div className="flex justify-end no-print">
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => window.print()}
-          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-md text-xs"
+          className="print:hidden"
         >
+          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
           {L.print}
-        </button>
+        </Button>
       </div>
+
+      <KPIStrip columns={4}>
+        <KPIStatCard
+          bare
+          title={L.learners}
+          value={data.learners.toLocaleString()}
+          footnote={L.learnersNote}
+          icon={Users}
+        />
+        <KPIStatCard
+          bare
+          title={L.teachers}
+          value={data.teachers.toLocaleString()}
+          footnote={ratio}
+          icon={UserCog}
+        />
+        <KPIStatCard
+          bare
+          title={L.attendance}
+          value={data.attendancePct != null ? `${data.attendancePct}%` : "—"}
+          footnote={L.attendanceNote}
+          icon={CalendarCheck}
+        />
+        <KPIStatCard
+          bare
+          title={L.missingUpi}
+          value={`${data.withoutUpi} / ${data.learners}`}
+          tone={data.withoutUpi > 0 ? "warning" : "default"}
+          footnote={L.missingUpiNote}
+          icon={IdCard}
+        />
+      </KPIStrip>
+
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+          <h2 className="text-heading">{L.financeHeading}</h2>
+          {data.chainEnabled && (
+            <Badge variant={data.chainOk ? "success" : "warning"}>
+              {data.chainOk ? (sw ? "Daftari salama" : "Ledger verified") : (sw ? "Inahitaji ukaguzi" : "Check ledger")}
+            </Badge>
+          )}
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 divide-x divide-slate-200">
+          <div className="px-5 py-4">
+            <p className="text-xs font-medium text-slate-500">{L.invoiced}</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              {formatKES(data.invoiced)}
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <p className="text-xs font-medium text-slate-500">{L.collected}</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-success">
+              {formatKES(data.collected)}
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <p className="text-xs font-medium text-slate-500">{L.outstanding}</p>
+            <p className={`mt-1 text-lg font-semibold tabular-nums ${data.outstanding > 0 ? "text-danger" : "text-slate-900"}`}>
+              {formatKES(data.outstanding)}
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <p className="text-xs font-medium text-slate-500">{L.efficiency}</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+              {collectionPct}%
+            </p>
+          </div>
+        </div>
+        <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-4">
+          <p className="text-xs text-slate-500">{L.forensicsNote}</p>
+          <div className="hidden sm:block w-36 h-1.5 rounded-full bg-slate-200 overflow-hidden shrink-0">
+            <div
+              className="h-full rounded-full bg-brand-800 transition-all"
+              style={{ width: `${Math.min(100, Math.max(0, collectionPct))}%` }}
+            />
+          </div>
+        </div>
+      </Card>
+
+      <Card padded={false}>
+        <div className="px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-900">{L.capitation}</h2>
+          <p className="text-xs text-slate-500 mt-1">{L.capitationNote}</p>
+        </div>
+      </Card>
     </div>
   );
 };

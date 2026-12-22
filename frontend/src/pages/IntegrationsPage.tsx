@@ -9,6 +9,7 @@ import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import Button from "../components/atoms/Button";
 import Badge from "../components/atoms/Badge";
 import { FormField } from "../components/molecules/FormField";
+import { InstitutionalEmptyState } from "../components/ui/InstitutionalEmptyState";
 
 type FinanceSettings = {
   tenant_id: string;
@@ -252,9 +253,10 @@ export default function IntegrationsPage() {
               </div>
 
               {channels.length === 0 ? (
-                <div className="text-center py-8 border border-dashed border-slate-200 rounded-lg text-sm text-slate-600">
-                  No payment channels configured yet. Add a Paybill or Till number so M-Pesa fee payments reconcile automatically.
-                </div>
+                <InstitutionalEmptyState
+                  title="No payment channels configured"
+                  description="Add a Safaricom Paybill or Till number so M-Pesa fee payments reconcile automatically."
+                />
               ) : (
                 <div className="space-y-3">
                   {channels.map((ch) => (

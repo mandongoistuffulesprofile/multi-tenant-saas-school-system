@@ -41,6 +41,7 @@ export default function SubscriptionsPage() {
   } | null>(null);
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const [reminding, setReminding] = useState(false);
+  const [confirmReminders, setConfirmReminders] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -205,7 +206,12 @@ export default function SubscriptionsPage() {
           <h1 className="text-display">{t("saas.subscriptions")}</h1>
           <p className="text-caption mt-1">Manage school billing tiers, renewal preferences, and overdue plans.</p>
         </div>
-        <Button variant="secondary" onClick={sendReminders} loading={reminding}>
+        <Button
+          variant="secondary"
+          onClick={() => setConfirmReminders(true)}
+          loading={reminding}
+          disabled={visibleSubs.every((s) => s.status !== "PAST_DUE") && !reminding}
+        >
           Send overdue reminders
         </Button>
       </div>
@@ -428,6 +434,27 @@ export default function SubscriptionsPage() {
             : `This records payment for ${confirmBilling?.row.plan_name} (${formatKESCompact(confirmBilling?.row.plan_price)}/term) and extends the school's billing period by one term.`
         }
         confirmLabel={confirmBilling?.action === "bill" ? "Issue Invoice" : "Confirm Payment"}
+      />
+
+      <ConfirmDialog
+        open={confirmReminders}
+        onClose={() => setConfirmReminders(false)}
+        onConfirm={async () => {
+          setConfirmReminders(false);
+          await sendReminders();
+        }}
+        loading={reminding}
+        variant="warning"
+        title="Send overdue payment reminders?"
+        description={(() => {
+          const pastDue = enrichedSubs.filter((s) => s.status === "PAST_DUE");
+          if (pastDue.length === 0) return "No schools are currently marked past due.";
+          const names = pastDue.slice(0, 5).map((s) => s.school_name).join(", ");
+          const extra = pastDue.length > 5 ? ` and ${pastDue.length - 5} more` : "";
+          return `This will email school administrators at ${pastDue.length} past-due school${pastDue.length === 1 ? "" : "s"}: ${names}${extra}.`;
+        })()}
+        consequence="Each administrator receives an overdue invoice notice with their balance and renewal link."
+        confirmLabel="Send Reminders"
       />
     </div>
   );

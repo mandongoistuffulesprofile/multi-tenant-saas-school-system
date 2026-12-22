@@ -466,7 +466,7 @@ export default function SchoolProfilePage() {
                   {logoPreview ? (
                     <img src={logoPreview} alt={t("school_profile_page.logo_alt")} className="w-16 h-16 rounded-lg object-cover border border-slate-200" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
+                    <div className="w-16 h-16 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
                       {t("school_profile_page.no_logo")}
                     </div>
                   )}
@@ -486,7 +486,7 @@ export default function SchoolProfilePage() {
                   {headSigPreview ? (
                     <img src={headSigPreview} alt={t("school_profile_page.signature_alt")} className="w-24 h-14 rounded-lg object-contain bg-white border border-slate-200 p-1" />
                   ) : (
-                    <div className="w-24 h-14 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
+                    <div className="w-24 h-14 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
                       {t("school_profile_page.no_signature")}
                     </div>
                   )}
@@ -506,7 +506,7 @@ export default function SchoolProfilePage() {
                   {stampPreview ? (
                     <img src={stampPreview} alt={t("school_profile_page.stamp_alt")} className="w-16 h-16 rounded-lg object-contain bg-white border border-slate-200 p-1" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-500">
+                    <div className="w-16 h-16 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
                       {t("school_profile_page.no_stamp")}
                     </div>
                   )}

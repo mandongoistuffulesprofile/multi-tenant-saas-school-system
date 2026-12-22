@@ -2,9 +2,8 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
-import Card from "../../components/atoms/Card";
+import Card, { KPIStatCard, KPIStrip } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
-import { KPIStatCard } from "../../components/atoms/Card";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { getAssessmentResults } from "../../lib/offline";
@@ -33,38 +32,79 @@ export default function ClassProgressPage() {
 
   const totalLearners = learners.length;
   const gradedLearners = new Set(results.map((r) => r.learner_id)).size;
+  const pendingLearners = Math.max(0, totalLearners - gradedLearners);
   const ee = results.filter((r) => r.level_code === "EE").length;
   const me = results.filter((r) => r.level_code === "ME").length;
   const ae = results.filter((r) => r.level_code === "AE").length;
   const be = results.filter((r) => r.level_code === "BE").length;
 
-        const support = learners.map((l) => {
-          const r = results.find((x) => x.learner_id === l.learner_id);
-          return { ...l, level_code: r?.level_code ?? null };
-        }).filter((l) => !l.level_code || l.level_code === "BE" || l.level_code === "AE");
+  const support = learners
+    .map((l) => {
+      const r = results.find((x) => x.learner_id === l.learner_id);
+      return { ...l, level_code: r?.level_code ?? null };
+    })
+    .filter((l) => !l.level_code || l.level_code === "BE" || l.level_code === "AE");
 
   return (
-    <div className="p-4 space-y-6">
-      <h1 className="text-display font-display">{t("teacher.class_progress")}</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPIStatCard title={t("total_learners", { defaultValue: "Total Learners" })} value={totalLearners} />
-        <KPIStatCard title={t("teacher.graded_learners", { defaultValue: "Graded" })} value={gradedLearners} trend={{ label: t("teacher.pending", { defaultValue: "pending" }), value: totalLearners - gradedLearners, positive: false }} />
-        <KPIStatCard title="EE" value={ee} trend={{ label: t("level_exceeding"), value: ee, positive: true }} />
-        <KPIStatCard title="ME" value={me} trend={{ label: t("level_meeting"), value: me, positive: true }} />
-        <KPIStatCard title="AE" value={ae} trend={{ label: t("level_approaching"), value: ae, positive: false }} />
-        <KPIStatCard title="BE" value={be} trend={{ label: t("level_below"), value: be, positive: false }} />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-display font-display">{t("teacher.class_progress")}</h1>
+        <p className="text-caption mt-1">
+          {t("teacher.class_progress_sub", { defaultValue: "CBC performance distribution and learners needing extra support." })}
+        </p>
       </div>
 
-      <Card className="p-4">
-        <h3 className="text-heading mb-3">{t("teacher.learners_needing_support", { defaultValue: "Learners Needing Support" })}</h3>
+      <KPIStrip columns={2}>
+        <KPIStatCard
+          bare
+          title={t("total_learners", { defaultValue: "Total learners" })}
+          value={totalLearners}
+        />
+        <KPIStatCard
+          bare
+          title={t("teacher.graded_learners", { defaultValue: "Graded" })}
+          value={gradedLearners}
+          tone={pendingLearners > 0 ? "warning" : "success"}
+          footnote={`${pendingLearners} ${t("teacher.pending", { defaultValue: "pending" })}`}
+        />
+      </KPIStrip>
+
+      <KPIStrip columns={4}>
+        <KPIStatCard bare title="EE" value={ee} footnote={t("level_exceeding")} />
+        <KPIStatCard bare title="ME" value={me} footnote={t("level_meeting")} />
+        <KPIStatCard bare title="AE" value={ae} footnote={t("level_approaching")} />
+        <KPIStatCard
+          bare
+          title="BE"
+          value={be}
+          tone={be > 0 ? "warning" : "default"}
+          footnote={t("level_below")}
+        />
+      </KPIStrip>
+
+      <Card padded={false}>
+        <div className="px-5 py-3.5 border-b border-slate-200">
+          <h2 className="text-heading">
+            {t("teacher.learners_needing_support", { defaultValue: "Learners needing support" })}
+          </h2>
+        </div>
         <DataTable
+          embedded
           data={support}
           columns={[
             { key: "admission_number", header: t("admission_number") },
             { key: "first_name", header: t("first_name") },
             { key: "last_name", header: t("last_name") },
             { key: "grade_label", header: t("grade") },
-            { key: "level_code", header: t("level"), render: (row) => <Badge variant="default">{row.level_code ?? "—"}</Badge> },
+            {
+              key: "level_code",
+              header: t("level"),
+              render: (row) => (
+                <Badge variant={row.level_code === "BE" ? "danger" : row.level_code === "AE" ? "warning" : "default"}>
+                  {row.level_code ?? "—"}
+                </Badge>
+              ),
+            },
           ]}
           emptyMessage={t("teacher.all_on_track", { defaultValue: "All learners on track" })}
           keyField="learner_id"

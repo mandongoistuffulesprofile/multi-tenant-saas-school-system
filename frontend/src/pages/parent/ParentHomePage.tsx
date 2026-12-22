@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CalendarCheck, CreditCard, Megaphone, Receipt, ShieldCheck } from "lucide-react";
 import { api } from "../../lib/api";
-import Card, { KPIStatCard } from "../../components/atoms/Card";
+import Card from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
@@ -118,15 +118,27 @@ export default function ParentHomePage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <KPIStatCard
-                  title={t("balance", { defaultValue: "Balance" })}
-                  value={formatKES(balance)}
-                />
-                <KPIStatCard
-                  title={t("status", { defaultValue: "Fee status" })}
-                  value={isPositiveMoney(balance) ? "Due" : "Settled"}
-                />
+              <div className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 -mx-5">
+                <div className="px-5 py-3">
+                  <p className="text-xs font-medium text-slate-500">
+                    {t("balance", { defaultValue: "Balance" })}
+                  </p>
+                  <p className="mt-1 text-base font-semibold tabular-nums text-slate-900">
+                    {formatKES(balance)}
+                  </p>
+                </div>
+                <div className="px-5 py-3">
+                  <p className="text-xs font-medium text-slate-500">
+                    {t("status", { defaultValue: "Fee status" })}
+                  </p>
+                  <p
+                    className={`mt-1 text-base font-semibold ${
+                      isPositiveMoney(balance) ? "text-warning-700" : "text-success"
+                    }`}
+                  >
+                    {isPositiveMoney(balance) ? "Due" : "Settled"}
+                  </p>
+                </div>
               </div>
 
               <div className="flex gap-2">

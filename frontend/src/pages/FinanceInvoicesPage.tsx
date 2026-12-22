@@ -6,7 +6,10 @@ import Dialog from "../components/dialog/Dialog";
 import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import ViewState from "../components/organisms/ViewState";
+import Card from "../components/atoms/Card";
+import Badge from "../components/atoms/Badge";
 import { formatStatus } from "../lib/status";
+import { formatKES } from "../utils/currency";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 
@@ -156,122 +159,209 @@ export default function FinanceInvoicesPage() {
 
   return (
     <ErrorBoundary>
-      <div className="space-y-6">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-heading mb-6">Invoices</h2>
-          {loading ? (
-            <Skeleton rows={5} columns={7} />
-          ) : loadFailed && invoices.length === 0 ? (
-            <ViewState state="error" onRetry={loadInvoices} />
-          ) : (
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-display">Invoices</h1>
+            <p className="text-caption mt-1">
+              Generate learner fee invoices and inspect itemized fee lines.
+            </p>
+          </div>
+          <button type="button" className="btn-primary" onClick={() => setModalOpen(true)}>
+            Generate invoice
+          </button>
+        </div>
+
+        {loading ? (
+          <Skeleton rows={5} columns={7} />
+        ) : loadFailed && invoices.length === 0 ? (
+          <ViewState state="error" onRetry={loadInvoices} />
+        ) : (
+          <Card padded={false}>
             <DataTable
+              embedded
               data={invoices}
               emptyMessage="No invoices found"
               columns={[
-                { key: "invoice_number", header: "Invoice No." },
+                {
+                  key: "invoice_number",
+                  header: "Invoice No.",
+                  render: (r) => <span className="font-mono text-xs">{r.invoice_number}</span>,
+                },
                 { key: "learner_id", header: "Learner", render: (r) => learnerName(r.learner_id) },
-                { key: "status", header: "Status", render: (r) => formatStatus(r.status, "invoice") },
-                { key: "total_amount", header: "Total", render: (r) => r.total_amount != null ? `KES ${r.total_amount}` : "—" },
-                { key: "amount_paid", header: "Paid", render: (r) => r.amount_paid != null ? `KES ${r.amount_paid}` : "—" },
-                { key: "amount_outstanding", header: "Outstanding", render: (r) => r.amount_outstanding != null ? `KES ${r.amount_outstanding}` : "—" },
-                { key: "actions", header: "Actions", render: (r) => (
-                  <button className="px-3 py-1 text-sm text-brand-800 hover:underline" onClick={() => openInvoiceLines(r)}>View Lines</button>
-                )},
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (r) => {
+                    const st = String(r.status || "").toUpperCase();
+                    return (
+                      <Badge variant={st === "PAID" ? "success" : st === "OVERDUE" ? "danger" : "warning"}>
+                        {formatStatus(r.status, "invoice")}
+                      </Badge>
+                    );
+                  },
+                },
+                {
+                  key: "total_amount",
+                  header: "Total",
+                  render: (r) => (
+                    <span className="tabular-nums">
+                      {r.total_amount != null ? formatKES(Number(r.total_amount)) : "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "amount_paid",
+                  header: "Paid",
+                  render: (r) => (
+                    <span className="tabular-nums text-success">
+                      {r.amount_paid != null ? formatKES(Number(r.amount_paid)) : "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "amount_outstanding",
+                  header: "Outstanding",
+                  render: (r) => (
+                    <span className="tabular-nums font-medium">
+                      {r.amount_outstanding != null ? formatKES(Number(r.amount_outstanding)) : "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "actions",
+                  header: "Actions",
+                  sortable: false,
+                  render: (r) => (
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-brand-800 hover:underline"
+                      onClick={() => openInvoiceLines(r)}
+                    >
+                      View lines
+                    </button>
+                  ),
+                },
               ]}
             />
-          )}
-          <div style={{ marginTop: "1rem" }}>
-            <button className="btn-primary" onClick={() => setModalOpen(true)}>Generate Invoice</button>
-          </div>
+          </Card>
+        )}
 
-          {/* Generate Invoice Modal */}
-          <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Generate Invoice" className="max-w-md">
-            <form onSubmit={handleCreateInvoice}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Learner<HelpTip text="Only active learners in this school are listed. The invoice is issued in this tenant's name and currency." /></span>
-                <select
-                  required
-                  value={invoiceForm.learner_id}
-                  onChange={(e) => setInvoiceForm({ ...invoiceForm, learner_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                >
-                  <option value="">Select learner…</option>
-                  {learners.map((l) => (
-                    <option key={l.id} value={l.id}>{l.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Amount (KES)<HelpTip text="This becomes the invoice total and the opening outstanding balance. Payments allocate against it oldest-invoice first." /></span>
-                <input
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  required
-                  value={invoiceForm.amount}
-                  onChange={(e) => setInvoiceForm({ ...invoiceForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                />
-              </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Due Date (optional)<HelpTip text="Used for reminders and for ordering unpaid invoices. Leave blank if the school does not bill to a fixed date." /></span>
-                <input
-                  type="date"
-                  value={invoiceForm.due_date}
-                  onChange={(e) => setInvoiceForm({ ...invoiceForm, due_date: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
-                />
-              </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => setModalOpen(false)} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={creating}>
-                  {creating ? "Generating…" : "Generate"}
-                </button>
-              </div>
-            </form>
-          </Dialog>
+        {/* Generate Invoice Modal */}
+        <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Generate invoice" className="max-w-md">
+          <form onSubmit={handleCreateInvoice} className="space-y-4">
+            <label className="block space-y-1">
+              <span className="label flex items-center">
+                Learner
+                <HelpTip text="Only active learners in this school are listed. The invoice is issued in this tenant's name and currency." />
+              </span>
+              <select
+                required
+                value={invoiceForm.learner_id}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, learner_id: e.target.value })}
+                className="input-field"
+              >
+                <option value="">Select learner…</option>
+                {learners.map((l) => (
+                  <option key={l.id} value={l.id}>{l.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="label flex items-center">
+                Amount (KES)
+                <HelpTip text="This becomes the invoice total and the opening outstanding balance. Payments allocate against it oldest-invoice first." />
+              </span>
+              <input
+                type="number"
+                min="1"
+                step="0.01"
+                required
+                value={invoiceForm.amount}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, amount: e.target.value })}
+                className="input-field tabular-nums"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="label flex items-center">
+                Due date (optional)
+                <HelpTip text="Used for reminders and for ordering unpaid invoices. Leave blank if the school does not bill to a fixed date." />
+              </span>
+              <input
+                type="date"
+                value={invoiceForm.due_date}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, due_date: e.target.value })}
+                className="input-field"
+              />
+            </label>
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+              <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary" disabled={creating}>
+                {creating ? "Generating…" : "Generate"}
+              </button>
+            </div>
+          </form>
+        </Dialog>
 
-          {/* Invoice Lines Modal */}
-          <Dialog open={linesModalOpen} onClose={() => { setLinesModalOpen(false); setSelectedInvoice(null); setInvoiceLines([]); }} title={selectedInvoice ? `Lines for ${selectedInvoice.invoice_number}` : "Invoice Lines"} className="max-w-3xl">
-            {linesLoading ? (
-              <Skeleton rows={5} columns={5} />
-            ) : (
-              <div>
+        {/* Invoice Lines Modal */}
+        <Dialog
+          open={linesModalOpen}
+          onClose={() => { setLinesModalOpen(false); setSelectedInvoice(null); setInvoiceLines([]); }}
+          title={selectedInvoice ? `Lines for ${selectedInvoice.invoice_number}` : "Invoice lines"}
+          className="max-w-3xl"
+        >
+          {linesLoading ? (
+            <Skeleton rows={5} columns={5} />
+          ) : (
+            <div className="space-y-5">
+              <Card padded={false}>
                 <DataTable
+                  embedded
                   data={invoiceLines}
                   emptyMessage="No lines on this invoice"
                   columns={[
                     { key: "category_id", header: "Category", render: (r) => categoryName(r.category_id) },
                     { key: "description", header: "Description" },
-                    { key: "quantity", header: "Qty" },
-                    { key: "unit_amount", header: "Unit Amt", render: (r) => `KES ${r.unit_amount}` },
-                    { key: "line_amount", header: "Line Amt", render: (r) => `KES ${r.line_amount}` },
+                    { key: "quantity", header: "Qty", render: (r) => <span className="tabular-nums">{r.quantity}</span> },
+                    {
+                      key: "unit_amount",
+                      header: "Unit amount",
+                      render: (r) => <span className="tabular-nums">{formatKES(Number(r.unit_amount || 0))}</span>,
+                    },
+                    {
+                      key: "line_amount",
+                      header: "Line amount",
+                      render: (r) => <span className="tabular-nums font-medium">{formatKES(Number(r.line_amount || 0))}</span>,
+                    },
                   ]}
                 />
-                <hr style={{ margin: "1rem 0" }} />
-                <h4 className="text-sm font-semibold mb-3">Add Line</h4>
-                <form onSubmit={handleAddLine}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "0.5rem", marginBottom: "0.75rem" }}>
-                    <select name="category_id" required style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}>
+              </Card>
+              <div className="border-t border-slate-200 pt-4">
+                <h4 className="text-sm font-semibold text-slate-900 mb-3">Add line</h4>
+                <form onSubmit={handleAddLine} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <select name="category_id" required className="input-field">
                       <option value="">Category…</option>
                       {categories.map((c) => (
                         <option key={c.category_id} value={c.category_id}>{c.code} — {c.name}</option>
                       ))}
                     </select>
-                    <input name="description" required placeholder="Description" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
-                    <input name="quantity" type="number" min="1" required defaultValue="1" className="input-field" />
-                    <input name="unit_amount" type="number" step="0.01" min="0.01" required placeholder="Unit Amount" style={{ padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }} />
+                    <input name="description" required placeholder="Description" className="input-field" />
+                    <input name="quantity" type="number" min="1" required defaultValue="1" className="input-field tabular-nums" />
+                    <input name="unit_amount" type="number" step="0.01" min="0.01" required placeholder="Unit amount" className="input-field tabular-nums" />
                   </div>
                   <div className="flex justify-end">
                     <button type="submit" className="btn-primary" disabled={addingLine}>
-                      {addingLine ? "Adding…" : "Add Line"}
+                      {addingLine ? "Adding…" : "Add line"}
                     </button>
                   </div>
                 </form>
               </div>
-            )}
-          </Dialog>
-        </div>
+            </div>
+          )}
+        </Dialog>
       </div>
     </ErrorBoundary>
   );

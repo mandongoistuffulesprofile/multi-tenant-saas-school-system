@@ -112,6 +112,7 @@ const LearnerRemarksPage = lazy(() => import("./pages/teacher/LearnerRemarksPage
 const SyncCentrePage = lazy(() => import("./pages/teacher/SyncCentrePage"));
 const OperationsCentrePage = lazy(() => import("./pages/saas/OperationsCentrePage"));
 const TenantRegistryPage = lazy(() => import("./pages/saas/TenantRegistryPage"));
+const TenantDetailPage = lazy(() => import("./pages/saas/TenantDetailPage"));
 const TenantOnboardingPage = lazy(() => import("./pages/saas/TenantOnboardingPage"));
 const TenantSetupPage = lazy(() => import("./pages/saas/TenantSetupPage"));
 const CurriculumConfiguratorPage = lazy(() => import("./pages/saas/CurriculumConfiguratorPage"));
@@ -341,6 +342,7 @@ export default function App() {
             <Route path="/platform/desk" element={page(SaaSAdminDesk)} />
             <Route path="/platform/tenants" element={page(TenantRegistryPage)} />
             <Route path="/platform/tenants/onboarding" element={<Navigate to="/platform/onboard" replace />} />
+            <Route path="/platform/tenants/:tenantId" element={page(TenantDetailPage)} />
             <Route path="/platform/onboard" element={page(TenantOnboardingPage)} />
             <Route path="/platform/tenants/:tenantId/setup" element={page(TenantSetupPage)} />
             <Route path="/platform/curriculum" element={page(CurriculumConfiguratorPage)} />

@@ -96,12 +96,13 @@ export const ReportCardPrint: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500 hidden sm:inline">{t("report_card_print.official_note")}</span>
-            <Link to="/reports" className="px-3 py-2 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50">{t("report_card_print.back")}</Link>
-            <button onClick={() => window.print()} className="px-4 py-2 border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50">
+            <span className="text-xs text-slate-500 hidden sm:inline">{t("report_card_print.official_note")}</span>
+            <Link to="/reports" className="btn-secondary text-xs px-3 py-1.5">{t("report_card_print.back")}</Link>
+            <button type="button" onClick={() => window.print()} className="btn-secondary text-xs px-3 py-1.5">
               {t("report_card_print.print")}
             </button>
             <button
+              type="button"
               onClick={async () => {
                 try {
                   const res = await api.get(`/reports/cards/${card_id}/pdf`, { responseType: "blob" });
@@ -118,7 +119,7 @@ export const ReportCardPrint: React.FC = () => {
                   });
                 }
               }}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg"
+              className="btn-primary text-xs px-3.5 py-1.5"
             >
               {t("report_card_print.download_pdf")}
             </button>

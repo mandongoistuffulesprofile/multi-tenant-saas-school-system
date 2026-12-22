@@ -313,6 +313,97 @@ export default function OperationsCentrePage() {
         />
       </KPIStrip>
 
+      {(() => {
+        const incompleteSchools = schoolTenants.filter(
+          (item) => String(item.onboarding_status || "").toUpperCase() !== "COMPLETE" &&
+            String(item.onboarding_status || "").toUpperCase() !== "ACTIVE" &&
+            String(item.onboarding_step || "").toUpperCase() !== "DONE",
+        );
+        const pastDueSubs = subs.filter(
+          (s) => !internalTenantIds.has(s.tenant_id) && String(s.status || "").toUpperCase() === "PAST_DUE",
+        );
+        const degradedGateways = health.filter(
+          (h) => h.status === "down" || h.status === "degraded",
+        );
+
+        type AttentionItem = {
+          id: string;
+          label: string;
+          detail: string;
+          badge: string;
+          variant: "danger" | "warning" | "info";
+          to?: string;
+          actionLabel: string;
+        };
+
+        const items: AttentionItem[] = [];
+        for (const gw of degradedGateways) {
+          items.push({
+            id: `gw-${gw.name}`,
+            label: `${gw.name} gateway`,
+            detail: gw.callback_lag ? `Callback lag: ${gw.callback_lag}` : "Check provider connectivity.",
+            badge: platformStatusLabel(gw.status),
+            variant: gw.status === "down" ? "danger" : "warning",
+            to: "/platform/integrations",
+            actionLabel: "Inspect",
+          });
+        }
+        if (pastDueSubs.length > 0) {
+          items.push({
+            id: "subs-past-due",
+            label: `${pastDueSubs.length} past-due subscription${pastDueSubs.length === 1 ? "" : "s"}`,
+            detail: "Review overdue schools and send payment reminders.",
+            badge: "Billing",
+            variant: "warning",
+            to: "/platform/subscriptions",
+            actionLabel: "Review",
+          });
+        }
+        for (const school of incompleteSchools.slice(0, 3)) {
+          items.push({
+            id: `setup-${school.tenant_id}`,
+            label: school.school_name || school.subdomain || "School setup",
+            detail: "Onboarding has not been completed yet.",
+            badge: "Setup",
+            variant: "info",
+            to: `/platform/tenants/${school.tenant_id}/setup`,
+            actionLabel: "Resume",
+          });
+        }
+
+        if (items.length === 0) return null;
+
+        return (
+          <Card padded={false}>
+            <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+              <h2 className="text-heading">Needs attention</h2>
+              <span className="text-xs text-slate-500 tabular-nums">{items.length} item{items.length === 1 ? "" : "s"}</span>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {items.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-slate-900 truncate">{item.label}</span>
+                      <Badge variant={item.variant}>{item.badge}</Badge>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">{item.detail}</p>
+                  </div>
+                  {item.to && (
+                    <Link
+                      to={item.to}
+                      className="text-xs font-medium text-brand-800 hover:underline whitespace-nowrap"
+                    >
+                      {item.actionLabel}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        );
+      })()}
+
       {latestUsage && (
         <Card padded={false}>
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">

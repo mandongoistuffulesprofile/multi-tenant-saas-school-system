@@ -247,7 +247,7 @@ export default function FinanceFeeCategoriesPage() {
                     <Button variant="secondary" size="sm" onClick={() => openEdit(category)}>
                       {t("edit")}
                     </Button>
-                    <Button variant="danger" size="sm" onClick={() => setDeactivateTarget(category)}>
+                    <Button variant="danger-outline" size="sm" onClick={() => setDeactivateTarget(category)}>
                       {t("deactivate")}
                     </Button>
                   </div>

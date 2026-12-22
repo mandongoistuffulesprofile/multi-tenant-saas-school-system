@@ -31,6 +31,8 @@ export default function TenantRegistryPage() {
   const [pendingAction, setPendingAction] = useState<{
     tenantId: string;
     schoolName: string;
+    subdomain: string;
+    learners: number;
     currentStatus: string;
     nextStatus: "ACTIVE" | "SUSPENDED";
   } | null>(null);
@@ -237,7 +239,12 @@ export default function TenantRegistryPage() {
               header: "School",
               render: (row: Tenant) => (
                 <div>
-                  <span className="font-medium text-slate-900 block">{row.school_name}</span>
+                  <Link
+                    to={`/platform/tenants/${row.tenant_id}`}
+                    className="font-medium text-slate-900 hover:text-brand-800 hover:underline block"
+                  >
+                    {row.school_name}
+                  </Link>
                   <span className="text-xs text-slate-500">{row.county || "Kenya"}</span>
                 </div>
               ),
@@ -312,6 +319,8 @@ export default function TenantRegistryPage() {
                         setPendingAction({
                           tenantId: row.tenant_id,
                           schoolName: row.school_name || row.subdomain || "",
+                          subdomain: row.subdomain || row.tenant_id,
+                          learners: Number(row.learners ?? 0),
                           currentStatus: st,
                           nextStatus,
                         })
@@ -345,6 +354,9 @@ export default function TenantRegistryPage() {
         onConfirm={handleConfirmToggle}
         loading={updating}
         variant={pendingAction?.nextStatus === "SUSPENDED" ? "danger" : "primary"}
+        requireTypedMatch={
+          pendingAction?.nextStatus === "SUSPENDED" ? pendingAction.subdomain : undefined
+        }
         title={
           pendingAction?.nextStatus === "SUSPENDED"
             ? `Suspend ${pendingAction.schoolName}?`
@@ -352,7 +364,7 @@ export default function TenantRegistryPage() {
         }
         description={
           pendingAction?.nextStatus === "SUSPENDED"
-            ? "Every user at this school — head teacher, teachers, bursar, and parents — will be locked out until reactivated."
+            ? `Every user at this school (${pendingAction.learners.toLocaleString()} learner record${pendingAction.learners === 1 ? "" : "s"}, staff, and parents) will be locked out until reactivated.`
             : "This restores sign-in access for all staff and parents at this school."
         }
         consequence={

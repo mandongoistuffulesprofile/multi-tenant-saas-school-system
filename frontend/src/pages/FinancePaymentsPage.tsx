@@ -317,7 +317,7 @@ export default function FinancePaymentsPage() {
                           type="button"
                           onClick={() => recordPayment()}
                           disabled={recording}
-                          className="rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                          className="btn-primary text-xs px-3 py-1.5"
                         >
                           {recording
                             ? t("finance.payments.sending", { defaultValue: "Sending…" })
@@ -326,7 +326,7 @@ export default function FinancePaymentsPage() {
                         <button
                           type="button"
                           onClick={() => setInvoiceBusy(null)}
-                          className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900 hover:border-amber-400 cursor-pointer"
+                          className="btn-secondary text-xs px-3 py-1.5"
                         >
                           {t("finance.payments.dismiss", { defaultValue: "Dismiss" })}
                         </button>
