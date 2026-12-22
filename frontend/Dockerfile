@@ -4,7 +4,7 @@
 # rollup binary, and that step is what failed every image build until
 # 2026-12-06. Only the final image is Alpine; the builder's base size is
 # irrelevant to what ships.
-FROM node:22.23.4-bookworm-slim AS build
+FROM node:26.15.0-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 # Registry fetch retries: CI/staging networks are flaky and a single timeout
