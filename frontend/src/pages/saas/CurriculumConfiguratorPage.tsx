@@ -10,6 +10,7 @@ import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { FormField } from "../../components/molecules/FormField";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
+import { formatShortDate } from "../../lib/platform";
 import type { CurriculumVersion, LearningArea, Strand } from "../../lib/types";
 
 function apiErrorMessage(err: unknown, fallback: string): string {
@@ -137,7 +138,11 @@ export default function SaaSCurriculumPage() {
           columns={[
             { key: "version_label", header: t("version") },
             { key: "description", header: t("description") },
-            { key: "effective_from", header: t("saas.effective_from") },
+            {
+              key: "effective_from",
+              header: t("saas.effective_from"),
+              render: (row: CurriculumVersion) => formatShortDate(row.effective_from),
+            },
             {
               key: "is_published",
               header: t("status"),
@@ -150,6 +155,7 @@ export default function SaaSCurriculumPage() {
             {
               key: "actions",
               header: t("actions"),
+              sortable: false,
               render: (row: CurriculumVersion) => (
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="secondary" onClick={() => setInspectVersion(row)}>
@@ -231,7 +237,12 @@ export default function SaaSCurriculumPage() {
                       <span className="text-sm font-semibold text-slate-900">
                         {area.name} ({area.code})
                       </span>
-                      <Badge variant="default">{area.grade_band}</Badge>
+                      <Badge variant="default">
+                        {String(area.grade_band || "")
+                          .replace(/_/g, " ")
+                          .toLowerCase()
+                          .replace(/^\w/, (c) => c.toUpperCase()) || "All bands"}
+                      </Badge>
                     </div>
                     {areaStrands.length > 0 && (
                       <p className="text-xs text-slate-600 mt-1">

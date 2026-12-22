@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Activity, Building2, CreditCard, KeyRound, ShieldAlert } from "lucide-react";
 import Card, { KPIStatCard } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
@@ -8,7 +10,14 @@ import DataTable from "../../components/organisms/DataTable";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { useToast } from "../../components/toast/ToastProvider";
 import { api } from "../../lib/api";
-import { formatStatus } from "../../lib/status";
+import {
+  formatKESCompact,
+  formatShortDateTime,
+  isPlatformInternalTenant,
+  platformStatusLabel,
+  platformStatusTone,
+  sumTermlyRevenue,
+} from "../../lib/platform";
 import {
   Tenant,
   TenantUsage,
@@ -17,7 +26,6 @@ import {
   IntegrationHealth,
   IntegrationPingResult,
 } from "../../lib/types";
-import { SharpShield } from "../../components/icons";
 
 type AssistanceRequest = {
   request_id: string;
@@ -210,15 +218,18 @@ export default function OperationsCentrePage() {
     );
   }
 
-  const activeTenants = tenants.filter((item) => item.status === "ACTIVE").length;
-  const mrr = subs.reduce((sum, s) => {
-    const plan = plans.find((p) => p.plan_id === s.plan_id);
-    return sum + (s.status === "CANCELLED" ? 0 : plan?.price_termly ?? 0);
-  }, 0);
+  const internalTenantIds = new Set(
+    tenants.filter((item) => isPlatformInternalTenant(item)).map((item) => item.tenant_id),
+  );
+  const schoolTenants = tenants.filter((item) => !internalTenantIds.has(item.tenant_id));
+  const activeTenants = schoolTenants.filter((item) => item.status === "ACTIVE").length;
+  const termlyRevenue = sumTermlyRevenue(subs, plans, internalTenantIds);
   const healthy = health.filter((h) => h.status === "healthy").length;
   const alerts = health.filter((h) => h.status === "down" || h.status === "degraded").length;
   const apiSuccess = healthy + alerts > 0 ? Math.round((healthy / (healthy + alerts)) * 100) : null;
   const latestUsage = usage[0];
+  const pendingCount = assistance.filter((r) => r.status === "PENDING").length;
+  const resolvedCount = assistance.filter((r) => r.status === "RESOLVED").length;
   const filteredAssistance = assistance.filter((r) => assistFilter === "ALL" || r.status === assistFilter);
   const healthRows: IntegrationRow[] = health.map((h) => ({
     name: h.name,
@@ -267,19 +278,29 @@ export default function OperationsCentrePage() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <KPIStatCard title="Active Tenants" value={activeTenants} />
-        <KPIStatCard title="API Success Rate" value={apiSuccess != null ? `${apiSuccess}%` : "—"} />
-        <KPIStatCard title="Platform MRR" value={`KES ${mrr.toLocaleString()}`} />
+        <KPIStatCard title="Active Schools" value={activeTenants} icon={Building2} />
+        <KPIStatCard
+          title="API Success Rate"
+          value={apiSuccess != null ? `${apiSuccess}%` : "—"}
+          subtitle={apiSuccess == null ? "No traffic yet" : undefined}
+          icon={Activity}
+        />
+        <KPIStatCard
+          title="Termly Revenue"
+          value={formatKESCompact(termlyRevenue)}
+          icon={CreditCard}
+        />
         <KPIStatCard
           title="Gateway Alerts"
           value={alerts}
           trend={alerts > 0 ? { label: "providers degraded", value: alerts, positive: false } : undefined}
-          icon={SharpShield}
+          icon={ShieldAlert}
         />
         <KPIStatCard
           title="Password Help"
           value={pendingHelp}
           trend={pendingHelp > 0 ? { label: "awaiting verification", value: pendingHelp, positive: false } : undefined}
+          icon={KeyRound}
         />
       </div>
 
@@ -326,19 +347,23 @@ export default function OperationsCentrePage() {
               Last resort when a user cannot answer their security questions. Always verify identity out-of-band before issuing a code.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {(["ALL", "PENDING", "RESOLVED"] as const).map((flt) => (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {([
+              { id: "ALL", label: `All (${assistance.length})` },
+              { id: "PENDING", label: `Pending (${pendingCount})` },
+              { id: "RESOLVED", label: `Resolved (${resolvedCount})` },
+            ] as const).map((flt) => (
               <button
-                key={flt}
+                key={flt.id}
                 type="button"
-                onClick={() => setAssistFilter(flt)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md border ${
-                  assistFilter === flt
+                onClick={() => setAssistFilter(flt.id)}
+                className={`px-2.5 py-1 text-xs font-medium rounded-md border tabular-nums ${
+                  assistFilter === flt.id
                     ? "bg-brand-800 text-white border-brand-800"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                {flt}
+                {flt.label}
               </button>
             ))}
           </div>
@@ -405,17 +430,18 @@ export default function OperationsCentrePage() {
               key: "status",
               header: t("status"),
               render: (row: AssistanceRequest) => (
-                <Badge variant={row.status === "PENDING" ? "warning" : "success"}>{formatStatus(row.status, "tenant")}</Badge>
+                <Badge variant={platformStatusTone(row.status)}>{platformStatusLabel(row.status)}</Badge>
               ),
             },
             {
               key: "created_at",
               header: "Requested",
-              render: (row: AssistanceRequest) => new Date(row.created_at).toLocaleString(),
+              render: (row: AssistanceRequest) => formatShortDateTime(row.created_at),
             },
             {
               key: "action",
               header: "",
+              sortable: false,
               render: (row: AssistanceRequest) =>
                 row.status === "PENDING" ? (
                   <Button
@@ -436,13 +462,28 @@ export default function OperationsCentrePage() {
                 ),
             },
           ]}
-          emptyMessage="No password help requests matching filter."
+          emptyKind={assistFilter === "ALL" ? "first-use" : "no-results"}
+          emptyMessage={
+            assistFilter === "ALL"
+              ? "No password help requests yet."
+              : `No ${assistFilter.toLowerCase()} password help requests.`
+          }
+          emptyDescription={
+            assistFilter === "ALL"
+              ? "Requests appear here when a school staff member cannot answer their security questions."
+              : "Switch filters to see other password help requests."
+          }
           keyField="request_id"
         />
       </Card>
 
       <Card className="p-4">
-        <h3 className="text-heading mb-3">Integration Health</h3>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="text-heading">Integration Health</h3>
+          <Link to="/platform/integrations" className="text-xs font-medium text-brand-800 hover:underline">
+            View details
+          </Link>
+        </div>
         <DataTable
           data={healthRows}
           columns={[
@@ -451,12 +492,8 @@ export default function OperationsCentrePage() {
               key: "status",
               header: t("status"),
               render: (row: IntegrationRow) => (
-                <Badge
-                  variant={
-                    row.status === "healthy" ? "success" : row.status === "degraded" ? "warning" : "danger"
-                  }
-                >
-                  {formatStatus(row.status)}
+                <Badge variant={platformStatusTone(row.status)}>
+                  {platformStatusLabel(row.status)}
                 </Badge>
               ),
             },
@@ -465,6 +502,7 @@ export default function OperationsCentrePage() {
             {
               key: "ping",
               header: "Check",
+              sortable: false,
               render: (row: IntegrationRow) => (
                 <Button
                   size="sm"
@@ -478,6 +516,7 @@ export default function OperationsCentrePage() {
             },
           ]}
           emptyMessage="No gateways registered."
+          emptyDescription="Payment and SMS gateways will appear once configured."
           keyField="name"
         />
       </Card>

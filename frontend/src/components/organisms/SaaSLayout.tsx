@@ -26,17 +26,42 @@ interface Tab {
   icon: React.ElementType;
 }
 
-const TABS: Tab[] = [
-  { path: "/platform/desk", labelKey: "saas.desk", icon: Gauge },
-  { path: "/platform/operations", labelKey: "saas.operations", icon: Layout },
-  { path: "/platform/tenants", labelKey: "saas.tenants", icon: Users },
-  { path: "/platform/onboard", labelKey: "saas.onboard", icon: Plus },
-  { path: "/platform/curriculum", labelKey: "saas.curriculum", icon: BookOpen },
-  { path: "/platform/subscriptions", labelKey: "saas.subscriptions", icon: CreditCard },
-  { path: "/platform/integrations", labelKey: "saas.integrations", icon: Zap },
-  { path: "/platform/impersonate", labelKey: "saas.impersonate", icon: Theater },
-  { path: "/platform/audit", labelKey: "saas.audit", icon: ShieldCheck },
-] as const;
+interface NavGroup {
+  heading: string;
+  items: Tab[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    heading: "Overview",
+    items: [
+      { path: "/platform/desk", labelKey: "saas.desk", icon: Gauge },
+      { path: "/platform/operations", labelKey: "saas.operations", icon: Layout },
+    ],
+  },
+  {
+    heading: "Schools",
+    items: [
+      { path: "/platform/tenants", labelKey: "saas.tenants", icon: Users },
+      { path: "/platform/onboard", labelKey: "saas.onboard", icon: Plus },
+    ],
+  },
+  {
+    heading: "Billing & Curriculum",
+    items: [
+      { path: "/platform/subscriptions", labelKey: "saas.subscriptions", icon: CreditCard },
+      { path: "/platform/curriculum", labelKey: "saas.curriculum", icon: BookOpen },
+    ],
+  },
+  {
+    heading: "System & Security",
+    items: [
+      { path: "/platform/integrations", labelKey: "saas.integrations", icon: Zap },
+      { path: "/platform/impersonate", labelKey: "saas.impersonate", icon: Theater },
+      { path: "/platform/audit", labelKey: "saas.audit", icon: ShieldCheck },
+    ],
+  },
+];
 
 interface SaaSLayoutProps {
   children?: ReactNode;
@@ -185,30 +210,37 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
-          <nav aria-label="Console sections" className="px-3 py-5 space-y-1">
-            {TABS.map((tab) => (
-              <NavLink
-                key={tab.path}
-                to={tab.path}
-                className={({ isActive }) =>
-                  `nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
-                    isActive
-                      ? "bg-white/10 text-white shadow-sm"
-                      : "text-slate-200 hover:bg-white/10 hover:text-white"
-                  }`
-                }
-              >
-                <tab.icon aria-hidden="true" className="w-4 h-4 shrink-0 stroke-[1.75]" />
-                <span className="truncate">{t(tab.labelKey)}</span>
-                {tab.path === "/platform/operations" && pendingHelp > 0 && (
-                  <span
-                    className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-amber-600 px-1.5 text-xs font-bold text-white tabular-nums"
-                    aria-label={`${pendingHelp} password help requests pending`}
+          <nav aria-label="Console sections" className="px-3 py-5 space-y-5 overflow-y-auto">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.heading} className="space-y-1">
+                <p className="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  {group.heading}
+                </p>
+                {group.items.map((tab) => (
+                  <NavLink
+                    key={tab.path}
+                    to={tab.path}
+                    className={({ isActive }) =>
+                      `nav-item flex items-center gap-3 px-4 py-2 rounded-lg text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
+                        isActive
+                          ? "bg-white/10 text-white shadow-sm"
+                          : "text-slate-200 hover:bg-white/10 hover:text-white"
+                      }`
+                    }
                   >
-                    {pendingHelp}
-                  </span>
-                )}
-              </NavLink>
+                    <tab.icon aria-hidden="true" className="w-4 h-4 shrink-0 stroke-[1.75]" />
+                    <span className="truncate">{t(tab.labelKey)}</span>
+                    {tab.path === "/platform/operations" && pendingHelp > 0 && (
+                      <span
+                        className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-amber-600 px-1.5 text-xs font-bold text-white tabular-nums"
+                        aria-label={`${pendingHelp} password help requests pending`}
+                      >
+                        {pendingHelp}
+                      </span>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
             ))}
           </nav>
         </aside>

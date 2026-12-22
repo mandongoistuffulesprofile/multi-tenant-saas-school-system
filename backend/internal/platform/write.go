@@ -24,17 +24,27 @@ import (
 
 // Tenant is the platform view of a school.
 type Tenant struct {
-	TenantID         string `json:"tenant_id"`
-	SchoolName       string `json:"school_name"`
-	Subdomain        string `json:"subdomain"`
-	SchoolType       string `json:"school_type"`
-	FundingMode      string `json:"funding_mode"`
-	Status           string `json:"status"`
-	County           string `json:"county"`
-	Learners         int    `json:"learners"`
-	LastActivity     string `json:"last_activity"`
-	OnboardingStatus string `json:"onboarding_status,omitempty"`
-	OnboardingStep   string `json:"onboarding_step,omitempty"`
+	TenantID           string  `json:"tenant_id"`
+	SchoolName         string  `json:"school_name"`
+	Subdomain          string  `json:"subdomain"`
+	SchoolType         string  `json:"school_type"`
+	FundingMode        string  `json:"funding_mode"`
+	Status             string  `json:"status"`
+	County             string  `json:"county"`
+	Learners           int     `json:"learners"`
+	StaffCount         int     `json:"staff_count"`
+	PlanCode           string  `json:"plan_code,omitempty"`
+	PlanName           string  `json:"plan_name,omitempty"`
+	PriceTermly        float64 `json:"price_termly"`
+	IsPlatformInternal bool    `json:"is_platform_internal"`
+	LastActivity       string  `json:"last_activity"`
+	OnboardingStatus   string  `json:"onboarding_status,omitempty"`
+	OnboardingStep     string  `json:"onboarding_step,omitempty"`
+}
+
+func isInternalPlatformSubdomain(subdomain string) bool {
+	s := strings.ToLower(strings.TrimSpace(subdomain))
+	return s == "platform-ops" || s == "platform"
 }
 
 func (h *Handler) ListTenants(c *gin.Context) {
@@ -42,6 +52,10 @@ func (h *Handler) ListTenants(c *gin.Context) {
 		`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
 			s.status, COALESCE(s.county, ''),
 			(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
+			(SELECT COUNT(*) FROM tenant_memberships m WHERE m.tenant_id = s.tenant_id AND m.status = 'ACTIVE' AND m.role NOT IN ('PARENT', 'GUARDIAN')),
+			COALESCE((SELECT p.plan_code FROM subscriptions sub JOIN plans p ON p.plan_id = sub.plan_id WHERE sub.tenant_id = s.tenant_id AND sub.status <> 'CANCELLED' ORDER BY sub.created_at DESC LIMIT 1), ''),
+			COALESCE((SELECT p.name FROM subscriptions sub JOIN plans p ON p.plan_id = sub.plan_id WHERE sub.tenant_id = s.tenant_id AND sub.status <> 'CANCELLED' ORDER BY sub.created_at DESC LIMIT 1), ''),
+			COALESCE((SELECT p.price_termly::float8 FROM subscriptions sub JOIN plans p ON p.plan_id = sub.plan_id WHERE sub.tenant_id = s.tenant_id AND sub.status <> 'CANCELLED' ORDER BY sub.created_at DESC LIMIT 1), 0),
 			COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 			COALESCE(o.status, ''),
 			COALESCE(o.current_step, '')
@@ -53,6 +67,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 			`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
 				s.status, COALESCE(s.county, ''),
 				(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
+				0, '', '', 0,
 				COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 				'', ''
 			 FROM schools s ORDER BY s.school_name`)
@@ -67,10 +82,13 @@ func (h *Handler) ListTenants(c *gin.Context) {
 	for rows.Next() {
 		var t Tenant
 		if err := rows.Scan(&t.TenantID, &t.SchoolName, &t.Subdomain, &t.SchoolType,
-			&t.FundingMode, &t.Status, &t.County, &t.Learners, &t.LastActivity, &t.OnboardingStatus, &t.OnboardingStep); err != nil {
+			&t.FundingMode, &t.Status, &t.County, &t.Learners, &t.StaffCount,
+			&t.PlanCode, &t.PlanName, &t.PriceTermly, &t.LastActivity,
+			&t.OnboardingStatus, &t.OnboardingStep); err != nil {
 			validation.DBError(c, err)
 			return
 		}
+		t.IsPlatformInternal = isInternalPlatformSubdomain(t.Subdomain)
 		tenants = append(tenants, t)
 	}
 	c.JSON(http.StatusOK, validation.List(tenants))
@@ -376,6 +394,16 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 		})
 		return
 	}
+	if status == "SUSPENDED" || status == "ARCHIVED" {
+		var targetSubdomain string
+		if err := h.q(c).QueryRow(`SELECT COALESCE(subdomain, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&targetSubdomain); err == nil && isInternalPlatformSubdomain(targetSubdomain) {
+			validation.JSONError(c, "PLATFORM_TENANT_PROTECTED",
+				"The internal Platform Operations tenant cannot be suspended or archived.",
+				http.StatusForbidden, nil)
+			return
+		}
+	}
+
 	expected := strings.ToUpper(strings.TrimSpace(req.ExpectedStatus))
 	query := `UPDATE schools SET status = $1, updated_at = now() WHERE tenant_id = $2`
 	args := []any{status, tenantID}
@@ -475,13 +503,19 @@ func (h *Handler) CreateImpersonation(c *gin.Context) {
 	}
 	adminUserID := c.GetString("user_id")
 
-	var schoolName string
-	if err := h.q(c).QueryRow(`SELECT school_name FROM schools WHERE tenant_id = $1`, targetTenantID).Scan(&schoolName); err != nil {
+	var schoolName, schoolSubdomain string
+	if err := h.q(c).QueryRow(`SELECT school_name, COALESCE(subdomain, '') FROM schools WHERE tenant_id = $1`, targetTenantID).Scan(&schoolName, &schoolSubdomain); err != nil {
 		if err == sql.ErrNoRows {
 			validation.NotFound(c, "Tenant not found")
 			return
 		}
 		validation.DBError(c, err)
+		return
+	}
+	if isInternalPlatformSubdomain(schoolSubdomain) {
+		validation.JSONError(c, "PLATFORM_TENANT_PROTECTED",
+			"Cannot start a support impersonation session for the internal Platform Operations tenant.",
+			http.StatusForbidden, nil)
 		return
 	}
 

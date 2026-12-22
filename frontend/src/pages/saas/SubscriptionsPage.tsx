@@ -2,6 +2,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api";
 import { schoolHost } from "../../lib/platformDomain";
+import {
+  formatKESCompact,
+  formatShortDate,
+  isPlatformInternalTenant,
+  platformStatusLabel,
+  platformStatusTone,
+  sumTermlyRevenue,
+} from "../../lib/platform";
 import { useToast } from "../../components/toast/ToastProvider";
 import Card, { KPIStatCard } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
@@ -9,7 +17,6 @@ import Button from "../../components/atoms/Button";
 import Dialog from "../../components/dialog/Dialog";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { FormField } from "../../components/molecules/FormField";
-import { formatStatus } from "../../lib/status";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
 import { Plan, Subscription, Tenant } from "../../lib/types";
@@ -28,6 +35,10 @@ export default function SubscriptionsPage() {
   const [editForm, setEditForm] = useState({ plan_id: "", status: "ACTIVE", auto_renew: true });
   const [saving, setSaving] = useState(false);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [confirmBilling, setConfirmBilling] = useState<{
+    action: "bill" | "pay";
+    row: Subscription & { school_name?: string; plan_name?: string; plan_price?: number };
+  } | null>(null);
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const [reminding, setReminding] = useState(false);
 
@@ -157,12 +168,13 @@ export default function SubscriptionsPage() {
     );
   }
 
-  const mrr = subs.reduce((acc, sub) => {
-    const plan = plans.find((p) => p.plan_id === sub.plan_id);
-    return acc + (sub.status === "CANCELLED" ? 0 : plan?.price_termly ?? 0);
-  }, 0);
+  const internalTenantIds = new Set(
+    tenants.filter((item) => isPlatformInternalTenant(item)).map((item) => item.tenant_id),
+  );
+  const visibleSubs = subs.filter((s) => !internalTenantIds.has(s.tenant_id));
+  const termlyRevenue = sumTermlyRevenue(visibleSubs, plans, internalTenantIds);
 
-  const enrichedSubs = subs.map((s) => {
+  const enrichedSubs = visibleSubs.map((s) => {
     const school = tenants.find((ten) => ten.tenant_id === s.tenant_id);
     const plan = plans.find((p) => p.plan_id === s.plan_id);
     return {
@@ -170,8 +182,12 @@ export default function SubscriptionsPage() {
       school_name: s.school_name || school?.school_name || s.tenant_id,
       subdomain: s.subdomain || school?.subdomain || "",
       plan_name: plan?.name || s.plan_id,
+      plan_price: Number(plan?.price_termly ?? 0),
     };
   });
+
+  const countByStatus = (st: string) =>
+    st === "ALL" ? enrichedSubs.length : enrichedSubs.filter((r) => r.status === st).length;
 
   const filteredSubs = enrichedSubs.filter((row) => {
     const matchesSearch =
@@ -193,15 +209,15 @@ export default function SubscriptionsPage() {
         <KPIStatCard title={t("saas.total_plans", { defaultValue: "Total Plans" })} value={plans.length} />
         <KPIStatCard
           title={t("saas.active_subs", { defaultValue: "Active Subscriptions" })}
-          value={subs.filter((s) => s.status === "ACTIVE").length}
+          value={visibleSubs.filter((s) => s.status === "ACTIVE").length}
         />
         <KPIStatCard
-          title={t("saas.mrr", { defaultValue: "MRR" })}
-          value={`KES ${mrr.toLocaleString()}`}
+          title="Termly Revenue"
+          value={formatKESCompact(termlyRevenue)}
         />
         <KPIStatCard
           title={t("saas.arrears", { defaultValue: "Past Due" })}
-          value={subs.filter((s) => s.status === "PAST_DUE").length}
+          value={visibleSubs.filter((s) => s.status === "PAST_DUE").length}
         />
       </div>
 
@@ -209,9 +225,10 @@ export default function SubscriptionsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <input
-              type="text"
+              type="search"
               className="input-field max-w-xs"
               placeholder="Search by school or subdomain…"
+              aria-label="Search subscriptions"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -220,18 +237,18 @@ export default function SubscriptionsPage() {
             </Button>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {["ALL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"].map((st) => (
+            {(["ALL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] as const).map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-md border tabular-nums ${
                   statusFilter === st
                     ? "bg-brand-800 text-white border-brand-800"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                {st}
+                {st === "ALL" ? `All (${countByStatus(st)})` : `${platformStatusLabel(st)} (${countByStatus(st)})`}
               </button>
             ))}
           </div>
@@ -255,30 +272,20 @@ export default function SubscriptionsPage() {
               key: "status",
               header: t("status"),
               render: (row: Subscription) => (
-                <Badge
-                  variant={
-                    row.status === "ACTIVE"
-                      ? "success"
-                      : row.status === "PAST_DUE"
-                        ? "warning"
-                        : row.status === "SUSPENDED"
-                          ? "danger"
-                          : "default"
-                  }
-                >
-                  {formatStatus(row.status, "tenant")}
+                <Badge variant={platformStatusTone(row.status)}>
+                  {platformStatusLabel(row.status)}
                 </Badge>
               ),
             },
             {
               key: "started_at",
               header: t("saas.started_at"),
-              render: (row: Subscription) => (row.started_at ? new Date(row.started_at).toLocaleDateString() : "—"),
+              render: (row: Subscription) => formatShortDate(row.started_at),
             },
             {
               key: "ends_at",
               header: "End date",
-              render: (row: Subscription) => (row.ends_at ? new Date(row.ends_at).toLocaleDateString() : "—"),
+              render: (row: Subscription) => formatShortDate(row.ends_at),
             },
             {
               key: "ends_at_source",
@@ -301,7 +308,8 @@ export default function SubscriptionsPage() {
             {
               key: "actions",
               header: t("actions"),
-              render: (row: Subscription) => (
+              sortable: false,
+              render: (row: Subscription & { school_name?: string; plan_name?: string; plan_price?: number }) => (
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="secondary" onClick={() => openManage(row)}>
                     Manage Plan
@@ -309,14 +317,14 @@ export default function SubscriptionsPage() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => billNow(row)}
+                    onClick={() => setConfirmBilling({ action: "bill", row })}
                     loading={billingBusy === `bill:${row.subscription_id}`}
                   >
                     Bill now
                   </Button>
                   <Button
                     size="sm"
-                    onClick={() => markPaid(row)}
+                    onClick={() => setConfirmBilling({ action: "pay", row })}
                     loading={billingBusy === `pay:${row.subscription_id}`}
                   >
                     Mark paid
@@ -325,6 +333,7 @@ export default function SubscriptionsPage() {
               ),
             },
           ]}
+          emptyKind={search.trim() || statusFilter !== "ALL" ? "no-results" : "first-use"}
           emptyMessage={t("no_subscriptions", { defaultValue: "No matching subscriptions." })}
           keyField="subscription_id"
         />
@@ -341,7 +350,7 @@ export default function SubscriptionsPage() {
             >
               {plans.map((p) => (
                 <option key={p.plan_id} value={p.plan_id}>
-                  {p.name} — KES {Number(p.price_termly).toLocaleString()}/term
+                  {p.name} — {formatKESCompact(p.price_termly)}/term
                 </option>
               ))}
             </select>
@@ -354,10 +363,10 @@ export default function SubscriptionsPage() {
               onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
               required
             >
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="PAST_DUE">PAST_DUE (Grace warning)</option>
-              <option value="SUSPENDED">SUSPENDED (Lock access)</option>
-              <option value="CANCELLED">CANCELLED</option>
+              <option value="ACTIVE">Active</option>
+              <option value="PAST_DUE">Past due (Grace warning)</option>
+              <option value="SUSPENDED">Suspended (Lock access)</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
           </FormField>
 
@@ -388,9 +397,34 @@ export default function SubscriptionsPage() {
         onConfirm={applySave}
         loading={saving}
         variant="danger"
-        title={`Confirm ${editForm.status} status?`}
+        title={`Confirm ${platformStatusLabel(editForm.status)} status?`}
         description="Marking a school subscription as Suspended or Cancelled disables access for school users until settled."
         confirmLabel="Confirm Status Change"
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmBilling)}
+        onClose={() => setConfirmBilling(null)}
+        onConfirm={async () => {
+          if (!confirmBilling) return;
+          const { action, row } = confirmBilling;
+          setConfirmBilling(null);
+          if (action === "bill") await billNow(row);
+          else await markPaid(row);
+        }}
+        loading={Boolean(billingBusy)}
+        variant="primary"
+        title={
+          confirmBilling?.action === "bill"
+            ? `Issue invoice for ${confirmBilling.row.school_name}?`
+            : `Mark ${confirmBilling?.row.school_name} as paid?`
+        }
+        description={
+          confirmBilling?.action === "bill"
+            ? `This creates an invoice for ${confirmBilling.row.plan_name} (${formatKESCompact(confirmBilling.row.plan_price)}/term), due in 14 days.`
+            : `This records payment for ${confirmBilling?.row.plan_name} (${formatKESCompact(confirmBilling?.row.plan_price)}/term) and extends the school's billing period by one term.`
+        }
+        confirmLabel={confirmBilling?.action === "bill" ? "Issue Invoice" : "Confirm Payment"}
       />
     </div>
   );

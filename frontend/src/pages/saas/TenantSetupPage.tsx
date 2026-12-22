@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AlertCircle, Check, Circle } from "lucide-react";
 import Card from "../../components/atoms/Card";
 import Input from "../../components/atoms/Input";
 import Button from "../../components/atoms/Button";
@@ -690,22 +691,22 @@ export default function TenantSetupPage() {
   const stateIcon = (state: ReturnType<typeof stepState>) => {
     switch (state) {
       case "done":
-        return "✓";
+        return <Check className="h-4 w-4" aria-hidden="true" />;
       case "blocked":
-        return "!";
+        return <AlertCircle className="h-4 w-4" aria-hidden="true" />;
       default:
-        return "○";
+        return <Circle className="h-3.5 w-3.5" aria-hidden="true" />;
     }
   };
 
   const stateColor = (state: ReturnType<typeof stepState>) => {
     switch (state) {
       case "done":
-        return "text-green-700";
+        return "text-emerald-700";
       case "blocked":
         return "text-red-700";
       default:
-        return "text-gray-400";
+        return "text-slate-400";
     }
   };
 
@@ -2406,10 +2407,14 @@ export default function TenantSetupPage() {
 
       <header className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-display font-display break-words">{school.school_name || "School setup"}</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Tenant <span className="font-mono text-[13px] text-gray-700">{tenantId}</span> · platform setup is
-            audited and resumable.
+          <h1 className="text-display font-display text-slate-900 break-words">{school.school_name || "School setup"}</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {school.subdomain ? (
+              <span className="font-mono text-[13px] text-slate-700">{school.subdomain}</span>
+            ) : (
+              <span className="font-mono text-[13px] text-slate-700">{tenantId.slice(0, 8)}</span>
+            )}{" "}
+            · platform setup is audited and resumable.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2472,7 +2477,7 @@ export default function TenantSetupPage() {
       <div className="mt-5 grid gap-6 pb-24 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start">
         <aside className="lg:sticky lg:top-4">
           <Card className="p-3">
-            <p className="px-3 pb-2 pt-1 text-[12px] font-semibold uppercase tracking-wider text-gray-500">
+            <p className="px-3 pb-2 pt-1 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
               Setup progress
             </p>
             <ol className="space-y-1">
@@ -2486,32 +2491,36 @@ export default function TenantSetupPage() {
                       onClick={() => goTo(step.key)}
                       aria-current={isActive ? "step" : undefined}
                       className={`flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left transition-colors ${
-                        isActive ? "bg-brand-50 text-brand-800" : "hover:bg-gray-50"
+                        isActive ? "bg-brand-50 text-brand-800" : "hover:bg-slate-50"
                       }`}
                     >
-                      <span className={`mt-0.5 w-4 shrink-0 text-center text-sm font-bold ${stateColor(state)}`}>
+                      <span className={`mt-0.5 w-4 shrink-0 flex items-center justify-center ${stateColor(state)}`}>
                         {stateIcon(state)}
                       </span>
                       <span className="min-w-0">
-                        <span className={`block text-sm ${isActive ? "font-semibold" : "font-medium text-gray-800"}`}>
+                        <span className={`block text-sm ${isActive ? "font-semibold" : "font-medium text-slate-800"}`}>
                           {index + 1}. {step.title}
                         </span>
-                        <span className="block text-[12px] text-gray-500">{stateLabel(state, step.key)}</span>
+                        <span className="block text-[12px] text-slate-500">{stateLabel(state, step.key)}</span>
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ol>
-                          <div className="mt-3 border-t border-gray-200 px-3 pt-3 text-[13px] text-gray-600">
+            <div className="mt-3 border-t border-slate-200 px-3 pt-3 text-[13px] text-slate-600">
               School admin:{" "}
-              <span className={adminOk ? "font-medium text-green-700" : "font-medium text-red-700"}>
-                {adminOk ? "assigned ✓" : "missing !"}
+              <span className={adminOk ? "font-medium text-emerald-700 inline-flex items-center gap-1" : "font-medium text-red-700 inline-flex items-center gap-1"}>
+                {adminOk ? (
+                  <>assigned <Check className="h-3.5 w-3.5" aria-hidden="true" /></>
+                ) : (
+                  <>missing <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /></>
+                )}
               </span>
               {" · "}After handoff the school admin finishes admissions, fee structures, staff assignments, and parent/guardian linkage.
             </div>
           </Card>
-          <p className="mt-3 hidden px-1 text-[13px] text-gray-500 lg:block">
+          <p className="mt-3 hidden px-1 text-[13px] text-slate-500 lg:block">
             Steps 1–4 are required. Seeds are optional, but every seeded staff account needs an invite link before
             handoff.
           </p>
@@ -2601,26 +2610,29 @@ export default function TenantSetupPage() {
         </div>
       </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-2 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-4 mt-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-gray-900">{requiredDone} of 4 required steps done</p>
+            <p className="text-sm font-medium text-slate-900">
+              {requiredDone} of 4 required steps complete
+              <span className="font-normal text-slate-500"> · plus optional staff & review</span>
+            </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5" aria-hidden>
               {STEPS.slice(0, 4).map((step) => (
                 <span
                   key={step.key}
                   className={`h-1.5 w-10 rounded-full ${
                     stepState(step.key) === "done"
-                      ? "bg-green-600"
+                      ? "bg-emerald-600"
                       : stepState(step.key) === "blocked"
                         ? "bg-red-600"
-                        : "bg-gray-200"
+                        : "bg-slate-200"
                   }`}
                 />
               ))}
-              <span className="ml-1 text-[13px] text-gray-500">
-                {school.subdomain ? `/${school.subdomain}` : tenantId}
-              </span>
+              {school.subdomain && (
+                <span className="ml-1 text-[13px] font-mono text-slate-500">/{school.subdomain}</span>
+              )}
             </div>
             {!canMarkReady && !handedOff && (
               <p className="mt-1 max-w-xl text-[13px] text-amber-700">
@@ -2630,7 +2642,7 @@ export default function TenantSetupPage() {
           </div>
           <div className="flex items-center gap-2">
             {handedOff ? (
-              <Badge variant="success">Handed off ✓</Badge>
+              <Badge variant="success">Handed off</Badge>
             ) : (
               <Button
                 variant="primary"
@@ -2639,7 +2651,7 @@ export default function TenantSetupPage() {
                 title={canMarkReady ? undefined : `Still needed: ${Array.from(new Set(missing)).join("; ")}`}
                 onClick={markReady}
               >
-                {isReadyForHandoff ? "Ready for handoff ✓" : "Mark ready for handoff"}
+                {isReadyForHandoff ? "Ready for handoff" : "Mark ready for handoff"}
               </Button>
             )}
           </div>
@@ -2660,18 +2672,25 @@ function SummaryRow({
   body: ReactNode;
 }) {
   const styles: Record<typeof state, string> = {
-    done: "text-green-700",
-    pending: "text-gray-400",
-    optional: "text-gray-400",
+    done: "text-emerald-700",
+    pending: "text-slate-400",
+    optional: "text-slate-400",
     blocked: "text-red-700",
   };
-  const glyph = state === "done" ? "✓" : state === "blocked" ? "!" : "○";
   return (
     <div className="flex items-start gap-3 px-3 py-3">
-      <span className={`mt-0.5 w-4 shrink-0 text-center text-sm font-bold ${styles[state]}`}>{glyph}</span>
+      <span className={`mt-0.5 w-4 shrink-0 flex items-center justify-center ${styles[state]}`}>
+        {state === "done" ? (
+          <Check className="h-4 w-4" aria-hidden="true" />
+        ) : state === "blocked" ? (
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Circle className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+      </span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-900">{title}</p>
-        <p className="mt-0.5 text-[13px] text-gray-600">{body}</p>
+        <p className="text-sm font-medium text-slate-900">{title}</p>
+        <p className="mt-0.5 text-[13px] text-slate-600">{body}</p>
       </div>
     </div>
   );

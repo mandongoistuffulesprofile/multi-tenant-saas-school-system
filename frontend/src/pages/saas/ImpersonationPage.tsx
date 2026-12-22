@@ -4,13 +4,18 @@ import { useTranslation } from "react-i18next";
 import { Theater } from "lucide-react";
 import { api } from "../../lib/api";
 import { schoolHost } from "../../lib/platformDomain";
+import {
+  formatShortDateTime,
+  isPlatformInternalTenant,
+  platformStatusLabel,
+  platformStatusTone,
+} from "../../lib/platform";
 import { useToast } from "../../components/toast/ToastProvider";
 import Card from "../../components/atoms/Card";
 import Button from "../../components/atoms/Button";
 import Badge from "../../components/atoms/Badge";
 import DataTable from "../../components/organisms/DataTable";
 import ViewState from "../../components/organisms/ViewState";
-import { formatStatus } from "../../lib/status";
 import type { Tenant } from "../../lib/types";
 import { FormField } from "../../components/molecules/FormField";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
@@ -67,22 +72,22 @@ export default function ImpersonationPage() {
         api.get<Tenant[]>("/platform/tenants"),
         api.get<ImpersonationRecord[]>("/platform/impersonations"),
       ]);
-      const tList = Array.isArray(tenRes.data) ? tenRes.data : [];
+      const tList = (Array.isArray(tenRes.data) ? tenRes.data : []).filter(
+        (ten) => !isPlatformInternalTenant(ten),
+      );
       const sList = Array.isArray(impRes.data) ? impRes.data : [];
       setTenants(tList);
       setSessions(sList);
-      if (!selectedTenantId && tList.length > 0) {
-        setSelectedTenantId(tList[0].tenant_id);
-      }
+      setSelectedTenantId((prev) => (prev && tList.some((ten) => ten.tenant_id === prev) ? prev : tList[0]?.tenant_id || ""));
       const live = sList.find((item: ImpersonationRecord) => item.status === "ACTIVE");
-      if (live) setActiveSession(live);
+      setActiveSession(live ?? null);
       setView("content");
     } catch (err) {
       const status = (err as { response?: { status?: number } })?.response?.status;
       setView(status === 401 || status === 403 ? "forbidden" : "error");
       toastRef.current("Could not load school list or active support sessions.", { type: "error" });
     }
-  }, [selectedTenantId]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -258,18 +263,19 @@ export default function ImpersonationPage() {
             {
               key: "started_at",
               header: "Started",
-              render: (row: ImpersonationRecord) => new Date(row.started_at).toLocaleString(),
+              render: (row: ImpersonationRecord) => formatShortDateTime(row.started_at),
             },
             {
               key: "status",
               header: "Status",
               render: (row: ImpersonationRecord) => (
-                <Badge variant={row.status === "ACTIVE" ? "info" : "default"}>{formatStatus(row.status)}</Badge>
+                <Badge variant={platformStatusTone(row.status)}>{platformStatusLabel(row.status)}</Badge>
               ),
             },
             {
               key: "action",
               header: "",
+              sortable: false,
               render: (row: ImpersonationRecord) =>
                 row.status === "ACTIVE" ? (
                   <Button size="sm" variant="secondary" onClick={() => setConfirmEnd(row)}>
@@ -277,12 +283,13 @@ export default function ImpersonationPage() {
                   </Button>
                 ) : (
                   <span className="text-xs text-slate-500">
-                    {row.ended_at ? `Closed ${new Date(row.ended_at).toLocaleTimeString()}` : "Closed"}
+                    {row.ended_at ? `Closed ${formatShortDateTime(row.ended_at)}` : "Closed"}
                   </span>
                 ),
             },
           ]}
           emptyMessage="No support sessions recorded yet."
+          emptyDescription="Started support windows appear here with their audit reason and duration."
           keyField="session_id"
         />
       </Card>

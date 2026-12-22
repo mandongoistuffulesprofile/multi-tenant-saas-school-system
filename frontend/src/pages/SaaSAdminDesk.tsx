@@ -2,15 +2,22 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Link, useNavigate } from "react-router-dom";
+import { Building2, Users, CreditCard, UserCog, Check, Copy } from "lucide-react";
 import { api } from "../lib/api";
 import { platformDomain, schoolHost } from "../lib/platformDomain";
-import { formatKES } from "../utils/kenyaFormatters";
+import {
+  describeOnboardingProgress,
+  formatKESCompact,
+  isPlatformInternalTenant,
+  parseMoney,
+} from "../lib/platform";
 import { KENYA_COUNTY_NAMES } from "../data/kenyaLocations";
 import { useToast } from "../components/toast/ToastProvider";
 import Dialog from "../components/dialog/Dialog";
 import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import Button from "../components/atoms/Button";
 import Badge from "../components/atoms/Badge";
+import { KPIStatCard } from "../components/atoms/Card";
 import { FormField } from "../components/molecules/FormField";
 
 type WizardField = "name" | "slug" | "email" | "phone";
@@ -41,20 +48,16 @@ interface SchoolTenant {
   county: string;
   category: "PUBLIC_COMPREHENSIVE" | "PRIVATE_ACADEMY";
   learner_count: number;
-  staff_count?: number;
+  staff_count: number;
   license_status: "ACTIVE" | "GRACE_PERIOD" | "SUSPENDED";
   term_subscription_fee: number;
+  plan_code: string;
+  onboarding_status?: string;
+  onboarding_step?: string;
 }
 
-const PLAN_FEE: Record<string, number> = {
-  BASIC: 0,
-  STARTER: 7500,
-  STANDARD: 9900,
-  ENTERPRISE: 22500,
-};
-
 function toSchoolTenant(r: any): SchoolTenant {
-  const tier = String(r.plan_code || r.license_tier || "").toUpperCase();
+  const apiFee = parseMoney(r.price_termly);
   return {
     id: r.tenant_id,
     name: r.school_name || r.subdomain,
@@ -66,8 +69,11 @@ function toSchoolTenant(r: any): SchoolTenant {
         : "PRIVATE_ACADEMY",
     learner_count: Number(r.learners ?? r.student_count ?? 0),
     license_status: (r.status || (r.active ? "ACTIVE" : "SUSPENDED")) as SchoolTenant["license_status"],
-    term_subscription_fee: PLAN_FEE[tier] ?? 0,
+    term_subscription_fee: apiFee,
+    plan_code: String(r.plan_code || r.license_tier || "").toUpperCase(),
     staff_count: Number(r.staff_count ?? 0),
+    onboarding_status: r.onboarding_status,
+    onboarding_step: r.onboarding_step,
   };
 }
 
@@ -99,6 +105,7 @@ export const SaaSAdminDesk: React.FC = () => {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [createdTenant, setCreatedTenant] = useState<CreatedTenant | null>(null);
+  const [copiedPwd, setCopiedPwd] = useState(false);
   const [impTarget, setImpTarget] = useState<SchoolTenant | null>(null);
   const [impReason, setImpReason] = useState("");
   const [impError, setImpError] = useState<string | null>(null);
@@ -122,7 +129,8 @@ export const SaaSAdminDesk: React.FC = () => {
   const loadTenants = useCallback(async () => {
     const res = await api.get("/platform/tenants");
     const rows = Array.isArray(res.data) ? res.data : [];
-    setTenants(rows.map(toSchoolTenant));
+    const schoolsOnly = rows.filter((r) => !isPlatformInternalTenant(r));
+    setTenants(schoolsOnly.map(toSchoolTenant));
     setLastLoadedAt(Date.now());
   }, []);
 
@@ -209,6 +217,7 @@ export const SaaSAdminDesk: React.FC = () => {
       });
       setErrors({});
       if (created.tenant_id) {
+        setCopiedPwd(false);
         setCreatedTenant({
           tenantId: created.tenant_id,
           schoolName: created.school_name || schoolName,
@@ -314,8 +323,11 @@ export const SaaSAdminDesk: React.FC = () => {
   };
 
   const totalLearners = tenants.reduce((acc, item) => acc + item.learner_count, 0);
-  const totalProjectedRevenue = tenants.reduce((acc, item) => acc + item.term_subscription_fee, 0);
-  const totalStaff = tenants.reduce((acc, item) => acc + Number(item.staff_count || 0), 0);
+  const totalProjectedRevenue = tenants.reduce(
+    (acc, item) => (item.license_status === "SUSPENDED" ? acc : acc + item.term_subscription_fee),
+    0,
+  );
+  const totalStaff = tenants.reduce((acc, item) => acc + item.staff_count, 0);
 
   const filteredTenants = tenants.filter(
     (item) =>
@@ -332,52 +344,43 @@ export const SaaSAdminDesk: React.FC = () => {
           <p className="text-xs text-slate-500 mb-1">{t("saas_desk.breadcrumb")}</p>
           <h1 className="text-display font-display text-slate-900">{t("saas_desk.title")}</h1>
         </div>
-        <Button onClick={() => setIsOnboardingOpen(true)}>
-          + {t("saas_desk.onboard")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setIsOnboardingOpen(true)}>
+            + {t("saas_desk.onboard")}
+          </Button>
+          <Link
+            to="/platform/onboard"
+            className="inline-flex items-center px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+          >
+            Full onboarding form
+          </Link>
+        </div>
       </div>
 
-      {/* Executive Summary Bar */}
-      <div className="card p-5 bg-slate-900 text-white border-slate-800">
-        <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <span className="text-emerald-400 font-mono text-xs font-semibold">Termly Control Plane</span>
-            <Badge variant="success" className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
-              {t("saas_desk.owner_console")}
-            </Badge>
-          </div>
-          {loading && <span className="text-xs text-slate-400">Syncing schools…</span>}
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 text-xs">
-          <div>
-            <span className="text-slate-400">{t("saas_desk.metric_schools")}</span>
-            <div className="text-2xl font-semibold text-white font-mono tabular-nums mt-0.5">
-              {t("saas_desk.metric_schools_value", { count: tenants.length })}
-            </div>
-            <p className="text-xs text-emerald-400 mt-0.5">{t("saas_desk.rls_note")}</p>
-          </div>
-          <div>
-            <span className="text-slate-400">{t("saas_desk.metric_learners")}</span>
-            <div className="text-2xl font-semibold text-emerald-400 font-mono tabular-nums mt-0.5">
-              {totalLearners.toLocaleString()}
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">{t("saas_desk.learners_note")}</p>
-          </div>
-          <div>
-            <span className="text-slate-400">{t("saas_desk.metric_mrr")}</span>
-            <div className="text-2xl font-semibold text-blue-300 font-mono tabular-nums mt-0.5">
-              {formatKES(totalProjectedRevenue)}
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">{t("saas_desk.mrr_note")}</p>
-          </div>
-          <div>
-            <span className="text-slate-400">{t("saas_desk.metric_staff")}</span>
-            <div className="text-2xl font-semibold text-slate-100 font-mono tabular-nums mt-0.5">
-              {totalStaff.toLocaleString()}
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">{t("saas_desk.staff_note")}</p>
-          </div>
-        </div>
+      {/* KPI Row — matches Operations Centre & Subscriptions light surface */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPIStatCard
+          title={t("saas_desk.metric_schools")}
+          value={t("saas_desk.metric_schools_value", { count: tenants.length })}
+          subtitle={loading ? "Syncing…" : undefined}
+          icon={Building2}
+        />
+        <KPIStatCard
+          title={t("saas_desk.metric_learners")}
+          value={totalLearners.toLocaleString()}
+          icon={Users}
+        />
+        <KPIStatCard
+          title={t("saas_desk.metric_mrr")}
+          value={formatKESCompact(totalProjectedRevenue)}
+          subtitle="/term"
+          icon={CreditCard}
+        />
+        <KPIStatCard
+          title={t("saas_desk.metric_staff")}
+          value={totalStaff.toLocaleString()}
+          icon={UserCog}
+        />
       </div>
 
       {licenseConflict && (
@@ -405,12 +408,14 @@ export const SaaSAdminDesk: React.FC = () => {
           <span className="font-semibold text-slate-900">{t("saas_desk.registry_title")}</span>
           <div className="flex flex-wrap items-center gap-2">
             <input
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("saas_desk.search_placeholder")}
+              aria-label={t("saas_desk.search_placeholder")}
               className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
             />
-            <span className="text-slate-600">{t("saas_desk.showing", { count: filteredTenants.length })}</span>
+            <span className="text-slate-600 tabular-nums">{t("saas_desk.showing", { count: filteredTenants.length })}</span>
             {lastLoadedAt !== null && (
               <span
                 title={t("saas_desk.read_at", { time: new Date(lastLoadedAt).toLocaleTimeString() })}
@@ -440,64 +445,98 @@ export const SaaSAdminDesk: React.FC = () => {
                 <th className="p-3.5">{t("saas_desk.col_county")}</th>
                 <th className="p-3.5">{t("saas_desk.col_type")}</th>
                 <th className="p-3.5">{t("saas_desk.col_learners")}</th>
+                <th className="p-3.5">Setup</th>
                 <th className="p-3.5">{t("saas_desk.col_licence")}</th>
                 <th className="p-3.5 text-right">{t("saas_desk.col_actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredTenants.map((tenant) => {
-                const nextStatus = tenant.license_status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
-                return (
-                  <tr key={tenant.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="p-3.5">
-                      <div className="font-semibold text-slate-900">{tenant.name}</div>
-                      <div className="text-xs font-mono text-slate-600">{schoolHost(tenant.slug)}</div>
-                    </td>
-                    <td className="p-3.5 text-slate-700">{tenant.county || "—"}</td>
-                    <td className="p-3.5">
-                      <Badge variant="default">
-                        {tenant.category === "PUBLIC_COMPREHENSIVE" ? t("saas_desk.type_public") : t("saas_desk.type_private")}
-                      </Badge>
-                    </td>
-                    <td className="p-3.5 font-mono tabular-nums font-medium text-slate-900">{tenant.learner_count}</td>
-                    <td className="p-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setPendingStatusChange({ tenant, next: nextStatus })}
-                        title="Click to change school access status"
-                        className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded-md"
-                      >
-                        <Badge
-                          variant={
-                            tenant.license_status === "ACTIVE"
-                              ? "success"
-                              : tenant.license_status === "GRACE_PERIOD"
-                                ? "warning"
-                                : "danger"
-                          }
-                        >
-                          {tenant.license_status === "ACTIVE"
-                            ? t("saas_desk.licence_active")
-                            : tenant.license_status === "GRACE_PERIOD"
-                              ? t("saas_desk.licence_grace")
-                              : t("saas_desk.licence_suspended")}
+              {filteredTenants.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-slate-500">
+                    {loading ? "Loading schools…" : "No schools match your search."}
+                  </td>
+                </tr>
+              ) : (
+                filteredTenants.map((tenant) => {
+                  const nextStatus = tenant.license_status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+                  const prog = describeOnboardingProgress(tenant.onboarding_status, tenant.onboarding_step);
+                  return (
+                    <tr key={tenant.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-3.5">
+                        <div className="font-semibold text-slate-900">{tenant.name}</div>
+                        <div className="text-xs font-mono text-slate-500">{schoolHost(tenant.slug)}</div>
+                      </td>
+                      <td className="p-3.5 text-slate-700">{tenant.county || "—"}</td>
+                      <td className="p-3.5">
+                        <Badge variant="default">
+                          {tenant.category === "PUBLIC_COMPREHENSIVE"
+                            ? t("saas_desk.type_public")
+                            : t("saas_desk.type_private")}
                         </Badge>
-                      </button>
-                    </td>
-                    <td className="p-3.5 text-right whitespace-nowrap space-x-2">
-                      <Link
-                        to={`/platform/tenants/${encodeURIComponent(tenant.id)}/setup`}
-                        className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg"
-                      >
-                        {t("saas_desk.setup")}
-                      </Link>
-                      <Button size="sm" variant="secondary" onClick={() => openImpersonation(tenant)}>
-                        {t("saas_desk.login_as")}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                      <td className="p-3.5 font-mono tabular-nums font-medium text-slate-900">
+                        {tenant.learner_count.toLocaleString()}
+                      </td>
+                      <td className="p-3.5 min-w-[140px]">
+                        <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
+                          <span>{prog.label}</span>
+                          <span className="tabular-nums font-medium">{prog.percent}%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className={`h-full transition-all ${
+                              prog.variant === "success"
+                                ? "bg-emerald-600"
+                                : prog.variant === "info"
+                                  ? "bg-blue-600"
+                                  : prog.variant === "warning"
+                                    ? "bg-amber-500"
+                                    : "bg-slate-400"
+                            }`}
+                            style={{ width: `${prog.percent}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td className="p-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setPendingStatusChange({ tenant, next: nextStatus })}
+                          title="Click to change school access status"
+                          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded-md"
+                        >
+                          <Badge
+                            variant={
+                              tenant.license_status === "ACTIVE"
+                                ? "success"
+                                : tenant.license_status === "GRACE_PERIOD"
+                                  ? "warning"
+                                  : "danger"
+                            }
+                          >
+                            {tenant.license_status === "ACTIVE"
+                              ? t("saas_desk.licence_active")
+                              : tenant.license_status === "GRACE_PERIOD"
+                                ? t("saas_desk.licence_grace")
+                                : t("saas_desk.licence_suspended")}
+                          </Badge>
+                        </button>
+                      </td>
+                      <td className="p-3.5 text-right whitespace-nowrap space-x-2">
+                        <Link
+                          to={`/platform/tenants/${encodeURIComponent(tenant.id)}/setup`}
+                          className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg"
+                        >
+                          {t("saas_desk.setup")}
+                        </Link>
+                        <Button size="sm" variant="secondary" onClick={() => openImpersonation(tenant)}>
+                          {t("saas_desk.login_as")}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -720,8 +759,29 @@ export const SaaSAdminDesk: React.FC = () => {
             </div>
             <div>
               <span className="block text-xs font-semibold text-slate-600 mb-1">{t("saas_desk.temp_password_label")}</span>
-              <div className="font-mono text-base font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3 select-all">
-                {createdTenant.tempPassword || "—"}
+              <div className="flex items-center gap-2">
+                <div className="flex-1 font-mono text-base font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3 select-all">
+                  {createdTenant.tempPassword || "—"}
+                </div>
+                {createdTenant.tempPassword && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(createdTenant.tempPassword);
+                        setCopiedPwd(true);
+                        setTimeout(() => setCopiedPwd(false), 2500);
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                  >
+                    {copiedPwd ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedPwd ? "Copied" : "Copy"}
+                  </Button>
+                )}
               </div>
               <p className="text-xs text-slate-500 mt-1">{t("saas_desk.temp_password_help")}</p>
             </div>

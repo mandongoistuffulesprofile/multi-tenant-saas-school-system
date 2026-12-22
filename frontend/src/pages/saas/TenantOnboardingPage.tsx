@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Check, CheckCircle2, Copy, AlertTriangle } from "lucide-react";
 import Card from "../../components/atoms/Card";
 import Input from "../../components/atoms/Input";
 import Button from "../../components/atoms/Button";
-import ViewState from "../../components/organisms/ViewState";
+import Badge from "../../components/atoms/Badge";
 import { api } from "../../lib/api";
 import { platformDomain } from "../../lib/platformDomain";
+import { formatKESCompact, parseMoney } from "../../lib/platform";
+import type { Plan } from "../../lib/types";
 import { KenyaValidators } from "../../utils/kenyaValidators";
 
 const KENYA_COUNTIES = [
@@ -17,67 +20,82 @@ const KENYA_COUNTIES = [
   "Samburu", "Trans Nzoia", "Uasin Gishu", "Elgeyo-Marakwet", "Nandi",
   "Baringo", "Laikipia", "Nakuru", "Narok", "Kajiado", "Kericho",
   "Bomet", "Kakamega", "Vihiga", "Bungoma", "Busia", "Siaya",
-  "Kisumu", "Homa Bay", "Migori", "Kisii", "Nyamira", "Nairobi"
+  "Kisumu", "Homa Bay", "Migori", "Kisii", "Nyamira", "Nairobi",
 ];
 
-const PLANS = [
+interface PlanOption {
+  code: string;
+  title: string;
+  description: string;
+  priceTermly: number;
+  maxLearners: number;
+  maxStaff: number;
+  features: string[];
+  recommended?: boolean;
+}
+
+const FALLBACK_PLANS: PlanOption[] = [
   {
-    code: "BASIC",
-    title: "Basic",
-    target: "Public schools",
-    priceMonthly: 0,
-    maxLearners: 500,
-    maxStaff: 20,
-    features: [
-      "Up to 500 learners",
-      "Up to 20 staff members",
-      "Core attendance & grading",
-      "M-Pesa payment integration",
-      "Email support",
-    ],
-    color: "border-gray-300 hover:border-emerald-600",
-    badge: null,
+    code: "STARTER",
+    title: "Starter School",
+    description: "Small primary and pre-primary schools",
+    priceTermly: 22500,
+    maxLearners: 300,
+    maxStaff: 30,
+    features: ["Up to 300 learners", "Attendance & CBC assessment", "M-Pesa Paybill reconciliation"],
   },
   {
     code: "STANDARD",
-    title: "Standard",
-    target: "Comprehensive schools",
-    priceMonthly: 15000,
-    maxLearners: 2000,
-    maxStaff: 100,
-    features: [
-      "Up to 2,000 learners",
-      "Up to 100 staff members",
-      "Full CBC assessment tools",
-      "Advanced fee management",
-      "Board Pack & audit logs",
-      "Priority email & chat support",
-    ],
-    color: "border-emerald-600 bg-emerald-50",
-    badge: "Recommended",
+    title: "Standard School",
+    description: "Growing comprehensive schools",
+    priceTermly: 45000,
+    maxLearners: 800,
+    maxStaff: 80,
+    features: ["Up to 800 learners", "Full CBC & fee management", "SMS notices & audit logs"],
+    recommended: true,
   },
   {
     code: "ENTERPRISE",
-    title: "Enterprise",
-    target: "Large schools & BOM",
-    priceMonthly: 45000,
-    maxLearners: 10000,
-    maxStaff: 500,
-    features: [
-      "Up to 10,000 learners",
-      "Up to 500 staff members",
-      "Multi-campus management",
-      "Custom integrations & API",
-      "Dedicated account manager",
-      "SLA-backed phone support",
-    ],
-    color: "border-slate-300 hover:border-slate-500",
-    badge: null,
+    title: "Enterprise Academy",
+    description: "Large schools & multi-campus BOMs",
+    priceTermly: 67500,
+    maxLearners: 3000,
+    maxStaff: 250,
+    features: ["Up to 3,000 learners", "Gate RFID kiosk & KNEC export", "Compliance pack & priority SLA"],
   },
 ];
 
+function parseFeatures(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      return raw.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  return [];
+}
+
+function toPlanOption(p: Plan): PlanOption {
+  const code = String(p.plan_code || "").toUpperCase();
+  return {
+    code,
+    title: p.name || code,
+    description: p.description || "",
+    priceTermly: parseMoney(p.price_termly),
+    maxLearners: Number(p.max_learners ?? 0),
+    maxStaff: Number(p.max_staff ?? 0),
+    features: parseFeatures(p.features),
+    recommended: code === "STANDARD",
+  };
+}
+
 interface CreatedTenant {
   tenant_id?: string;
+  school_name?: string;
+  subdomain?: string;
   plan_code?: string;
   temp_password?: string;
 }
@@ -102,18 +120,53 @@ export default function TenantOnboardingPage() {
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdTenant, setCreatedTenant] = useState<CreatedTenant | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [plans, setPlans] = useState<PlanOption[]>(FALLBACK_PLANS);
+  const [plansLoaded, setPlansLoaded] = useState(false);
   const [form, setForm] = useState({
     school_name: "",
     subdomain: "",
     county: "",
+    school_type: "PUBLIC" as "PUBLIC" | "PRIVATE" | "SNE",
+    funding_mode: "CAPITATION" as "CAPITATION" | "PUBLIC" | "PRIVATE" | "CUSTOM",
     admin_full_name: "",
     admin_email: "",
     admin_phone: "",
-    plan: "STANDARD",
+    plan_code: "STANDARD",
   });
   const [subdomainTouched, setSubdomainTouched] = useState(false);
   const [filteredCounties, setFilteredCounties] = useState<string[]>(KENYA_COUNTIES);
   const [countyDropdownOpen, setCountyDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get<Plan[]>("/platform/plans")
+      .then((res) => {
+        if (!alive) return;
+        const active = (Array.isArray(res.data) ? res.data : [])
+          .filter((p) => p.is_active !== false)
+          .map(toPlanOption)
+          .sort((a, b) => a.priceTermly - b.priceTermly);
+        if (active.length > 0) {
+          setPlans(active);
+          setForm((prev) =>
+            active.some((p) => p.code === prev.plan_code)
+              ? prev
+              : { ...prev, plan_code: active[0].code },
+          );
+        }
+      })
+      .catch(() => {
+        /* keep fallback catalog */
+      })
+      .finally(() => {
+        if (alive) setPlansLoaded(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (form.school_name && !subdomainTouched) {
@@ -121,9 +174,14 @@ export default function TenantOnboardingPage() {
     }
   }, [form.school_name, subdomainTouched]);
 
+  const handleSchoolTypeChange = (schoolType: "PUBLIC" | "PRIVATE" | "SNE") => {
+    const defaultFunding = schoolType === "PRIVATE" ? "CUSTOM" : "CAPITATION";
+    setForm((prev) => ({ ...prev, school_type: schoolType, funding_mode: defaultFunding }));
+  };
+
   const handleCountySearch = (value: string) => {
     const filtered = KENYA_COUNTIES.filter((c) =>
-      c.toLowerCase().includes(value.toLowerCase())
+      c.toLowerCase().includes(value.toLowerCase()),
     );
     setFilteredCounties(filtered);
     setCountyDropdownOpen(true);
@@ -139,23 +197,42 @@ export default function TenantOnboardingPage() {
     setForm((prev) => ({ ...prev, admin_phone: cleaned }));
   };
 
+  const handleCopyPassword = async () => {
+    if (!createdTenant?.temp_password) return;
+    try {
+      await navigator.clipboard.writeText(createdTenant.temp_password);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      /* fallback: input is select-all */
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProcessing(true);
     setError(null);
     try {
+      const normalizedPhone = KenyaValidators.normalizePhone(form.admin_phone);
       const res = await api.post<CreatedTenant>("/platform/tenants", {
         school_name: form.school_name.trim(),
-        subdomain: form.subdomain.toLowerCase().trim(),
+        subdomain: slugify(form.subdomain),
         county: form.county.trim(),
+        school_type: form.school_type,
+        funding_mode: form.funding_mode,
         admin_full_name: form.admin_full_name.trim(),
         admin_email: form.admin_email.trim().toLowerCase(),
-        admin_phone: KenyaValidators.normalizePhone(form.admin_phone),
-        plan: form.plan,
+        admin_phone: normalizedPhone,
+        plan_code: form.plan_code,
       });
       setCreatedTenant(res.data);
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, t("errors.failed_to_create_tenant", { defaultValue: "Failed to create tenant" })));
+      setError(
+        apiErrorMessage(
+          err,
+          t("errors.failed_to_create_tenant", { defaultValue: "Failed to create school" }),
+        ),
+      );
     } finally {
       setProcessing(false);
     }
@@ -170,36 +247,104 @@ export default function TenantOnboardingPage() {
       school_name: "",
       subdomain: "",
       county: "",
+      school_type: "PUBLIC",
+      funding_mode: "CAPITATION",
       admin_full_name: "",
       admin_email: "",
       admin_phone: "",
-      plan: "STANDARD",
+      plan_code: plans.some((p) => p.code === "STANDARD") ? "STANDARD" : plans[0]?.code || "STANDARD",
     });
     setSubdomainTouched(false);
+    setCopied(false);
     setError(null);
     setCreatedTenant(null);
   };
 
   if (createdTenant) {
+    const schoolUrl = `${createdTenant.subdomain || slugify(form.subdomain)}.${platformDomain}`;
     return (
-      <div className="p-4 space-y-4">
-        <ViewState state="content" message={t("saas.tenant_created", { defaultValue: "Tenant created successfully!" })} />
-        <Card className="p-6 max-w-lg mx-auto text-center space-y-3">
-          <p className="font-semibold text-lg text-emerald-700">School Provisioned</p>
-          <p className="text-sm text-gray-600">Tenant: <code className="bg-gray-100 px-2 py-1 rounded">{createdTenant?.tenant_id || form.subdomain}</code></p>
-          <p className="text-sm text-gray-600">Plan: <span className="font-medium">{createdTenant?.plan_code || form.plan}</span></p>
-          <p className="text-sm text-gray-600">Admin: <span className="font-medium">{form.admin_email}</span></p>
-          {createdTenant?.temp_password && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm">
-              <p className="text-amber-800 font-semibold mb-1">School Admin Temporary Password (show once)</p>
-              <code className="bg-white px-3 py-1 rounded border border-amber-300 font-mono text-base select-all">{createdTenant.temp_password}</code>
-              <p className="text-[11px] text-amber-700 mt-2">Share privately. Super Admin remains platform-only; School Admin will customize after handoff.</p>
+      <div className="max-w-xl mx-auto py-6 space-y-5">
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900"
+        >
+          <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-sm">
+              {t("saas.tenant_created", { defaultValue: "School created successfully" })}
+            </p>
+            <p className="text-xs text-emerald-800 mt-0.5">
+              Complete the setup wizard to add academic dates, classes, and fee structures before handoff.
+            </p>
+          </div>
+        </div>
+
+        <Card className="p-6 space-y-5">
+          <div className="space-y-1">
+            <h1 className="text-heading font-display text-slate-900">
+              {createdTenant.school_name || form.school_name}
+            </h1>
+            <p className="text-xs font-mono text-slate-600">{schoolUrl}</p>
+          </div>
+
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm border-t border-slate-100 pt-4">
+            <div>
+              <dt className="text-xs text-slate-500">Plan</dt>
+              <dd className="font-medium text-slate-900 mt-0.5">
+                {createdTenant.plan_code || form.plan_code}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">School admin</dt>
+              <dd className="font-medium text-slate-900 mt-0.5 break-all">{form.admin_email}</dd>
+            </div>
+          </dl>
+
+          {createdTenant.temp_password && (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+              <p className="text-xs font-semibold text-amber-900">
+                Temporary admin password (shown once)
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="flex-1 min-w-[160px] bg-white px-3 py-2 rounded-lg border border-amber-300 font-mono text-base font-semibold text-slate-900 select-all">
+                  {createdTenant.temp_password}
+                </code>
+                <Button type="button" variant="secondary" size="sm" onClick={handleCopyPassword}>
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy
+                    </>
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs text-amber-800">
+                Share this privately with the school administrator. They will be asked to change it after handoff.
+              </p>
             </div>
           )}
-          <div className="flex gap-2 justify-center flex-wrap">
-            <Button variant="primary" onClick={() => navigate(`/platform/tenants/${encodeURIComponent(createdTenant?.tenant_id || form.subdomain)}/setup`)}>Continue setup</Button>
-            <Button variant="secondary" onClick={handleReset}>
-              {t("saas.onboard_another")}
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <Button
+              variant="primary"
+              onClick={() =>
+                navigate(
+                  `/platform/tenants/${encodeURIComponent(createdTenant.tenant_id || slugify(form.subdomain))}/setup`,
+                )
+              }
+            >
+              Continue setup
+            </Button>
+            <Button variant="secondary" onClick={() => navigate("/platform/tenants")}>
+              View schools
+            </Button>
+            <Button variant="ghost" onClick={handleReset}>
+              {t("saas.onboard_another", { defaultValue: "Onboard another" })}
             </Button>
           </div>
         </Card>
@@ -208,43 +353,67 @@ export default function TenantOnboardingPage() {
   }
 
   return (
-    <div className="p-4 max-w-3xl mx-auto space-y-6">
-      <nav className="flex items-center gap-2 text-sm text-gray-500" aria-label="Breadcrumb">
-        <Link to="/platform/tenants" className="hover:text-brand-800 transition">{t("saas.tenants", { defaultValue: "Tenants" })}</Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-gray-900 font-medium">{t("saas.onboard", { defaultValue: "New School" })}</span>
-      </nav>
-
-      <h1 className="text-display font-display">{t("saas.onboard", { defaultValue: "Onboard New School" })}</h1>
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div className="space-y-1">
+        <nav className="flex items-center gap-2 text-xs text-slate-500" aria-label="Breadcrumb">
+          <Link to="/platform/tenants" className="hover:text-brand-800 transition-colors">
+            {t("saas.tenants", { defaultValue: "Tenants" })}
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-slate-900 font-medium">
+            {t("saas.onboard", { defaultValue: "Tenant Onboarding" })}
+          </span>
+        </nav>
+        <h1 className="text-display font-display text-slate-900">
+          {t("saas.onboard", { defaultValue: "Onboard New School" })}
+        </h1>
+        <p className="text-sm text-slate-600">
+          Create a school workspace, assign its primary administrator, and choose a termly plan.
+        </p>
+      </div>
 
       {error && (
-        <div className="p-3 bg-slate-100 text-slate-900 font-semibold text-sm rounded-lg border border-red-200" role="alert">
-          {error}
+        <div
+          className="flex items-start gap-2.5 p-3.5 bg-red-50 text-red-900 text-sm rounded-xl border border-red-200"
+          role="alert"
+        >
+          <AlertTriangle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        <Card className="p-6 space-y-6">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-sm">1</span>
-            <h2 className="text-heading font-display">{t("saas.school_details", { defaultValue: "School Identity" })}</h2>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <Card className="p-6 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-md bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-xs">
+              1
+            </span>
+            <h2 className="text-heading font-display text-slate-900">
+              {t("saas.school_details", { defaultValue: "School Identity" })}
+            </h2>
           </div>
-          <div className="border-t border-gray-100 pt-6 space-y-4">
+          <div className="border-t border-slate-100 pt-5 space-y-4">
             <div>
-              <label className="label block mb-1" htmlFor="school_name">{t("common.school_name", { defaultValue: "School Name" })}</label>
+              <label className="label block mb-1" htmlFor="school_name">
+                {t("common.school_name", { defaultValue: "School Name" })}
+              </label>
               <Input
                 id="school_name"
                 value={form.school_name}
                 onChange={(e) => setForm({ ...form, school_name: e.target.value })}
-                placeholder={t("common.school_name_placeholder", { defaultValue: "e.g., St. Mary's Primary School" })}
+                placeholder={t("common.school_name_placeholder", {
+                  defaultValue: "e.g., St. Mary's Primary School",
+                })}
                 required
                 fullWidth
               />
             </div>
 
             <div>
-              <label className="label block mb-1" htmlFor="subdomain">{t("common.subdomain", { defaultValue: "Subdomain" })}</label>
-              <div className="relative flex items-center gap-2">
+              <label className="label block mb-1" htmlFor="subdomain">
+                {t("common.subdomain", { defaultValue: "School Address (Subdomain)" })}
+              </label>
+              <div className="flex items-stretch">
                 <Input
                   id="subdomain"
                   value={form.subdomain}
@@ -256,179 +425,264 @@ export default function TenantOnboardingPage() {
                   placeholder={t("common.subdomain_placeholder", { defaultValue: "school-name" })}
                   required
                   fullWidth
-                  className="pr-32"
+                  className="rounded-r-none font-mono"
                 />
-                <span className="absolute right-3 text-gray-400 text-sm font-medium pointer-events-none">
+                <span className="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 text-xs font-mono text-slate-600 whitespace-nowrap">
                   .{platformDomain}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">
-                {t("common.subdomain_hint", { defaultValue: "Auto-generated from School Name. Must be unique." })}
+              <p className="text-xs text-slate-500 mt-1">
+                {t("common.subdomain_hint", {
+                  defaultValue: "Auto-generated from the school name. Must be unique across Termly.",
+                })}
               </p>
             </div>
 
-            <div>
-              <label className="label block mb-1" htmlFor="county">{t("common.county", { defaultValue: "County" })}</label>
-              <div className="relative">
-                <Input
-                  id="county"
-                  value={form.county}
-                  onChange={(e) => {
-                    setForm({ ...form, county: e.target.value });
-                    handleCountySearch(e.target.value);
-                  }}
-                  onFocus={() => handleCountySearch(form.county)}
-                  onBlur={() => setTimeout(() => setCountyDropdownOpen(false), 200)}
-                  placeholder={t("common.county_placeholder", { defaultValue: "Select or type county" })}
-                  required
-                  fullWidth
-                />
-                {countyDropdownOpen && filteredCounties.length > 0 && (
-                  <ul className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-auto">
-                    {filteredCounties.map((county) => (
-                      <li
-                        key={county}
-                        className="px-4 py-2 hover:bg-gray-50 cursor-pointer"
-                        onClick={() => handleCountySelect(county)}
-                      >
-                        {county}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="label block mb-1" htmlFor="county">
+                  {t("common.county", { defaultValue: "County" })}
+                </label>
+                <div className="relative">
+                  <Input
+                    id="county"
+                    value={form.county}
+                    onChange={(e) => {
+                      setForm({ ...form, county: e.target.value });
+                      handleCountySearch(e.target.value);
+                    }}
+                    onFocus={() => handleCountySearch(form.county)}
+                    onBlur={() => setTimeout(() => setCountyDropdownOpen(false), 200)}
+                    placeholder={t("common.county_placeholder", { defaultValue: "Select county" })}
+                    required
+                    fullWidth
+                  />
+                  {countyDropdownOpen && filteredCounties.length > 0 && (
+                    <ul className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-auto text-sm">
+                      {filteredCounties.map((county) => (
+                        <li
+                          key={county}
+                          className="px-3.5 py-2 hover:bg-slate-50 cursor-pointer text-slate-800"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleCountySelect(county);
+                          }}
+                        >
+                          {county}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="label block mb-1" htmlFor="school_type">
+                  School Type
+                </label>
+                <select
+                  id="school_type"
+                  value={form.school_type}
+                  onChange={(e) =>
+                    handleSchoolTypeChange(e.target.value as "PUBLIC" | "PRIVATE" | "SNE")
+                  }
+                  className="input-field"
+                >
+                  <option value="PUBLIC">Public / Comprehensive</option>
+                  <option value="PRIVATE">Private Academy</option>
+                  <option value="SNE">Special Needs (SNE)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="label block mb-1" htmlFor="funding_mode">
+                  Funding Model
+                </label>
+                <select
+                  id="funding_mode"
+                  value={form.funding_mode}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      funding_mode: e.target.value as "CAPITATION" | "PUBLIC" | "PRIVATE" | "CUSTOM",
+                    })
+                  }
+                  className="input-field"
+                >
+                  <option value="CAPITATION">Government capitation</option>
+                  <option value="PUBLIC">Public fees & grants</option>
+                  <option value="PRIVATE">Tuition & private fees</option>
+                  <option value="CUSTOM">Custom billing</option>
+                </select>
               </div>
             </div>
           </div>
         </Card>
 
-        <Card className="p-6 space-y-6">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-sm">2</span>
-            <h2 className="text-heading font-display">{t("saas.admin_user", { defaultValue: "Primary School Admin" })}</h2>
+        <Card className="p-6 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-md bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-xs">
+              2
+            </span>
+            <h2 className="text-heading font-display text-slate-900">
+              {t("saas.admin_user", { defaultValue: "Primary School Admin" })}
+            </h2>
           </div>
-          <div className="border-t border-gray-100 pt-6 space-y-4">
+          <div className="border-t border-slate-100 pt-5 space-y-4">
             <div>
-              <label className="label block mb-1" htmlFor="admin_full_name">{t("common.admin_full_name", { defaultValue: "Full Name" })}</label>
+              <label className="label block mb-1" htmlFor="admin_full_name">
+                {t("common.admin_full_name", { defaultValue: "Full Name" })}
+              </label>
               <Input
                 id="admin_full_name"
                 value={form.admin_full_name}
                 onChange={(e) => setForm({ ...form, admin_full_name: e.target.value })}
-                placeholder={t("common.admin_full_name_placeholder", { defaultValue: "e.g., Jane Wanjiku" })}
+                placeholder={t("common.admin_full_name_placeholder", {
+                  defaultValue: "e.g., Jane Wanjiku",
+                })}
                 required
                 fullWidth
               />
-              <p className="text-xs text-gray-500 mt-1">
-                {t("common.admin_full_name_hint", { defaultValue: "Required for audit logs and personalized greetings." })}
+              <p className="text-xs text-slate-500 mt-1">
+                Used on the audit trail and school handoff records.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label block mb-1" htmlFor="admin_email">{t("common.email", { defaultValue: "Email Address" })}</label>
+                <label className="label block mb-1" htmlFor="admin_email">
+                  {t("common.email", { defaultValue: "Email Address" })}
+                </label>
                 <Input
                   id="admin_email"
                   type="email"
                   value={form.admin_email}
                   onChange={(e) => setForm({ ...form, admin_email: e.target.value })}
-                  placeholder={t("auth.email_placeholder", { defaultValue: "you@school.ke" })}
+                  placeholder={t("auth.email_placeholder", { defaultValue: "head@school.ac.ke" })}
                   required
                   fullWidth
                 />
               </div>
 
               <div>
-                <label className="label block mb-1" htmlFor="admin_phone">{t("common.phone", { defaultValue: "Phone Number" })}</label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-gray-500 font-medium pointer-events-none">+254</span>
+                <label className="label block mb-1" htmlFor="admin_phone">
+                  {t("common.phone", { defaultValue: "Phone Number" })}
+                </label>
+                <div className="flex items-stretch">
+                  <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-xs font-mono text-slate-600">
+                    +254
+                  </span>
                   <Input
                     id="admin_phone"
                     type="tel"
                     value={form.admin_phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
-                    placeholder={t("auth.phone_placeholder", { defaultValue: "7XXXXXXXX" })}
+                    placeholder={t("auth.phone_placeholder", { defaultValue: "712345678" })}
                     required
                     fullWidth
-                    className="pl-12"
+                    className="rounded-l-none font-mono"
                   />
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  {t("common.admin_phone_hint", { defaultValue: "Kenyan mobile number. Country code (+254) is added automatically." })}
+                <p className="text-xs text-slate-500 mt-1">
+                  Kenyan mobile number. Country code (+254) is added automatically.
                 </p>
               </div>
             </div>
           </div>
         </Card>
 
-        <Card className="p-6 space-y-6">
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-sm">3</span>
-            <h2 className="text-heading font-display">{t("saas.plan", { defaultValue: "Subscription Plan" })}</h2>
+        <Card className="p-6 space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 h-6 rounded-md bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-xs">
+                3
+              </span>
+              <h2 className="text-heading font-display text-slate-900">
+                {t("saas.plan", { defaultValue: "Subscription Plan" })}
+              </h2>
+            </div>
+            {!plansLoaded && <span className="text-xs text-slate-500">Loading plans…</span>}
           </div>
-          <div className="border-t border-gray-100 pt-6">
-            <p className="text-sm text-gray-600 mb-4">
-              {t("common.plan_hint", { defaultValue: "Choose a plan that fits the school's size and needs. All plans include core features." })}
+          <div className="border-t border-slate-100 pt-5">
+            <p className="text-sm text-slate-600 mb-4">
+              Select a termly billing plan matching the school’s enrolment. You can change plans later under Subscriptions.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4" role="radiogroup" aria-label="Subscription plans">
-              {PLANS.map((plan) => (
-                <label
-                  key={plan.code}
-                  className={`relative cursor-pointer p-4 rounded-xl border-2 transition-all ${
-                    form.plan === plan.code
-                      ? "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600/20"
-                      : plan.color
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="plan"
-                    value={plan.code}
-                    checked={form.plan === plan.code}
-                    onChange={() => setForm({ ...form, plan: plan.code })}
-                    className="sr-only"
-                  />
-                  {plan.badge && (
-                    <span className="absolute -top-2 left-4 bg-emerald-700 text-white text-xs px-2 py-0.5 rounded-full font-medium">
-                      {plan.badge}
-                    </span>
-                  )}
-                  <div className="space-y-3">
-                    <div>
-                      <h3 className="font-semibold text-lg text-gray-900">{plan.title}</h3>
-                      <p className="text-sm text-gray-500">{plan.target}</p>
-                    </div>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {plan.priceMonthly === 0 ? (
-                        <span className="text-emerald-700">Free</span>
-                      ) : (
-                        <>
-                          KES {plan.priceMonthly.toLocaleString()}
-                          <span className="text-base font-normal text-gray-500">/month</span>
-                        </>
+            <div
+              className="grid grid-cols-1 md:grid-cols-3 gap-4"
+              role="radiogroup"
+              aria-label="Subscription plans"
+            >
+              {plans.map((plan) => {
+                const selected = form.plan_code === plan.code;
+                return (
+                  <label
+                    key={plan.code}
+                    className={`relative cursor-pointer p-4 rounded-xl border-2 transition-colors ${
+                      selected
+                        ? "border-brand-800 bg-brand-50/40"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="plan_code"
+                      value={plan.code}
+                      checked={selected}
+                      onChange={() => setForm({ ...form, plan_code: plan.code })}
+                      className="sr-only"
+                    />
+                    {plan.recommended && (
+                      <div className="mb-2">
+                        <Badge variant="success">Recommended</Badge>
+                      </div>
+                    )}
+                    <div className="space-y-3">
+                      <div>
+                        <h3 className="font-semibold text-base text-slate-900">{plan.title}</h3>
+                        {plan.description && (
+                          <p className="text-xs text-slate-500 mt-0.5">{plan.description}</p>
+                        )}
+                      </div>
+                      <p className="text-xl font-bold text-slate-900 tabular-nums">
+                        {plan.priceTermly === 0 ? (
+                          <span className="text-emerald-700">Free</span>
+                        ) : (
+                          <>
+                            {formatKESCompact(plan.priceTermly)}
+                            <span className="text-xs font-normal text-slate-500"> /term</span>
+                          </>
+                        )}
+                      </p>
+                      <p className="text-xs text-slate-600 tabular-nums">
+                        Up to {plan.maxLearners.toLocaleString()} learners · {plan.maxStaff} staff
+                      </p>
+                      {plan.features.length > 0 && (
+                        <ul className="space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-2.5">
+                          {plan.features.map((feature, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <Check
+                                className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                    </p>
-                    <ul className="space-y-2 text-sm text-gray-600">
-                      {plan.features.map((feature, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <svg className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </label>
-              ))}
+                    </div>
+                  </label>
+                );
+              })}
             </div>
           </div>
         </Card>
 
-        <div className="flex items-center justify-between border-t border-gray-100 pt-4">
-          <Button variant="ghost" onClick={handleCancel}>
+        <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+          <Button type="button" variant="ghost" onClick={handleCancel}>
             {t("common.cancel", { defaultValue: "Cancel" })}
           </Button>
           <Button variant="primary" type="submit" loading={processing} size="lg">
-            {t("common.create_and_invite", { defaultValue: "Create School & Send Invite" })}
+            {t("common.create_and_invite", { defaultValue: "Create School" })}
           </Button>
         </div>
       </form>

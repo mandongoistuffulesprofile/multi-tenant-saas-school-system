@@ -7,8 +7,9 @@ import cookieParser from "cookie-parser";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
+import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createMockApiRouter } from "./server/mockApi.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -162,10 +163,13 @@ async function startServer() {
   }
 
   if (!isProd) {
-    // Import the package, not a file path inside it. Vite's entry file moved
-    // between releases (Vite 8 ships no dist/node/index.js), but the package
-    // name stays. npm workspaces hoist vite into the root node_modules.
-    const { createServer: createViteServer } = await import("vite");
+    // Resolve Vite from the frontend workspace so it works under both hoisted
+    // npm workspaces and isolated layouts (e.g. bun's node_modules/.bun).
+    const frontendRequire = createRequire(path.join(frontendDir, "package.json"));
+    const viteEntry = frontendRequire.resolve("vite");
+    const { createServer: createViteServer } = await import(
+      pathToFileURL(viteEntry).href
+    );
     const vite = await createViteServer({
       root: frontendDir,
       configFile: path.join(frontendDir, "vite.config.ts"),

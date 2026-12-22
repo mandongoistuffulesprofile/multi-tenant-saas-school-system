@@ -17,6 +17,8 @@ interface DataTableProps<T extends Record<string, any>> {
   data: T[];
   columns: DataTableColumn<T>[];
   emptyMessage?: string;
+  emptyDescription?: string;
+  showDensityToggle?: boolean;
   onRowClick?: (row: T) => void;
   keyField?: string;
   loading?: boolean;
@@ -80,6 +82,8 @@ export default function DataTable<T extends Record<string, any>>({
   data,
   columns,
   emptyMessage = "No records found",
+  emptyDescription,
+  showDensityToggle = true,
   onRowClick,
   keyField = "id" as string,
   loading = false,
@@ -122,7 +126,15 @@ export default function DataTable<T extends Record<string, any>>({
     setPage(1);
   };
 
-  const sortable = columns.some((c) => c.sortable !== false);
+  const isColSortable = (col: DataTableColumn<T>) => {
+    if (col.sortable === false) return false;
+    const header = String(col.header ?? "").trim();
+    const key = String(col.key ?? "").trim().toLowerCase();
+    if (!header) return false;
+    if (key === "action" || key === "actions") return false;
+    return true;
+  };
+  const sortable = columns.some(isColSortable);
 
   const filtered = useMemo(() => {
     // A controlled search means the caller already filtered on the server.
@@ -212,18 +224,21 @@ export default function DataTable<T extends Record<string, any>>({
     if (emptyKind === "no-results" || (data.length > 0 && visibleRows.length === 0)) {
       return {
         title: "No records match",
-        description: "No records match the current search or filters.",
-        actionLabel: "Clear filters",
-        onAction: () => {
-          if (onSearchChange) onSearchChange("");
-          else setQuery("");
-          setPage(1);
-        },
+        description: emptyDescription ?? "Try adjusting your search or selected filter.",
+        actionLabel: onSearchChange || query ? "Clear filters" : undefined,
+        onAction:
+          onSearchChange || query
+            ? () => {
+                if (onSearchChange) onSearchChange("");
+                else setQuery("");
+                setPage(1);
+              }
+            : undefined,
       };
     }
     return {
       title: emptyMessage,
-      description: "Nothing has been added yet. New records show up here.",
+      description: emptyDescription ?? "Nothing has been added yet. New records show up here.",
     };
   })();
 
@@ -238,6 +253,7 @@ export default function DataTable<T extends Record<string, any>>({
 
   return (
     <div className={`space-y-3 ${className}`}>
+      {(searchable || exportFilename || (showDensityToggle && data.length > 0)) && (
       <div className="flex flex-wrap items-center justify-between gap-2">
           {searchable ? (
             <div className="relative w-full sm:w-72">
@@ -273,6 +289,7 @@ export default function DataTable<T extends Record<string, any>>({
                 Export CSV
               </button>
             )}
+            {showDensityToggle && data.length > 0 && (
             <button
               type="button"
               onClick={toggleDensity}
@@ -287,8 +304,10 @@ export default function DataTable<T extends Record<string, any>>({
               )}
               {density === "compact" ? "Comfortable" : "Compact"}
             </button>
+            )}
           </div>
       </div>
+      )}
 
       {selectable && selected.size > 0 && (
         <div
@@ -400,7 +419,7 @@ export default function DataTable<T extends Record<string, any>>({
                 <th
                   key={String(col.key)}
                   aria-sort={
-                    sortable && col.sortable !== false && sortKey === String(col.key)
+                    sortable && isColSortable(col) && sortKey === String(col.key)
                       ? sortDir === "asc"
                         ? "ascending"
                         : "descending"
@@ -408,7 +427,7 @@ export default function DataTable<T extends Record<string, any>>({
                   }
                   className={`px-5 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap ${col.className ?? ""}`}
                 >
-                  {sortable && col.sortable !== false ? (
+                  {sortable && isColSortable(col) ? (
                     <button
                       type="button"
                       onClick={() => handleSort(String(col.key))}

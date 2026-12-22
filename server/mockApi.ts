@@ -1564,6 +1564,22 @@ const state = {
       updated_at: "2026-01-01T00:00:00Z",
     },
     {
+      plan_id: "plan-standard",
+      plan_code: "STANDARD",
+      name: "Standard School",
+      description: "Up to 800 learners, full CBC & M-Pesa suite",
+      price_termly: 45000,
+      price_monthly: 15000,
+      price_yearly: 135000,
+      currency: "KES",
+      max_learners: 800,
+      max_staff: 80,
+      features: JSON.stringify(["Attendance", "CBC Assessment", "M-Pesa Paybill", "SMS Notices"]),
+      is_active: true,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    },
+    {
       plan_id: "plan-ent",
       plan_code: "ENTERPRISE",
       name: "Enterprise Academy",
@@ -1594,7 +1610,7 @@ const state = {
     {
       subscription_id: "sub-2",
       tenant_id: TENANT_DEV,
-      plan_id: "plan-starter",
+      plan_id: "plan-standard",
       status: "ACTIVE",
       started_at: "2026-01-12T00:00:00Z",
       auto_renew: true,
@@ -3179,22 +3195,59 @@ export function createMockApiRouter() {
   });
 
   // --- Platform (SaaS Admin) ---
-  api.get("/platform/tenants", requireAuth, (_req, res) => res.json(state.schools));
+  const isInternalTenant = (t: any) =>
+    !!t &&
+    (t.tenant_id === "00000000-0000-0000-0000-000000000001" ||
+      String(t.subdomain || "").toLowerCase() === "platform-ops" ||
+      String(t.subdomain || "").toLowerCase() === "platform");
+  const enrichTenant = (school: any) => {
+    const sub = state.subscriptions.find((s) => s.tenant_id === school.tenant_id && s.status !== "CANCELLED");
+    const plan =
+      state.plans.find((p) => p.plan_id === sub?.plan_id) ||
+      state.plans.find((p) => p.plan_code === (school.plan_code || school.license_tier));
+    const setup = tenantSetups.get(school.tenant_id);
+    const staffCount = setup?.staff_access?.length ?? (school.tenant_id === TENANT_DEMO ? state.staff.length : 1);
+    return {
+      ...school,
+      staff_count: staffCount,
+      plan_code: plan?.plan_code || school.plan_code || school.license_tier || "STANDARD",
+      plan_name: plan?.name || undefined,
+      price_termly: plan?.price_termly ?? 0,
+      is_platform_internal: isInternalTenant(school),
+    };
+  };
+  api.get("/platform/tenants", requireAuth, (_req, res) => res.json(state.schools.map(enrichTenant)));
   api.post("/platform/tenants", requireAuth, (req, res) => {
     const tenantId = uid();
+    const chosenPlanCode = String(req.body?.plan_code || req.body?.plan || "STANDARD").toUpperCase();
+    const matchedPlan = state.plans.find((p) => p.plan_code === chosenPlanCode) || state.plans[0];
     const t = {
       tenant_id: tenantId,
       status: "ACTIVE",
       onboarding_status: "PENDING_SETUP",
       onboarding_step: "PROFILE",
-      license_tier: req.body?.plan || "STANDARD",
-      plan_code: req.body?.plan || "STANDARD",
+      school_type: req.body?.school_type || "PUBLIC",
+      funding_mode: req.body?.funding_mode || "PUBLIC",
+      license_tier: matchedPlan?.plan_code || chosenPlanCode,
+      plan_code: matchedPlan?.plan_code || chosenPlanCode,
       learners: 0,
       created_at: now(),
       updated_at: now(),
       ...req.body,
     };
     state.schools.push(t);
+    if (matchedPlan) {
+      state.subscriptions.push({
+        subscription_id: `sub-${uid().slice(0, 8)}`,
+        tenant_id: tenantId,
+        plan_id: matchedPlan.plan_id,
+        status: "ACTIVE",
+        started_at: now(),
+        auto_renew: true,
+        created_at: now(),
+        updated_at: now(),
+      });
+    }
     const setup = getOrInitTenantSetup(tenantId);
     const adminEmail = String(req.body?.admin_email || "").trim().toLowerCase();
     const adminName = String(req.body?.admin_full_name || "School Admin").trim();
@@ -3222,12 +3275,28 @@ export function createMockApiRouter() {
         invite_status: "CAN_SIGN_IN",
       },
     ];
-    res.status(201).json({ ...t, temp_password: `Shule#${Math.floor(1000 + Math.random() * 9000)}` });
+    res.status(201).json({ ...enrichTenant(t), temp_password: `Shule#${Math.floor(1000 + Math.random() * 9000)}` });
   });
   api.put("/platform/tenants/:id/status", requireAuth, (req, res) => {
     const t = state.schools.find((s) => s.tenant_id === req.params.id);
-    if (t) t.status = req.body?.status || t.status;
-    res.json(t ?? {});
+    if (!t) return res.status(404).json({ code: "NOT_FOUND", message: "School not found" });
+    const nextStatus = String(req.body?.status || t.status).toUpperCase();
+    if (isInternalTenant(t) && (nextStatus === "SUSPENDED" || nextStatus === "ARCHIVED")) {
+      return res.status(403).json({
+        code: "PLATFORM_TENANT_PROTECTED",
+        message: "The internal platform operations workspace cannot be suspended or archived.",
+      });
+    }
+    if (req.body?.expected_status && String(req.body.expected_status).toUpperCase() !== String(t.status).toUpperCase()) {
+      return res.status(409).json({
+        code: "CONFLICT",
+        message: `School status changed concurrently (expected ${req.body.expected_status}, current ${t.status}).`,
+        current_status: t.status,
+      });
+    }
+    t.status = nextStatus;
+    t.updated_at = now();
+    res.json(enrichTenant(t));
   });
   api.get("/platform/tenants/:id/setup", requireAuth, (req, res) => {
     const tenantId = req.params.id;
@@ -3684,6 +3753,12 @@ export function createMockApiRouter() {
   api.get("/platform/impersonations", requireAuth, (_req, res) => res.json(state.impersonations));
   api.post("/platform/impersonations", requireAuth, (req, res) => {
     const school = state.schools.find((sc) => sc.tenant_id === req.body?.tenant_id);
+    if (isInternalTenant(school)) {
+      return res.status(403).json({
+        code: "PLATFORM_TENANT_PROTECTED",
+        message: "The internal platform operations workspace cannot be impersonated.",
+      });
+    }
     const sid = uid();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     const imp = {

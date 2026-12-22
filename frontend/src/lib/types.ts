@@ -1104,6 +1104,11 @@ export interface Tenant {
   status: string;
   county?: string;
   learners?: number;
+  staff_count?: number;
+  plan_code?: string;
+  plan_name?: string;
+  price_termly?: number | string;
+  is_platform_internal?: boolean;
   last_activity?: string;
   onboarding_status?: string;
   onboarding_step?: string;

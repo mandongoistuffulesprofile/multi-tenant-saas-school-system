@@ -340,6 +340,7 @@ export default function App() {
             <Route path="/saas-admin" element={<Navigate to="/platform/operations" replace />} />
             <Route path="/platform/desk" element={page(SaaSAdminDesk)} />
             <Route path="/platform/tenants" element={page(TenantRegistryPage)} />
+            <Route path="/platform/tenants/onboarding" element={<Navigate to="/platform/onboard" replace />} />
             <Route path="/platform/onboard" element={page(TenantOnboardingPage)} />
             <Route path="/platform/tenants/:tenantId/setup" element={page(TenantSetupPage)} />
             <Route path="/platform/curriculum" element={page(CurriculumConfiguratorPage)} />
@@ -348,6 +349,7 @@ export default function App() {
             <Route path="/platform/impersonate" element={page(ImpersonationPage)} />
             <Route path="/platform/audit" element={page(PlatformAuditPage)} />
             <Route path="/platform/operations" element={page(OperationsCentrePage)} />
+            <Route path="/platform/*" element={<Navigate to="/platform/operations" replace />} />
           </Route>
         </Route>
 
