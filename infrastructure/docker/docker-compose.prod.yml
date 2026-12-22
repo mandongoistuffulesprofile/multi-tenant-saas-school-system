@@ -5,10 +5,41 @@
 # Only Caddy publishes ports. Postgres, Redis and the API stay on the private
 # Docker network.
 
+# Keep container logs bounded so one noisy service cannot fill the VPS disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *default-logging
+    # Sized for an 8 GB / 4 vCPU host serving about 10 schools. Override the
+    # memory values in .env.prod if the VPS is smaller or larger.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-4GB}
+      - -c
+      - work_mem=${POSTGRES_WORK_MEM:-8MB}
+      - -c
+      - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:-256MB}
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS:-100}
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - wal_compression=on
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1
+    shm_size: 256mb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-skulapp_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -28,7 +59,10 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    logging: *default-logging
+    # noeviction keeps refresh tokens and rate-limit keys rather than
+    # silently dropping them; 256 MB is far above the 10-school working set.
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
     volumes:
       - redisdata:/data
     healthcheck:
@@ -87,6 +121,9 @@ services:
   api:
     image: skulapp-api:${APP_VERSION:-latest}
     restart: unless-stopped
+    logging: *default-logging
+    # Give the API time to drain in-flight requests on SIGTERM.
+    stop_grace_period: 30s
     environment:
       APP_ENV: production
       APP_VERSION: ${APP_VERSION:-latest}
@@ -159,6 +196,7 @@ services:
         VITE_PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
     image: skulapp-web:${APP_VERSION:-latest}
     restart: unless-stopped
+    logging: *default-logging
     expose:
       - "80"
     depends_on:
@@ -174,6 +212,7 @@ services:
   uptime-kuma:
     image: louislam/uptime-kuma:1
     restart: unless-stopped
+    logging: *default-logging
     profiles: ["monitoring"]
     ports:
       - "${UPTIME_KUMA_BIND:-127.0.0.1}:${UPTIME_KUMA_PORT:-3001}:3001"
@@ -192,6 +231,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"

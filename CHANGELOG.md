@@ -13,6 +13,8 @@ All notable changes to Termly are recorded here. The format follows
 - Dependabot configuration for Go modules, npm, GitHub Actions and Docker.
 - `.golangci.yml` and `.gitleaks.toml` so the checks run the same on every
   machine and in CI.
+- `scripts/backup_compose.sh` and a cron entry installed by the VPS
+  provisioning script, so the nightly backup runs without manual steps.
 
 ### Changed
 
@@ -20,8 +22,12 @@ All notable changes to Termly are recorded here. The format follows
   production status.
 - `docs/PROD_READINESS.md` refreshed to match the current repository.
 - Database connection pools set statement and idle-in-transaction timeouts.
-- Docker log rotation limits on every production service.
-- PostgreSQL tuned for the 10-school single-VPS deployment.
+- Docker log rotation limits (10 MB x 5 files per service) on every
+  production service.
+- PostgreSQL tuned for the 10-school single-VPS deployment
+  (`shared_buffers=1GB`, `effective_cache_size=4GB`, slow-query log at
+  500 ms, `wal_compression=on`), Redis capped at 256 MB with `noeviction`,
+  and a 30 s API stop grace period for in-flight drain.
 - Golangci-lint findings fixed: unchecked business errors (Exec, Scan, Commit,
   JSON decoding), dead code removed, and `slog` kept as the only logger.
 

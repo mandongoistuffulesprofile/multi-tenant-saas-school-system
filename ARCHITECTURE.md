@@ -101,8 +101,9 @@ The current deployment runs one API instance.
   rollback. `.github/workflows/deploy.yml` runs the same flow for staging and
   production when the environment secrets exist.
 - Nightly `pg_dump -Fc` backup with checksum, optional age encryption, optional
-  S3/R2 upload and 14-day local retention. CI restores a real dump on every
-  push.
+  S3/R2 upload and 14-day local retention. On the VPS,
+  `scripts/backup_compose.sh` runs from cron at 02:15. CI restores a real dump
+  on every push.
 
 ## Why one VPS for 10 schools
 

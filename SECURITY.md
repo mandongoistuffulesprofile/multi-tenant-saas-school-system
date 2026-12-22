@@ -79,9 +79,9 @@ or a tenant you own.
 - At-rest protection relies on the VPS disk encryption chosen when the host is
   created, plus encrypted off-host backups (`BACKUP_AGE_RECIPIENT`) and
   checksums. The application does not encrypt individual database columns.
-- Backups are dumped by `scripts/backup.sh` (14-day local retention), copied
-  off-host when `BACKUP_S3` is set, and restored by `scripts/verify_backup.sh`
-  in CI on every push.
+- Backups are dumped nightly by `scripts/backup_compose.sh` on the VPS
+  (cron, 14-day local retention), copied off-host when `BACKUP_S3` is set, and
+  restored by `scripts/verify_backup.sh` in CI on every push.
 
 ### Supply chain and CI
 

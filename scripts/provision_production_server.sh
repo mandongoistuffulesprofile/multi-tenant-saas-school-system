@@ -31,9 +31,9 @@ if [[ -z "$DOMAIN" ]]; then
 fi
 PLATFORM_DOMAIN="${2:-${PLATFORM_DOMAIN:-$DOMAIN}}"
 
-echo "[1/4] Installing Docker, the Compose plugin and host tools..."
+echo "[1/5] Installing Docker, the Compose plugin and host tools..."
 apt-get update -y
-apt-get install -y ca-certificates curl git openssl ufw
+apt-get install -y ca-certificates curl git openssl ufw cron logrotate
 
 if ! command -v docker >/dev/null 2>&1; then
   curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
@@ -45,7 +45,7 @@ if ! docker compose version >/dev/null 2>&1; then
 fi
 systemctl enable --now docker
 
-echo "[2/4] Configuring the host firewall (UFW)..."
+echo "[2/5] Configuring the host firewall (UFW)..."
 ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
@@ -55,7 +55,7 @@ if systemctl is-active --quiet nginx; then
   echo "WARNING: nginx is still running; stop and disable it so Caddy can bind 80/443." >&2
 fi
 
-echo "[3/4] Preparing $ENV_FILE..."
+echo "[3/5] Preparing $ENV_FILE..."
 if [[ ! -f "$ENV_FILE" ]]; then
   umask 077
   DB_PASSWORD=$(openssl rand -hex 24)
@@ -102,8 +102,28 @@ else
   echo "keeping existing $ENV_FILE; review its DOMAIN and secrets"
 fi
 
-echo "[4/4] Building and deploying..."
+echo "[4/5] Scheduling the nightly backup..."
+install -d -m 0755 /var/backups/skulapp
+cat >/etc/cron.d/skulapp-backup <<EOF
+# Nightly backup of the Compose postgres container at 02:15 server time.
+# Logs rotate weekly through /etc/logrotate.d/skulapp-backup.
+15 2 * * * root BACKUP_DIR=/var/backups/skulapp $ROOT/scripts/backup_compose.sh >> /var/log/skulapp-backup.log 2>&1
+EOF
+chmod 644 /etc/cron.d/skulapp-backup
+cat >/etc/logrotate.d/skulapp-backup <<EOF
+/var/log/skulapp-backup.log {
+  weekly
+  rotate 8
+  compress
+  missingok
+  notifempty
+}
+EOF
+chmod 644 /etc/logrotate.d/skulapp-backup
+
+# The postgres dump needs the server running; the first run is after deploy.
+echo "[5/5] Building and deploying..."
 APP_VERSION="${APP_VERSION:-$(date -u +%Y%m%d%H%M%S)}" DOMAIN="$DOMAIN" \
   "$ROOT/scripts/deploy.sh"
 
-echo "done. Next: add each school host to COMPLEMENT_HOSTS in $ENV_FILE and recreate caddy (docs/RUNBOOK.md), point Daraja at https://$DOMAIN/webhooks/mpesa/c2b and review docs/RUNBOOK.md."
+echo "done. Next: add each school host to COMPLEMENT_HOSTS in $ENV_FILE and recreate caddy (docs/RUNBOOK.md), point Daraja at https://$DOMAIN/webhooks/mpesa/c2b, run $ROOT/scripts/backup_compose.sh once, and review docs/RUNBOOK.md."

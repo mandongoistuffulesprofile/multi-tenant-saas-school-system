@@ -264,6 +264,29 @@ At-rest protection comes from the host disk (enable disk encryption when the VPS
 
 ## Backup and restore
 
+### Scheduled backup on the VPS
+
+`scripts/provision_production_server.sh` installs `/etc/cron.d/skulapp-backup`,
+which runs `scripts/backup_compose.sh` every night at 02:15 server time and
+logs to `/var/log/skulapp-backup.log` (rotated weekly). The script reads
+`infrastructure/docker/.env.prod`, streams `pg_dump -Fc` out of the running
+postgres container (no database port is published), writes a SHA-256 file,
+optionally encrypts with `age`, optionally uploads to `BACKUP_S3`, and removes
+local dumps older than 14 days.
+
+Run it by hand after the first deploy and before any migration:
+
+```bash
+sudo BACKUP_DIR=/var/backups/skulapp ./scripts/backup_compose.sh
+ls -la /var/backups/skulapp
+sha256sum -c /var/backups/skulapp/*.sha256
+```
+
+Set `BACKUP_S3`, `BACKUP_AGE_RECIPIENT` and `BACKUP_PING_URL` in `.env.prod` to
+enable off-host copies, encryption and the dead-man switch.
+
+### Manual backup against any database
+
 ```bash
 DATABASE_URL=... ADMIN_DATABASE_URL=... BACKUP_DIR=/var/backups/skulapp \
   BACKUP_AGE_RECIPIENT=age1... BACKUP_PING_URL=https://hc-ping.com/<uuid> \

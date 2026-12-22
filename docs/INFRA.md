@@ -98,12 +98,19 @@ The callback handlers call `mpesa.CallbackAuthorised` with the `X-Webhook-Token`
 
 API default: `max_open=20`, `max_idle=8` per instance. One instance plus the migrator stays below Postgres `max_connections=100`, leaving headroom for psql and backups. If a second API instance is added, keep `max_open × instances + 20 < 100`, or introduce PgBouncer in transaction mode. Do not enable transaction pooling with session-level `SET`; the code uses transaction-local `set_config`, which is compatible.
 
-## Postgres tuning
+## Postgres and Redis tuning
 
-- `shared_buffers` 25% of RAM, `effective_cache_size` 60–70%.
-- `log_min_duration_statement=500ms`; review slow queries weekly.
-- `pg_stat_statements` enabled.
-- Backups: nightly `pg_dump -Fc`, checksum, off-host copy (`BACKUP_S3`), 14-day retention. Test a restore monthly.
+The production Compose file sets these values for an 8 GB / 4 vCPU host.
+Override the memory values in `.env.prod` if the VPS is smaller or larger.
+
+- `shared_buffers=1GB`, `effective_cache_size=4GB`, `work_mem=8MB`, `maintenance_work_mem=256MB`.
+- `max_connections=100`, API pool `max_open=20`, `max_idle=8`.
+- `log_min_duration_statement=500ms`; review slow queries weekly in `docker compose logs api` and Postgres logs.
+- `wal_compression=on`, `checkpoint_completion_target=0.9`, `random_page_cost=1.1` (SSD).
+- Redis: AOF enabled (`appendonly yes`), `maxmemory 256mb`, policy `noeviction` so sessions and rate-limit keys are not silently evicted.
+- Every container logs through Docker `json-file` with `max-size=10m` and `max-file=5` (50 MB per service), so logs cannot fill the disk.
+- `pg_stat_statements` is not loaded by default; add it only with a matching `CREATE EXTENSION` migration.
+- Backups: nightly `scripts/backup_compose.sh` from cron (installed by `scripts/provision_production_server.sh`), `pg_dump -Fc`, checksum, optional age encryption, optional off-host copy (`BACKUP_S3`), 14-day retention. Test a restore monthly.
 - The baseline requires PostgreSQL 18 (named `NOT NULL` constraints).
 
 ## Monitoring
