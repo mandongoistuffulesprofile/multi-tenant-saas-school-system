@@ -73,7 +73,7 @@ Only Caddy has a `ports:` mapping.
 
 ## Secrets
 
-`infrastructure/docker/.env.prod` is 0600 and never committed. Required: `DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`, `PLATFORM_DOMAIN`. `DATABASE_URL_UNPOOLED` is optional and used for migrations when `DATABASE_URL` is pooled. `AWS_ENDPOINT_URL` may be blank for AWS S3. For the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. For an external database, set `DATABASE_URL` to the provider URL; `POSTGRES_PASSWORD` is still required to start the bundled Postgres container, but the API does not use it. Rotate JWT by restarting; every user signs in again.
+`infrastructure/docker/.env.prod` is 0600 and never committed. Required: `DATABASE_URL`, `REDIS_URL`, `ADMIN_DATABASE_URL`, `BACKUP_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL`, `JWT_SIGNING_KEY`, `MPESA_WEBHOOK_TOKEN`, `METRICS_TOKEN`, `DOMAIN`, `PLATFORM_DOMAIN`. `DATABASE_URL_UNPOOLED` is the direct URL used for migrations, backups and one-shot tools when `DATABASE_URL` is pooled. `AWS_ENDPOINT_URL` may be blank for AWS S3. For the bundled Postgres, `POSTGRES_PASSWORD` must match the password in `DATABASE_URL`. For an external database, set `DATABASE_URL` to the provider URL; `POSTGRES_PASSWORD` is still required to start the bundled Postgres container, but the API does not use it. Rotate JWT by restarting; every user signs in again.
 
 ## M-Pesa
 
@@ -96,7 +96,21 @@ The callback handlers call `mpesa.CallbackAuthorised` with the `X-Webhook-Token`
 
 ## Pool math
 
-API default: `max_open=20`, `max_idle=8` per instance. One instance plus the migrator stays below Postgres `max_connections=100`, leaving headroom for psql and backups. If a second API instance is added, keep `max_open × instances + 20 < 100`, or introduce PgBouncer in transaction mode. Do not enable transaction pooling with session-level `SET`; the code uses transaction-local `set_config`, which is compatible.
+API default: `max_open=20`, `max_idle=8` per instance. One instance plus the migrator stays below Postgres `max_connections=100`, leaving headroom for psql and backups. If a second API instance is added, keep `max_open × instances + 20 < 100`, or use a managed pooler.
+
+### Pooled versus direct database URLs
+
+Neon gives each compute two URLs: a pooled host with `-pooler` in the name (PgBouncer transaction mode) and a direct host without it. Use them as follows:
+
+| Consumer | URL | Why |
+| --- | --- | --- |
+| Go API (`DATABASE_URL`) | Pooled | Many short-lived client connections share the provider's small Postgres connection pool. |
+| Migrations (`cmd/migrate`) | Direct (`DATABASE_URL_UNPOOLED`) | DDL and the session advisory lock need one server session. The migrator refuses a pooled URL. |
+| Backups, restore, verify (`scripts/backup.sh`, `restore.sh`, `verify_backup.sh`) | Direct: `ADMIN_DATABASE_URL`, then `DATABASE_URL_UNPOOLED`, then `DATABASE_URL` | `pg_dump`/`pg_restore` send session-level `SET` statements, and a dump needs a role that bypasses RLS. The scripts refuse a pooled URL. |
+| One-shot tools (`bootstrap`, `setpassword`, `rlscheck`, `devuser`) | Direct when `DATABASE_URL_UNPOOLED` is set | Keep admin sessions off the pooler. |
+| `scripts/backup_compose.sh` | In-container direct connection | The bundled Postgres has no pooler. |
+
+A transaction pooler does not support session-level `SET`. When `DATABASE_URL` is pooled, the API skips session-level guards, passes `application_name` as a start-up parameter, and applies `statement_timeout=30s` and `idle_in_transaction_session_timeout=600s` with transaction-local `set_config(..., true)`. RLS context already uses transaction-local `set_config`. The code does not use `LISTEN`/`NOTIFY`, SQL `PREPARE`, persistent temp tables or session advisory locks outside `cmd/migrate`.
 
 ## Postgres and Redis tuning
 

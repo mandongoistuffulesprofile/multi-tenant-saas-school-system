@@ -19,6 +19,7 @@ import (
 	_ "github.com/lib/pq"
 
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/pgurl"
 )
 
 func main() {
@@ -27,9 +28,9 @@ func main() {
 	passwordFlag := flag.String("password", "", "password (prefer NEW_PASSWORD; generated when empty)")
 	flag.Parse()
 
-	url := os.Getenv("DATABASE_URL")
+	url := pgurl.PreferDirect()
 	if url == "" {
-		fatal("DATABASE_URL is required")
+		fatal("DATABASE_URL is required (or DATABASE_URL_UNPOOLED for a direct connection)")
 	}
 	if *email == "" && *userID == "" {
 		fatal("one of -email or -user-id is required")

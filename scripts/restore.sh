@@ -5,6 +5,17 @@
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is required}"
+# pg_restore sends session-level SET statements, so use a direct URL: prefer
+# the admin URL, then DATABASE_URL_UNPOOLED, then DATABASE_URL.
+if [[ -n "${ADMIN_DATABASE_URL:-}" ]]; then
+  DATABASE_URL="$ADMIN_DATABASE_URL"
+elif [[ -n "${DATABASE_URL_UNPOOLED:-}" ]]; then
+  DATABASE_URL="$DATABASE_URL_UNPOOLED"
+fi
+if [[ "$DATABASE_URL" == *-pooler.* || "$DATABASE_URL" == *pgbouncer=true* || "$DATABASE_URL" == *pool_mode=transaction* ]]; then
+  echo "restore failed: URL points at a pooled endpoint; set ADMIN_DATABASE_URL or DATABASE_URL_UNPOOLED to the direct connection string" >&2
+  exit 1
+fi
 : "${CONFIRM_RESTORE:?Set CONFIRM_RESTORE=yes to acknowledge this overwrites the database}"
 [[ "$CONFIRM_RESTORE" == "yes" ]] || { echo "refusing to restore" >&2; exit 1; }
 [[ $# -eq 1 ]] || { echo "usage: $0 <backup.dump>" >&2; exit 1; }

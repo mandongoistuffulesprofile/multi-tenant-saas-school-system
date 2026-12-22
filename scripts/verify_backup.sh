@@ -7,6 +7,17 @@
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is required}"
+# Restore needs CREATE DATABASE and session-level SET, so use a direct URL:
+# prefer the admin URL, then DATABASE_URL_UNPOOLED, then DATABASE_URL.
+if [[ -n "${ADMIN_DATABASE_URL:-}" ]]; then
+  DATABASE_URL="$ADMIN_DATABASE_URL"
+elif [[ -n "${DATABASE_URL_UNPOOLED:-}" ]]; then
+  DATABASE_URL="$DATABASE_URL_UNPOOLED"
+fi
+if [[ "$DATABASE_URL" == *-pooler.* || "$DATABASE_URL" == *pgbouncer=true* || "$DATABASE_URL" == *pool_mode=transaction* ]]; then
+  echo "verify_backup failed: URL points at a pooled endpoint; set ADMIN_DATABASE_URL or DATABASE_URL_UNPOOLED to the direct connection string" >&2
+  exit 1
+fi
 [[ $# -eq 1 ]] || { echo "usage: $0 <backup.dump>" >&2; exit 1; }
 file="$1"
 [[ -f "$file" ]] || { echo "no such file: $file" >&2; exit 1; }

@@ -36,6 +36,17 @@ All notable changes to Termly are recorded here. The format follows
 - Golangci-lint findings fixed: unchecked business errors (Exec, Scan, Commit,
   JSON decoding), dead code removed, and `slog` kept as the only logger.
 
+### Fixed
+
+- Pooled database URLs (Neon `-pooler`, PgBouncer transaction mode) are now
+  handled correctly. The API skips session-level `SET` on a pooled URL and
+  applies statement and idle-in-transaction timeouts per transaction; it passes
+  `application_name` as a connection parameter. `cmd/migrate` refuses a pooled
+  URL, and one-shot admin tools prefer `DATABASE_URL_UNPOOLED`. Backup, restore
+  and verify scripts prefer `ADMIN_DATABASE_URL`, then `DATABASE_URL_UNPOOLED`,
+  then `DATABASE_URL`, and refuse a pooled endpoint (`pg_dump` and
+  `pg_restore` need a direct session).
+
 ### Removed
 
 - Unused `ENCRYPTION_KEY` configuration. Data at rest relies on host disk

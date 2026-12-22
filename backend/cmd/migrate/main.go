@@ -28,6 +28,8 @@ import (
 	"strings"
 
 	_ "github.com/lib/pq"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/pgurl"
 )
 
 // repairedChecksums maps a migration that had to be corrected in place to the
@@ -75,17 +77,17 @@ func main() {
 	// DDL plus the session-level advisory lock below do not work through a
 	// transaction pooler: the lock is taken on one server session and the next
 	// statement may run on another. Neon (and any PgBouncer deployment) provides
-	// a direct URL next to the pooled one, so prefer it when it is present.
-	url := os.Getenv("DATABASE_URL_UNPOOLED")
+	// a direct URL next to the pooled one, so prefer it and refuse a pooler.
+	url := strings.TrimSpace(os.Getenv("DATABASE_URL_UNPOOLED"))
 	if url != "" {
 		fmt.Println("migrate: using DATABASE_URL_UNPOOLED (direct connection, not the pooler)")
 	} else {
-		url = os.Getenv("DATABASE_URL")
+		url = strings.TrimSpace(os.Getenv("DATABASE_URL"))
 		if url == "" {
 			fatal("DATABASE_URL is required (set DATABASE_URL_UNPOOLED to migrate through a direct connection)")
 		}
-		if strings.Contains(url, "-pooler.") {
-			fmt.Fprintln(os.Stderr, "migrate: warning: DATABASE_URL is a pooled endpoint; set DATABASE_URL_UNPOOLED if the advisory lock fails")
+		if pgurl.IsPooled(url) {
+			fatal("DATABASE_URL points at a pooled endpoint (Neon -pooler or PgBouncer); migrations need a direct connection. Set DATABASE_URL_UNPOOLED to the direct URL.")
 		}
 	}
 

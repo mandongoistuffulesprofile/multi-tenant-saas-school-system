@@ -34,12 +34,14 @@ import (
 	_ "github.com/lib/pq"
 
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/pgurl"
 )
 
 func main() {
-	url := os.Getenv("DATABASE_URL")
+	// Prefer the direct URL when DATABASE_URL is a transaction pooler.
+	url := pgurl.PreferDirect()
 	if url == "" {
-		fail("DATABASE_URL is required")
+		fail("DATABASE_URL is required (or DATABASE_URL_UNPOOLED for a direct connection)")
 	}
 
 	email := strings.ToLower(strings.TrimSpace(os.Getenv("BOOTSTRAP_EMAIL")))

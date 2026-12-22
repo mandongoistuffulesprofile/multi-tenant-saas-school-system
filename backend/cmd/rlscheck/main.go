@@ -31,6 +31,8 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/pgurl"
 )
 
 type table struct {
@@ -41,7 +43,7 @@ type table struct {
 }
 
 func main() {
-	dsn := os.Getenv("DATABASE_URL")
+	dsn := pgurl.PreferDirect()
 	if dsn == "" {
 		dsn = os.Getenv("TEST_DATABASE_URL")
 	}

@@ -9,6 +9,7 @@ import (
 	_ "github.com/lib/pq"
 
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/pgurl"
 )
 
 // Creates or updates a development school and user so role-based access can
@@ -28,9 +29,9 @@ import (
 // password above. The demo accounts still exist unless you delete or rotate
 // them yourself.
 func main() {
-	url := os.Getenv("DATABASE_URL")
+	url := pgurl.PreferDirect()
 	if url == "" {
-		fmt.Fprintln(os.Stderr, "DATABASE_URL is required")
+		fmt.Fprintln(os.Stderr, "DATABASE_URL is required (or DATABASE_URL_UNPOOLED for a direct connection)")
 		os.Exit(1)
 	}
 

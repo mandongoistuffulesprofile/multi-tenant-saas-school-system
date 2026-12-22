@@ -12,6 +12,8 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/pgurl"
 )
 
 // DB is a thin wrapper over sqlx.DB with pooled connections,
@@ -19,6 +21,9 @@ import (
 type DB struct {
 	*sqlx.DB
 	cb *circuitBreaker
+	// txGuards is set when the connection string targets a transaction pooler.
+	// Limits are then applied per transaction (SET LOCAL) instead of per session.
+	txGuards bool
 }
 
 // poolSettings holds tunable connection-pool limits. Values are sized so the
@@ -40,19 +45,28 @@ func defaultPoolSettings() poolSettings {
 	}
 }
 
-// Connect opens a pooled connection to Postgres and applies session-level
-// guards (statement timeout, idle-in-transaction timeout, application name).
+// Connect opens a pooled connection to Postgres and applies guards: statement
+// timeout, idle-in-transaction timeout and application name. On a direct
+// connection they are session-level; behind a transaction pooler they are
+// applied per transaction so they cannot leak to another client.
 func Connect(databaseURL string) (*DB, error) {
 	return ConnectWithSettings(databaseURL, defaultPoolSettings())
 }
 
 // ConnectWithSettings opens a pooled connection with explicit pool limits.
 func ConnectWithSettings(databaseURL string, ps poolSettings) (*DB, error) {
-	connector, err := pq.NewConnector(databaseURL)
+	pooled := pgurl.IsPooled(databaseURL)
+	dsn := databaseURL
+	if pooled {
+		// application_name is a start-up parameter, which poolers pass through
+		// per client. A session-level SET would stick to a shared connection.
+		dsn = pgurl.WithApplicationName(dsn, "skulapp-api")
+	}
+	connector, err := pq.NewConnector(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create connector: %w", err)
 	}
-	wrapped := &guardedConnector{Connector: connector}
+	wrapped := &guardedConnector{Connector: connector, sessionGuards: !pooled}
 	db := sqlx.NewDb(sql.OpenDB(wrapped), "postgres")
 
 	db.SetMaxOpenConns(ps.MaxOpenConns)
@@ -65,9 +79,48 @@ func ConnectWithSettings(databaseURL string, ps poolSettings) (*DB, error) {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	d := &DB{DB: db, cb: newCircuitBreaker(5, 30*time.Second)}
-	slog.Info("database_connected", "max_open", ps.MaxOpenConns, "max_idle", ps.MaxIdleConns)
+	d := &DB{DB: db, cb: newCircuitBreaker(5, 30*time.Second), txGuards: pooled}
+	slog.Info("database_connected", "max_open", ps.MaxOpenConns, "max_idle", ps.MaxIdleConns, "pooled", pooled)
 	return d, nil
+}
+
+// txGuardsSQL applies the same limits as the session guards, scoped to one
+// transaction. Transaction-local set_config works through a transaction
+// pooler (Neon's -pooler endpoint, PgBouncer transaction mode).
+const txGuardsSQL = "SELECT set_config('statement_timeout', '30s', true), " +
+	"set_config('idle_in_transaction_session_timeout', '600s', true)"
+
+// BeginTxx starts a transaction and, when the API uses a transaction pooler,
+// applies transaction-local statement and idle-in-transaction timeouts.
+func (db *DB) BeginTxx(ctx context.Context, opts *sql.TxOptions) (*sqlx.Tx, error) {
+	tx, err := db.DB.BeginTxx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	if !db.txGuards {
+		return tx, nil
+	}
+	if _, err := tx.ExecContext(ctx, txGuardsSQL); err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("apply transaction guards: %w", err)
+	}
+	return tx, nil
+}
+
+// Beginx is the no-context form of BeginTxx with the same transaction guards.
+func (db *DB) Beginx() (*sqlx.Tx, error) {
+	tx, err := db.DB.Beginx()
+	if err != nil {
+		return nil, err
+	}
+	if !db.txGuards {
+		return tx, nil
+	}
+	if _, err := tx.Exec(txGuardsSQL); err != nil {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("apply transaction guards: %w", err)
+	}
+	return tx, nil
 }
 
 func (db *DB) Close() error {
@@ -314,11 +367,13 @@ func (c *circuitBreaker) fail() {
 // Compile-time check that database/sql types are used (avoid unused import noise in some builds).
 var _ = sql.ErrNoRows
 
-
 // guardedConnector wraps a pq connector so session-level guards are applied on
-// every pooled connection at checkout time, not just once at startup.
+// every new connection, not just once at startup. Session guards are skipped
+// when the URL targets a transaction pooler; BeginTxx/Beginx apply transaction
+// guards instead.
 type guardedConnector struct {
 	driver.Connector
+	sessionGuards bool
 }
 
 func (g *guardedConnector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -326,12 +381,17 @@ func (g *guardedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !g.sessionGuards {
+		return c, nil
+	}
 	for _, q := range []string{
 		"SET statement_timeout = '30s'",
 		"SET idle_in_transaction_session_timeout = '600s'",
 		"SET application_name = 'skulapp-api'",
 	} {
-		if _, err := c.(interface{ Exec(string, []driver.Value) (driver.Result, error) }).Exec(q, nil); err != nil {
+		if _, err := c.(interface {
+			Exec(string, []driver.Value) (driver.Result, error)
+		}).Exec(q, nil); err != nil {
 			_ = c.Close()
 			return nil, err
 		}

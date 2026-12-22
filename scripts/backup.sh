@@ -5,9 +5,10 @@
 #   DATABASE_URL=postgres://... BACKUP_DIR=/var/backups/skulapp ./scripts/backup.sh
 #
 # For RLS-enforced databases, pg_dump must run as a superuser (or a role with
-# pg_read_all_rows). Set ADMIN_DATABASE_URL to that connection; otherwise it
-# falls back to DATABASE_URL. ADMIN_DATABASE_URL is also used by verify_backup.sh
-# so the restore drill can create/drop scratch databases.
+# pg_read_all_rows). Set ADMIN_DATABASE_URL to that connection; otherwise the
+# script uses DATABASE_URL_UNPOOLED, then DATABASE_URL. ADMIN_DATABASE_URL is
+# also used by verify_backup.sh so the restore drill can create/drop scratch
+# databases. A pooled URL is refused.
 #
 # Encryption: set BACKUP_AGE_RECIPIENT to an age public key and install age.
 # The dump is encrypted before it leaves the host, the plaintext is deleted, and
@@ -26,8 +27,20 @@
 set -Eeuo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is required}"
-# pg_dump needs to bypass RLS. Use an admin/superuser URL when available.
-DUMP_URL="${ADMIN_DATABASE_URL:-$DATABASE_URL}"
+# pg_dump needs to bypass RLS and a direct session: it sends session-level SET
+# statements that a transaction pooler (Neon -pooler, PgBouncer) does not
+# support. Prefer the admin URL, then the direct URL, and refuse a pooler.
+if [[ -n "${ADMIN_DATABASE_URL:-}" ]]; then
+  DUMP_URL="$ADMIN_DATABASE_URL"
+elif [[ -n "${DATABASE_URL_UNPOOLED:-}" ]]; then
+  DUMP_URL="$DATABASE_URL_UNPOOLED"
+else
+  DUMP_URL="$DATABASE_URL"
+fi
+if [[ "$DUMP_URL" == *-pooler.* || "$DUMP_URL" == *pgbouncer=true* || "$DUMP_URL" == *pool_mode=transaction* ]]; then
+  echo "backup failed: dump URL points at a pooled endpoint; set ADMIN_DATABASE_URL or DATABASE_URL_UNPOOLED to the direct connection string" >&2
+  exit 1
+fi
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/skulapp}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 

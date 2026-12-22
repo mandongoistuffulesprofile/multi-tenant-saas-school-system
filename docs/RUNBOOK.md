@@ -56,7 +56,7 @@ On the host, `infrastructure/docker/.env.prod` must exist with mode `0600`. The 
 | Key in `.env.prod` | Notes |
 | --- | --- |
 | `DATABASE_URL` | API database URL. Use an external URL or the bundled Postgres URL. |
-| `DATABASE_URL_UNPOOLED` | Optional direct URL for migrations when `DATABASE_URL` uses a pooler. |
+| `DATABASE_URL_UNPOOLED` | Optional direct URL for migrations, backups and one-shot tools when `DATABASE_URL` uses a pooler. |
 | `ADMIN_DATABASE_URL` | Superuser or BYPASSRLS URL. Required for dumps and role provisioning. |
 | `REDIS_URL` | API Redis URL. Use an external URL or `redis://redis:6379/0`. |
 | `BACKUP_S3` | S3 or R2 prefix for off-host dumps, e.g. `s3://bucket/skulapp`. |

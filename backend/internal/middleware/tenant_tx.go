@@ -71,7 +71,7 @@ func tenantSchoolStatus(ctx context.Context, db *sqlx.DB, tenantID string) (stri
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true)"); err != nil {
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true), set_config('statement_timeout', '30s', true)"); err != nil {
 		return "", err
 	}
 	var status string
@@ -87,7 +87,7 @@ func tenantSubscriptionExpired(ctx context.Context, db *sqlx.DB, tenantID string
 		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true)`, tenantID); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.current_tenant_id', $1, true), set_config('statement_timeout', '30s', true)`, tenantID); err != nil {
 		return false, err
 	}
 	var expired bool
@@ -207,7 +207,12 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 			}
 		}
 
-		if _, err := tx.ExecContext(c.Request.Context(), "SELECT set_config('app.current_tenant_id', $1, true)", tenantID); err != nil {
+		// Transaction-local guards also cover pooled connections (Neon -pooler /
+		// PgBouncer transaction mode), where session-level SET is not safe.
+		if _, err := tx.ExecContext(c.Request.Context(),
+			"SELECT set_config('app.current_tenant_id', $1, true), set_config('statement_timeout', '30s', true), set_config('idle_in_transaction_session_timeout', '600s', true)",
+			tenantID,
+		); err != nil {
 			tx.Rollback()
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "failed to set tenant context"})
 			return

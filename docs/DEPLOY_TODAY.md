@@ -8,7 +8,7 @@
 ## 1) Pre-deploy config (must be set)
 - `APP_ENV=production`
 - `DATABASE_URL=<Neon pooled connection string, sslmode=require>` (use pooler endpoint for API/workers, or the bundled Postgres URL)
-- `DATABASE_URL_UNPOOLED=<Neon direct connection string>` (optional; used by migrations when `DATABASE_URL` is pooled)
+- `DATABASE_URL_UNPOOLED=<Neon direct connection string>` (used by migrations, backups, restore and one-shot tools when `DATABASE_URL` is pooled; `pg_dump` refuses a `-pooler` host)
 - `ADMIN_DATABASE_URL=<superuser or BYPASSRLS URL>` (required for host backups and role provisioning)
 - `BACKUP_S3=<s3://bucket/prefix>` (required for off-host backups)
 - `AWS_ACCESS_KEY_ID=<backup bucket access key>`
@@ -25,13 +25,13 @@
 ## 2) Migrations (single job per deploy)
 ```bash
 cd backend
-DATABASE_URL="$DATABASE_URL" APP_ENV=production go run ./cmd/migrate -dir ../migrations
+DATABASE_URL_UNPOOLED="$DATABASE_URL_UNPOOLED" APP_ENV=production go run ./cmd/migrate -dir ../migrations
 # dry-run check: ... -dry-run
 ```
 - Verify applied set includes `0023_schema_integrity_hardening.sql` and later migrations. Take a backup **before** applying new migrations.
 
 ## 3) Backups to Cloudflare R2 (S3-compatible) — do before onboarding
-`scripts/backup.sh` supports S3-compatible upload (`aws s3 cp`) and writes `.sha256`.
+`scripts/backup.sh` supports S3-compatible upload (`aws s3 cp`) and writes `.sha256`. For a pooled Neon database, set `ADMIN_DATABASE_URL` (direct, BYPASSRLS) and/or `DATABASE_URL_UNPOOLED` (direct); the script refuses a pooled host.
 
 Example (configure AWS CLI for R2):
 ```bash
