@@ -1,6 +1,11 @@
 package auth
 
-import "testing"
+import (
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
 
 func TestSchoolCodeFromHost(t *testing.T) {
 	t.Setenv("PLATFORM_DOMAIN", "termly.co.ke")
@@ -35,6 +40,34 @@ func TestSchoolCodeFromHostWithoutPlatformDomain(t *testing.T) {
 	t.Setenv("PLATFORM_DOMAIN", "")
 	if got := schoolCodeFromHost("mandongoi.termly.co.ke"); got != "" {
 		t.Fatalf("schoolCodeFromHost with no platform domain = %q, want empty", got)
+	}
+}
+
+func TestRequestSchoolCodeUsesForwardedHostFromWorker(t *testing.T) {
+	t.Setenv("PLATFORM_DOMAIN", "termly.co.ke")
+	gin.SetMode(gin.TestMode)
+
+	cases := []struct {
+		forwarded string
+		want      string
+	}{
+		{"Kitui-Central.termly.co.ke", "kitui-central"},
+		{"mandongoi.termly.co.ke, proxy.internal", "mandongoi"},
+		{"api.termly.co.ke", ""},
+		{"termly.co.ke", ""},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest("POST", "https://api.termly.co.ke/api/v1/auth/login", nil)
+		req.Host = "api.termly.co.ke"
+		if tc.forwarded != "" {
+			req.Header.Set("X-Forwarded-Host", tc.forwarded)
+		}
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = req
+		if got := requestSchoolCode(c); got != tc.want {
+			t.Errorf("requestSchoolCode(X-Forwarded-Host=%q) = %q, want %q", tc.forwarded, got, tc.want)
+		}
 	}
 }
 

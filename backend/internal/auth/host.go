@@ -44,12 +44,21 @@ func schoolCodeFromHost(host string) string {
 	return label
 }
 
-// requestSchoolCode reads the school host from the request. Caddy forwards the
-// original Host header unchanged; X-Forwarded-Host is not trusted here because
-// a client could set it.
+// requestSchoolCode reads the school host from the request. Direct deployments
+// (and local development) keep the original Host header. When the Cloudflare
+// Worker proxies a school subdomain to api.termly.co.ke, the Host is the API
+// host, so the Worker sends the public host in X-Forwarded-Host. That header
+// only narrows access to one school (login, refresh and membership filtering);
+// a spoofed value can never widen access.
 func requestSchoolCode(c *gin.Context) string {
 	if c == nil || c.Request == nil {
 		return ""
+	}
+	if forwarded := c.GetHeader("X-Forwarded-Host"); forwarded != "" {
+		first := strings.TrimSpace(strings.Split(forwarded, ",")[0])
+		if code := schoolCodeFromHost(first); code != "" {
+			return code
+		}
 	}
 	return schoolCodeFromHost(c.Request.Host)
 }
