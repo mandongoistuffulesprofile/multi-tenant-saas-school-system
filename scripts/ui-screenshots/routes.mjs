@@ -155,6 +155,9 @@ export const routes = [
   { path: "/finance/record", skip: { reason: "redirect alias for /finance/payments?action=record" } },
   { path: "/record-payment", skip: { reason: "redirect alias for /finance/payments?action=record" } },
   { path: "/saas-admin", skip: { reason: "redirect alias for /platform/operations" } },
+  { path: "/platform/tenants/onboarding", skip: { reason: "redirect alias for /platform/onboard" } },
+  { path: "/platform/tenants/:tenantId", skip: { reason: "school overview detail route; needs a resolved tenant id" } },
+  { path: "/platform/*", skip: { reason: "redirect fallback for /platform/operations" } },
   { path: "*", skip: { reason: "not-found screen; covered by while-navigating checks" } },
 ];
 
