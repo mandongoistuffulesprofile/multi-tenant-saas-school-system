@@ -17,7 +17,7 @@ import Dialog from "../components/dialog/Dialog";
 import ConfirmDialog from "../components/dialog/ConfirmDialog";
 import Button from "../components/atoms/Button";
 import Badge from "../components/atoms/Badge";
-import { KPIStatCard } from "../components/atoms/Card";
+import { KPIStatCard, KPIStrip } from "../components/atoms/Card";
 import { FormField } from "../components/molecules/FormField";
 
 type WizardField = "name" | "slug" | "email" | "phone";
@@ -357,31 +357,35 @@ export const SaaSAdminDesk: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Row — matches Operations Centre & Subscriptions light surface */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Strip — unified hairline layout across Platform and Tenant consoles */}
+      <KPIStrip columns={4}>
         <KPIStatCard
+          bare
           title={t("saas_desk.metric_schools")}
           value={t("saas_desk.metric_schools_value", { count: tenants.length })}
-          subtitle={loading ? "Syncing…" : undefined}
+          footnote={loading ? "Syncing…" : undefined}
           icon={Building2}
         />
         <KPIStatCard
+          bare
           title={t("saas_desk.metric_learners")}
           value={totalLearners.toLocaleString()}
           icon={Users}
         />
         <KPIStatCard
+          bare
           title={t("saas_desk.metric_mrr")}
           value={formatKESCompact(totalProjectedRevenue)}
           subtitle="/term"
           icon={CreditCard}
         />
         <KPIStatCard
+          bare
           title={t("saas_desk.metric_staff")}
           value={totalStaff.toLocaleString()}
           icon={UserCog}
         />
-      </div>
+      </KPIStrip>
 
       {licenseConflict && (
         <div
@@ -403,9 +407,9 @@ export const SaaSAdminDesk: React.FC = () => {
       )}
 
       {/* Tenants Table */}
-      <div className="card overflow-hidden">
-        <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3 text-xs">
-          <span className="font-semibold text-slate-900">{t("saas_desk.registry_title")}</span>
+      <div className="card">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+          <span className="text-sm font-semibold text-slate-900">{t("saas_desk.registry_title")}</span>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"
@@ -413,13 +417,13 @@ export const SaaSAdminDesk: React.FC = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("saas_desk.search_placeholder")}
               aria-label={t("saas_desk.search_placeholder")}
-              className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+              className="input-field w-52 py-1.5 text-xs"
             />
-            <span className="text-slate-600 tabular-nums">{t("saas_desk.showing", { count: filteredTenants.length })}</span>
+            <span className="text-xs text-slate-500 tabular-nums">{t("saas_desk.showing", { count: filteredTenants.length })}</span>
             {lastLoadedAt !== null && (
               <span
                 title={t("saas_desk.read_at", { time: new Date(lastLoadedAt).toLocaleTimeString() })}
-                className={`text-xs font-medium ${now - lastLoadedAt > 60_000 ? "text-amber-700" : "text-slate-500"}`}
+                className={`text-xs ${now - lastLoadedAt > 60_000 ? "text-warning-700 font-medium" : "text-slate-500"}`}
               >
                 {t("saas_desk.read_prefix")} {describeRegistryAge(now - lastLoadedAt, t)}
                 {now - lastLoadedAt > 60_000 ? ` ${t("saas_desk.stale")}` : ""}
@@ -438,16 +442,16 @@ export const SaaSAdminDesk: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50/75 text-xs font-medium text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="p-3.5">{t("saas_desk.col_school")}</th>
-                <th className="p-3.5">{t("saas_desk.col_county")}</th>
-                <th className="p-3.5">{t("saas_desk.col_type")}</th>
-                <th className="p-3.5">{t("saas_desk.col_learners")}</th>
-                <th className="p-3.5">Setup</th>
-                <th className="p-3.5">{t("saas_desk.col_licence")}</th>
-                <th className="p-3.5 text-right">{t("saas_desk.col_actions")}</th>
+                <th className="px-5 py-2.5 font-medium">{t("saas_desk.col_school")}</th>
+                <th className="px-5 py-2.5 font-medium">{t("saas_desk.col_county")}</th>
+                <th className="px-5 py-2.5 font-medium">{t("saas_desk.col_type")}</th>
+                <th className="px-5 py-2.5 font-medium text-right">{t("saas_desk.col_learners")}</th>
+                <th className="px-5 py-2.5 font-medium">Setup</th>
+                <th className="px-5 py-2.5 font-medium">{t("saas_desk.col_licence")}</th>
+                <th className="px-5 py-2.5 font-medium text-right">{t("saas_desk.col_actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -463,47 +467,47 @@ export const SaaSAdminDesk: React.FC = () => {
                   const prog = describeOnboardingProgress(tenant.onboarding_status, tenant.onboarding_step);
                   return (
                     <tr key={tenant.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="p-3.5">
-                        <div className="font-semibold text-slate-900">{tenant.name}</div>
+                      <td className="px-5 py-3.5">
+                        <div className="font-medium text-slate-900">{tenant.name}</div>
                         <div className="text-xs font-mono text-slate-500">{schoolHost(tenant.slug)}</div>
                       </td>
-                      <td className="p-3.5 text-slate-700">{tenant.county || "—"}</td>
-                      <td className="p-3.5">
+                      <td className="px-5 py-3.5 text-slate-600">{tenant.county || "—"}</td>
+                      <td className="px-5 py-3.5">
                         <Badge variant="default">
                           {tenant.category === "PUBLIC_COMPREHENSIVE"
                             ? t("saas_desk.type_public")
                             : t("saas_desk.type_private")}
                         </Badge>
                       </td>
-                      <td className="p-3.5 font-mono tabular-nums font-medium text-slate-900">
+                      <td className="px-5 py-3.5 text-right font-mono tabular-nums text-slate-900">
                         {tenant.learner_count.toLocaleString()}
                       </td>
-                      <td className="p-3.5 min-w-[140px]">
-                        <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
+                      <td className="px-5 py-3.5 min-w-[150px]">
+                        <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
                           <span>{prog.label}</span>
-                          <span className="tabular-nums font-medium">{prog.percent}%</span>
+                          <span className="tabular-nums font-medium text-slate-700">{prog.percent}%</span>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                           <div
-                            className={`h-full transition-all ${
+                            className={`h-full rounded-full transition-all duration-300 ${
                               prog.variant === "success"
-                                ? "bg-emerald-600"
+                                ? "bg-success"
                                 : prog.variant === "info"
-                                  ? "bg-blue-600"
+                                  ? "bg-brand-800"
                                   : prog.variant === "warning"
-                                    ? "bg-amber-500"
-                                    : "bg-slate-400"
+                                    ? "bg-warning"
+                                    : "bg-slate-300"
                             }`}
                             style={{ width: `${prog.percent}%` }}
                           />
                         </div>
                       </td>
-                      <td className="p-3.5">
+                      <td className="px-5 py-3.5">
                         <button
                           type="button"
                           onClick={() => setPendingStatusChange({ tenant, next: nextStatus })}
                           title="Click to change school access status"
-                          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded-md"
+                          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
                         >
                           <Badge
                             variant={
@@ -522,16 +526,18 @@ export const SaaSAdminDesk: React.FC = () => {
                           </Badge>
                         </button>
                       </td>
-                      <td className="p-3.5 text-right whitespace-nowrap space-x-2">
-                        <Link
-                          to={`/platform/tenants/${encodeURIComponent(tenant.id)}/setup`}
-                          className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg"
-                        >
-                          {t("saas_desk.setup")}
-                        </Link>
-                        <Button size="sm" variant="secondary" onClick={() => openImpersonation(tenant)}>
-                          {t("saas_desk.login_as")}
-                        </Button>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <Link
+                            to={`/platform/tenants/${encodeURIComponent(tenant.id)}/setup`}
+                            className="inline-flex items-center h-8 px-3 text-xs font-medium bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg transition-colors"
+                          >
+                            {t("saas_desk.setup")}
+                          </Link>
+                          <Button size="sm" variant="secondary" onClick={() => openImpersonation(tenant)}>
+                            {t("saas_desk.login_as")}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );

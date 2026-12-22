@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Activity, Building2, CreditCard, KeyRound, ShieldAlert } from "lucide-react";
-import Card, { KPIStatCard } from "../../components/atoms/Card";
+import Card, { KPIStatCard, KPIStrip } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState, { StaleBanner } from "../../components/organisms/ViewState";
@@ -239,16 +239,16 @@ export default function OperationsCentrePage() {
   }));
 
   return (
-    <div className="p-4 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-display font-display text-slate-900">{t("saas.operations")}</h1>
+          <h1 className="text-display">{t("saas.operations")}</h1>
           <p className="text-caption mt-1">
-            Monitor gateway health, school usage, and handle verified staff password assistance.
+            Gateway health, platform usage, and staff password assistance.
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
-          Refresh Telemetry
+          Refresh
         </Button>
       </div>
 
@@ -263,13 +263,13 @@ export default function OperationsCentrePage() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="flex items-start gap-3 rounded-xl border border-warning/25 bg-warning-50 px-4 py-3 text-sm text-warning-700"
         >
           <Badge variant="warning" className="mt-0.5 tabular-nums">
             {pendingHelp} pending
           </Badge>
           <div>
-            <strong>
+            <strong className="font-semibold">
               {pendingHelp} user{pendingHelp === 1 ? "" : "s"} requested password help.
             </strong>{" "}
             Call the school's official phone line to confirm identity before generating a one-time code below.
@@ -277,61 +277,70 @@ export default function OperationsCentrePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <KPIStatCard title="Active Schools" value={activeTenants} icon={Building2} />
+      <KPIStrip columns={5}>
+        <KPIStatCard bare title="Active schools" value={activeTenants} icon={Building2} to="/platform/tenants" />
         <KPIStatCard
-          title="API Success Rate"
+          bare
+          title="API success rate"
           value={apiSuccess != null ? `${apiSuccess}%` : "—"}
-          subtitle={apiSuccess == null ? "No traffic yet" : undefined}
+          footnote={apiSuccess == null ? "No traffic yet" : undefined}
           icon={Activity}
+          to="/platform/integrations"
         />
         <KPIStatCard
-          title="Termly Revenue"
+          bare
+          title="Termly revenue"
           value={formatKESCompact(termlyRevenue)}
           icon={CreditCard}
+          to="/platform/subscriptions"
         />
         <KPIStatCard
-          title="Gateway Alerts"
+          bare
+          title="Gateway alerts"
           value={alerts}
+          tone={alerts > 0 ? "warning" : "default"}
           trend={alerts > 0 ? { label: "providers degraded", value: alerts, positive: false } : undefined}
           icon={ShieldAlert}
+          to="/platform/integrations"
         />
         <KPIStatCard
-          title="Password Help"
+          bare
+          title="Password help"
           value={pendingHelp}
-          trend={pendingHelp > 0 ? { label: "awaiting verification", value: pendingHelp, positive: false } : undefined}
+          tone={pendingHelp > 0 ? "warning" : "default"}
+          trend={pendingHelp > 0 ? { label: "awaiting review", value: pendingHelp, positive: false } : undefined}
           icon={KeyRound}
         />
-      </div>
+      </KPIStrip>
 
       {latestUsage && (
-        <Card className="p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 className="text-subheading text-slate-900">Active Platform Usage Snapshot</h2>
-            <span className="text-xs font-mono text-slate-500">Period: {latestUsage.period_month}</span>
+        <Card padded={false}>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+            <h2 className="text-heading">Usage snapshot</h2>
+            <span className="text-xs font-mono text-slate-500">{latestUsage.period_month}</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-            <div>
-              <span className="text-xs text-slate-500 block">Learners Synced</span>
-              <span className="font-semibold font-mono tabular-nums text-slate-900">
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-slate-200">
+            <div className="px-5 py-3.5">
+              <span className="text-xs text-slate-500 block">Learners synced</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
                 {Number(latestUsage.active_learners ?? 0).toLocaleString()}
               </span>
             </div>
-            <div>
-              <span className="text-xs text-slate-500 block">SMS Dispatched</span>
-              <span className="font-semibold font-mono tabular-nums text-slate-900">
+            <div className="px-5 py-3.5">
+              <span className="text-xs text-slate-500 block">SMS dispatched</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
                 {Number(latestUsage.sms_sent ?? 0).toLocaleString()}
               </span>
             </div>
-            <div>
-              <span className="text-xs text-slate-500 block">Assessments Saved</span>
-              <span className="font-semibold font-mono tabular-nums text-slate-900">
+            <div className="px-5 py-3.5">
+              <span className="text-xs text-slate-500 block">Assessments saved</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
                 {Number(latestUsage.assessments_recorded ?? 0).toLocaleString()}
               </span>
             </div>
-            <div>
-              <span className="text-xs text-slate-500 block">Payments Processed</span>
-              <span className="font-semibold font-mono tabular-nums text-slate-900">
+            <div className="px-5 py-3.5">
+              <span className="text-xs text-slate-500 block">Payments processed</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
                 {Number(latestUsage.payments_processed ?? 0).toLocaleString()}
               </span>
             </div>
@@ -339,80 +348,81 @@ export default function OperationsCentrePage() {
         </Card>
       )}
 
-      <Card className="p-4 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-heading">Password Assistance</h3>
-            <p className="text-sm text-slate-600 mt-1">
-              Last resort when a user cannot answer their security questions. Always verify identity out-of-band before issuing a code.
+      <Card padded={false}>
+        <div className="px-5 py-4 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-heading">Password assistance</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Last resort when a user cannot answer security questions. Verify identity by phone before issuing a code.
+              </p>
+            </div>
+            <div className="segmented-control" role="group" aria-label="Filter password assistance requests">
+              {([
+                { id: "ALL", label: `All (${assistance.length})` },
+                { id: "PENDING", label: `Pending (${pendingCount})` },
+                { id: "RESOLVED", label: `Resolved (${resolvedCount})` },
+              ] as const).map((flt) => (
+                <button
+                  key={flt.id}
+                  type="button"
+                  onClick={() => setAssistFilter(flt.id)}
+                  className={`segmented-tab ${
+                    assistFilter === flt.id ? "segmented-tab-active" : "segmented-tab-idle"
+                  }`}
+                >
+                  {flt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {assistError && (
+            <p className="text-sm text-danger" role="alert">
+              {assistError}
             </p>
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {([
-              { id: "ALL", label: `All (${assistance.length})` },
-              { id: "PENDING", label: `Pending (${pendingCount})` },
-              { id: "RESOLVED", label: `Resolved (${resolvedCount})` },
-            ] as const).map((flt) => (
-              <button
-                key={flt.id}
-                type="button"
-                onClick={() => setAssistFilter(flt.id)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md border tabular-nums ${
-                  assistFilter === flt.id
-                    ? "bg-brand-800 text-white border-brand-800"
-                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                }`}
-              >
-                {flt.label}
-              </button>
-            ))}
-          </div>
+          )}
+
+          {issued && (
+            <div className="rounded-lg border border-success/25 bg-success-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">One-time reset code for {issued.identifier}</p>
+                  <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-success">{issued.code}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" onClick={copyCode}>
+                    {copied ? "Copied" : "Copy code"}
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setIssued(null)}>
+                    Done
+                  </Button>
+                </div>
+              </div>
+              <p className="mt-2.5 text-xs text-slate-700">
+                Share only with the verified staff member. Expires in {issued.expires_in_minutes} minutes (
+                {new Date(issued.expires_at).toLocaleTimeString()}) and works once.
+              </p>
+            </div>
+          )}
+
+          <form onSubmit={handleLookupSubmit} className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              className="input-field sm:flex-1"
+              placeholder="Issue a code directly by email or Kenyan phone number"
+              aria-label="User email or phone number"
+              value={lookup}
+              onChange={(e) => setLookup(e.target.value)}
+            />
+            <Button type="submit" variant="secondary" disabled={issuing}>
+              Issue support code
+            </Button>
+          </form>
         </div>
 
-        {assistError && (
-          <p className="text-sm text-red-600" role="alert">
-            {assistError}
-          </p>
-        )}
-
-        {issued && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">One-time reset code for {issued.identifier}</p>
-                <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-emerald-800">{issued.code}</p>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="secondary" onClick={copyCode}>
-                  {copied ? "Copied" : "Copy code"}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => setIssued(null)}>
-                  Done
-                </Button>
-              </div>
-            </div>
-            <p className="mt-3 text-xs text-slate-700">
-              Share this code only with the verified staff member. Expires in {issued.expires_in_minutes} minutes (
-              {new Date(issued.expires_at).toLocaleTimeString()}) and works once.
-            </p>
-          </div>
-        )}
-
-        <form onSubmit={handleLookupSubmit} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            className="input-field sm:flex-1"
-            placeholder="Issue a code directly by email or Kenyan phone number"
-            aria-label="User email or phone number"
-            value={lookup}
-            onChange={(e) => setLookup(e.target.value)}
-          />
-          <Button type="submit" variant="secondary" disabled={issuing}>
-            Issue Support Code
-          </Button>
-        </form>
-
         <DataTable
+          embedded
           data={filteredAssistance}
           columns={[
             { key: "identifier", header: "User" },
@@ -477,14 +487,15 @@ export default function OperationsCentrePage() {
         />
       </Card>
 
-      <Card className="p-4">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h3 className="text-heading">Integration Health</h3>
+      <Card padded={false}>
+        <div className="flex items-center justify-between gap-2 px-5 py-3.5">
+          <h2 className="text-heading">Integration health</h2>
           <Link to="/platform/integrations" className="text-xs font-medium text-brand-800 hover:underline">
             View details
           </Link>
         </div>
         <DataTable
+          embedded
           data={healthRows}
           columns={[
             { key: "name", header: t("name") },

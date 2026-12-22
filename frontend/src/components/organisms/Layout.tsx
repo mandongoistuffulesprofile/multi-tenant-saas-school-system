@@ -630,15 +630,14 @@ export default function Layout({ children }: LayoutProps) {
         }
         right={
           <div className="flex items-center gap-2.5">
-            <div className="hidden xl:flex flex-col items-end">
-              <span className="text-xs font-medium text-slate-900">{t("role")}</span>
-              <span className="text-xs text-slate-600 capitalize">{formatRoles(roles)}</span>
-            </div>
+            <span className="hidden xl:inline-block text-xs font-medium text-slate-500 capitalize whitespace-nowrap">
+              {formatRoles(roles)}
+            </span>
             <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
               <button
                 type="button"
                 onClick={toggleLang}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
                 title="Switch language English / Kiswahili"
                 aria-label="Switch language"
               >
@@ -788,22 +787,15 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
               )}
             </nav>
-            <div className="p-3 border-t border-white/10">
-              <div className="px-2 py-1 mb-2 text-[11px] text-slate-400 font-medium">
-                Powered by <span className="text-white font-semibold">Termly</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
-              >
-                {t("sign_out")}
-              </button>
+            <div className="px-4 py-3 border-t border-white/10">
+              <p className="text-xs text-slate-400">
+                Termly School Platform
+              </p>
             </div>
           </div>
         </aside>
 
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 md:p-6 print:p-0 focus:outline-none">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-5 md:p-6 lg:p-8 print:p-0 focus:outline-none">
           {showRecoveryHint && (
             <div
               role="status"

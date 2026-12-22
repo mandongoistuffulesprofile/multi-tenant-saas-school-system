@@ -46,7 +46,8 @@ export default {
         "2xl": "1rem",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15, 31, 46, 0.04), 0 1px 3px rgba(15, 31, 46, 0.06)",
+        card: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        xs: "0 1px 2px rgba(15, 23, 42, 0.05)",
       },
     },
   },

@@ -160,23 +160,20 @@ export default function TenantRegistryPage() {
   });
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-display font-display text-slate-900">{t("saas.tenants")}</h1>
+          <h1 className="text-display">{t("saas.tenants")}</h1>
           <p className="text-caption mt-1">
-            Review onboarding progress, launch school setup, or suspend and reinstate licences.
+            Review onboarding progress, launch school setup, or manage licences.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/platform/subscriptions"
-            className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-          >
+          <Link to="/platform/subscriptions" className="btn-secondary">
             Subscriptions
           </Link>
-          <Button size="sm" onClick={() => navigate("/platform/onboard")}>
-            Onboard New School
+          <Button onClick={() => navigate("/platform/onboard")}>
+            Onboard school
           </Button>
         </div>
       </div>
@@ -184,7 +181,7 @@ export default function TenantRegistryPage() {
       {conflict && (
         <div
           role="status"
-          className="p-4 bg-amber-50 border border-amber-300 text-amber-950 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
+          className="p-4 bg-warning-50 border border-warning/25 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
         >
           <p>
             <strong className="font-semibold">{conflict.schoolName}</strong> — {conflict.message}
@@ -200,8 +197,8 @@ export default function TenantRegistryPage() {
         </div>
       )}
 
-      <Card className="p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
           <input
             type="search"
             className="input-field max-w-xs"
@@ -210,21 +207,19 @@ export default function TenantRegistryPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="segmented-control flex-wrap" role="group" aria-label="Filter schools by status">
             {([
               { id: "ALL", label: `All (${countByStatus.ALL})` },
               { id: "ACTIVE", label: `Active (${countByStatus.ACTIVE})` },
-              { id: "GRACE_PERIOD", label: `Grace period (${countByStatus.GRACE_PERIOD})` },
+              { id: "GRACE_PERIOD", label: `Grace (${countByStatus.GRACE_PERIOD})` },
               { id: "SUSPENDED", label: `Suspended (${countByStatus.SUSPENDED})` },
             ] as const).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setStatusFilter(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border tabular-nums ${
-                  statusFilter === item.id
-                    ? "bg-brand-800 text-white border-brand-800"
-                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                className={`segmented-tab ${
+                  statusFilter === item.id ? "segmented-tab-active" : "segmented-tab-idle"
                 }`}
               >
                 {item.label}
@@ -234,6 +229,7 @@ export default function TenantRegistryPage() {
         </div>
 
         <DataTable
+          embedded
           data={filtered}
           columns={[
             {
@@ -263,20 +259,20 @@ export default function TenantRegistryPage() {
                 const prog = describeOnboardingProgress(row.onboarding_status, row.onboarding_step);
                 return (
                   <div className="min-w-[150px]">
-                    <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1 gap-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 mb-1 gap-2">
                       <span>{prog.label}</span>
-                      <span className="tabular-nums font-medium">{prog.percent}%</span>
+                      <span className="tabular-nums font-medium text-slate-700">{prog.percent}%</span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className={`h-full transition-all ${
+                        className={`h-full rounded-full transition-all duration-300 ${
                           prog.variant === "success"
-                            ? "bg-emerald-600"
+                            ? "bg-success"
                             : prog.variant === "info"
-                              ? "bg-blue-600"
+                              ? "bg-brand-800"
                               : prog.variant === "warning"
-                                ? "bg-amber-500"
-                                : "bg-slate-400"
+                                ? "bg-warning"
+                                : "bg-slate-300"
                         }`}
                         style={{ width: `${prog.percent}%` }}
                       />
@@ -311,7 +307,7 @@ export default function TenantRegistryPage() {
                     </Button>
                     <Button
                       size="sm"
-                      variant={nextStatus === "SUSPENDED" ? "danger" : "primary"}
+                      variant={nextStatus === "SUSPENDED" ? "danger-outline" : "primary"}
                       onClick={() =>
                         setPendingAction({
                           tenantId: row.tenant_id,

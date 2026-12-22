@@ -617,9 +617,9 @@ export default function TenantOnboardingPage() {
                 return (
                   <label
                     key={plan.code}
-                    className={`relative cursor-pointer p-4 rounded-xl border-2 transition-colors ${
+                    className={`relative cursor-pointer p-4 rounded-xl border transition-colors ${
                       selected
-                        ? "border-brand-800 bg-brand-50/40"
+                        ? "border-brand-800 ring-1 ring-brand-800 bg-brand-50/30"
                         : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >

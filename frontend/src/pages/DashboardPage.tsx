@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowRight,
   BarChart3,
   CalendarCheck,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   CreditCard,
   FileText,
@@ -13,7 +13,6 @@ import {
   Receipt,
   RefreshCw,
   Send,
-  ShieldAlert,
   Smartphone,
   TriangleAlert,
   Users,
@@ -25,6 +24,9 @@ import { ACADEMIC_ROLES, FINANCE_ROLES, SCHOOL_ADMIN_ROLES } from "../lib/roles"
 import ViewState, { StaleBanner } from "../components/organisms/ViewState";
 import GettingStartedChecklist from "../components/organisms/GettingStartedChecklist";
 import Dialog from "../components/dialog/Dialog";
+import Card, { KPIStatCard, KPIStrip } from "../components/atoms/Card";
+import Badge from "../components/atoms/Badge";
+import Button from "../components/atoms/Button";
 import HelpTip from "../components/atoms/HelpTip";
 import { useToast } from "../components/toast/ToastProvider";
 import { formatKES } from "../utils/currency";
@@ -120,15 +122,23 @@ function dateLabel(value?: string) {
     : date.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function statusBadge(status: string) {
+function statusVariant(status: string): "success" | "warning" | "danger" {
   const normalized = status.toUpperCase();
   if (normalized === "ALLOCATED" || normalized === "PUBLISHED" || normalized === "COMPLETED") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-800";
+    return "success";
   }
   if (normalized === "FAILED" || normalized === "ERROR") {
-    return "border-red-200 bg-red-50 text-red-800";
+    return "danger";
   }
-  return "border-amber-200 bg-amber-50 text-amber-900";
+  return "warning";
+}
+
+function statusLabel(status: string): string {
+  const normalized = status.toUpperCase();
+  if (normalized === "SUSPENSE") return "Needs review";
+  if (normalized === "ALLOCATED") return "Allocated";
+  if (normalized === "FAILED") return "Failed";
+  return normalized.charAt(0) + normalized.slice(1).toLowerCase();
 }
 
 export default function DashboardPage() {
@@ -167,8 +177,6 @@ export default function DashboardPage() {
     if (initial) setLoading(true);
     else setRefreshing(true);
 
-    // The dashboard only needs the count. X-Total-Count gives the whole school
-    // total without downloading the register (the list endpoint caps at 200).
     const learnerTotal = api
       .get("/learners", { params: { limit: 1 } })
       .then((res) => ({
@@ -239,8 +247,9 @@ export default function DashboardPage() {
     }
 
     const failed = results.filter((r) => !r.ok);
-    // Nothing came back at all: this is a failure, not a quiet empty school.
-    const refused = results.length > 0 && results.every((r) => !r.ok) &&
+    const refused =
+      results.length > 0 &&
+      results.every((r) => !r.ok) &&
       failed.some((r) => r.status === 401 || r.status === 403);
     setForbidden(refused);
     setLoadFailed(results.length > 0 && results.every((r) => !r.ok) && !refused);
@@ -255,7 +264,6 @@ export default function DashboardPage() {
       return;
     }
     void load(true);
-    // Role set is stable for the session; reload only when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSaasAdmin, isParent, canFinance, canAcademic]);
 
@@ -292,10 +300,9 @@ export default function DashboardPage() {
         body_text: reminderBody.trim() || undefined,
       });
       const queued = Number(res.data?.queued || 0);
-      toast(
-        `Queued ${queued} reminder${queued === 1 ? "" : "s"} to primary guardians`,
-        { type: queued > 0 ? "success" : "warning" }
-      );
+      toast(`Queued ${queued} reminder${queued === 1 ? "" : "s"} to primary guardians`, {
+        type: queued > 0 ? "success" : "warning",
+      });
       setReminderOpen(false);
     } catch (err: any) {
       toast(err.response?.data?.message || "Could not queue reminders", { type: "error" });
@@ -339,23 +346,23 @@ export default function DashboardPage() {
   // ---------- Parent variant ----------
   if (isParent) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-[1400px] space-y-6">
         <div>
           <h1 className="text-display">{t("dashboard")}</h1>
-          <p className="text-body">Follow your children’s fees, attendance and progress.</p>
+          <p className="mt-1 text-caption">Follow your children’s fees, attendance and progress.</p>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Link to="/parent" className="card block p-6 text-center hover:border-brand-800">
-            <Users className="mx-auto mb-2 h-9 w-9 stroke-[1.5] text-brand-800" />
-            <div className="text-heading mt-2">My Children</div>
+        <div className="card grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <Link to="/parent" className="flex flex-col items-center p-6 text-center transition-colors hover:bg-slate-50/70">
+            <Users className="mb-2 h-6 w-6 stroke-[1.5] text-slate-500" />
+            <div className="text-heading">My Children</div>
           </Link>
-          <Link to="/parent/fees" className="card block p-6 text-center hover:border-brand-800">
-            <CreditCard className="mx-auto mb-2 h-9 w-9 stroke-[1.5] text-brand-800" />
-            <div className="text-heading mt-2">Fees</div>
+          <Link to="/parent/fees" className="flex flex-col items-center p-6 text-center transition-colors hover:bg-slate-50/70">
+            <CreditCard className="mb-2 h-6 w-6 stroke-[1.5] text-slate-500" />
+            <div className="text-heading">Fees</div>
           </Link>
-          <Link to="/parent/notices" className="card block p-6 text-center hover:border-brand-800">
-            <Receipt className="mx-auto mb-2 h-9 w-9 stroke-[1.5] text-brand-800" />
-            <div className="text-heading mt-2">Notices</div>
+          <Link to="/parent/notices" className="flex flex-col items-center p-6 text-center transition-colors hover:bg-slate-50/70">
+            <Receipt className="mb-2 h-6 w-6 stroke-[1.5] text-slate-500" />
+            <div className="text-heading">Notices</div>
           </Link>
         </div>
       </div>
@@ -365,25 +372,25 @@ export default function DashboardPage() {
   // ---------- Platform variant ----------
   if (isSaasAdmin) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-[1400px] space-y-6">
         <div>
           <h1 className="text-display">Platform overview</h1>
-          <p className="text-body">Tenant operations, subscriptions and service health.</p>
+          <p className="mt-1 text-caption">Tenant operations, subscriptions and service health.</p>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Link to="/platform/operations" className="card block p-5 hover:border-brand-800">
-            <BarChart3 className="mb-2 h-5 w-5 text-brand-800" />
-            <div className="font-medium text-slate-900">Operations Centre</div>
+        <div className="card grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <Link to="/platform/operations" className="block p-5 transition-colors hover:bg-slate-50/70">
+            <BarChart3 className="mb-2.5 h-5 w-5 text-slate-400 stroke-[1.75]" />
+            <div className="text-sm font-semibold text-slate-900">Operations Centre</div>
             <p className="mt-1 text-xs text-slate-500">Live tenant health and onboarding state.</p>
           </Link>
-          <Link to="/platform/tenants" className="card block p-5 hover:border-brand-800">
-            <Users className="mb-2 h-5 w-5 text-brand-800" />
-            <div className="font-medium text-slate-900">Tenant Registry</div>
+          <Link to="/platform/tenants" className="block p-5 transition-colors hover:bg-slate-50/70">
+            <Users className="mb-2.5 h-5 w-5 text-slate-400 stroke-[1.75]" />
+            <div className="text-sm font-semibold text-slate-900">Tenant Registry</div>
             <p className="mt-1 text-xs text-slate-500">Schools, plans and provisioning.</p>
           </Link>
-          <Link to="/platform/subscriptions" className="card block p-5 hover:border-brand-800">
-            <FileText className="mb-2 h-5 w-5 text-brand-800" />
-            <div className="font-medium text-slate-900">Subscriptions</div>
+          <Link to="/platform/subscriptions" className="block p-5 transition-colors hover:bg-slate-50/70">
+            <FileText className="mb-2.5 h-5 w-5 text-slate-400 stroke-[1.75]" />
+            <div className="text-sm font-semibold text-slate-900">Subscriptions</div>
             <p className="mt-1 text-xs text-slate-500">Billing and plan assignments.</p>
           </Link>
         </div>
@@ -391,7 +398,7 @@ export default function DashboardPage() {
     );
   }
 
-  // ---------- School leadership cockpit ----------
+  // ---------- School leadership overview ----------
   const schoolCode = (() => {
     try {
       return localStorage.getItem("school_code") || tenantId || "—";
@@ -400,42 +407,37 @@ export default function DashboardPage() {
     }
   })();
 
+  const todayFormatted = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  const suspenseCount = events.filter((e) => e.status === "SUSPENSE").length;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+    <div className="mx-auto max-w-[1400px] space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-700">
-            {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} · {schoolCode}
+          <p className="text-xs text-slate-500">
+            {todayFormatted} · <span className="font-mono">{schoolCode}</span>
           </p>
-          <h1 className="mt-1 text-display">School command centre</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Fees, reconciliation and CBC readiness in one operating view.
-          </p>
+          <h1 className="mt-1 text-display">Overview</h1>
+          <p className="mt-1 text-caption">Fees, M-Pesa receipts, and academic reporting.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+          <Button variant="secondary" onClick={() => void load()} disabled={refreshing}>
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Refreshing…" : "Refresh"}
-          </button>
+          </Button>
+          <Link to="/learners?action=new" className="btn-secondary">
+            <Plus className="h-3.5 w-3.5" /> Add learner
+          </Link>
           {canFinance && (
-            <Link
-              to="/finance/payments?action=record"
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-brand-900"
-            >
-              <CreditCard className="h-4 w-4" /> Record payment
+            <Link to="/finance/payments?action=record" className="btn-primary">
+              <CreditCard className="h-3.5 w-3.5" /> Record payment
             </Link>
           )}
-          <Link
-            to="/learners?action=new"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <Plus className="h-4 w-4" /> Add learner
-          </Link>
         </div>
       </div>
 
@@ -446,7 +448,6 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* First-run checklist: derived from real server counts with manual collapse. */}
       {(canFinance || canAcademic) && (
         <GettingStartedChecklist
           storageKey={`onboarding:${tenantId || schoolCode}:v1`}
@@ -460,290 +461,302 @@ export default function DashboardPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <KPIStrip columns={4}>
         {canFinance ? (
           <>
-        <Metric
-          label="Fees collected"
-          value={formatKES(finance.collected)}
-          hint="Total amount paid against invoices in this school. The collection rate compares collected against collected plus outstanding."
-          icon={<Wallet className="h-4 w-4" />}
-          footnote={`${Math.round(finance.collection_rate)}% collection rate`}
-        />
-        <Metric
-          label="Outstanding fees"
-          value={formatKES(finance.outstanding)}
-          hint="Sum of amount_outstanding across all invoices. Arrears below are grouped by the server's balance bands."
-          icon={<TriangleAlert className="h-4 w-4" />}
-          tone="warning"
-          footnote={`${arrears.length} learner${arrears.length === 1 ? "" : "s"} in arrears`}
-        />
-        <Metric
-          label="Unmatched receipts"
-          value={String(finance.unmatched_count || 0)}
-          hint="M-Pesa transactions recorded by the school that are not yet matched to an invoice. Match them from Reconciliation."
-          icon={<Smartphone className="h-4 w-4" />}
-          tone={finance.unmatched_count > 0 ? "warning" : "default"}
-          footnote={`${events.filter((e) => e.status === "SUSPENSE").length} inbox receipt(s) awaiting review`}
-        />
-        <Metric
-          label="Report cards published"
-          value={`${publishedCards}/${cards.length}`}
-          hint="Published report cards are visible to linked guardians. Draft cards remain internal until a run is published."
-          icon={<ClipboardList className="h-4 w-4" />}
-          footnote={cards.length ? `${reportPercent}% of generated cards published` : "No cards generated yet"}
-        />
+            <KPIStatCard
+              bare
+              title="Fees collected"
+              value={formatKES(finance.collected)}
+              hint="Total amount paid against invoices in this school. The collection rate compares collected against collected plus outstanding."
+              icon={Wallet}
+              footnote={`${Math.round(finance.collection_rate)}% collection rate`}
+              to="/finance/payments"
+            />
+            <KPIStatCard
+              bare
+              title="Outstanding fees"
+              value={formatKES(finance.outstanding)}
+              hint="Total unpaid balance across all issued invoices."
+              icon={TriangleAlert}
+              tone={finance.outstanding > 0 ? "warning" : "default"}
+              footnote={`${arrears.length} learner${arrears.length === 1 ? "" : "s"} in arrears`}
+              to="/finance/invoices"
+            />
+            <KPIStatCard
+              bare
+              title="Unmatched receipts"
+              value={String(finance.unmatched_count || 0)}
+              hint="M-Pesa receipts not yet matched to a learner invoice. Review and match them from Reconciliation."
+              icon={Smartphone}
+              tone={finance.unmatched_count > 0 ? "warning" : "default"}
+              footnote={`${suspenseCount} awaiting review`}
+              to="/finance/reconciliation"
+            />
+            <KPIStatCard
+              bare
+              title="Report cards published"
+              value={`${publishedCards}/${cards.length}`}
+              hint="Published report cards are visible to linked guardians. Draft cards remain internal until a run is published."
+              icon={ClipboardList}
+              footnote={cards.length ? `${reportPercent}% published` : "No cards generated yet"}
+              to="/reports"
+            />
           </>
         ) : (
           <>
-            <Metric
-              label="Learners"
-              value={String(counts.learners)}
+            <KPIStatCard
+              bare
+              title="Learners"
+              value={counts.learners.toLocaleString()}
               hint="Active learners visible to this school account."
-              icon={<Users className="h-4 w-4" />}
-              footnote="Enrolled learner records"
+              icon={Users}
+              footnote="Enrolled records"
+              to="/learners"
             />
-            <Metric
-              label="Staff"
-              value={String(counts.staff)}
+            <KPIStatCard
+              bare
+              title="Staff"
+              value={counts.staff.toLocaleString()}
               hint="Staff profiles recorded for this school."
-              icon={<Users className="h-4 w-4" />}
+              icon={Users}
               footnote="Staff on record"
+              to="/staff"
             />
-            <Metric
-              label="Open assessments"
-              value={String(counts.assessments)}
+            <KPIStatCard
+              bare
+              title="Open assessments"
+              value={counts.assessments.toLocaleString()}
               hint="Assessment events currently open for evidence capture."
-              icon={<ClipboardList className="h-4 w-4" />}
-              footnote="Events accepting results"
+              icon={ClipboardList}
+              footnote="Accepting results"
+              to="/assessment"
             />
-            <Metric
-              label="Report cards published"
+            <KPIStatCard
+              bare
+              title="Report cards published"
               value={`${publishedCards}/${cards.length}`}
               hint="Published report cards are visible to linked guardians."
-              icon={<FileText className="h-4 w-4" />}
-              footnote={cards.length ? `${reportPercent}% of generated cards published` : "No cards generated yet"}
+              icon={FileText}
+              footnote={cards.length ? `${reportPercent}% published` : "No cards generated yet"}
+              to="/reports"
             />
           </>
         )}
-      </div>
+      </KPIStrip>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {canFinance && (
           <>
-        <section className="card p-5 xl:col-span-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-1 text-heading">
-                Fee recovery radar
-                <HelpTip text="Outstanding balances grouped by the server's balance bands. The oldest due date is shown per learner; this is not a days-overdue ageing calculation." />
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Prioritise balances and send a queued SMS to primary guardians without leaving the dashboard.
-              </p>
-            </div>
-            <Link to="/finance/reconciliation" className="text-sm font-medium text-brand-800 hover:underline">
-              Open reconciliation
-            </Link>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {bandTotals.map((band) => (
-              <div key={band.key} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                <div className="text-xs font-medium text-slate-600">{band.label}</div>
-                <div className="mt-1 text-lg font-semibold text-slate-900 tabular-nums">{formatKES(band.amount)}</div>
-                <div className="text-xs text-slate-600 tabular-nums">{band.count} learner{band.count === 1 ? "" : "s"}</div>
+            <Card padded={false} className="xl:col-span-2 flex flex-col">
+              <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+                <div>
+                  <h2 className="flex items-center gap-1.5 text-heading">
+                    Fee balances
+                    <HelpTip text="Outstanding balances grouped by amount band. The oldest due date is shown per learner." />
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Balances by band and learners with the largest overdue amounts.
+                  </p>
+                </div>
+                <Link to="/finance/reconciliation" className="text-xs font-medium text-brand-800 hover:underline whitespace-nowrap">
+                  Open reconciliation
+                </Link>
               </div>
-            ))}
-          </div>
 
-          <div className="mt-5 overflow-hidden rounded-lg border border-slate-200">
-            {arrears.length === 0 ? (
-              <div className="px-4 py-8 text-center">
-                <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-600" />
-                <p className="mt-2 text-sm font-medium text-slate-800">No outstanding balances</p>
-                <p className="mt-1 text-xs text-slate-500">Every issued invoice is settled or no invoices exist yet.</p>
+              <div className="grid grid-cols-2 border-y border-slate-200 divide-x divide-y divide-slate-200 bg-slate-50/50 lg:grid-cols-4 lg:divide-y-0">
+                {bandTotals.map((band) => (
+                  <div key={band.key} className="px-4 py-3">
+                    <div className="text-xs text-slate-500">{band.label}</div>
+                    <div className="mt-1 text-base font-semibold text-slate-900 tabular-nums">{formatKES(band.amount)}</div>
+                    <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                      {band.count} learner{band.count === 1 ? "" : "s"}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ) : (
-              <>
-                <div className="divide-y divide-slate-100 sm:hidden">
-                  {arrears.slice(0, 6).map((row) => (
-                    <div key={`card-${row.learner_id}`} className="px-4 py-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-slate-900">{row.learner_name || "Unnamed learner"}</div>
-                          <div className="font-mono text-[11px] text-slate-500">{row.admission_number || row.learner_id}</div>
-                          <div className="mt-1 text-xs text-slate-500">
-                            {[row.grade_label, row.stream_name].filter(Boolean).join(" · ") || "No class"}
-                            {row.oldest_due_date ? ` · due ${dateLabel(row.oldest_due_date)}` : ""}
+
+              <div className="flex-1">
+                {arrears.length === 0 ? (
+                  <div className="px-5 py-10 text-center">
+                    <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-600 stroke-[1.5]" />
+                    <p className="mt-2 text-sm font-medium text-slate-900">No outstanding balances</p>
+                    <p className="mt-1 text-xs text-slate-500">Every issued invoice is settled or no invoices exist yet.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="divide-y divide-slate-100 sm:hidden">
+                      {arrears.slice(0, 6).map((row) => (
+                        <div key={`card-${row.learner_id}`} className="px-5 py-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-slate-900">{row.learner_name || "Unnamed learner"}</div>
+                              <div className="font-mono text-xs text-slate-500">{row.admission_number || row.learner_id}</div>
+                              <div className="mt-1 text-xs text-slate-500">
+                                {[row.grade_label, row.stream_name].filter(Boolean).join(" · ") || "No class"}
+                                {row.oldest_due_date ? ` · due ${dateLabel(row.oldest_due_date)}` : ""}
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right text-sm font-semibold tabular-nums text-slate-900">
+                              {formatKES(row.outstanding)}
+                            </div>
                           </div>
                         </div>
-                        <div className="shrink-0 text-right font-semibold tabular-nums text-slate-900">
-                          {formatKES(row.outstanding)}
+                      ))}
+                    </div>
+                    <div className="hidden overflow-x-auto sm:block">
+                      <table className="w-full min-w-[540px] text-left text-sm">
+                        <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                          <tr>
+                            <th className="px-5 py-2.5 font-medium">Learner</th>
+                            <th className="px-5 py-2.5 font-medium">Grade</th>
+                            <th className="px-5 py-2.5 font-medium text-right">Outstanding</th>
+                            <th className="px-5 py-2.5 font-medium">Oldest due</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {arrears.slice(0, 6).map((row) => (
+                            <tr key={row.learner_id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="px-5 py-3">
+                                <div className="font-medium text-slate-900">{row.learner_name || "Unnamed learner"}</div>
+                                <div className="font-mono text-xs text-slate-500">{row.admission_number || row.learner_id}</div>
+                              </td>
+                              <td className="px-5 py-3 text-slate-600">
+                                {[row.grade_label, row.stream_name].filter(Boolean).join(" · ") || "—"}
+                              </td>
+                              <td className="px-5 py-3 text-right font-medium tabular-nums text-slate-900">
+                                {formatKES(row.outstanding)}
+                              </td>
+                              <td className="px-5 py-3 text-slate-600 tabular-nums">{dateLabel(row.oldest_due_date)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 bg-slate-50/40">
+                <p className="text-xs text-slate-500">
+                  Reminders are queued as SMS to primary guardians.
+                </p>
+                <Button size="sm" onClick={openReminderDialog} disabled={arrears.length === 0}>
+                  <Send className="h-3.5 w-3.5" /> Send reminders
+                </Button>
+              </div>
+            </Card>
+
+            <Card padded={false} className="flex flex-col">
+              <div className="flex items-start justify-between gap-3 px-5 py-4">
+                <div>
+                  <h2 className="flex items-center gap-1.5 text-heading">
+                    M-Pesa receipts
+                    <HelpTip text="Paybill receipts arrive in the inbox first. Allocated receipts match a payment; suspense receipts need manual review." />
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">Latest paybill activity.</p>
+                </div>
+                <Link to="/finance/mpesa" className="text-xs font-medium text-brand-800 hover:underline whitespace-nowrap">
+                  Ledger
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-3 border-y border-slate-200 divide-x divide-slate-200 bg-slate-50/50">
+                <div className="px-4 py-2.5">
+                  <div className="text-xs text-slate-500">Total</div>
+                  <div className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{mpesaStats.total}</div>
+                </div>
+                <div className="px-4 py-2.5">
+                  <div className="text-xs text-slate-500">Allocated</div>
+                  <div className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{mpesaStats.allocated}</div>
+                </div>
+                <div className="px-4 py-2.5">
+                  <div className="text-xs text-slate-500">Synced</div>
+                  <div className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{mpesaStats.sync_percent}%</div>
+                </div>
+              </div>
+
+              <div className="flex-1 divide-y divide-slate-100">
+                {events.length === 0 ? (
+                  <div className="px-5 py-10 text-center">
+                    <Smartphone className="mx-auto h-6 w-6 text-slate-400 stroke-[1.5]" />
+                    <p className="mt-2 text-sm font-medium text-slate-900">No receipts yet</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Receipts appear once the paybill callback is connected and payments arrive.
+                    </p>
+                  </div>
+                ) : (
+                  events.slice(0, 4).map((event) => (
+                    <div key={event.event_id} className="flex items-center justify-between gap-3 px-5 py-3">
+                      <div className="min-w-0">
+                        <div className="truncate font-mono text-xs font-medium text-slate-900">{event.trans_id}</div>
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          {event.bill_ref || "No reference"} · {dateLabel(event.trans_time)}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-sm font-medium tabular-nums text-slate-900">{formatKES(event.amount)}</div>
+                        <div className="mt-0.5">
+                          <Badge variant={statusVariant(event.status)}>{statusLabel(event.status)}</Badge>
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-                <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-4 py-2.5 font-medium">Learner</th>
-                      <th className="px-4 py-2.5 font-medium">Grade</th>
-                      <th className="px-4 py-2.5 font-medium text-right">Outstanding</th>
-                      <th className="px-4 py-2.5 font-medium">Oldest due</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {arrears.slice(0, 6).map((row) => (
-                      <tr key={row.learner_id}>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-slate-900">{row.learner_name || "Unnamed learner"}</div>
-                          <div className="font-mono text-[11px] text-slate-500">{row.admission_number || row.learner_id}</div>
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {[row.grade_label, row.stream_name].filter(Boolean).join(" · ") || "—"}
-                        </td>
-                        <td className="px-4 py-3 text-right font-medium tabular-nums text-slate-900">
-                          {formatKES(row.outstanding)}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">{dateLabel(row.oldest_due_date)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">
-              Reminders are queued as SMS to primary guardians. Delivery depends on the configured SMS provider.
-            </p>
-            <button
-              type="button"
-              onClick={openReminderDialog}
-              disabled={arrears.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-brand-900 disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" /> Send fee reminders
-            </button>
-          </div>
-        </section>
-
-        <section className="card flex flex-col p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-1 text-heading">
-                Reconciliation feed
-                <HelpTip text="C2B receipts arrive in the durable M-Pesa inbox first. Allocated receipts already have a payment; suspense receipts still need a learner or invoice match." />
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">Latest receipts from the school paybill.</p>
-            </div>
-            <Link to="/finance/mpesa" className="text-xs font-medium text-brand-800 hover:underline">
-              Ledger
-            </Link>
-          </div>
-
-          <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">Receipts</div>
-              <div className="text-sm font-semibold text-slate-900">{mpesaStats.total}</div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">Allocated</div>
-              <div className="text-sm font-semibold text-slate-900">{mpesaStats.allocated}</div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">Synced</div>
-              <div className="text-sm font-semibold text-slate-900">{mpesaStats.sync_percent}%</div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex-1 space-y-2">
-            {events.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center">
-                <Smartphone className="mx-auto h-5 w-5 text-slate-400" />
-                <p className="mt-2 text-sm font-medium text-slate-700">No receipts yet</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Receipts appear after the Safaricom callback is configured and the first payment arrives.
-                </p>
+                  ))
+                )}
               </div>
-            ) : (
-              events.slice(0, 4).map((event) => (
-                <div key={event.event_id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <div className="truncate font-mono text-xs font-medium text-slate-800">{event.trans_id}</div>
-                    <div className="mt-0.5 text-[11px] text-slate-500">
-                      {event.bill_ref || "No reference"} · {dateLabel(event.trans_time)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-semibold tabular-nums text-slate-900">{formatKES(event.amount)}</div>
-                    <span className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusBadge(event.status)}`}>
-                      {event.status === "SUSPENSE" ? "NEEDS REVIEW" : event.status}
-                    </span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
 
-          <Link
-            to="/finance/reconciliation"
-            className="mt-4 inline-flex items-center justify-between rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <span className="inline-flex items-center gap-2"><ArrowRight className="h-4 w-4" /> Instant M-Pesa matcher</span>
-          </Link>
-        </section>
+              <Link
+                to="/finance/reconciliation"
+                className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs font-medium text-brand-800 transition-colors hover:bg-slate-50"
+              >
+                <span>Match M-Pesa receipts</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </Card>
           </>
         )}
 
-        <section className="card p-5 xl:col-span-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <Card padded={false} className="xl:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
             <div>
-              <h2 className="flex items-center gap-1 text-heading">
-                CBC compliance &amp; report cards
-                <HelpTip text="A report run generates cards from captured assessment results for the current term. Publishing releases cards to linked guardians; it does not change marks." />
+              <h2 className="flex items-center gap-1.5 text-heading">
+                Reports &amp; readiness
+                <HelpTip text="A report run generates cards from captured assessment results for the current term. Publishing releases cards to linked guardians." />
               </h2>
-              <p className="mt-1 text-sm text-slate-500">Readiness of the current reporting cycle.</p>
+              <p className="mt-0.5 text-xs text-slate-500">Current term assessment and report card progress.</p>
             </div>
             {canGenerateReports && (
-              <button
-                type="button"
-                onClick={openReportDialog}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                <FileText className="h-4 w-4" /> Generate report cards
-              </button>
+              <Button size="sm" variant="secondary" onClick={openReportDialog}>
+                <FileText className="h-3.5 w-3.5" /> Generate report cards
+              </Button>
             )}
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-lg border border-slate-200 p-4">
-              <div className="text-xs font-medium text-slate-600">Open assessments</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{counts.assessments}</div>
+          <div className="grid grid-cols-1 border-y border-slate-200 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="p-5">
+              <div className="text-xs font-medium text-slate-500">Open assessments</div>
+              <div className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">{counts.assessments}</div>
               <Link to="/assessment" className="mt-2 inline-block text-xs font-medium text-brand-800 hover:underline">
-                Review assessment events
+                Review assessments
               </Link>
             </div>
-            <div className="rounded-lg border border-slate-200 p-4">
-              <div className="text-xs font-medium text-slate-600">Attendance registers</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{counts.registers}</div>
+            <div className="p-5">
+              <div className="text-xs font-medium text-slate-500">Attendance registers</div>
+              <div className="mt-1.5 text-2xl font-semibold text-slate-900 tabular-nums">{counts.registers}</div>
               <Link to="/attendance" className="mt-2 inline-block text-xs font-medium text-brand-800 hover:underline">
                 Open attendance
               </Link>
             </div>
-            <div className="rounded-lg border border-slate-200 p-4">
-              <div className="text-xs font-medium text-slate-600">Latest report run</div>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="text-sm font-medium text-slate-900">{latestRun?.status || "No run"}</span>
+            <div className="p-5">
+              <div className="text-xs font-medium text-slate-500">Latest report run</div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="text-base font-semibold text-slate-900">
+                  {latestRun ? statusLabel(latestRun.status) : "None yet"}
+                </span>
                 {latestRun && (
-                  <span className={`rounded-md border px-2 py-0.5 text-xs font-medium tabular-nums ${statusBadge(latestRun.status)}`}>
-                    {latestRun.generated_count}/{latestRun.learner_count} cards
-                  </span>
+                  <Badge variant={statusVariant(latestRun.status)} className="tabular-nums">
+                    {latestRun.generated_count}/{latestRun.learner_count}
+                  </Badge>
                 )}
               </div>
               <Link to="/reports" className="mt-2 inline-block text-xs font-medium text-brand-800 hover:underline">
@@ -752,60 +765,82 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="mt-5">
+          <div className="px-5 py-4">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Published cards</span>
-              <span>{publishedCards} of {cards.length}</span>
+              <span>Published report cards</span>
+              <span className="tabular-nums font-medium text-slate-700">
+                {publishedCards} of {cards.length} ({reportPercent}%)
+              </span>
             </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-brand-800 transition-all" style={{ width: `${reportPercent}%` }} />
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-brand-800 transition-all duration-300"
+                style={{ width: `${reportPercent}%` }}
+              />
             </div>
             {cards.length === 0 && (
               <p className="mt-2 text-xs text-slate-500">
-                Generate a run once marks are captured; cards appear here with print and publish controls.
+                Generate a run once assessment marks are captured to print and publish cards.
               </p>
             )}
           </div>
-        </section>
+        </Card>
 
-        <section className="card p-5">
-          <h2 className="text-heading">Operating context</h2>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <dt className="flex items-center gap-2 text-slate-600"><Users className="h-4 w-4" /> Learners</dt>
-              <dd className="font-semibold text-slate-900">{counts.learners}</dd>
+        <Card padded={false} className="flex flex-col">
+          <div className="px-5 py-4">
+            <h2 className="text-heading">School summary</h2>
+          </div>
+          <dl className="divide-y divide-slate-100 border-y border-slate-200 text-sm">
+            <div className="flex items-center justify-between px-5 py-2.5">
+              <dt className="text-slate-600">Learners</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{counts.learners.toLocaleString()}</dd>
             </div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <dt className="flex items-center gap-2 text-slate-600"><Users className="h-4 w-4" /> Staff</dt>
-              <dd className="font-semibold text-slate-900">{counts.staff}</dd>
+            <div className="flex items-center justify-between px-5 py-2.5">
+              <dt className="text-slate-600">Staff</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{counts.staff.toLocaleString()}</dd>
             </div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <dt className="flex items-center gap-2 text-slate-600"><Receipt className="h-4 w-4" /> Invoices issued</dt>
-              <dd className="font-semibold text-slate-900">{finance.invoice_count}</dd>
+            <div className="flex items-center justify-between px-5 py-2.5">
+              <dt className="text-slate-600">Invoices issued</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{finance.invoice_count.toLocaleString()}</dd>
             </div>
-            <div className="flex items-center justify-between">
-              <dt className="flex items-center gap-2 text-slate-600"><CalendarCheck className="h-4 w-4" /> Registers</dt>
-              <dd className="font-semibold text-slate-900">{counts.registers}</dd>
+            <div className="flex items-center justify-between px-5 py-2.5">
+              <dt className="text-slate-600">Registers</dt>
+              <dd className="font-semibold tabular-nums text-slate-900">{counts.registers.toLocaleString()}</dd>
             </div>
           </dl>
 
-          <div className="mt-5 space-y-2">
-            <Link to="/attendance" className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50">
-              <span className="inline-flex items-center gap-2"><CalendarCheck className="h-4 w-4" /> Daily roll call</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+          <div className="divide-y divide-slate-100">
+            <Link
+              to="/attendance"
+              className="flex items-center justify-between px-5 py-3 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <CalendarCheck className="h-4 w-4 text-slate-400" /> Daily roll call
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-400" />
             </Link>
-            <Link to="/finance/payments?action=record" className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50">
-              <span className="inline-flex items-center gap-2"><CreditCard className="h-4 w-4" /> Record fee payment</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+            <Link
+              to="/finance/payments?action=record"
+              className="flex items-center justify-between px-5 py-3 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <CreditCard className="h-4 w-4 text-slate-400" /> Record fee payment
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-400" />
             </Link>
             {canAcademic && (
-              <Link to="/assessment" className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 transition hover:bg-slate-50">
-                <span className="inline-flex items-center gap-2"><ClipboardList className="h-4 w-4" /> CBC rubric entry</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+              <Link
+                to="/assessment"
+                className="flex items-center justify-between px-5 py-3 text-sm text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <ClipboardList className="h-4 w-4 text-slate-400" /> CBC rubric entry
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
               </Link>
             )}
           </div>
-        </section>
+        </Card>
       </div>
 
       <Dialog open={reminderOpen} onClose={() => setReminderOpen(false)} title="Send fee reminders" className="max-w-xl">
@@ -814,13 +849,13 @@ export default function DashboardPage() {
             Queues one SMS per selected learner to the primary guardian with a phone number on record. Learners without
             a primary payer are skipped by the server.
           </p>
-          <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-3">
+          <div className="max-h-52 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
             {arrears.slice(0, 12).map((row) => (
-              <label key={row.learner_id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex min-w-0 items-center gap-2">
+              <label key={row.learner_id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm hover:bg-slate-50 cursor-pointer">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <input
                     type="checkbox"
-                    className="rounded border-slate-300"
+                    className="h-4 w-4 rounded border-slate-300 text-brand-800"
                     checked={selectedLearners.includes(row.learner_id)}
                     onChange={(e) =>
                       setSelectedLearners((prev) =>
@@ -835,7 +870,7 @@ export default function DashboardPage() {
             ))}
           </div>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Message</span>
+            <span className="mb-1.5 block font-medium text-slate-700">Message</span>
             <textarea
               rows={4}
               className="input-field resize-none"
@@ -845,18 +880,17 @@ export default function DashboardPage() {
             />
             <span className="mt-1 block text-xs text-slate-500">Sent as-is; avoid learner names and fee amounts in SMS.</span>
           </label>
-          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4">
-            <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-sm" onClick={() => setReminderOpen(false)} disabled={sendingReminders}>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button variant="secondary" onClick={() => setReminderOpen(false)} disabled={sendingReminders}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            </Button>
+            <Button
+              loading={sendingReminders}
               onClick={() => void sendReminders()}
               disabled={sendingReminders || selectedLearners.length === 0}
             >
               {sendingReminders ? "Queuing…" : `Queue ${selectedLearners.length} reminder${selectedLearners.length === 1 ? "" : "s"}`}
-            </button>
+            </Button>
           </div>
         </div>
       </Dialog>
@@ -867,56 +901,19 @@ export default function DashboardPage() {
             Generates report cards for the current term using <strong>{defaultTemplate?.name || "the default template"}</strong>.
             Existing results are used; marks are not changed.
           </p>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <div className="rounded-lg border border-warning/25 bg-warning-50 px-3.5 py-2.5 text-xs text-warning-700">
             Cards are created as drafts. Review them in Reports before publishing to guardians.
           </div>
-          <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4">
-            <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-sm" onClick={() => setReportOpen(false)} disabled={generating}>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button variant="secondary" onClick={() => setReportOpen(false)} disabled={generating}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-              onClick={() => void generateReports()}
-              disabled={generating}
-            >
+            </Button>
+            <Button loading={generating} onClick={() => void generateReports()} disabled={generating}>
               {generating ? "Starting…" : "Generate cards"}
-            </button>
+            </Button>
           </div>
         </div>
       </Dialog>
-    </div>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  footnote,
-  hint,
-  icon,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  footnote: string;
-  hint: string;
-  icon: React.ReactNode;
-  tone?: "default" | "warning";
-}) {
-  return (
-    <div className="card p-4">
-      <div className="flex items-center justify-between text-slate-600">
-        <span className="flex items-center gap-1 text-xs font-medium">
-          {label}
-          <HelpTip text={hint} />
-        </span>
-        <span className={tone === "warning" ? "text-amber-700" : "text-slate-600"}>{icon}</span>
-      </div>
-      <div className={`mt-2 break-words text-xl font-semibold tabular-nums ${tone === "warning" ? "text-amber-900" : "text-slate-900"}`}>
-        {value}
-      </div>
-      <p className="mt-1 text-xs text-slate-600">{footnote}</p>
     </div>
   );
 }

@@ -162,40 +162,40 @@ export default function ImpersonationPage() {
   if (view === "error") return <ViewState state="error" onRetry={() => void loadData()} />;
 
   return (
-    <div className="p-4 space-y-6">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-display font-display text-slate-900">{t("saas.impersonate")}</h1>
+        <h1 className="text-display">{t("saas.impersonate")}</h1>
         <p className="text-caption mt-1">
-          Open a time-boxed support window into a school workspace. Every action is attributed to your platform operator ID.
+          Open a time-boxed support window into a school workspace. Every action is attributed to your operator ID.
         </p>
       </div>
 
       {activeSession && (
-        <Card className="p-6 border-brand-300 bg-brand-50/40">
+        <div className="card p-5 border-brand-100 bg-brand-50/50">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <Theater className="w-8 h-8 text-brand-800 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+              <Theater className="w-5 h-5 text-brand-700 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-heading text-slate-900">{activeSession.school_name || activeSession.tenant_id}</h2>
-                  <Badge variant="info">Active Support Session</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-heading">{activeSession.school_name || activeSession.tenant_id}</h2>
+                  <Badge variant="info">Active session</Badge>
                 </div>
-                <p className="text-xs text-slate-700 mt-1">Reason: {activeSession.reason}</p>
-                <p className="text-xs text-brand-900 font-medium mt-1 font-mono tabular-nums">
+                <p className="text-xs text-slate-600 mt-1">Reason: {activeSession.reason}</p>
+                <p className="text-xs text-brand-800 font-medium mt-1 font-mono tabular-nums">
                   Time remaining: {formatRemaining(activeSession.expires_at, nowMs)}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" size="sm" onClick={() => navigate("/dashboard")}>
-                Open School Dashboard
+                Open school dashboard
               </Button>
-              <Button variant="danger" size="sm" onClick={() => setConfirmEnd(activeSession)}>
-                End Session
+              <Button variant="danger-outline" size="sm" onClick={() => setConfirmEnd(activeSession)}>
+                End session
               </Button>
             </div>
           </div>
-        </Card>
+        </div>
       )}
 
       <Card className="p-6 max-w-2xl">
@@ -249,9 +249,12 @@ export default function ImpersonationPage() {
         </form>
       </Card>
 
-      <Card className="p-4">
-        <h2 className="text-subheading text-slate-900 mb-3">Recent Support Sessions</h2>
+      <Card padded={false}>
+        <div className="px-5 py-3.5">
+          <h2 className="text-heading">Recent support sessions</h2>
+        </div>
         <DataTable
+          embedded
           data={sessions}
           columns={[
             {

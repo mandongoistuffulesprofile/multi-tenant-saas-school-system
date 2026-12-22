@@ -4,7 +4,7 @@ import { CheckCircle2, AlertTriangle, HelpCircle } from "lucide-react";
 import { api } from "../../lib/api";
 import { platformStatusLabel, platformStatusTone } from "../../lib/platform";
 import { useToast } from "../../components/toast/ToastProvider";
-import Card, { KPIStatCard } from "../../components/atoms/Card";
+import Card, { KPIStatCard, KPIStrip } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ViewState from "../../components/organisms/ViewState";
@@ -65,12 +65,12 @@ export default function IntegrationHealthPage() {
   const unconfiguredCount = integrations.filter((i) => i.status === "unconfigured").length;
 
   return (
-    <div className="p-4 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-display font-display text-slate-900">{t("saas.integrations")}</h1>
+          <h1 className="text-display">{t("saas.integrations")}</h1>
           <p className="text-caption mt-1">
-            Live connectivity for payment, messaging, and reporting gateways. Unconfigured providers have no credentials set in this environment.
+            Connectivity for payment, messaging, and reporting gateways.
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={() => void load(false)}>
@@ -78,19 +78,25 @@ export default function IntegrationHealthPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KPIStatCard title="Healthy" value={healthyCount} icon={CheckCircle2} />
+      <KPIStrip columns={3}>
+        <KPIStatCard bare title="Healthy" value={healthyCount} icon={CheckCircle2} />
         <KPIStatCard
-          title="Degraded / Down"
+          bare
+          title="Degraded / down"
           value={issueCount}
+          tone={issueCount > 0 ? "warning" : "default"}
           trend={issueCount > 0 ? { label: "needs attention", value: issueCount, positive: false } : undefined}
           icon={AlertTriangle}
         />
-        <KPIStatCard title="Not Configured" value={unconfiguredCount} icon={HelpCircle} />
-      </div>
+        <KPIStatCard bare title="Not configured" value={unconfiguredCount} icon={HelpCircle} />
+      </KPIStrip>
 
-      <Card className="p-4">
+      <Card padded={false}>
+        <div className="px-5 py-3.5">
+          <h2 className="text-heading">Registered gateways</h2>
+        </div>
         <DataTable
+          embedded
           data={integrations}
           columns={[
             { key: "name", header: t("name") },

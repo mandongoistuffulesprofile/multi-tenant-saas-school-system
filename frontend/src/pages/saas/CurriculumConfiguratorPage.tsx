@@ -119,21 +119,25 @@ export default function SaaSCurriculumPage() {
     : [];
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-display font-display text-slate-900">{t("saas.curriculum")}</h1>
+          <h1 className="text-display">{t("saas.curriculum")}</h1>
           <p className="text-caption mt-1">
-            Manage platform-wide KICD CBC curriculum revisions available to school administrators.
+            Manage platform-wide KICD CBC curriculum revisions available to schools.
           </p>
         </div>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          New CBC Version
+        <Button onClick={() => setCreateOpen(true)}>
+          New CBC version
         </Button>
       </div>
 
-      <Card className="p-4">
+      <Card padded={false}>
+        <div className="px-5 py-3.5">
+          <h2 className="text-heading">Curriculum versions</h2>
+        </div>
         <DataTable
+          embedded
           data={versions}
           columns={[
             { key: "version_label", header: t("version") },
@@ -228,14 +232,14 @@ export default function SaaSCurriculumPage() {
           {versionAreas.length === 0 ? (
             <p className="text-sm text-slate-600 py-4 text-center">No learning areas mapped yet.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {versionAreas.map((area) => {
                 const areaStrands = strands.filter((s) => s.area_id === area.area_id);
                 return (
-                  <div key={area.area_id} className="p-3 rounded-lg border border-slate-200 bg-slate-50/70">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-slate-900">
-                        {area.name} ({area.code})
+                  <div key={area.area_id} className="px-4 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-slate-900">
+                        {area.name} <span className="font-mono text-xs text-slate-500">({area.code})</span>
                       </span>
                       <Badge variant="default">
                         {String(area.grade_band || "")
@@ -245,7 +249,7 @@ export default function SaaSCurriculumPage() {
                       </Badge>
                     </div>
                     {areaStrands.length > 0 && (
-                      <p className="text-xs text-slate-600 mt-1">
+                      <p className="text-xs text-slate-500 mt-1">
                         Strands: {areaStrands.map((s) => s.name).join(", ")}
                       </p>
                     )}

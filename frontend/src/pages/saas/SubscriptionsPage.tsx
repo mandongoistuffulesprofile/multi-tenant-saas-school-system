@@ -11,7 +11,7 @@ import {
   sumTermlyRevenue,
 } from "../../lib/platform";
 import { useToast } from "../../components/toast/ToastProvider";
-import Card, { KPIStatCard } from "../../components/atoms/Card";
+import Card, { KPIStatCard, KPIStrip } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import Dialog from "../../components/dialog/Dialog";
@@ -199,53 +199,55 @@ export default function SubscriptionsPage() {
   });
 
   return (
-    <div className="p-4 space-y-6">
-      <div>
-        <h1 className="text-display font-display text-slate-900">{t("saas.subscriptions")}</h1>
-        <p className="text-caption mt-1">Manage school billing tiers, renewal preferences, and overdue plans.</p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-display">{t("saas.subscriptions")}</h1>
+          <p className="text-caption mt-1">Manage school billing tiers, renewal preferences, and overdue plans.</p>
+        </div>
+        <Button variant="secondary" onClick={sendReminders} loading={reminding}>
+          Send overdue reminders
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPIStatCard title={t("saas.total_plans", { defaultValue: "Total Plans" })} value={plans.length} />
+      <KPIStrip columns={4}>
+        <KPIStatCard bare title={t("saas.total_plans", { defaultValue: "Total plans" })} value={plans.length} />
         <KPIStatCard
-          title={t("saas.active_subs", { defaultValue: "Active Subscriptions" })}
+          bare
+          title={t("saas.active_subs", { defaultValue: "Active subscriptions" })}
           value={visibleSubs.filter((s) => s.status === "ACTIVE").length}
         />
         <KPIStatCard
-          title="Termly Revenue"
+          bare
+          title="Termly revenue"
           value={formatKESCompact(termlyRevenue)}
         />
         <KPIStatCard
-          title={t("saas.arrears", { defaultValue: "Past Due" })}
+          bare
+          title={t("saas.arrears", { defaultValue: "Past due" })}
           value={visibleSubs.filter((s) => s.status === "PAST_DUE").length}
+          tone={visibleSubs.some((s) => s.status === "PAST_DUE") ? "warning" : "default"}
         />
-      </div>
+      </KPIStrip>
 
-      <Card className="p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="search"
-              className="input-field max-w-xs"
-              placeholder="Search by school or subdomain…"
-              aria-label="Search subscriptions"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <Button variant="secondary" onClick={sendReminders} loading={reminding}>
-              Send overdue reminders
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <input
+            type="search"
+            className="input-field max-w-xs"
+            placeholder="Search by school or subdomain…"
+            aria-label="Search subscriptions"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className="segmented-control flex-wrap" role="group" aria-label="Filter subscriptions by status">
             {(["ALL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] as const).map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md border tabular-nums ${
-                  statusFilter === st
-                    ? "bg-brand-800 text-white border-brand-800"
-                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                className={`segmented-tab ${
+                  statusFilter === st ? "segmented-tab-active" : "segmented-tab-idle"
                 }`}
               >
                 {st === "ALL" ? `All (${countByStatus(st)})` : `${platformStatusLabel(st)} (${countByStatus(st)})`}
@@ -255,6 +257,7 @@ export default function SubscriptionsPage() {
         </div>
 
         <DataTable
+          embedded
           data={filteredSubs}
           columns={[
             {

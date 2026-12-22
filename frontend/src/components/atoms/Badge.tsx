@@ -13,18 +13,18 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 // Tints come from the design tokens, not raw Tailwind palettes. Text shades are
 // the darkest one that passes 4.5:1 on its own tint.
 const LEVEL_COLORS: Record<LevelCode, string> = {
-  EE: "bg-success-50 text-success border-success/25",
+  EE: "bg-success-50 text-success border-success/20",
   ME: "bg-brand-50 text-brand-700 border-brand-100",
-  AE: "bg-warning-50 text-warning-700 border-warning/25",
-  BE: "bg-danger-50 text-danger border-danger/25",
+  AE: "bg-warning-50 text-warning-700 border-warning/20",
+  BE: "bg-danger-50 text-danger border-danger/20",
 };
 
 const VARIANTS: Record<string, string> = {
-  default: "bg-slate-100 text-slate-700 border-slate-200",
-  success: "bg-success-50 text-success border-success/25",
+  default: "bg-slate-100/80 text-slate-700 border-slate-200/80",
+  success: "bg-success-50 text-success border-success/20",
   info: "bg-brand-50 text-brand-700 border-brand-100",
-  warning: "bg-warning-50 text-warning-700 border-warning/25",
-  danger: "bg-danger-50 text-danger border-danger/25",
+  warning: "bg-warning-50 text-warning-700 border-warning/20",
+  danger: "bg-danger-50 text-danger border-danger/20",
   level: "",
 };
 
@@ -38,7 +38,7 @@ export default function Badge({
   const color = level ? LEVEL_COLORS[level] : VARIANTS[variant];
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium border whitespace-nowrap ${color} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium border whitespace-nowrap ${color} ${className}`}
       {...props}
     >
       {children}

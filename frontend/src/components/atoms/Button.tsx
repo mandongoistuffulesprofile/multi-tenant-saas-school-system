@@ -1,7 +1,7 @@
 import React from "react";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "danger" | "ghost";
+  variant?: "primary" | "secondary" | "danger" | "danger-outline" | "ghost";
   size?: "sm" | "md" | "lg";
   fullWidth?: boolean;
   loading?: boolean;
@@ -21,21 +21,23 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   ref,
 ) {
   const base =
-    "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0";
+    "inline-flex items-center justify-center gap-1.5 font-medium rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0";
   const variants: Record<string, string> = {
     primary:
       "bg-brand-800 text-white hover:bg-brand-900 focus-visible:ring-brand-700",
     secondary:
-      "bg-white text-slate-900 border border-slate-300 hover:bg-slate-50 hover:border-slate-400 focus-visible:ring-brand-700",
+      "bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 hover:border-slate-400 focus-visible:ring-brand-700",
     danger:
       "bg-danger text-white hover:bg-red-800 focus-visible:ring-red-600",
+    "danger-outline":
+      "bg-white text-danger border border-danger/30 hover:bg-danger-50 hover:border-danger/50 focus-visible:ring-red-600",
     ghost:
-      "text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-brand-700",
+      "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-brand-700",
   };
   const sizes: Record<string, string> = {
-    sm: "px-3 py-1.5 text-xs min-h-[32px]",
-    md: "px-4 py-2 text-sm min-h-[40px]",
-    lg: "px-6 py-3 text-base min-h-[44px]",
+    sm: "px-3 py-1.5 text-xs h-8",
+    md: "px-4 py-2 text-sm h-9",
+    lg: "px-5 py-2.5 text-sm h-10",
   };
 
   return (
@@ -50,7 +52,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     >
       {loading && (
         <svg
-          className="animate-spin -ml-0.5 h-4 w-4 text-current shrink-0"
+          className="animate-spin -ml-0.5 h-3.5 w-3.5 text-current shrink-0"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           viewBox="0 0 24 24"

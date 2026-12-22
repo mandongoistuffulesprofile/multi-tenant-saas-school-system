@@ -47,16 +47,16 @@ export default function PlatformAuditPage() {
   );
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-display font-display text-slate-900">{t("saas.audit")}</h1>
+          <h1 className="text-display">{t("saas.audit")}</h1>
           <p className="text-caption mt-1">
-            Review operator actions, school status changes, and live system events across Termly.
+            Review operator actions, school status changes, and live system events.
           </p>
         </div>
 
-        <div role="tablist" aria-label={t("saas.audit")} className="flex gap-1 rounded-lg border border-slate-200 bg-white p-1">
+        <div role="tablist" aria-label={t("saas.audit")} className="segmented-control">
           {([
             { id: "trail", label: t("saas.audit_trail") },
             { id: "live", label: t("saas.live_events") },
@@ -69,8 +69,8 @@ export default function PlatformAuditPage() {
               aria-selected={view === tab.id}
               aria-controls={`audit-panel-${tab.id}`}
               onClick={() => setView(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
-                view === tab.id ? "bg-brand-800 text-white" : "text-slate-600 hover:bg-slate-50"
+              className={`segmented-tab ${
+                view === tab.id ? "segmented-tab-active" : "segmented-tab-idle"
               }`}
             >
               {tab.label}
@@ -86,8 +86,8 @@ export default function PlatformAuditPage() {
           ) : state === "error" ? (
             <ViewState state="error" message={t("saas.audit_load_failed")} />
           ) : (
-            <Card className="p-4 space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
+            <Card padded={false}>
+              <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
                 <Input
                   type="search"
                   placeholder={t("saas.search_audit")}
@@ -107,6 +107,7 @@ export default function PlatformAuditPage() {
                 )}
               </div>
               <DataTable
+                embedded
                 data={filtered}
                 columns={[
                   {

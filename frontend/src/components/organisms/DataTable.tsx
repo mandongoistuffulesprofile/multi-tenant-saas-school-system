@@ -49,6 +49,8 @@ interface DataTableProps<T extends Record<string, any>> {
   syncUrl?: boolean;
   /** Prefix for the URL keys when one page holds more than one table. */
   urlPrefix?: string;
+  /** Flush mode when nested inside a Card so no double border appears. */
+  embedded?: boolean;
 }
 
 const DENSITY_KEY = "table_density";
@@ -105,6 +107,7 @@ export default function DataTable<T extends Record<string, any>>({
   onRetry,
   syncUrl = false,
   urlPrefix = "",
+  embedded = false,
 }: DataTableProps<T>) {
   const { t } = useTranslation();
   const prefix = urlPrefix ? `${urlPrefix}_` : "";
@@ -252,9 +255,9 @@ export default function DataTable<T extends Record<string, any>>({
   };
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div className={`${embedded ? "" : "space-y-3"} ${className}`}>
       {(searchable || exportFilename || (showDensityToggle && data.length > 0)) && (
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${embedded ? "border-t border-slate-100 bg-slate-50/40 px-4 py-2.5" : ""}`}>
           {searchable ? (
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
@@ -327,16 +330,16 @@ export default function DataTable<T extends Record<string, any>>({
       )}
 
       {/* Phones get readable cards instead of a horizontally cramped table */}
-      <div className="space-y-3 md:hidden">
+      <div className={`${embedded ? "divide-y divide-slate-100 border-t border-slate-200" : "space-y-3"} md:hidden`}>
         {loading ? (
           Array.from({ length: skeletonRows }).map((_, i) => (
-            <div key={i} className="rounded-xl border border-slate-200 bg-white p-4">
+            <div key={i} className={`${embedded ? "p-4 bg-white" : "rounded-xl border border-slate-200 bg-white p-4"}`}>
               <div className="h-4 w-1/3 rounded bg-slate-200 animate-pulse mb-3" />
               <div className="h-4 w-2/3 rounded bg-slate-100 animate-pulse" />
             </div>
           ))
         ) : visibleRows.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className={`${embedded ? "bg-white px-4 py-2" : "rounded-xl border border-slate-200 bg-white p-4"}`}>
             <InstitutionalEmptyState
               title={emptyCopy.title}
               description={emptyCopy.description}
@@ -351,7 +354,7 @@ export default function DataTable<T extends Record<string, any>>({
             return (
               <div
                 key={k}
-                className={`rounded-xl border border-slate-200 bg-white p-4 ${
+                className={`${embedded ? "bg-white p-4" : "rounded-xl border border-slate-200 bg-white p-4"} ${
                   onRowClick ? "cursor-pointer active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800" : ""
                 }`}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -395,12 +398,12 @@ export default function DataTable<T extends Record<string, any>>({
       </div>
 
       {/* Desktop tabular grid */}
-      <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className={`hidden md:block overflow-x-auto bg-white ${embedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"}`}>
         <table className="w-full text-left min-w-[600px]">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
+            <tr className="bg-slate-50/75 border-b border-slate-200">
               {selectable && (
-                <th className="px-4 py-3 w-10">
+                <th className="px-4 py-2.5 w-10">
                   <input
                     type="checkbox"
                     checked={allVisibleSelected}
@@ -408,11 +411,6 @@ export default function DataTable<T extends Record<string, any>>({
                     aria-label="Select every row on this page"
                     className="h-4 w-4 rounded border-slate-400 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
                   />
-                </th>
-              )}
-              {onRowClick && (
-                <th className="px-5 py-3 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">
-                  <span className="sr-only">Actions</span>
                 </th>
               )}
               {columns.map((col) => (
@@ -425,7 +423,7 @@ export default function DataTable<T extends Record<string, any>>({
                         : "descending"
                       : undefined
                   }
-                  className={`px-5 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap ${col.className ?? ""}`}
+                  className={`px-5 py-2.5 text-xs font-medium text-slate-500 whitespace-nowrap ${col.className ?? ""}`}
                 >
                   {sortable && isColSortable(col) ? (
                     <button
@@ -450,6 +448,11 @@ export default function DataTable<T extends Record<string, any>>({
                   )}
                 </th>
               ))}
+              {onRowClick && (
+                <th className="px-5 py-2.5 text-right text-xs font-medium text-slate-500 whitespace-nowrap">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           {loading ? (
@@ -540,7 +543,7 @@ export default function DataTable<T extends Record<string, any>>({
       </div>
 
       {effectivePageSize > 0 && sorted.length > effectivePageSize && (
-        <div className="flex items-center justify-between text-xs text-slate-600 pt-1">
+        <div className={`flex items-center justify-between text-xs text-slate-600 ${embedded ? "border-t border-slate-100 px-5 py-3" : "pt-1"}`}>
           <span className="tabular-nums">
             Showing {(currentPage - 1) * effectivePageSize + 1}–
             {Math.min(currentPage * effectivePageSize, sorted.length)} of {sorted.length}
