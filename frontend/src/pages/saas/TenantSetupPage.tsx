@@ -2273,8 +2273,10 @@ export default function TenantSetupPage() {
               <SummaryRow
                 title="School profile"
                 state={stepDone.profile ? "done" : "pending"}
-                body={
+                                                body={
                   <>
+                    {finance.items.map((it) => it.name || it.code).join(", ")}
+                    {finance.items.map((it) => it.name || it.code).join(", ")}
                     <span className="font-medium text-slate-900">{profile.school_name || "Not set"}</span>
                     {" · "}
                     {[profile.sub_county, profile.county].filter(Boolean).join(", ") || "Location not set"}
@@ -2288,8 +2290,10 @@ export default function TenantSetupPage() {
               <SummaryRow
                 title="Academic year & terms"
                 state={stepDone.calendar ? "done" : "pending"}
-                body={
+                                                body={
                   <>
+                    {finance.items.map((it) => it.name || it.code).join(", ")}
+                    {finance.items.map((it) => it.name || it.code).join(", ")}
                     {calDraft.year_label || "Year not set"}
                     {calDraft.start_date && calDraft.end_date
                       ? ` (${calDraft.start_date} – ${calDraft.end_date})`
@@ -2341,8 +2345,10 @@ export default function TenantSetupPage() {
                       ? "done"
                       : "pending"
                 }
-                body={
+                                                body={
                   <>
+                    {finance.items.map((it) => it.name || it.code).join(", ")}
+                    {finance.items.map((it) => it.name || it.code).join(", ")}
                     {staffCheck?.message || "No staff accounts yet"}
                     {" "}
                     {staffCheck?.status !== "ok" && (
