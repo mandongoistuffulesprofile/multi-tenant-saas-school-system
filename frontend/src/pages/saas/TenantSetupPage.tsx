@@ -1734,7 +1734,7 @@ export default function TenantSetupPage() {
             <p className="text-sm font-medium text-slate-800">
               Enter the fee amount in KES for each grade band below. At least one non-zero value is required.
             </p>
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-red-400 bg-red-50/30" : "border-slate-200"}`}>
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
                   <tr>
@@ -1804,9 +1804,9 @@ export default function TenantSetupPage() {
                             aria-label={`${item.name || "Category"} ${b.shortLabel} amount`}
                             type="number"
                             min={0}
-                            className="input-field py-2 text-sm text-right font-mono tabular-nums bg-slate-50"
+                            className="input-field py-2.5 text-base text-right font-mono tabular-nums bg-white border-2 border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
                             value={item.amounts[b.key]}
-                            placeholder="0"
+                            placeholder="0 (e.g. 18000)"
                             onChange={(e) => {
                               const items = [...finance.items];
                               items[idx] = {
@@ -2538,10 +2538,11 @@ export default function TenantSetupPage() {
             <div className="mt-5">
               {stepErrors[active] && (
                 <div
-                  className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
                   role="alert"
                 >
-                  {stepErrors[active]}
+                  <span className="mt-0.5 text-lg font-bold text-red-600">!</span>
+                  <span>{stepErrors[active]}</span>
                 </div>
               )}
               {renderStep()}
