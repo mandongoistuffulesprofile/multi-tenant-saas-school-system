@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/summary"
@@ -26,6 +28,143 @@ type feeLineDraft struct {
 	categoryID  string
 	amount      money.Decimal
 	description string
+}
+
+// InKindCreditResult records that an in-kind produce intake credited an invoice.
+type InKindCreditResult struct {
+	PaymentID           string  `json:"payment_id"`
+	InvoiceID           string  `json:"invoice_id"`
+	InvoiceNumber       string  `json:"invoice_number"`
+	PreviousOutstanding float64 `json:"previous_outstanding"`
+	NewOutstanding      float64 `json:"new_outstanding"`
+	VoteheadCode        string  `json:"votehead_code"`
+}
+
+// CreditStudentInvoiceForInKind credits one student's open invoice for a
+// boarding/lunch votehead with the cash equivalent of in-kind produce.
+// Unpaid invoices are preferred; partially paid invoices are credited
+// against the remaining balance. If the invoice would be overpaid, the
+// credit is capped at the outstanding balance.
+func (h *Handler) CreditStudentInvoiceForInKind(
+	tenantID string,
+	userID string,
+	studentID string,
+	voteheadCode string,
+	amount money.Decimal,
+	sourceRef string,
+) (*InKindCreditResult, error) {
+	ctx := context.Background()
+	var result *InKindCreditResult
+
+	err := h.db.WithTenant(ctx, tenantID, userID, func(tx *db.Tx) error {
+		// Resolve the votehead so the credit lands on the produce the school
+		// actually received, not just the largest bill on the account.
+		var voteheadID string
+		_ = tx.QueryRowContext(ctx,
+			`SELECT id::text FROM voteheads WHERE tenant_id = $1 AND UPPER(code) = UPPER($2)`,
+			tenantID, voteheadCode).Scan(&voteheadID)
+
+		query := `
+			SELECT i.invoice_id::text, i.invoice_number, i.amount_outstanding::text
+			  FROM invoices i
+			 WHERE i.tenant_id = $1 AND i.learner_id = $2
+			   AND i.amount_outstanding > 0
+			   AND i.status IN ('ISSUED', 'PARTIALLY_PAID', 'OVERDUE', 'SENT')`
+		args := []interface{}{tenantID, studentID}
+		if voteheadID != "" {
+			query += `
+			   AND EXISTS (
+			       SELECT 1 FROM invoice_lines l
+			         JOIN fee_categories fc ON fc.category_id = l.category_id
+			        WHERE l.invoice_id = i.invoice_id AND l.tenant_id = i.tenant_id
+			          AND fc.votehead_id = $3::uuid)`
+			args = append(args, voteheadID)
+		}
+		query += ` ORDER BY i.amount_outstanding DESC, i.issue_date LIMIT 1`
+
+		var invoiceID, invoiceNumber, outstandingStr string
+		if err := tx.QueryRowContext(ctx, query, args...).Scan(&invoiceID, &invoiceNumber, &outstandingStr); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("no open invoice for student %s: %w", studentID, err)
+			}
+			return err
+		}
+
+		// In-kind produce never becomes cash credit, and it must not spill onto
+		// other voteheads: cap it at what this votehead still owes on the
+		// invoice, then at the invoice itself.
+		credit := amount
+		if voteheadID != "" {
+			var voteheadOutstanding string
+			if err := tx.QueryRowContext(ctx, `
+				SELECT COALESCE(SUM(v.outstanding), 0)::text
+				  FROM v_line_outstanding v
+				  JOIN invoice_lines l ON l.line_id = v.line_id AND l.tenant_id = v.tenant_id
+				  JOIN fee_categories fc ON fc.category_id = l.category_id
+				 WHERE v.tenant_id = $1 AND v.invoice_id = $2::uuid AND fc.votehead_id = $3::uuid`,
+				tenantID, invoiceID, voteheadID).Scan(&voteheadOutstanding); err != nil {
+				return err
+			}
+			if limit := money.New(voteheadOutstanding); credit.GreaterThan(limit) {
+				credit = limit
+			}
+		}
+		if outstanding := money.New(outstandingStr); credit.GreaterThan(outstanding) {
+			credit = outstanding
+		}
+		if !credit.IsPositive() {
+			return nil // this votehead is already fully cleared
+		}
+
+		var paymentID string
+		if err := tx.QueryRowContext(ctx, `
+			INSERT INTO payments (tenant_id, payment_reference, learner_id, source, amount, status, recorded_by)
+			VALUES ($1, $2, $3, 'IN_KIND_PRODUCE', $4::numeric, 'COMPLETED', NULLIF($5, '')::uuid)
+			RETURNING payment_id`,
+			tenantID, shortPaymentRef(sourceRef), studentID, credit.StringFixed(2), userID).Scan(&paymentID); err != nil {
+			return fmt.Errorf("create payment row: %w", err)
+		}
+
+		outcome, err := ApplyReceipt(ctx, tx, ReceiptApplication{
+			TenantID:      tenantID,
+			UserID:        userID,
+			PaymentID:     paymentID,
+			LearnerID:     studentID,
+			Amount:        credit,
+			HintVotehead:  voteheadID,
+			OnlyInvoiceID: invoiceID,
+			Rule:          AllocationPriority,
+			Reference:     shortPaymentRef(sourceRef),
+		})
+		if err != nil {
+			return err
+		}
+
+		previous := money.New(outstandingStr)
+		result = &InKindCreditResult{
+			PaymentID:           paymentID,
+			InvoiceID:           invoiceID,
+			InvoiceNumber:       invoiceNumber,
+			PreviousOutstanding: previous.InexactFloat64(),
+			NewOutstanding:      previous.Sub(outcome.Allocated).InexactFloat64(),
+			VoteheadCode:        voteheadCode,
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func shortPaymentRef(sourceRef string) string {
+	if sourceRef == "" {
+		return ""
+	}
+	if len(sourceRef) > 24 {
+		sourceRef = sourceRef[:24]
+	}
+	return "INKIND-" + strings.ToUpper(strings.TrimSpace(sourceRef))
 }
 
 // invoiceDraft groups the fee lines belonging to a single learner.
@@ -218,6 +357,9 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 		}
 
 		for _, l := range d.lines {
+			// A discarded error here used to leave an invoice whose total_amount
+			// was larger than the sum of its lines, with nothing itemised for the
+			// allocator to settle against.
 			if _, err := tx.Exec(
 				`INSERT INTO invoice_lines (tenant_id, invoice_id, category_id, description, quantity, unit_amount, line_amount, academic_year_id, term_id)
 				 VALUES ($1, $2, $3, $4, 1, $5::numeric, $5::numeric, $6, $7)`,
@@ -225,6 +367,13 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 				validation.DBError(c, err)
 				return
 			}
+		}
+
+		// Any unapplied prepayment this learner already holds is spent on the
+		// lines just billed, using the same planner as a receipt.
+		if _, err := ApplyOpenCredits(c.Request.Context(), tx, tenantID, userID, d.learnerID); err != nil {
+			validation.DBError(c, err)
+			return
 		}
 		created++
 	}
@@ -435,12 +584,15 @@ func (h *Handler) MatchReconciliation(c *gin.Context) {
 	}
 
 	// The learner is resolved from the bill reference (admission number),
-	// never from the phone number.
+	// never from the phone number. A bill reference may carry a votehead, e.g.
+	// "1024/TUITION"; the account part finds the learner and the code tells the
+	// planner where to land it.
+	accountRef, voteheadHint := ResolveReferenceHint(c.Request.Context(), tx, tenantID, billRef)
 	learnerID := req.LearnerID
-	if learnerID == "" && billRef != "" {
+	if learnerID == "" && accountRef != "" {
 		_ = tx.QueryRow(
 			`SELECT learner_id FROM learners WHERE tenant_id = $1 AND admission_number = $2`,
-			tenantID, billRef).Scan(&learnerID)
+			tenantID, accountRef).Scan(&learnerID)
 	}
 	if learnerID == "" {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
@@ -503,59 +655,25 @@ func (h *Handler) MatchReconciliation(c *gin.Context) {
 		return
 	}
 
-	// Every subsequent write must succeed. Ignoring these errors used to leave a
-	// committed payment with no allocation (or an invoice that was never
-	// updated) while the transaction was still marked MATCHED.
-	if _, err := tx.Exec(
-		`INSERT INTO payment_allocations (tenant_id, payment_id, invoice_id, allocated_amount, allocated_by)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		tenantID, paymentID, req.InvoiceID, amount.StringFixed(2), nullableString(userID)); err != nil {
+	// Settle the invoice's lines rather than its opaque total, and park any
+	// excess the clamp could not place as a credit.
+	receiptAmount := money.New(fmt.Sprintf("%.2f", amount))
+	if _, err := ApplyReceipt(c.Request.Context(), tx, ReceiptApplication{
+		TenantID:      tenantID,
+		UserID:        userID,
+		PaymentID:     paymentID,
+		LearnerID:     learnerID,
+		Amount:        receiptAmount,
+		HintVotehead:  voteheadHint,
+		OnlyInvoiceID: req.InvoiceID,
+		Rule:          AllocationPriority,
+		Reference:     "MPESA-" + shortID(transactionID),
+	}); err != nil {
 		validation.DBError(c, err)
-		return
-	}
-
-	// Route the invoice update through the InvoiceState FSM instead of raw
-	// SQL, so the append-only ledger invariant is never bypassed.
-	var currentState, paidAmountStr string
-	err = tx.QueryRow(
-		`SELECT state, amount_paid::text FROM invoices WHERE invoice_id = $1 AND tenant_id = $2`,
-		req.InvoiceID, tenantID).Scan(&currentState, &paidAmountStr)
-	if err != nil {
-		validation.DBError(c, err)
-		return
-	}
-	paidAmount := money.New(paidAmountStr)
-	newPaid := paidAmount.Add(amount)
-	totalAmount := outstanding.Add(paidAmount)
-
-	targetState, terr := TransitionInvoice(InvoiceState(currentState), EventApplyCredit, InvoiceContext{
-		TotalAmount:       totalAmount,
-		PaidAmount:        newPaid,
-		AmountOutstanding: outstanding,
-	})
-	if terr != nil {
-		validation.ServerError(c, terr)
 		return
 	}
 
 	res, err := tx.Exec(
-		`UPDATE invoices SET amount_paid = $1::numeric,
-		           amount_outstanding = $2::numeric,
-		           status = $3,
-		           paid_at = CASE WHEN $3 = 'PAID' THEN COALESCE(paid_at, now()) ELSE paid_at END,
-		           updated_at = now()
-		 WHERE invoice_id = $4 AND tenant_id = $5`,
-		newPaid.StringFixed(2), outstanding.Sub(amount).StringFixed(2), string(targetState), req.InvoiceID, tenantID)
-	if err != nil {
-		validation.DBError(c, err)
-		return
-	}
-	if affected, _ := res.RowsAffected(); affected == 0 {
-		validation.NotFound(c, "Invoice not found")
-		return
-	}
-
-	res, err = tx.Exec(
 		`UPDATE mpesa_transactions SET status = 'MATCHED', updated_at = now() WHERE trans_id = $1 AND tenant_id = $2`,
 		transactionID, tenantID)
 	if err != nil {
@@ -1074,87 +1192,40 @@ func (h *Handler) RecordPayment(c *gin.Context) {
 		return
 	}
 
-	// Allocate to the selected invoice, or the oldest unpaid invoice.
-	// Bound the wait for the invoice row: waiting behind a slow settlement is
-	// fine, waiting behind a stalled one is not.
+	// Spread the receipt over the learner's open lines: oldest term first, with
+	// anything beyond the debt parked as an unapplied credit. A bursar who picked
+	// one invoice restricts the spread to that invoice. Bound the wait for a
+	// locked invoice.
 	if _, err := tx.Exec(`SELECT set_config('lock_timeout', $1, true)`,
 		fmt.Sprintf("%dms", paymentLockTimeoutMS)); err != nil {
 		validation.DBError(c, err)
 		return
 	}
-	allocationInvoice := req.InvoiceID
-	if allocationInvoice == "" {
-		// No unpaid invoice is a normal outcome; a failed lookup is not, because the
-		// payment would then be recorded with nothing to settle it.
-		// Wait for the row rather than skipping it: a second cash receipt for the
-		// same learner should settle what the first one left, not sit unallocated
-		// until someone remembers to apply it by hand.
-		if err := tx.QueryRow(
-			`SELECT invoice_id FROM invoices
-			  WHERE tenant_id = $1 AND learner_id = $2 AND amount_outstanding > 0
-			  ORDER BY due_date NULLS LAST, issue_date
-			  LIMIT 1 FOR UPDATE`,
-			tenantID, req.LearnerID).Scan(&allocationInvoice); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			if isLockTimeout(err) {
-				invoiceBusy(c)
-				return
-			}
-			validation.DBError(c, err)
+	outcome, allocErr := ApplyReceipt(c.Request.Context(), tx, ReceiptApplication{
+		TenantID:      tenantID,
+		UserID:        userID,
+		PaymentID:     paymentID,
+		LearnerID:     req.LearnerID,
+		Amount:        paymentAmount,
+		OnlyInvoiceID: req.InvoiceID,
+		Rule:          AllocationPriority,
+		Reference:     reference,
+		SkipLedger:    true,
+	})
+	if allocErr != nil {
+		if isLockTimeout(allocErr) {
+			invoiceBusy(c)
 			return
 		}
+		validation.DBError(c, allocErr)
+		return
 	}
-	allocatedAmount := money.Zero()
-	overpayment := money.Zero()
-	if allocationInvoice != "" {
-		var outstandingStr, paidStr string
-		err := tx.QueryRow(
-			`SELECT amount_outstanding::text, amount_paid::text FROM invoices WHERE invoice_id = $1 AND tenant_id = $2 FOR UPDATE`,
-			allocationInvoice, tenantID).Scan(&outstandingStr, &paidStr)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			if isLockTimeout(err) {
-				invoiceBusy(c)
-				return
-			}
-			validation.DBError(c, err)
-			return
-		}
-		outstanding := money.New(outstandingStr)
-		paid := money.New(paidStr)
-		if err == nil && outstanding.IsPositive() {
-			alloc := paymentAmount
-			if alloc.GreaterThan(outstanding) {
-				alloc = outstanding
-				overpayment = paymentAmount.Sub(outstanding)
-			}
-			if _, err := tx.Exec(
-				`INSERT INTO payment_allocations (tenant_id, payment_id, invoice_id, allocated_amount, allocated_by)
-				 VALUES ($1, $2, $3, $4, $5)`,
-				tenantID, paymentID, allocationInvoice, alloc.StringFixed(2), nullableString(userID)); err != nil {
-				// The payment is in this same transaction: failing to record where it went
-				// has to undo it, not leave the money unallocated.
-				validation.DBError(c, err)
-				return
-			} else {
-				if _, err := tx.Exec(
-					`UPDATE invoices SET amount_paid = $1::numeric,
-					   amount_outstanding = $2::numeric,
-					   status = CASE WHEN $2::numeric <= 0 THEN 'PAID' ELSE 'PARTIALLY_PAID' END,
-					   paid_at = CASE WHEN $2::numeric <= 0 THEN COALESCE(paid_at, now()) ELSE paid_at END,
-					   updated_at = now()
-					 WHERE invoice_id = $3 AND tenant_id = $4`,
-					paid.Add(alloc).StringFixed(2), outstanding.Sub(alloc).StringFixed(2), allocationInvoice, tenantID); err != nil {
-					validation.DBError(c, err)
-					return
-				}
-				allocatedAmount = alloc
-			}
-		}
+	allocationInvoice := ""
+	if len(outcome.InvoiceIDs) > 0 {
+		allocationInvoice = outcome.InvoiceIDs[0]
 	}
-
-	// An overpayment is left on the payment as an unallocated remainder rather
-	// than written as a credit row: payment_allocations.invoice_id is NOT NULL,
-	// so the old NULL-invoice credit insert could only ever fail. The remainder
-	// is reported in the response and stays visible to reconciliation.
+	allocatedAmount := outcome.Allocated
+	overpayment := outcome.Prepayment
 
 	// Issue the receipt number and write the immutable ledger row in this same
 	// transaction: a payment with no receipt number cannot be reconciled, and a
@@ -1222,9 +1293,36 @@ func (h *Handler) RecordPayment(c *gin.Context) {
 		"payment_id":       paymentID,
 		"receipt_number":   receiptNumber,
 		"invoice_id":       allocationInvoice,
+		"invoice_ids":      outcome.InvoiceIDs,
 		"allocated_amount": allocatedAmount.StringFixed(2),
 		"overpayment":      overpayment.StringFixed(2),
+		"prepayment":       overpayment.StringFixed(2),
 	})
+}
+
+// ReversePayment voids one receipt. Negative allocations point at the rows they
+// reverse and each invoice walks back down the state machine; nothing is
+// deleted, and a receipt whose prepayment was already spent is refused with a
+// message the bursar can act on.
+func (h *Handler) ReversePayment(c *gin.Context) {
+	tx := middleware.TxFromGin(c)
+	if tx == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+	paymentID := c.Param("payment_id")
+	var req struct {
+		Reason string `json:"reason" binding:"required"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if err := ReverseReceipt(c.Request.Context(), tx, c.GetString("tenant_id"), c.GetString("user_id"), paymentID, req.Reason); err != nil {
+		validation.Conflict(c, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"payment_id": paymentID, "status": "REVERSED"})
 }
 
 // invoiceBusy tells the clerk the payment was not recorded because another

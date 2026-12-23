@@ -75,7 +75,7 @@ func TestCreateInvoiceIgnoresClientAmountPaidAndStatus(t *testing.T) {
 			TotalAmount:    money.New(10000),
 			// Client lies: claims already paid in full.
 			AmountPaid: money.New(5000),
-			Status:     "FULLY_PAID",
+			Status:     "PAID",
 		})
 		if err != nil {
 			return err
@@ -145,13 +145,13 @@ func TestCreateInvoiceRejectsNonCanonicalStatus(t *testing.T) {
 }
 
 func TestIsCanonicalInvoiceStatus(t *testing.T) {
-	valid := []string{"DRAFT", "ISSUED", "PARTIALLY_PAID", "FULLY_PAID", "CANCELLED", "WAIVED", "SUSPENDED"}
+	valid := []string{"DRAFT", "ISSUED", "PARTIALLY_PAID", "PAID", "CANCELLED", "WAIVED", "SUSPENDED"}
 	for _, s := range valid {
 		if !isCanonicalInvoiceStatus(s) {
 			t.Errorf("expected %q to be canonical", s)
 		}
 	}
-	invalid := []string{"VOIDED", "OUTSTANDING", "PAID", "SENT", "", "issued", "fully_paid"}
+	invalid := []string{"VOIDED", "OUTSTANDING", "FULLY_PAID", "SENT", "", "issued", "fully_paid"}
 	for _, s := range invalid {
 		if isCanonicalInvoiceStatus(s) {
 			t.Errorf("expected %q to be non-canonical", s)

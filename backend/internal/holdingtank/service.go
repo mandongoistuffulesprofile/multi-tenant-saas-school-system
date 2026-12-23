@@ -4,17 +4,23 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
 
 type queryer interface {
 	Query(string, ...interface{}) (*sql.Rows, error)
+	QueryContext(context.Context, string, ...interface{}) (*sql.Rows, error)
 	QueryRow(string, ...interface{}) *sql.Row
+	QueryRowContext(context.Context, string, ...interface{}) *sql.Row
 	Exec(string, ...interface{}) (sql.Result, error)
+	ExecContext(context.Context, string, ...interface{}) (sql.Result, error)
 }
 
 type Service struct {
@@ -77,14 +83,14 @@ func (s *Service) Resolve(ctx context.Context, tenantID, userID, entryID, studen
 	q := s.q(ctx)
 
 	// The entry must exist and still be unallocated; capture its amount and
-	// bill reference for the payment record.
-	var amount float64
+	// transaction code for the payment record.
+	var amountStr string
 	var reference string
 	err := q.QueryRow(
-		`SELECT amount, transaction_code FROM mpesa_holding_tank
+		`SELECT amount::text, transaction_code FROM mpesa_holding_tank
 		 WHERE tenant_id=$1 AND id=$2 AND status='UNMATCHED'`,
 		tenantID, entryID,
-	).Scan(&amount, &reference)
+	).Scan(&amountStr, &reference)
 	if err == sql.ErrNoRows {
 		return errors.New("entry not found or already allocated")
 	}
@@ -103,65 +109,36 @@ func (s *Service) Resolve(ctx context.Context, tenantID, userID, entryID, studen
 
 	// Post the deposit as a COMPLETED M-Pesa payment so the collected money
 	// reaches the learner's account instead of stopping at a flag flip.
-	// The bill reference (M-Pesa trans id / paybill reference when captured
-	// by the inbox worker) is reused for traceability, prefixed TANK- when
-	// the deposit came in without a reference.
 	paymentRef := strings.TrimSpace(reference)
 	if paymentRef == "" {
 		paymentRef = "TANK-" + entryID
 	}
+	amount := money.New(amountStr)
+	if !amount.IsPositive() {
+		return errors.New("holding-tank deposit amount must be positive")
+	}
 	var paymentID string
 	if err := q.QueryRow(
 		`INSERT INTO payments (tenant_id, payment_reference, learner_id, source, amount, currency, status, mpesa_trans_id, received_at, recorded_by)
-		 VALUES ($1, $2, $3, 'MPESA', $4, 'KES', 'COMPLETED', $2, NOW(), NULLIF($5, ''))
+		 VALUES ($1, $2, $3, 'MPESA', $4::numeric, 'KES', 'COMPLETED', $2, NOW(), NULLIF($5, '')::uuid)
 		 RETURNING payment_id`,
-		tenantID, "TANK-"+paymentRef, studentID, amount, userID,
+		tenantID, "TANK-"+paymentRef, studentID, amount.StringFixed(2), userID,
 	).Scan(&paymentID); err != nil {
 		return err
 	}
 
-	// Auto-allocate to the learner's oldest outstanding invoice(s).
-	for {
-		var invoiceID string
-		var outstanding float64
-		row := q.QueryRow(
-			`SELECT invoice_id, amount_outstanding FROM invoices
-			 WHERE tenant_id=$1 AND learner_id=$2 AND amount_outstanding > 0 AND status <> 'VOID'
-			 ORDER BY due_date NULLS LAST, created_at ASC LIMIT 1`,
-			tenantID, studentID,
-		)
-		if err := row.Err(); err != nil {
-			break
-		}
-		if err := row.Scan(&invoiceID, &outstanding); err != nil {
-			break // no more outstanding invoices
-		}
-		applied := amount
-		if applied <= 0 {
-			break
-		}
-		if _, err := q.Exec(
-			`INSERT INTO payment_allocations (tenant_id, payment_id, invoice_id, allocated_amount)
-			 VALUES ($1, $2, $3, $4)`,
-			tenantID, paymentID, invoiceID, applied,
-		); err != nil {
-			return err
-		}
-		if _, err := q.Exec(
-			`UPDATE invoices SET
-				amount_paid = amount_paid + $1,
-				amount_outstanding = amount_outstanding - $1,
-				status = CASE WHEN amount_outstanding - $1 <= 0 THEN 'PAID' ELSE 'PARTIALLY_PAID' END,
-				updated_at = CURRENT_TIMESTAMP
-			 WHERE invoice_id = $2 AND tenant_id = $3`,
-			applied, invoiceID, tenantID,
-		); err != nil {
-			return err
-		}
-		amount -= applied
-		if amount <= 0 {
-			break
-		}
+	// One planner for every receipt path: settle the oldest term first across
+	// as many lines as the deposit covers and park any excess as a credit.
+	if _, err := finance.ApplyReceipt(ctx, q, finance.ReceiptApplication{
+		TenantID:  tenantID,
+		UserID:    userID,
+		PaymentID: paymentID,
+		LearnerID: studentID,
+		Amount:    money.New(fmt.Sprintf("%.2f", amount.InexactFloat64())),
+		Rule:      finance.AllocationPriority,
+		Reference: paymentRef,
+	}); err != nil {
+		return err
 	}
 
 	return nil
