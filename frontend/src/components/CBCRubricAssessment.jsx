@@ -103,7 +103,7 @@ export default function CBCRubricAssessment({ tenantId, subStrand, learners = []
                   onClick={triggerSync}
                   disabled={syncing}
                   title="Online sync is not available yet; changes stay saved on this device."
-                  style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '4px', border: '1px solid #d1d5db', background: '#f8fafc' }}
+                  style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '4px', border: '1px solid var(--color-border)', background: '#f8fafc' }}
                 >
                   {pendingCount} change{pendingCount === 1 ? '' : 's'} saved on this device
                 </button>
@@ -167,7 +167,7 @@ export default function CBCRubricAssessment({ tenantId, subStrand, learners = []
                           width: '42px',
                           height: '42px',
                           borderRadius: '8px',
-                          border: isChecked ? `2px solid ${lvl.color}` : '1px solid #d1d5db',
+                          border: isChecked ? `2px solid ${lvl.color}` : '1px solid var(--color-border)',
                           background: isChecked ? lvl.color : '#fff',
                           color: isChecked ? '#fff' : '#374151',
                           fontWeight: 'bold',

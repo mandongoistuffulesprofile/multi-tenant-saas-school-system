@@ -104,7 +104,7 @@ export default function FinanceAdjustmentsPage() {
                   required
                   value={adjustmentForm.invoice_id}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, invoice_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="">Select invoice…</option>
                   {invoices.map((inv) => (
@@ -119,7 +119,7 @@ export default function FinanceAdjustmentsPage() {
                 <select
                   value={adjustmentForm.adjustment_type}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, adjustment_type: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 >
                   <option value="DISCOUNT">Discount</option>
                   <option value="SURCHARGE">Surcharge</option>
@@ -136,7 +136,7 @@ export default function FinanceAdjustmentsPage() {
                   required
                   value={adjustmentForm.amount}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -147,7 +147,7 @@ export default function FinanceAdjustmentsPage() {
                   value={adjustmentForm.reason}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, reason: e.target.value })}
                   placeholder="e.g. Early payment discount, fee correction"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                 />
               </label>
               <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">

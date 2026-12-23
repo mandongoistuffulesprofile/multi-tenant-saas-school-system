@@ -24,8 +24,10 @@ export default {
         success: "#2E6B57",
         // High-contrast emerald variant for dark brand-900 surfaces (9.4:1 contrast).
         "status-live": "#4FD1A5",
-        warning: "#A66A1F",
-        // 700 is the only warning shade that passes 4.5:1 as text on white.
+        // Was #A66A1F, which measured 4.47:1 on white: a fail at body size
+        // both as text and as white-on-fill. #8F5A17 is 5.76:1, same hue.
+        warning: "#8F5A17",
+        // Darker warning shade used for status text on warning-50.
         "warning-700": "#8A5516",
         "warning-50": "#FBF3E6",
         "success-50": "#EAF0EE",

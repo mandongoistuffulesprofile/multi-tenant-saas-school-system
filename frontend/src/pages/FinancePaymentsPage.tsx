@@ -278,7 +278,7 @@ export default function FinancePaymentsPage() {
                         const owed = learners.find((l) => l.id === id)?.outstanding || 0;
                         setPayForm({ ...payForm, learner_id: id, amount: id && owed > 0 ? String(owed) : "" });
                       }}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="">{t("finance.payments.select_learner", { defaultValue: "Select learner…" })}</option>
                       {learners.map((l) => (
@@ -307,7 +307,7 @@ export default function FinancePaymentsPage() {
                       value={payForm.amount}
                       onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
                       placeholder={outstanding > 0 ? `e.g. ${formatMoney(outstanding)}` : "e.g. 500.00"}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -315,7 +315,7 @@ export default function FinancePaymentsPage() {
                     <select
                       value={payForm.payment_method}
                       onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
                       <option value="CASH">{t("finance.payments.cash", { defaultValue: "Cash" })}</option>
                       <option value="BANK">{t("finance.payments.bank", { defaultValue: "Bank transfer" })}</option>
@@ -336,7 +336,7 @@ export default function FinancePaymentsPage() {
                       value={payForm.reference}
                       onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
                       placeholder={t("finance.payments.reference_placeholder", { defaultValue: "e.g. receipt no. or M-Pesa code" })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
+                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     />
                   </label>
                   {invoiceBusy && (

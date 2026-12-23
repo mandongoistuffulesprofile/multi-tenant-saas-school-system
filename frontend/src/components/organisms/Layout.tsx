@@ -795,7 +795,15 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </aside>
 
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-5 md:p-6 lg:p-8 print:p-0 focus:outline-none">
+        {/* Finance and admin tables opt into compact density; every other
+            surface keeps the comfortable phone-first sizes. */}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={`flex-1 min-w-0 p-5 md:p-6 lg:p-8 print:p-0 focus:outline-none ${
+            location.pathname.startsWith("/finance") ? "density-compact" : ""
+          }`}
+        >
           {showRecoveryHint && (
             <div
               role="status"

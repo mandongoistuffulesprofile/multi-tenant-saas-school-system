@@ -26,11 +26,13 @@
     --color-text-muted: #64748B;
     --color-accent: #16283A;
     --color-success: #2E6B57;
-    --color-warning: #A66A1F;
+    /* #A66A1F measured 4.47:1 on white: a fail as text and as white-on-fill.
+       #8F5A17 is 5.76:1, same hue. Kept in step with tailwind.config.js. */
+    --color-warning: #8F5A17;
     /* Hybrid tokens from the design specification. Each is a shade of an
        existing colour, not a new family. */
     --border-strong: #8792A5; /* 3.1:1 on white; the only usable field outline */
-    --warning-700: #8A5516; /* 6.2:1 on white; the base warning is 4.47:1 */
+    --warning-700: #8A5516; /* 6.2:1 on white; darker shade for status text */
     --success-50: #EAF0EE;
     --warning-50: #FBF3E6;
     --danger-50: #F6EBEB;
@@ -42,6 +44,29 @@
     --motion-base: 200ms;
     --ease-out: cubic-bezier(0.2, 0, 0, 1);
     --color-danger: #B91C1C;
+
+    /* Density tokens for the semantic type scale below. Comfortable on a
+       phone held at arm's length; .density-compact restores 12px captions for
+       finance/admin tables, where column count matters more. */
+    --fs-display: 1.75rem;
+    --fs-heading: 1.125rem;
+    --fs-body: 1rem;
+    --fs-caption: 0.875rem;
+    --lh-display: 1.15;
+    --lh-heading: 1.35;
+    --lh-body: 1.55;
+  }
+
+  @media (max-width: 640px) {
+    :root {
+      --fs-display: 1.5rem;
+    }
+  }
+
+  .density-compact {
+    --fs-body: 0.9375rem;
+    --fs-caption: 0.75rem;
+    --lh-body: 1.45;
   }
 
   html {
@@ -113,26 +138,38 @@
     @apply text-slate-600 hover:text-slate-900;
   }
 
-  /* Type scale with balanced headlines & WCAG AA neutral contrast */
+  /* Type scale with balanced headlines & WCAG AA neutral contrast. Sizes
+     come from the density tokens in this stylesheet: comfortable on a phone,
+     12px again inside .density-compact (finance/admin tables). */
   .text-display {
-    @apply font-display text-2xl font-semibold text-slate-900 tracking-tight leading-tight;
+    @apply font-display font-semibold text-slate-900 tracking-tight;
+    font-size: var(--fs-display);
+    line-height: var(--lh-display);
     text-wrap: balance;
   }
   .text-heading {
-    @apply font-display text-base font-semibold text-slate-900 tracking-tight;
+    @apply font-display font-semibold text-slate-900 tracking-tight;
+    font-size: var(--fs-heading);
+    line-height: var(--lh-heading);
     text-wrap: balance;
   }
   .text-subheading {
     @apply font-display text-sm font-semibold text-slate-900 tracking-tight;
   }
   .text-body {
-    @apply text-sm text-slate-600 leading-relaxed;
+    @apply text-slate-600;
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
   }
   .text-caption {
-    @apply text-sm text-slate-500 leading-normal;
+    @apply text-slate-500;
+    font-size: var(--fs-caption);
+    line-height: 1.4;
   }
   .text-muted {
-    @apply text-xs text-slate-500;
+    @apply text-slate-500;
+    font-size: var(--fs-caption);
+    line-height: 1.4;
   }
 
   /* Tabular figures for money, counts and dates so columns line up. */
