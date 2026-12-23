@@ -363,24 +363,40 @@ func Run() error {
 		})
 	})
 
-	// Broad per-tenant (or per-IP for anonymous) safety valve. Expensive route
-	// groups may add stricter limits later; this prevents one tenant or client
-	// from exhausting the API. RATE_LIMIT_TENANT_PER_MINUTE exists for local and
-	// CI runs whose route sweep behaves like a busy school; production leaves it
-	// unset and keeps 600.
-	tenantPerMinute := 600
+	// Broad safety valve. Authenticated traffic is counted per user, under a
+	// per-tenant ceiling above it; anonymous traffic is counted per IP.
+	//
+	// The authenticated limiters fail OPEN. Every request they see has already
+	// been authorised by its JWT, so a Redis outage should cost protection, not
+	// lock every school out mid-term. Anonymous traffic keeps the fail-closed
+	// limiter, because there an outage would otherwise be an auth bypass.
+	//
+	// 180 requests/minute per user leaves room for end-of-term marks entry (a
+	// register save plus lookups); 1,800/minute per school is the ceiling that
+	// stops one account from consuming the whole school's budget.
+	// RATE_LIMIT_TENANT_PER_MINUTE exists for local and CI runs whose route
+	// sweep behaves like a busy school; production leaves it unset.
+	tenantPerMinute := 1800
+	userPerMinute := 180
 	if raw := strings.TrimSpace(os.Getenv("RATE_LIMIT_TENANT_PER_MINUTE")); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
 			tenantPerMinute = parsed
+			userPerMinute = parsed
 		}
 	}
-	tenantLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:tenant", tenantPerMinute, time.Minute)
-	tenantLimit := middleware.RedisRateLimitMiddleware(tenantLimiter, func(c *gin.Context) string {
-		if tenant := c.GetString(middleware.ContextTenantID); tenant != "" {
-			return tenant
-		}
-		return "ip:" + c.ClientIP()
-	})
+	authenticatedLimiters := middleware.RedisRateLimitsMiddleware(
+		middleware.Limit{Name: "user", Limiter: middleware.NewFailOpenRateLimiter(redisClient.Client, "rl:user", userPerMinute, time.Minute), Key: func(c *gin.Context) string {
+			return c.GetString(middleware.ContextTenantID) + ":" + c.GetString(middleware.ContextUserID)
+		}},
+		middleware.Limit{Name: "tenant", Limiter: middleware.NewFailOpenRateLimiter(redisClient.Client, "rl:tenant", tenantPerMinute, time.Minute), Key: func(c *gin.Context) string {
+			return c.GetString(middleware.ContextTenantID)
+		}},
+	)
+	anonymousLimiters := middleware.RedisRateLimitsMiddleware(
+		middleware.Limit{Name: "ip", Limiter: middleware.NewRedisRateLimiter(redisClient.Client, "rl:anon:ip", 600, time.Minute), Key: func(c *gin.Context) string {
+			return c.ClientIP()
+		}},
+	)
 	router.Use(func(c *gin.Context) {
 		// Probes and provider callbacks must not depend on Redis. The webhook
 		// has its own token check, and a Redis outage must not make the service
@@ -390,7 +406,11 @@ func Run() error {
 			c.Next()
 			return
 		}
-		tenantLimit(c)
+		if c.GetString(middleware.ContextTenantID) != "" && c.GetString(middleware.ContextUserID) != "" {
+			authenticatedLimiters(c)
+			return
+		}
+		anonymousLimiters(c)
 	})
 
 	// Public Safaricom callbacks. Authentication is the shared webhook token/IP,
