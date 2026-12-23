@@ -29,6 +29,8 @@ type Term = {
   term_label: string;
   start_date: string;
   end_date: string;
+  midterm_start?: string;
+  midterm_end?: string;
   is_current: boolean;
 };
 
@@ -49,14 +51,19 @@ const emptyTerm = (yearID = "") => ({
   term_label: "",
   start_date: "",
   end_date: "",
+  midterm_start: "",
+  midterm_end: "",
   is_current: false,
 });
 
 const formatDate = (value?: string) => {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB");
 };
+
+// <input type="date"> only accepts YYYY-MM-DD, whatever the API sends.
+const inputDate = (value?: string) => (value ? String(value).slice(0, 10) : "");
 
 export default function AcademicCalendarPage() {
   const { t } = useTranslation();
@@ -78,9 +85,11 @@ export default function AcademicCalendarPage() {
     end_date: "",
     is_current: false,
   });
+  const [editingYear, setEditingYear] = useState<AcademicYear | null>(null);
 
   const [termModal, setTermModal] = useState(false);
   const [termForm, setTermForm] = useState(emptyTerm());
+  const [editingTerm, setEditingTerm] = useState<Term | null>(null);
 
   const [windowModal, setWindowModal] = useState(false);
   const [windowForm, setWindowForm] = useState({
@@ -114,20 +123,56 @@ export default function AcademicCalendarPage() {
 
   const yearLabelFor = (yearId: string) => years.find((y) => y.year_id === yearId)?.year_label || "—";
 
-  const handleAddYear = async (e: React.FormEvent) => {
+  // The server returns field_errors for date order and midterm placement. Show
+  // the first one instead of a generic "failed", so the user knows which field
+  // to fix.
+  const errorMessage = (err: any, fallback: string) => {
+    const fieldErrors = err.response?.data?.field_errors;
+    if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
+      return fieldErrors[0]?.message || fallback;
+    }
+    return err.response?.data?.message || fallback;
+  };
+
+  const openAddYear = () => {
+    setEditingYear(null);
+    setYearForm({ year_label: "", start_date: "", end_date: "", is_current: false });
+    setYearModal(true);
+  };
+
+  const openEditYear = (year: AcademicYear) => {
+    setEditingYear(year);
+    setYearForm({
+      year_label: year.year_label,
+      start_date: inputDate(year.start_date),
+      end_date: inputDate(year.end_date),
+      is_current: year.is_current,
+    });
+    setYearModal(true);
+  };
+
+  const handleYearSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving("year");
     try {
-      await api.post("/calendar/years", yearForm);
-      toast(`Academic year "${yearForm.year_label}" has been added to the school calendar.`, {
-        title: t("calendar_page.added_year"),
-        type: "success",
-      });
+      if (editingYear) {
+        await api.patch(`/calendar/years/${editingYear.year_id}`, yearForm);
+        toast(t("calendar_page.updated_year"), { type: "success" });
+      } else {
+        await api.post("/calendar/years", yearForm);
+        toast(`Academic year "${yearForm.year_label}" has been added to the school calendar.`, {
+          title: t("calendar_page.added_year"),
+          type: "success",
+        });
+      }
       setYearModal(false);
+      setEditingYear(null);
       setYearForm({ year_label: "", start_date: "", end_date: "", is_current: false });
       await loadCalendar();
     } catch (err: any) {
-      toast(err.response?.data?.message || t("calendar_page.add_year_failed"), { type: "error" });
+      toast(errorMessage(err, editingYear ? t("calendar_page.update_year_failed") : t("calendar_page.add_year_failed")), {
+        type: "error",
+      });
     } finally {
       setSaving(null);
     }
@@ -136,34 +181,66 @@ export default function AcademicCalendarPage() {
   const openTermModal = () => {
     if (years.length === 0) {
       toast(t("calendar_page.need_year_first"), { type: "error" });
-      setYearModal(true);
+      openAddYear();
       return;
     }
     const year = years.find((y) => y.is_current) ?? years[0];
+    setEditingTerm(null);
     setTermForm(emptyTerm(year.year_id));
     setTermModal(true);
   };
 
-  const handleAddTerm = async (e: React.FormEvent) => {
+  const openEditTerm = (term: Term) => {
+    setEditingTerm(term);
+    setTermForm({
+      year_id: term.year_id,
+      term_label: term.term_label,
+      start_date: inputDate(term.start_date),
+      end_date: inputDate(term.end_date),
+      midterm_start: inputDate(term.midterm_start),
+      midterm_end: inputDate(term.midterm_end),
+      is_current: term.is_current,
+    });
+    setTermModal(true);
+  };
+
+  const handleTermSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!termForm.year_id) {
       toast(t("calendar_page.select_year_error"), { type: "error" });
       return;
     }
-    const termNumber =
-      Math.max(0, ...terms.filter((t) => t.year_id === termForm.year_id).map((t) => t.term_number)) + 1;
     setSaving("term");
     try {
-      await api.post("/calendar/terms", { ...termForm, term_number: termNumber });
-      toast(`Added "${termForm.term_label}" under ${yearLabelFor(termForm.year_id)}.`, {
-        title: t("calendar_page.added_term"),
-        type: "success",
-      });
+      if (editingTerm) {
+        // Partial body: the term id (and every mark pointing at it) is kept.
+        await api.patch(`/calendar/terms/${editingTerm.term_id}`, {
+          year_id: termForm.year_id,
+          term_label: termForm.term_label,
+          start_date: termForm.start_date,
+          end_date: termForm.end_date,
+          midterm_start: termForm.midterm_start,
+          midterm_end: termForm.midterm_end,
+          is_current: termForm.is_current,
+        });
+        toast(t("calendar_page.updated_term"), { type: "success" });
+      } else {
+        const termNumber =
+          Math.max(0, ...terms.filter((t) => t.year_id === termForm.year_id).map((t) => t.term_number)) + 1;
+        await api.post("/calendar/terms", { ...termForm, term_number: termNumber });
+        toast(`Added "${termForm.term_label}" under ${yearLabelFor(termForm.year_id)}.`, {
+          title: t("calendar_page.added_term"),
+          type: "success",
+        });
+      }
       setTermModal(false);
+      setEditingTerm(null);
       setTermForm(emptyTerm());
       await loadCalendar();
     } catch (err: any) {
-      toast(err.response?.data?.message || t("calendar_page.add_term_failed"), { type: "error" });
+      toast(errorMessage(err, editingTerm ? t("calendar_page.update_term_failed") : t("calendar_page.add_term_failed")), {
+        type: "error",
+      });
     } finally {
       setSaving(null);
     }
@@ -232,7 +309,7 @@ export default function AcademicCalendarPage() {
           </div>
           {canManageCalendar && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => setYearModal(true)}>
+              <Button variant="secondary" onClick={openAddYear}>
                 {t("calendar_page.add_year")}
               </Button>
               <Button variant="secondary" onClick={() => setWindowModal(true)}>
@@ -271,14 +348,25 @@ export default function AcademicCalendarPage() {
                     key: "actions",
                     header: "Actions",
                     render: (r) =>
-                      canManageCalendar && !r.is_current ? (
-                        <button
-                          type="button"
-                          className="text-sm font-medium text-brand-800 hover:underline"
-                          onClick={() => setSwitchIntent({ kind: "year", year: r })}
-                        >
-                          Set as Current
-                        </button>
+                      canManageCalendar ? (
+                        <div className="flex flex-wrap gap-3">
+                          <button
+                            type="button"
+                            className="text-sm font-medium text-brand-800 hover:underline"
+                            onClick={() => openEditYear(r)}
+                          >
+                            {t("calendar_page.edit")}
+                          </button>
+                          {!r.is_current && (
+                            <button
+                              type="button"
+                              className="text-sm font-medium text-brand-800 hover:underline"
+                              onClick={() => setSwitchIntent({ kind: "year", year: r })}
+                            >
+                              Set as Current
+                            </button>
+                          )}
+                        </div>
                       ) : (
                         "—"
                       ),
@@ -311,14 +399,25 @@ export default function AcademicCalendarPage() {
                     key: "actions",
                     header: "Actions",
                     render: (r) =>
-                      canManageCalendar && !r.is_current ? (
-                        <button
-                          type="button"
-                          className="text-sm font-medium text-brand-800 hover:underline"
-                          onClick={() => setSwitchIntent({ kind: "term", term: r })}
-                        >
-                          Set as Current
-                        </button>
+                      canManageCalendar ? (
+                        <div className="flex flex-wrap gap-3">
+                          <button
+                            type="button"
+                            className="text-sm font-medium text-brand-800 hover:underline"
+                            onClick={() => openEditTerm(r)}
+                          >
+                            {t("calendar_page.edit")}
+                          </button>
+                          {!r.is_current && (
+                            <button
+                              type="button"
+                              className="text-sm font-medium text-brand-800 hover:underline"
+                              onClick={() => setSwitchIntent({ kind: "term", term: r })}
+                            >
+                              Set as Current
+                            </button>
+                          )}
+                        </div>
                       ) : (
                         "—"
                       ),
@@ -361,8 +460,16 @@ export default function AcademicCalendarPage() {
           confirmLabel="Switch Active Period"
         />
 
-        <Dialog open={yearModal} onClose={() => setYearModal(false)} title={t("calendar_page.add_year")} className="max-w-md">
-          <form onSubmit={handleAddYear} className="space-y-4">
+        <Dialog
+          open={yearModal}
+          onClose={() => {
+            setYearModal(false);
+            setEditingYear(null);
+          }}
+          title={editingYear ? t("calendar_page.edit_year") : t("calendar_page.add_year")}
+          className="max-w-md"
+        >
+          <form onSubmit={handleYearSubmit} className="space-y-4">
             <FormField label={t("calendar_page.year_label")} required helper="e.g. 2026 or 2027">
               <Input
                 id="cal-year-label"
@@ -405,14 +512,22 @@ export default function AcademicCalendarPage() {
                 {t("calendar_page.cancel")}
               </Button>
               <Button type="submit" variant="primary" loading={saving === "year"}>
-                {t("calendar_page.add_year_submit")}
+                {editingYear ? t("calendar_page.save_changes") : t("calendar_page.add_year_submit")}
               </Button>
             </div>
           </form>
         </Dialog>
 
-        <Dialog open={termModal} onClose={() => setTermModal(false)} title={t("calendar_page.add_term")} className="max-w-md">
-          <form onSubmit={handleAddTerm} className="space-y-4">
+        <Dialog
+          open={termModal}
+          onClose={() => {
+            setTermModal(false);
+            setEditingTerm(null);
+          }}
+          title={editingTerm ? t("calendar_page.edit_term") : t("calendar_page.add_term")}
+          className="max-w-md"
+        >
+          <form onSubmit={handleTermSubmit} className="space-y-4">
             <FormField label={t("calendar_page.academic_year")} required>
               <select
                 id="cal-term-year"
@@ -458,6 +573,24 @@ export default function AcademicCalendarPage() {
                 />
               </FormField>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label={t("calendar_page.midterm_start")}>
+                <Input
+                  id="cal-term-midterm-start"
+                  type="date"
+                  value={termForm.midterm_start}
+                  onChange={(e) => setTermForm({ ...termForm, midterm_start: e.target.value })}
+                />
+              </FormField>
+              <FormField label={t("calendar_page.midterm_end")}>
+                <Input
+                  id="cal-term-midterm-end"
+                  type="date"
+                  value={termForm.midterm_end}
+                  onChange={(e) => setTermForm({ ...termForm, midterm_end: e.target.value })}
+                />
+              </FormField>
+            </div>
             <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
@@ -467,11 +600,18 @@ export default function AcademicCalendarPage() {
               <span>{t("calendar_page.make_current_term")}</span>
             </label>
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <Button type="button" variant="secondary" onClick={() => setTermModal(false)}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setTermModal(false);
+                  setEditingTerm(null);
+                }}
+              >
                 {t("calendar_page.cancel")}
               </Button>
               <Button type="submit" variant="primary" loading={saving === "term"}>
-                {t("calendar_page.add_term_submit")}
+                {editingTerm ? t("calendar_page.save_changes") : t("calendar_page.add_term_submit")}
               </Button>
             </div>
           </form>
