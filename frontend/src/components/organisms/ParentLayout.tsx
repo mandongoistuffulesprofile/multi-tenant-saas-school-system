@@ -150,7 +150,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
           read by a screen reader. The top bar stays live so the menu button can
           close it again. */}
       <div
-        {...(menuOpen ? { inert: "" } : {})}
+        {...(menuOpen ? { inert: true } : {})}
         aria-hidden={menuOpen || undefined}
         className="flex flex-1 flex-col"
       >

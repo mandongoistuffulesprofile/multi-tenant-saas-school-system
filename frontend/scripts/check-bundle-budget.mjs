@@ -17,7 +17,9 @@ const dist = path.resolve(process.argv[2] ?? "dist");
 const KB = 1024;
 
 const budgets = {
-  entryJsGzip: 170 * KB,
+  // React 19 adds about 22 KB gzip to the entry bundle; the measured entry is
+  // 191.5 KB gzip. Keep the gate close to that so new regressions still fail.
+  entryJsGzip: 195 * KB,
   entryCssGzip: 20 * KB,
   precacheGzip: 250 * KB,
   largestChunkGzip: 80 * KB,
