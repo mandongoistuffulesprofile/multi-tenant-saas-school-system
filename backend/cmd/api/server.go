@@ -208,6 +208,12 @@ func Run() error {
 	subscriptionWorker.SetBillingContact(cfg.BillingContactEmail, cfg.BillingContactPhone)
 	go subscriptionWorker.Run(allocCtx)
 
+	// Export worker: turns queued exports into CSV files on disk. Without it
+	// every export stayed PENDING forever and the queue grew without bound.
+	// EXPORT_DIR should point at a mounted volume if files must outlive the host.
+	exportWorker := platform.NewExportWorker(database.DB.DB, os.Getenv("EXPORT_DIR"), slog.Default())
+	go exportWorker.Run(allocCtx)
+
 	// Retention enforcement: apply each school's active retention policies
 	// (DELETE / ARCHIVE / ANONYMIZE) to expired rows on a daily cadence.
 	// Per-tenant RLS keeps each school's data isolated inside the sweep.
