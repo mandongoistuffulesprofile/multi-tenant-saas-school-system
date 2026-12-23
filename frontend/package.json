@@ -23,8 +23,8 @@
     "react-dom": "^18.2.0",
     "react-i18next": "^18.0.3",
     "react-router-dom": "^7.18.7",
-    "uuid": "^14.0.3",
-    "zustand": "^4.5.5"
+    "uuid": "^11.1.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.11",
@@ -33,7 +33,7 @@
     "autoprefixer": "^10.4.20",
     "jsdom": "^26.1.0",
     "postcss": "^8.4.47",
-    "rollup-plugin-visualizer": "^7.3.0",
+    "rollup-plugin-visualizer": "^6.0.11",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.6.3",
     "vite": "^8.4.1",
