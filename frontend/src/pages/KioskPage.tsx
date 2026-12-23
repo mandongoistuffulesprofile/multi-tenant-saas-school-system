@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, LogOut, QrCode, Smartphone } from "lucide-react";
+import { CheckCircle2, LogOut, QrCode } from "lucide-react";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
 import { useToast } from "../components/toast/ToastProvider";
@@ -37,13 +37,6 @@ export default function KioskPage() {
     } finally {
       setScanning(false);
     }
-  };
-
-  const handleNfc = () => {
-    toast(t("gate.nfc_initiated", { defaultValue: "NFC scan initiated" }), {
-      type: "success",
-    });
-    setVerified(true);
   };
 
   const handleLogout = () => {
@@ -147,15 +140,6 @@ export default function KioskPage() {
                     {scanning
                       ? t("gate.scanning", { defaultValue: "Scanning…" })
                       : t("gate.verify", { defaultValue: "Verify" })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNfc}
-                    className="inline-flex items-center justify-center w-14 border border-brand-600 text-slate-200 hover:bg-white/10 px-3 py-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live transition-colors"
-                    title="NFC Scan"
-                    aria-label="Initiate NFC scan"
-                  >
-                    <Smartphone className="w-5 h-5" aria-hidden="true" />
                   </button>
                 </div>
               </div>

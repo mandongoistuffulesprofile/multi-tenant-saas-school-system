@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -123,15 +124,17 @@ func (s *Service) DeletePaymentChannel(ctx context.Context, tenantID, channelID 
 
 func scanPaymentChannel(row *sql.Row) (*PaymentChannel, error) {
 	var c PaymentChannel
-	var cats []byte
+	var cats pq.StringArray
+	var token sql.NullString
 	if err := row.Scan(
 		&c.ChannelID, &c.TenantID, &c.ChannelType, &c.ShortcodeOrAccount,
 		&c.Label, &c.Environment, &c.IsDefault, &c.Status, &c.ReferenceFormat,
-		&cats, &c.ChannelToken, &c.C2BRegistered, &c.CreatedAt,
+		&cats, &token, &c.C2BRegistered, &c.CreatedAt,
 	); err != nil {
 		return nil, err
 	}
-	_ = json.Unmarshal(cats, &c.RoutedFeeCategories)
+	c.RoutedFeeCategories = cats
+	c.ChannelTokenConfigured = token.Valid && token.String != ""
 	return &c, nil
 }
 

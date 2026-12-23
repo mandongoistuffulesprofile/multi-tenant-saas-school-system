@@ -1,4 +1,4 @@
--- 0070_kitchen_burn_down.sql — a reorder level per food item and the burn-down
+-- 0069_kitchen_burn_down.sql — a reorder level per food item and the burn-down
 -- settings, so the kitchen can see how many days of stock are left instead of a
 -- bare low-stock flag.
 --

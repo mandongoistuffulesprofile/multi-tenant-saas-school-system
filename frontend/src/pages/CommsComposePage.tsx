@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { smsSegmentInfo } from "../lib/smsSegments";
 import { useToast } from "../components/toast/ToastProvider";
+import { useAuthStore } from "../lib/authStore";
+import { SCHOOL_ADMIN_ROLES } from "../lib/roles";
 
 interface Template {
   template_id: string;
@@ -35,6 +37,8 @@ export default function CommsComposePage() {
   const [result, setResult] = useState<{ broadcast_id: string; total_recipients: number; excluded_no_consent?: number } | null>(null);
   const { t } = useTranslation();
   const { toast } = useToast();
+  const { roles } = useAuthStore();
+  const canBroadcast = roles.some((r) => SCHOOL_ADMIN_ROLES.includes(r as (typeof SCHOOL_ADMIN_ROLES)[number]));
   const [reloadKey, setReloadKey] = useState(0);
 
   // Load templates and grades once on mount (never during render).
@@ -257,7 +261,7 @@ export default function CommsComposePage() {
             <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
               Broadcast saved ({result.total_recipients} recipient(s)
               {result.excluded_no_consent ? `, ${result.excluded_no_consent} excluded — no consent` : ""}).
-              {sendState === "sent" ? " Queued for delivery." : " Use “Send” below to queue delivery."}
+              {sendState === "sent" ? " Queued for delivery." : canBroadcast ? " Use “Send” below to queue delivery." : " Broadcast saved as draft (send requires School Admin role)."}
             </div>
           )}
 
@@ -269,13 +273,15 @@ export default function CommsComposePage() {
             >
               {saving ? "Saving…" : "Save & Preview Recipients"}
             </button>
-            <button
-              className="btn-primary"
-              disabled={saving || sendState === "sending"}
-              onClick={() => handleCreateAndSend(true)}
-            >
-              {sendState === "sending" ? "Sending…" : "Send Now"}
-            </button>
+            {canBroadcast && (
+              <button
+                className="btn-primary"
+                disabled={saving || sendState === "sending"}
+                onClick={() => handleCreateAndSend(true)}
+              >
+                {sendState === "sending" ? "Sending…" : "Send Now"}
+              </button>
+            )}
           </div>
         </div>
       </div>

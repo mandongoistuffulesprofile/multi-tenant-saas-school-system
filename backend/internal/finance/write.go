@@ -108,16 +108,12 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 	lines := make([]feeLine, 0)
 	for rows.Next() {
 		var f feeLine
-		var amount, oneWayFee, twoWayFee float64
-		if err := rows.Scan(&f.learnerID, &f.admissionNo, &f.categoryID, &amount, &f.description,
-			&f.transportTrip, &f.zoneName, &oneWayFee, &twoWayFee); err != nil {
+		if err := rows.Scan(&f.learnerID, &f.admissionNo, &f.categoryID, &f.amount, &f.description,
+			&f.transportTrip, &f.zoneName, &f.oneWayFee, &f.twoWayFee); err != nil {
 			rows.Close()
 			validation.DBError(c, err)
 			return
 		}
-		f.amount = money.New(amount)
-		f.oneWayFee = money.New(oneWayFee)
-		f.twoWayFee = money.New(twoWayFee)
 		lines = append(lines, f)
 	}
 	rows.Close()

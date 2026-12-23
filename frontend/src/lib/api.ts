@@ -77,6 +77,18 @@ function isPublicPath(url?: string) {
   return PUBLIC_PATHS.some((p) => url.includes(p));
 }
 
+// Idempotency key for mutating requests. The backend already honours
+// X-Idempotency-Key (Redis cache + DB ON CONFLICT on payments, refunds,
+// adjustments, credits, STK requests, fee categories, staff, learners...).
+// We attach one derived from method+URL+body so a retry on a spotty Kenyan
+// network never double-charges a parent or creates a duplicate invoice.
+function idempotencyKey(config: { method?: string; url?: string; data?: unknown }): string {
+  const method = (config.method || "GET").toUpperCase();
+  const url = config.url || "";
+  const body = JSON.stringify(config.data ?? "");
+  return `${method}:${url}:${body}`;
+}
+
 // On mutating requests (POST/PUT/PATCH/DELETE) that are not public, echo the
 // CSRF cookie back in the X-CSRF-Token header (double-submit pattern). The
 // backend enforces this for cookie-authenticated unsafe methods.
@@ -101,6 +113,9 @@ api.interceptors.request.use((config) => {
     if (token) {
       config.headers["X-CSRF-Token"] = token;
     }
+    // Attach idempotency key for all mutating requests. Backend returns the
+    // cached response on replay, so a double-submit is harmless.
+    config.headers["X-Idempotency-Key"] = idempotencyKey(config);
   }
   return config;
 });

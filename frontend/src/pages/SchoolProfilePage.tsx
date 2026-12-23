@@ -71,9 +71,9 @@ export default function SchoolProfilePage() {
       mpesa_account_format: data?.mpesa_account_format ?? "STUDENT_ADM_NO",
       school_motto: data?.school_motto ?? "",
     });
-    setLogoPreview(data?.logo_url ?? null);
-    setStampPreview(data?.stamp_url ?? null);
-    setHeadSigPreview(data?.head_signature_url ?? null);
+    setLogoPreview(data?.logo_ref ?? null);
+    setStampPreview(data?.stamp_ref ?? null);
+    setHeadSigPreview(data?.head_signature_ref ?? null);
   };
 
   useEffect(() => {
@@ -107,9 +107,9 @@ export default function SchoolProfilePage() {
       const payload = {
         ...form,
         hosts_junior: form.hosts_junior === "true",
-        logo_url: logoPreview,
-        stamp_url: stampPreview,
-        head_signature_url: headSigPreview,
+        logo_ref: logoPreview,
+        stamp_ref: stampPreview,
+        head_signature_ref: headSigPreview,
       };
       const res = await api.patch("/school", payload);
       applySchool(res.data);

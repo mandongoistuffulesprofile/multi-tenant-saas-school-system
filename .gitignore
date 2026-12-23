@@ -62,3 +62,4 @@ infrastructure/docker/.deployed_version
 infrastructure/docker/.deployed_version.prev
 .env.render
 .env.bootstrap
+tmp/

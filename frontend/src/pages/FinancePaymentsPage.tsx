@@ -10,12 +10,13 @@ import ViewState from "../components/organisms/ViewState";
 import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 import { downloadCsv } from "../lib/csv";
+import { formatMoney } from "../lib/money";
 
 // Shown when another clerk is mid-settlement on the same invoice. Kept next to
 // the form rather than taken from the 409 body, which is English.
 export default function FinancePaymentsPage() {
   const [payModal, setPayModal] = useState(false);
-  const [learners, setLearners] = useState<{ id: string; label: string }[]>([]);
+  const [learners, setLearners] = useState<{ id: string; label: string; outstanding: number }[]>([]);
   const [payForm, setPayForm] = useState({ learner_id: "", amount: "", payment_method: "CASH", reference: "" });
   const [recording, setRecording] = useState(false);
   // A 409 INVOICE_BUSY is not a failure: another clerk was mid-settlement on the
@@ -132,14 +133,36 @@ export default function FinancePaymentsPage() {
   }, [page, searchQ, loadPayments]);
 
   useEffect(() => {
-    api.get("/learners", { params: { limit: 200, status: "ACTIVE" } }).then((res) => {
-      const rows: any[] = Array.isArray(res.data) ? res.data : [];
-      setLearners(rows.map((l) => ({
-        id: l.learner_id,
-        label: `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id,
-      })));
-    }).catch(() => {});
+    Promise.all([
+      api.get("/learners", { params: { limit: 200, status: "ACTIVE" } }),
+      // Invoices let the clerk see each learner's outstanding balance and
+      // pre-fill the amount, so a parent pays the full balance in one go.
+      api.get("/finance/invoices", { params: { limit: 500, offset: 0 } }).catch(() => ({ data: [] })),
+    ])
+      .then(([lRes, iRes]) => {
+        const rows: any[] = Array.isArray(lRes.data) ? lRes.data : [];
+        const invoices: any[] = Array.isArray(iRes.data) ? iRes.data : [];
+        const outstandingByLearner: Record<string, number> = {};
+        for (const inv of invoices) {
+          if (String(inv.status || "").toUpperCase() === "PAID") continue;
+          const owed = Number(inv.amount_outstanding || 0);
+          if (owed > 0 && inv.learner_id) {
+            outstandingByLearner[inv.learner_id] = (outstandingByLearner[inv.learner_id] || 0) + owed;
+          }
+        }
+        setLearners(
+          rows.map((l) => ({
+            id: l.learner_id,
+            label: `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id,
+            outstanding: outstandingByLearner[l.learner_id] || 0,
+          })),
+        );
+      })
+      .catch(() => setLearners([]));
   }, []);
+
+  const selectedLearner = learners.find((l) => l.id === payForm.learner_id);
+  const outstanding = selectedLearner?.outstanding || 0;
 
   return (
     <ErrorBoundary>
@@ -250,14 +273,23 @@ export default function FinancePaymentsPage() {
                     <select
                       required
                       value={payForm.learner_id}
-                      onChange={(e) => setPayForm({ ...payForm, learner_id: e.target.value })}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        const owed = learners.find((l) => l.id === id)?.outstanding || 0;
+                        setPayForm({ ...payForm, learner_id: id, amount: id && owed > 0 ? String(owed) : "" });
+                      }}
                       style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
                     >
                       <option value="">{t("finance.payments.select_learner", { defaultValue: "Select learner…" })}</option>
                       {learners.map((l) => (
-                        <option key={l.id} value={l.id}>{l.label}</option>
+                        <option key={l.id} value={l.id}>
+                          {l.label} {l.outstanding > 0 ? `— owes KES ${formatMoney(l.outstanding)}` : ""}
+                        </option>
                       ))}
                     </select>
+                    {selectedLearner && selectedLearner.outstanding > 0 && (
+                      <p className="text-xs text-danger mt-1">Outstanding balance: KES {formatMoney(selectedLearner.outstanding)}</p>
+                    )}
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
                     <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>      {t("finance.payments.amount", { defaultValue: "Amount (KES)" })}
@@ -274,6 +306,7 @@ export default function FinancePaymentsPage() {
                       required
                       value={payForm.amount}
                       onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+                      placeholder={outstanding > 0 ? `e.g. ${formatMoney(outstanding)}` : "e.g. 500.00"}
                       style={{ width: "100%", padding: "0.5rem", border: "1px solid #d1d5db", borderRadius: 6 }}
                     />
                   </label>

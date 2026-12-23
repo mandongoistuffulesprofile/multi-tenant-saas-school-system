@@ -597,6 +597,7 @@ func Run() error {
 		schoolGroup.POST("/integrations/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.CreatePaymentChannel)
 		schoolGroup.PATCH("/integrations/channels/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.UpdatePaymentChannel)
 		schoolGroup.DELETE("/integrations/channels/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.DeletePaymentChannel)
+		schoolGroup.POST("/integrations/channels/:id/rotate-token", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.RotateChannelToken)
 		// Office customisation document: attendance defaults, report layout and
 		// the role capability matrix, stored as one JSON row in school_settings.
 		// Billing is platform-owned data, so the platform handler answers it;

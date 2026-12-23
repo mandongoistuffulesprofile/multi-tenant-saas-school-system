@@ -846,21 +846,21 @@ export default function LearnersPage() {
           <button
             type="button"
             className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success bg-success-50 text-success font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter("ACTIVE")}
+            onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "" : "ACTIVE")}
           >
             Active
           </button>
           <button
             type="button"
             className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-warning bg-warning-50 text-warning-700 font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter("INACTIVE")}
+            onClick={() => setActiveStatusFilter(activeStatusFilter === "INACTIVE" ? "" : "INACTIVE")}
           >
             Inactive
           </button>
           <button
             type="button"
             className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-danger bg-danger-50 text-danger font-medium" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
-            onClick={() => setActiveStatusFilter("terminated")}
+            onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "" : "terminated")}
           >
             Terminated / departed
           </button>
