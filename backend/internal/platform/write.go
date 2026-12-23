@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -813,6 +814,15 @@ func (h *Handler) UpsertSubscription(c *gin.Context) {
 			return
 		}
 	}
+
+	// Bill the current cycle now, so a school onboarded today has its invoice
+	// that day instead of at the next daily run. A failure here must not fail
+	// the subscription itself: the subscription is the record of the agreement,
+	// the invoice is derived from it and the worker will retry.
+	if _, err := EnsureInvoiceForSubscription(h.q(c), req.TenantID, time.Now()); err != nil {
+		slog.Warn("could not issue platform invoice", "tenant_id", req.TenantID, "error", err)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"subscription_id": subscriptionID})
 }
 

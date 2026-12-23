@@ -214,6 +214,12 @@ func Run() error {
 	exportWorker := platform.NewExportWorker(database.DB.DB, os.Getenv("EXPORT_DIR"), slog.Default())
 	go exportWorker.Run(allocCtx)
 
+	// Platform invoices: one invoice per active paid subscription per billing
+	// cycle, issued at start-up and then daily. The invoice number is
+	// deterministic, so repeated runs do not duplicate a school's bill.
+	invoiceWorker := platform.NewInvoiceWorker(database.DB.DB, slog.Default())
+	go invoiceWorker.Run(allocCtx)
+
 	// Retention enforcement: apply each school's active retention policies
 	// (DELETE / ARCHIVE / ANONYMIZE) to expired rows on a daily cadence.
 	// Per-tenant RLS keeps each school's data isolated inside the sweep.
