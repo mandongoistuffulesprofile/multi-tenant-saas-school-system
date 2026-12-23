@@ -12,7 +12,7 @@ export default function Label({ children, required = false, className = "", ...p
     <label className={`label ${className}`} {...props}>
       {children}
       {required && (
-        <span className="text-red-600 ml-1" aria-label="required">
+        <span className="text-danger ml-1" aria-label="required">
           *
         </span>
       )}

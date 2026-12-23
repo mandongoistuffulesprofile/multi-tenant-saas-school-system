@@ -316,7 +316,7 @@ function SelectField({
     <div>
       <label className="label">
         {label}
-        {required && <span className="ml-0.5 text-red-600">*</span>}
+        {required && <span className="ml-0.5 text-danger">*</span>}
       </label>
       <select className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{placeholder}</option>

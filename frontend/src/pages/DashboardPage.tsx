@@ -23,6 +23,7 @@ import { api } from "../lib/api";
 import { ACADEMIC_ROLES, FINANCE_ROLES, SCHOOL_ADMIN_ROLES } from "../lib/roles";
 import ViewState, { StaleBanner } from "../components/organisms/ViewState";
 import GettingStartedChecklist from "../components/organisms/GettingStartedChecklist";
+import { MorningBriefing } from "../components/organisms/MorningBriefing";
 import Dialog from "../components/dialog/Dialog";
 import Card, { KPIStatCard, KPIStrip } from "../components/atoms/Card";
 import Badge from "../components/atoms/Badge";
@@ -154,6 +155,7 @@ export default function DashboardPage() {
 
   const [loading, setLoading] = useState(true);
   const [degraded, setDegraded] = useState(false);
+  const [financeDegraded, setFinanceDegraded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [finance, setFinance] = useState<FinanceSummary>(EMPTY_FINANCE);
@@ -247,6 +249,10 @@ export default function DashboardPage() {
     }
 
     const failed = results.filter((r) => !r.ok);
+    // Finance panels are indices 4..6 when the role can see them. A briefing
+    // built on half of those figures must not render.
+    const financeResults = canFinance ? results.slice(4, 7) : [];
+    setFinanceDegraded(financeResults.some((r) => !r.ok));
     const refused =
       results.length > 0 &&
       results.every((r) => !r.ok) &&
@@ -277,6 +283,29 @@ export default function DashboardPage() {
       };
     });
   }, [arrears]);
+
+  // Arrears age and the value stranded in reconciliation, derived from data
+  // already loaded. No extra request, no estimated figure.
+  const briefing = useMemo(() => {
+    const now = Date.now();
+    const day = 86_400_000;
+    let overdueCount = 0;
+    let oldestOverdueDays = 0;
+    for (const row of arrears) {
+      if (!row.oldest_due_date) continue;
+      const due = new Date(row.oldest_due_date).getTime();
+      if (!Number.isFinite(due)) continue;
+      const days = Math.floor((now - due) / day);
+      if (days > 30) {
+        overdueCount += 1;
+        oldestOverdueDays = Math.max(oldestOverdueDays, days);
+      }
+    }
+    const unmatchedValue = events
+      .filter((event) => event.status === "SUSPENSE")
+      .reduce((sum, event) => sum + Number(event.amount || 0), 0);
+    return { overdueCount, oldestOverdueDays, unmatchedValue };
+  }, [arrears, events]);
 
   const publishedCards = cards.filter((c) => String(c.status).toUpperCase() === "PUBLISHED").length;
   const latestRun = runs[0];
@@ -445,6 +474,24 @@ export default function DashboardPage() {
         <StaleBanner
           message="Some panels could not refresh. Figures shown may be incomplete; retry before relying on them for a board report."
           onRetry={() => void load()}
+        />
+      )}
+
+      {/* The briefing reads the figures below back in plain language. It is
+          skipped entirely when a finance panel failed to load, so it can never
+          state a position built on half the numbers. */}
+      {canFinance && (
+        <MorningBriefing
+          collected={finance.collected}
+          outstanding={finance.outstanding}
+          collectionRate={finance.collection_rate}
+          invoiceCount={finance.invoice_count}
+          unmatchedCount={finance.unmatched_count || 0}
+          unmatchedValue={briefing.unmatchedValue}
+          learnerCount={arrears.length}
+          overdueCount={briefing.overdueCount}
+          oldestOverdueDays={briefing.oldestOverdueDays}
+          loadingErrors={financeDegraded}
         />
       )}
 
