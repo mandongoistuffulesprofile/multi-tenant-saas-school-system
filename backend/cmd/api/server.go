@@ -170,7 +170,7 @@ func Run() error {
 	openingBalanceHandler := openingbalance.NewHandler(openingBalanceService)
 	holdingtankService := holdingtank.NewService(database)
 	holdingtankHandler := holdingtank.NewHandler(holdingtankService)
-	inkindHandler := inkind.NewHandler(inkindService)
+	inkindHandler := inkind.NewHandler(inkindService, financeHandler)
 
 	kitchenService := kitchen.NewService(database)
 	kitchenHandler := kitchen.NewHandler(kitchenService)
@@ -194,6 +194,11 @@ func Run() error {
 	allocCtx, stopAlloc := context.WithCancel(context.Background())
 	defer stopAlloc()
 	go allocationWorker.Start(allocCtx, 15*time.Second)
+
+	// Nightly allocation reconciliation: evaluate the money invariants for
+	// every tenant and persist any discrepancy instead of logging it away.
+	reconcileWorker := finance.NewReconcileWorker(database.DB.DB, slog.Default())
+	go reconcileWorker.Start(allocCtx, 24*time.Hour)
 
 	// Outbox worker: deliver SMS/receipt/alert events idempotently with retries.
 	// Uses the new robust worker with lease timeouts and exponential backoff.
@@ -673,6 +678,11 @@ func Run() error {
 	inkindGroup.POST("/intakes", middleware.RequireRole(middleware.RoleFinanceStaff...), inkindHandler.CreateIntake)
 	inkindGroup.GET("/intakes", inkindHandler.ListIntakes)
 	inkindGroup.POST("/intakes/:id/void", middleware.RequireRole(middleware.RoleSchoolAdministrators...), inkindHandler.VoidIntake)
+	inkindGroup.GET("/intakes/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), inkindHandler.GetIntake)
+	inkindGroup.GET("/intakes/:id/verify", middleware.RequireRole(middleware.RoleFinanceStaff...), inkindHandler.VerifyIntake)
+	inkindGroup.GET("/intakes/:id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), inkindHandler.IntakeLines)
+	inkindGroup.GET("/items/:id/lots", middleware.RequireAuthGin(jwtManager), inkindHandler.LotsForItem)
+	inkindGroup.GET("/rates/:id", middleware.RequireAuthGin(jwtManager), inkindHandler.CurrentRate)
 
 	vlGroup := apiV1.Group("/value-ledger")
 	vlGroup.Use(middleware.RequireAuthGin(jwtManager))
@@ -859,6 +869,7 @@ func Run() error {
 		financeGroup.GET("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPayments)
 		financeGroup.POST("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.RecordPayment)
 		financeGroup.POST("/payments/allocate", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.AllocatePayment)
+		financeGroup.POST("/payments/:payment_id/reverse", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ReversePayment)
 
 		// M-Pesa inbox reconciliation
 		financeGroup.GET("/mpesa/events", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESAEvents)
@@ -908,6 +919,7 @@ func Run() error {
 
 		// Reconciliation runs
 		financeGroup.GET("/reconciliation/runs", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListReconciliationRuns)
+		financeGroup.GET("/reconciliation/allocation-findings", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListAllocationFindings)
 
 		// Write side — invoice runs, arrears, reconciliation, statements, dashboard
 		financeGroup.POST("/invoice-runs", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateInvoiceRun)

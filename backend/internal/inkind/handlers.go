@@ -5,15 +5,17 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
 type Handler struct {
 	service *Service
+	fin     *finance.Handler
 }
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, fin *finance.Handler) *Handler {
+	return &Handler{service: service, fin: fin}
 }
 
 // ============ Rates ============
@@ -130,12 +132,64 @@ func (h *Handler) CreateIntake(c *gin.Context) {
 		return
 	}
 
-	log, err := h.service.CreateIntake(c.Request.Context(), tenantID, userID, req)
+	// Wire finance so produce intakes clear the student's invoice in the same
+	// transaction. Without this, maize/beans clear kitchen inventory but never
+	// the fee ledger.
+	if h.fin != nil {
+		h.service.SetFinanceCrediter(h.fin)
+	}
+
+	intake, err := h.service.CreateIntake(c.Request.Context(), tenantID, userID, req)
 	if err != nil {
 		validation.DBError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, log)
+	c.JSON(http.StatusCreated, intake)
+}
+
+// IntakeLines returns the item-level lines for one intake.
+func (h *Handler) IntakeLines(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	logID := c.Param("id")
+	items, err := h.service.IntakeLines(c.Request.Context(), tenantID, logID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, validation.List(items))
+}
+
+// LotsForItem returns FIFO inventory lots for one item.
+func (h *Handler) LotsForItem(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	itemID := c.Param("id")
+	lots, err := h.service.LotsForItem(c.Request.Context(), tenantID, itemID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, validation.List(lots))
+}
+
+// CurrentRate returns the active rate for one item in a term.
+func (h *Handler) CurrentRate(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	itemID := c.Param("id")
+	termID := c.Query("term_id")
+	if termID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": "BAD_REQUEST", "message": "term_id is required"})
+		return
+	}
+	r, err := h.service.CurrentRate(c.Request.Context(), tenantID, itemID, termID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if r == nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": "NOT_FOUND", "message": "no active rate for this item/term"})
+		return
+	}
+	c.JSON(http.StatusOK, r)
 }
 
 func (h *Handler) VoidIntake(c *gin.Context) {

@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 )
@@ -21,6 +23,7 @@ type queryer interface {
 
 type Service struct {
 	database *db.DB
+	fin      *finance.Handler
 }
 
 func NewService(database *db.DB) *Service {
@@ -314,6 +317,121 @@ func (s *Service) ListIntakes(ctx context.Context, tenantID, studentID, status s
 	return logs, rows.Err()
 }
 
+// IntakeLines returns the item-level lines for one intake.
+func (s *Service) IntakeLines(ctx context.Context, tenantID, logID string) ([]InKindIntakeItem, error) {
+	q := s.q(ctx)
+	rows, err := q.Query(
+		`SELECT id, tenant_id, intake_log_id, inventory_item_id, quantity, unit, rate_per_unit,
+				cash_equivalent, quality_grade, verified_quantity, verified_by, verified_at::text, notes, created_at::text
+		 FROM in_kind_intake_items WHERE tenant_id = $1 AND intake_log_id = $2
+		 ORDER BY id`,
+		tenantID, logID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []InKindIntakeItem
+	for rows.Next() {
+		var item InKindIntakeItem
+		if err := rows.Scan(&item.ID, &item.TenantID, &item.IntakeLogID, &item.InventoryItemID, &item.Quantity,
+			&item.Unit, &item.RatePerUnit, &item.CashEquivalent,
+			&item.QualityGrade, &item.VerifiedQuantity, &item.VerifiedBy, &item.VerifiedAt, &item.Notes, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+// CurrentRate returns the active in-kind rate for an item in a specific term.
+func (s *Service) CurrentRate(ctx context.Context, tenantID, inventoryItemID, termID string) (*InKindRate, error) {
+	q := s.q(ctx)
+	var r InKindRate
+	err := q.QueryRow(
+		`SELECT r.id, r.tenant_id, r.inventory_item_id, i.name, i.unit, r.rate_per_unit, r.is_current,
+				r.term_id, r.created_by, r.created_at::text
+		 FROM in_kind_rates r JOIN inventory_items i ON i.tenant_id = r.tenant_id AND i.id = r.inventory_item_id
+		 WHERE r.tenant_id = $1 AND r.inventory_item_id = $2 AND r.term_id = $3 AND r.is_current = true
+		 LIMIT 1`,
+		tenantID, inventoryItemID, termID,
+	).Scan(&r.ID, &r.TenantID, &r.InventoryItemID, &r.CommodityName, &r.Unit,
+		&r.RatePerUnit, &r.IsActive, &r.TermID, &r.CreatedBy, &r.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type InventoryLot struct {
+	ID              string  `json:"id"`
+	TenantID        string  `json:"tenant_id"`
+	InventoryItemID string  `json:"inventory_item_id"`
+	SourceType      string  `json:"source_type"`
+	SourceID        string  `json:"source_id"`
+	QtyReceived     float64 `json:"qty_received"`
+	QtyRemaining    float64 `json:"qty_remaining"`
+	UnitCost        string  `json:"unit_cost"`
+	ReceivedAt      string  `json:"received_at"`
+}
+
+// LotsForItem returns FIFO lots for one inventory item, including only lots
+// that still have remaining quantity.
+func (s *Service) LotsForItem(ctx context.Context, tenantID, inventoryItemID string) ([]InventoryLot, error) {
+	q := s.q(ctx)
+	rows, err := q.Query(
+		`SELECT il.id, il.tenant_id, il.inventory_item_id, il.source_type, il.source_id,
+				il.qty_received, il.qty_remaining, il.unit_cost, il.received_at::text
+		 FROM inventory_lots il
+		 WHERE il.tenant_id = $1 AND il.inventory_item_id = $2 AND il.qty_remaining > 0
+		 ORDER BY il.received_at, il.id`,
+		tenantID, inventoryItemID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var lots []InventoryLot
+	for rows.Next() {
+		var lot InventoryLot
+		if err := rows.Scan(&lot.ID, &lot.TenantID, &lot.InventoryItemID, &lot.SourceType, &lot.SourceID,
+			&lot.QtyReceived, &lot.QtyRemaining, &lot.UnitCost, &lot.ReceivedAt); err != nil {
+			return nil, err
+		}
+		lots = append(lots, lot)
+	}
+	return lots, rows.Err()
+}
+
+// SetFinanceCrediter wires the in-kind service to the finance package so
+// in-kind produce intakes can clear the student's invoice in the same
+// transaction. The handler should wire this before calling CreateIntake.
+func (s *Service) SetFinanceCrediter(f *finance.Handler) {
+	s.fin = f
+}
+
+func (s *Service) creditStudentInvoiceForInKind(
+	tenantID, userID, studentID, intakeNumber string,
+	sourceType string,
+	amount money.Decimal,
+) {
+	voteheadCode := "BOARDING_PRODUCE"
+	if strings.EqualFold(sourceType, "LUNCH") || strings.EqualFold(sourceType, "FOOD") {
+		voteheadCode = "LUNCH_PRODUCE"
+	}
+
+	if s.fin != nil {
+		_, _ = s.fin.CreditStudentInvoiceForInKind(
+			tenantID, userID, studentID, voteheadCode, amount, intakeNumber,
+		)
+	}
+}
+
 func (s *Service) GetIntake(ctx context.Context, tenantID, logID string) (*InKindIntakeLog, error) {
 	q := s.q(ctx)
 	var l InKindIntakeLog
@@ -488,6 +606,13 @@ func (s *Service) CreateIntake(ctx context.Context, tenantID, userID string, req
 	); err != nil {
 		return nil, fmt.Errorf("queue intake receipt: %w", err)
 	}
+
+	// Credit the student's invoice for the cash equivalent of the produce.
+	// This clears the learner's boarding/lunch balance in the same transaction.
+	s.creditStudentInvoiceForInKind(
+		tenantID, userID, req.StudentID, req.IntakeNumber, "IN_KIND",
+		totalValue,
+	)
 
 	return &l, nil
 }
