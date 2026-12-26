@@ -137,6 +137,24 @@ export default function FinanceCreditsPage() {
                   </span>
                 ),
               },
+              {
+                key: "applied_amount",
+                header: "Applied",
+                render: (r) => `KES ${Number(r.applied_amount || 0).toFixed(2)}`,
+              },
+              {
+                key: "remaining",
+                header: "Unapplied",
+                render: (r) => {
+                  const remaining = Number(r.amount || 0) - Number(r.applied_amount || 0);
+                  return (
+                    <span className={remaining > 0 ? "font-medium text-kenyan-green" : "text-gray-500"}>
+                      KES {remaining.toFixed(2)}
+                    </span>
+                  );
+                },
+              },
+              { key: "status", header: "Status", render: (r) => r.status || "—" },
               { key: "reason", header: "Reason", render: (r) => r.reason || "—" },
               {
                 key: "source_payment_id",
