@@ -106,6 +106,7 @@ export const translations = {
       mpesa_stk: "M-Pesa STK",
       learner_statement: "Fee Statement",
       board_pack: "Board Pack",
+      value_ledger: "Value Ledger",
       reconciliation: "Reconciliation",
       // Audit trail — human-readable column headers (no raw snake_case)
       audit_what_happened: "What happened",
@@ -1283,6 +1284,7 @@ export const translations = {
       mpesa_stk: "M-Pesa STK",
       learner_statement: "Taarifa ya Ada",
       board_pack: "Board Pack",
+      value_ledger: "Daftari la Thamani",
       reconciliation: "Sawarisha",
       // Audit trail — human-readable column headers
       audit_what_happened: "Kitu kilichotokea",
