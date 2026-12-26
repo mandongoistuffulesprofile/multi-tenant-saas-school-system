@@ -659,6 +659,8 @@ func Run() error {
 	// the bursar's office.
 	kitchenGroup.GET("/burn-down", middleware.RequireRole(middleware.RoleAdministrationStaff...), kitchenHandler.GetBurnDown)
 	kitchenGroup.POST("/recipes", middleware.RequireRole(middleware.RoleSchoolAdministrators...), kitchenHandler.CreateRecipe)
+	kitchenGroup.GET("/requisitions", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.ListRequisitions)
+	kitchenGroup.GET("/requisitions/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.GetRequisition)
 	kitchenGroup.POST("/requisitions", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.CreateRequisition)
 	kitchenGroup.POST("/requisitions/:id/process", middleware.RequireRole(middleware.RoleFinanceStaff...), kitchenHandler.ProcessRequisition)
 	adminGroup := apiV1.Group("/admin")

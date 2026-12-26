@@ -201,6 +201,78 @@ func (s *Service) ListRequisitions(ctx context.Context, tenantID string, status 
 	return reqs, rows.Err()
 }
 
+type RequisitionWithItems struct {
+	Requisition   StoreRequisition
+	Items         []StoreRequisitionItem
+	RecipeName    *string `json:"recipe_name,omitempty"`
+	TotalIssuedKg float64 `json:"total_issued_kg"`
+}
+
+// GetRequisition returns one store requisition with its issued items, recipe
+// name and total issued quantity for the bursar's review board.
+func (s *Service) GetRequisition(ctx context.Context, tenantID, requisitionID string) (*RequisitionWithItems, error) {
+	q := s.q(ctx)
+	var r StoreRequisition
+	err := q.QueryRow(
+		`SELECT id, tenant_id, slip_number, requisition_date::text, meal_type, recipe_id, boarder_count_fed,
+				status, approved_by, approved_at::text, approval_reason, created_by, created_at::text, updated_at::text
+		 FROM daily_store_requisitions WHERE tenant_id = $1 AND id = $2`,
+		tenantID, requisitionID,
+	).Scan(&r.ID, &r.TenantID, &r.SlipNumber, &r.RequisitionDate, &r.MealType, &r.RecipeID, &r.BoarderCountFed,
+		&r.Status, &r.ApprovedBy, &r.ApprovedAt, &r.ApprovalReason, &r.CreatedBy, &r.CreatedAt, &r.UpdatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var recipeName *string
+	if r.RecipeID != nil && *r.RecipeID != "" {
+		var name string
+		if err := q.QueryRow(
+			`SELECT name FROM meal_recipes WHERE tenant_id = $1 AND id = $2`,
+			tenantID, *r.RecipeID,
+		).Scan(&name); err == nil {
+			recipeName = &name
+		}
+	}
+
+	rows, err := q.Query(
+		`SELECT id, tenant_id, requisition_id, inventory_item_id, expected_qty, actual_issued_qty,
+				variance_qty, variance_pct, unit_cost_at_time, created_at::text
+		 FROM store_requisition_items WHERE tenant_id = $1 AND requisition_id = $2
+		 ORDER BY id`,
+		tenantID, requisitionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := make([]StoreRequisitionItem, 0)
+	var totalIssued float64
+	for rows.Next() {
+		var item StoreRequisitionItem
+		if err := rows.Scan(&item.ID, &item.TenantID, &item.RequisitionID, &item.InventoryItemID, &item.ExpectedQty,
+			&item.ActualIssuedQty, &item.VarianceQty, &item.VariancePct, &item.UnitCostAtTime, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+		totalIssued += item.ActualIssuedQty
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &RequisitionWithItems{
+		Requisition:   r,
+		Items:         items,
+		RecipeName:    recipeName,
+		TotalIssuedKg: totalIssued,
+	}, nil
+}
+
 func (s *Service) CreateRequisition(ctx context.Context, tenantID, userID string, req CreateRequisitionRequest) (*StoreRequisition, error) {
 	q := s.q(ctx)
 	// The request transaction is *sqlx.Tx, so asserting *sql.Tx here refused every
