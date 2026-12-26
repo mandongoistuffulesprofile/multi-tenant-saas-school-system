@@ -815,7 +815,7 @@ func Run() error {
 
 	// Assessment routes (M6)
 	assessGroup := apiV1.Group("/assessment")
-	assessGroup.Use(middleware.RequireAuthGin(jwtManager))
+	assessGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequirePlanFeature(middleware.PlanFeatureCBCAssessment))
 	{
 		assessGroup.GET("/events", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.ListAssessmentEvents)
 		assessGroup.GET("/events/:event_id", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.GetAssessmentEvent)
@@ -881,7 +881,7 @@ func Run() error {
 
 		// M-Pesa inbox reconciliation
 		financeGroup.GET("/mpesa/events", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESAEvents)
-		financeGroup.PATCH("/mpesa/events/:id/resolve", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ResolveMPESAEvent)
+		financeGroup.PATCH("/mpesa/events/:id/resolve", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureMpesa), financeHandler.ResolveMPESAEvent)
 
 		// Credits
 		financeGroup.GET("/credits", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListCredits)
@@ -889,7 +889,7 @@ func Run() error {
 
 		// Adjustments
 		financeGroup.GET("/adjustments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListAdjustments)
-		financeGroup.POST("/adjustments", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateAdjustment)
+		financeGroup.POST("/adjustments", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureAdvancedFees), financeHandler.CreateAdjustment)
 
 		// Refunds
 		financeGroup.GET("/refunds", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListRefunds)
@@ -897,8 +897,8 @@ func Run() error {
 
 		// M-Pesa transactions
 		financeGroup.GET("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESATransactions)
-		financeGroup.POST("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateMPESATransaction)
-		financeGroup.POST("/mpesa/stk-requests", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateMPESASTKRequest)
+		financeGroup.POST("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureMpesa), financeHandler.CreateMPESATransaction)
+		financeGroup.POST("/mpesa/stk-requests", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureMpesa), financeHandler.CreateMPESASTKRequest)
 		financeGroup.GET("/mpesa/stk-requests", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESASTKRequests)
 		financeGroup.GET("/mpesa/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPaymentChannels)
 
@@ -907,7 +907,7 @@ func Run() error {
 		// ceiling and channel resolution are enforced server-side.
 		financeGroup.GET("/parent/invoices", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.ListParentInvoices)
 		financeGroup.GET("/parent/payments", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.ListParentPayments)
-		financeGroup.POST("/parent/mpesa/stk-requests", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.CreateParentMPESASTKRequest)
+		financeGroup.POST("/parent/mpesa/stk-requests", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequirePlanFeature(middleware.PlanFeatureMpesa), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.CreateParentMPESASTKRequest)
 		financeGroup.GET("/parent/mpesa/stk-requests/:id", middleware.RequireRole(middleware.RoleParent, middleware.RoleGuardian), middleware.RequireModule(middleware.ModuleParentPortal), financeHandler.ParentMPESASTKStatus)
 
 		// Receipt sequences
@@ -919,7 +919,7 @@ func Run() error {
 
 		// Capitation receipts
 		financeGroup.GET("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListBankAccounts)
-		financeGroup.POST("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateBankAccount)
+		financeGroup.POST("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureAdvancedFees), financeHandler.CreateBankAccount)
 
 		financeGroup.POST("/receipts/:payment_id", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.RecordReceipt)
 
@@ -930,22 +930,22 @@ func Run() error {
 		financeGroup.GET("/reconciliation/allocation-findings", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListAllocationFindings)
 
 		// Write side — invoice runs, arrears, reconciliation, statements, dashboard
-		financeGroup.POST("/invoice-runs", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateInvoiceRun)
+		financeGroup.POST("/invoice-runs", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureAdvancedFees), financeHandler.CreateInvoiceRun)
 		financeGroup.GET("/arrears", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ArrearsReport)
 		financeGroup.POST("/arrears/reminders", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapSendFeeReminders), financeHandler.SendArrearsReminders)
-		financeGroup.POST("/reconciliation/transactions/:txn_id/match", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.MatchReconciliation)
+		financeGroup.POST("/reconciliation/transactions/:txn_id/match", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureAdvancedFees), financeHandler.MatchReconciliation)
 		financeGroup.POST("/reconciliation/transactions/:txn_id/flag-refund", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.FlagRefundForReconciliation)
-		financeGroup.POST("/reconciliation/statement-import", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ImportMpesaStatement)
+		financeGroup.POST("/reconciliation/statement-import", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureMpesa), middleware.RequirePlanFeature(middleware.PlanFeatureAdvancedFees), financeHandler.ImportMpesaStatement)
 		financeGroup.GET("/learners/:learner_id/statement", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.LearnerStatement)
 		financeGroup.GET("/dashboard", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.FinanceDashboard)
-		financeGroup.POST("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateCapitationReceipt)
+		financeGroup.POST("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), middleware.RequirePlanFeature(middleware.PlanFeatureAdvancedFees), financeHandler.CreateCapitationReceipt)
 		financeGroup.GET("/mpesa/stk-requests/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.STKStatus)
 	}
 
 	// Grading configuration: the official 4-band and 8-point scales, with
 	// school-editable cutoffs. Reads are staff-wide; writes are admin-only.
 	gradingGroup := apiV1.Group("/grading")
-	gradingGroup.Use(middleware.RequireAuthGin(jwtManager))
+	gradingGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequirePlanFeature(middleware.PlanFeatureGrading))
 	{
 		gradingGroup.GET("/settings", middleware.RequireRole(middleware.RoleAcademicStaff...), gradingHandler.GetSettings)
 		gradingGroup.GET("/levels", middleware.RequireRole(middleware.RoleAcademicStaff...), gradingHandler.ListLevels)
