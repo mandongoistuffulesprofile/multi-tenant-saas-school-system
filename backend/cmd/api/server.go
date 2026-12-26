@@ -633,21 +633,21 @@ func Run() error {
 	schoolGroup.Use(middleware.RequireAuthGin(jwtManager))
 	{
 		schoolGroup.GET("", schoolHandler.GetSchool)
-		schoolGroup.PATCH("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.UpdateSchool)
+		schoolGroup.PATCH("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapCustomizeSchoolSettings), schoolHandler.UpdateSchool)
 		schoolGroup.GET("/integrations/channels", schoolHandler.ListPaymentChannels)
-		schoolGroup.POST("/integrations/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.CreatePaymentChannel)
-		schoolGroup.PATCH("/integrations/channels/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.UpdatePaymentChannel)
-		schoolGroup.DELETE("/integrations/channels/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.DeletePaymentChannel)
-		schoolGroup.POST("/integrations/channels/:id/rotate-token", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.RotateChannelToken)
+		schoolGroup.POST("/integrations/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), schoolHandler.CreatePaymentChannel)
+		schoolGroup.PATCH("/integrations/channels/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), schoolHandler.UpdatePaymentChannel)
+		schoolGroup.DELETE("/integrations/channels/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageFees), schoolHandler.DeletePaymentChannel)
+		schoolGroup.POST("/integrations/channels/:id/rotate-token", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageFees), schoolHandler.RotateChannelToken)
 		// Office customisation document: attendance defaults, report layout and
 		// the role capability matrix, stored as one JSON row in school_settings.
 		// Billing is platform-owned data, so the platform handler answers it;
 		// the tenant transaction still limits the answer to this school.
 		schoolGroup.GET("/billing", middleware.RequireRole(middleware.RoleSchoolAdministrators...), platformHandler.GetSchoolBilling)
 		schoolGroup.GET("/customizations", middleware.RequireRole(middleware.RoleAllStaff...), schoolHandler.GetSchoolCustomizations)
-		schoolGroup.PUT("/customizations", middleware.RequireRole(middleware.RoleSchoolAdministrators...), schoolHandler.UpdateSchoolCustomizations)
+		schoolGroup.PUT("/customizations", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapCustomizeSchoolSettings), schoolHandler.UpdateSchoolCustomizations)
 		schoolGroup.GET("/finance-settings", schoolHandler.GetFinanceSettings)
-		schoolGroup.PUT("/finance-settings", middleware.RequireRole(middleware.RoleFinanceStaff...), schoolHandler.UpdateFinanceSettings)
+		schoolGroup.PUT("/finance-settings", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), schoolHandler.UpdateFinanceSettings)
 	}
 
 	apiV1.GET("/audit/logs", middleware.RequireAuthGin(jwtManager), middleware.RequireRole(middleware.RoleSchoolAdministrators...), auditHandler.GetAuditLog)
@@ -739,20 +739,20 @@ func Run() error {
 	staffGroup.Use(middleware.RequireAuthGin(jwtManager))
 	{
 		staffGroup.GET("", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListStaff)
-		staffGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.CreateStaff)
-		staffGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.UpdateStaff)
-		staffGroup.DELETE("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.DeleteStaff)
+		staffGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.CreateStaff)
+		staffGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.UpdateStaff)
+		staffGroup.DELETE("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.DeleteStaff)
 
 		// Staff load register: TSC vs BOM, the weekly lesson cap, the timetable it
 		// is counted from, and the one-tap cover decision when a teacher is absent.
 		staffGroup.GET("/load", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListStaffLoad)
-		staffGroup.PUT("/:id/employment", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.UpdateStaffEmployment)
+		staffGroup.PUT("/:id/employment", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.UpdateStaffEmployment)
 		staffGroup.GET("/timetable", middleware.RequireRole(middleware.RoleAdministrationStaff...), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.ListTimetable)
-		staffGroup.POST("/timetable", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.CreateTimetableSlot)
-		staffGroup.DELETE("/timetable/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.DeleteTimetableSlot)
-		staffGroup.POST("/absences", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.RecordAbsence)
+		staffGroup.POST("/timetable", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.CreateTimetableSlot)
+		staffGroup.DELETE("/timetable/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), middleware.RequireModule(middleware.ModuleTimetable), staffHandler.DeleteTimetableSlot)
+		staffGroup.POST("/absences", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.RecordAbsence)
 		staffGroup.GET("/substitutions", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListSubstitutions)
-		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), staffHandler.AssignSubstitution)
+		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.AssignSubstitution)
 	}
 
 	// Guardian directory: the gate tag form picks a person by name, the learner
@@ -761,24 +761,24 @@ func Run() error {
 	guardianGroup.Use(middleware.RequireAuthGin(jwtManager))
 	{
 		guardianGroup.GET("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.ListGuardians)
-		guardianGroup.GET("/:id", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.GetGuardian)
-		guardianGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.CreateGuardian)
-		guardianGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UpdateGuardian)
-		guardianGroup.PUT("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UpdateGuardian)
+		guardianGroup.GET("/:id", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), learnerHandler.GetGuardian)
+		guardianGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.CreateGuardian)
+		guardianGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.UpdateGuardian)
+		guardianGroup.PUT("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.UpdateGuardian)
 	}
 
 	// Learner routes
 	learnerGroup := apiV1.Group("/learners")
 	learnerGroup.Use(middleware.RequireAuthGin(jwtManager))
 	{
-		learnerGroup.GET("", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.ListLearners)
-		learnerGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.CreateLearner)
-		learnerGroup.GET("/:id", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.GetLearner)
-		learnerGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UpdateLearner)
-		learnerGroup.POST("/termination", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.TerminateLearners)
-		learnerGroup.GET("/:id/guardians", middleware.RequireRole(middleware.RoleAcademicStaff...), learnerHandler.ListLearnerGuardians)
-		learnerGroup.POST("/:id/guardians", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.LinkGuardian)
-		learnerGroup.DELETE("/:id/guardians/:guardian_id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), learnerHandler.UnlinkGuardian)
+		learnerGroup.GET("", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), learnerHandler.ListLearners)
+		learnerGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.CreateLearner)
+		learnerGroup.GET("/:id", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), learnerHandler.GetLearner)
+		learnerGroup.PATCH("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.UpdateLearner)
+		learnerGroup.POST("/termination", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.TerminateLearners)
+		learnerGroup.GET("/:id/guardians", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), learnerHandler.ListLearnerGuardians)
+		learnerGroup.POST("/:id/guardians", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.LinkGuardian)
+		learnerGroup.DELETE("/:id/guardians/:guardian_id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.UnlinkGuardian)
 	}
 
 	// Curriculum routes (M5)
@@ -827,12 +827,12 @@ func Run() error {
 		assessGroup.POST("/events", middleware.RequireRole(middleware.RoleSchoolAdministrators...), assessmentHandler.CreateAssessmentEvent)
 		assessGroup.PATCH("/events/:event_id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), assessmentHandler.UpdateAssessmentEvent)
 		assessGroup.GET("/events/:event_id/grid", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.EventGrid)
-		assessGroup.POST("/results", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.UpsertResult)
-		assessGroup.POST("/results/batch", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.BatchUpsertResults)
-		assessGroup.POST("/results/:result_id/reopen", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.ReopenResult)
-		assessGroup.POST("/results/competency", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.UpsertCompetency)
-		assessGroup.POST("/results/evidence", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.CreateEvidence)
-		assessGroup.POST("/learners/:id/remarks", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.UpsertLearnerRemark)
+		assessGroup.POST("/results", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapEnterMarks), assessmentHandler.UpsertResult)
+		assessGroup.POST("/results/batch", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapEnterMarks), assessmentHandler.BatchUpsertResults)
+		assessGroup.POST("/results/:result_id/reopen", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapEnterMarks), assessmentHandler.ReopenResult)
+		assessGroup.POST("/results/competency", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapEnterMarks), assessmentHandler.UpsertCompetency)
+		assessGroup.POST("/results/evidence", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapEnterMarks), assessmentHandler.CreateEvidence)
+		assessGroup.POST("/learners/:id/remarks", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapEnterMarks), assessmentHandler.UpsertLearnerRemark)
 		assessGroup.GET("/moderation-queue", middleware.RequireRole(middleware.RoleAcademicStaff...), assessmentHandler.ModerationQueue)
 		assessGroup.POST("/moderation", middleware.RequireRole(middleware.RoleSchoolAdministrators...), assessmentHandler.ModerateResults)
 	}
@@ -855,50 +855,50 @@ func Run() error {
 		// Fee categories — global defaults plus this school's own categories
 		financeGroup.GET("/fee-categories", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListFeeCategories)
 		financeGroup.GET("/fee-categories/templates", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.GetFeeCategoryTemplates)
-		financeGroup.POST("/fee-categories", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateFeeCategory)
-		financeGroup.PATCH("/fee-categories/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.UpdateFeeCategory)
-		financeGroup.DELETE("/fee-categories/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.DeleteFeeCategory)
+		financeGroup.POST("/fee-categories", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateFeeCategory)
+		financeGroup.PATCH("/fee-categories/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.UpdateFeeCategory)
+		financeGroup.DELETE("/fee-categories/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.DeleteFeeCategory)
 
 		// Fee structures
 		financeGroup.GET("/fee-structures", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListFeeStructures)
-		financeGroup.POST("/fee-structures", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateFeeStructure)
+		financeGroup.POST("/fee-structures", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateFeeStructure)
 
 		// Learner fee options
 		financeGroup.GET("/learners/:learner_id/fee-options", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListLearnerFeeOptions)
-		financeGroup.POST("/learners/:learner_id/fee-options", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.UpsertLearnerFeeOption)
+		financeGroup.POST("/learners/:learner_id/fee-options", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.UpsertLearnerFeeOption)
 
 		// Invoices
 		financeGroup.GET("/invoices", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListInvoices)
-		financeGroup.POST("/invoices", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateInvoice)
+		financeGroup.POST("/invoices", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateInvoice)
 		financeGroup.GET("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListInvoiceLines)
-		financeGroup.POST("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateInvoiceLine)
+		financeGroup.POST("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateInvoiceLine)
 
 		// Payments
 		financeGroup.GET("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPayments)
-		financeGroup.POST("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.RecordPayment)
-		financeGroup.POST("/payments/allocate", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.AllocatePayment)
-		financeGroup.POST("/payments/:payment_id/reverse", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ReversePayment)
+		financeGroup.POST("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.RecordPayment)
+		financeGroup.POST("/payments/allocate", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.AllocatePayment)
+		financeGroup.POST("/payments/:payment_id/reverse", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ReversePayment)
 
 		// M-Pesa inbox reconciliation
 		financeGroup.GET("/mpesa/events", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESAEvents)
-		financeGroup.PATCH("/mpesa/events/:id/resolve", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ResolveMPESAEvent)
+		financeGroup.PATCH("/mpesa/events/:id/resolve", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ResolveMPESAEvent)
 
 		// Credits
 		financeGroup.GET("/credits", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListCredits)
-		financeGroup.POST("/credits", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateCredit)
+		financeGroup.POST("/credits", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateCredit)
 
 		// Adjustments
 		financeGroup.GET("/adjustments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListAdjustments)
-		financeGroup.POST("/adjustments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateAdjustment)
+		financeGroup.POST("/adjustments", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateAdjustment)
 
 		// Refunds
 		financeGroup.GET("/refunds", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListRefunds)
-		financeGroup.POST("/refunds", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateRefund)
+		financeGroup.POST("/refunds", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateRefund)
 
 		// M-Pesa transactions
 		financeGroup.GET("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESATransactions)
-		financeGroup.POST("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateMPESATransaction)
-		financeGroup.POST("/mpesa/stk-requests", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateMPESASTKRequest)
+		financeGroup.POST("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateMPESATransaction)
+		financeGroup.POST("/mpesa/stk-requests", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateMPESASTKRequest)
 		financeGroup.GET("/mpesa/stk-requests", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESASTKRequests)
 		financeGroup.GET("/mpesa/channels", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPaymentChannels)
 
@@ -912,16 +912,16 @@ func Run() error {
 
 		// Receipt sequences
 		financeGroup.GET("/receipt-sequences", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListReceiptSequences)
-		financeGroup.POST("/receipt-sequences", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateReceiptSequence)
-		financeGroup.PATCH("/receipt-sequences/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.UpdateReceiptSequence)
+		financeGroup.POST("/receipt-sequences", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateReceiptSequence)
+		financeGroup.PATCH("/receipt-sequences/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.UpdateReceiptSequence)
 		financeGroup.GET("/receipt-sequences/:period", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.GetReceiptSequence)
-		financeGroup.POST("/receipt-sequences/:sequence_id/increment", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.IncrementReceiptSequence)
+		financeGroup.POST("/receipt-sequences/:sequence_id/increment", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.IncrementReceiptSequence)
 
 		// Capitation receipts
 		financeGroup.GET("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListBankAccounts)
-		financeGroup.POST("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateBankAccount)
+		financeGroup.POST("/bank-accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateBankAccount)
 
-		financeGroup.POST("/receipts/:payment_id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.RecordReceipt)
+		financeGroup.POST("/receipts/:payment_id", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.RecordReceipt)
 
 		financeGroup.GET("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListCapitationReceipts)
 
@@ -930,15 +930,15 @@ func Run() error {
 		financeGroup.GET("/reconciliation/allocation-findings", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListAllocationFindings)
 
 		// Write side — invoice runs, arrears, reconciliation, statements, dashboard
-		financeGroup.POST("/invoice-runs", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateInvoiceRun)
+		financeGroup.POST("/invoice-runs", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateInvoiceRun)
 		financeGroup.GET("/arrears", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ArrearsReport)
-		financeGroup.POST("/arrears/reminders", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.SendArrearsReminders)
-		financeGroup.POST("/reconciliation/transactions/:txn_id/match", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.MatchReconciliation)
-		financeGroup.POST("/reconciliation/transactions/:txn_id/flag-refund", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.FlagRefundForReconciliation)
-		financeGroup.POST("/reconciliation/statement-import", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ImportMpesaStatement)
+		financeGroup.POST("/arrears/reminders", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapSendFeeReminders), financeHandler.SendArrearsReminders)
+		financeGroup.POST("/reconciliation/transactions/:txn_id/match", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.MatchReconciliation)
+		financeGroup.POST("/reconciliation/transactions/:txn_id/flag-refund", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.FlagRefundForReconciliation)
+		financeGroup.POST("/reconciliation/statement-import", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ImportMpesaStatement)
 		financeGroup.GET("/learners/:learner_id/statement", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.LearnerStatement)
 		financeGroup.GET("/dashboard", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.FinanceDashboard)
-		financeGroup.POST("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.CreateCapitationReceipt)
+		financeGroup.POST("/capitation/receipts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateCapitationReceipt)
 		financeGroup.GET("/mpesa/stk-requests/:id", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.STKStatus)
 	}
 
@@ -969,9 +969,9 @@ func Run() error {
 		reportsGroup.POST("/templates", middleware.RequireRole(middleware.RoleSchoolAdministrators...), reportsHandler.CreateReportTemplate)
 		reportsGroup.PATCH("/templates/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), reportsHandler.UpdateReportTemplate)
 		reportsGroup.DELETE("/templates/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), reportsHandler.DeleteReportTemplate)
-		reportsGroup.POST("/runs", middleware.RequireRole(middleware.RoleSchoolAdministrators...), reportsHandler.CreateReportRun)
+		reportsGroup.POST("/runs", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapPublishReports), reportsHandler.CreateReportRun)
 		reportsGroup.GET("/runs/:run_id", middleware.RequireRole(middleware.RoleAcademicStaff...), reportsHandler.GetReportRun)
-		reportsGroup.POST("/runs/:run_id/publish", middleware.RequireRole(middleware.RoleSchoolAdministrators...), reportsHandler.PublishReportRun)
+		reportsGroup.POST("/runs/:run_id/publish", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapPublishReports), reportsHandler.PublishReportRun)
 		reportsGroup.POST("/cards/:card_id/comments", middleware.RequireRole(middleware.RoleAcademicStaff...), reportsHandler.UpsertReportCardComment)
 		reportsGroup.PUT("/cards/:card_id/head-comment", middleware.RequireRole(middleware.RoleAcademicStaff...), reportsHandler.UpdateReportCardHeadComment)
 	}
@@ -1033,12 +1033,12 @@ func Run() error {
 		attendanceGroup.GET("/marks", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.ListAttendanceMarks)
 
 		// Write side
-		attendanceGroup.POST("/registers", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.CreateRegister)
-		attendanceGroup.PATCH("/registers/:register_id", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.UpdateRegister)
-		attendanceGroup.DELETE("/registers/:register_id", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.DeleteRegister)
+		attendanceGroup.POST("/registers", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapMarkAttendance), attendanceHandler.CreateRegister)
+		attendanceGroup.PATCH("/registers/:register_id", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapMarkAttendance), attendanceHandler.UpdateRegister)
+		attendanceGroup.DELETE("/registers/:register_id", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapMarkAttendance), attendanceHandler.DeleteRegister)
 		attendanceGroup.GET("/registers/:register_id/summary", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.AttendanceSummary)
-		attendanceGroup.POST("/marks", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.UpsertMark)
-		attendanceGroup.POST("/marks/batch", middleware.RequireRole(middleware.RoleAcademicStaff...), attendanceHandler.BatchUpsertMarks)
+		attendanceGroup.POST("/marks", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapMarkAttendance), attendanceHandler.UpsertMark)
+		attendanceGroup.POST("/marks/batch", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapMarkAttendance), attendanceHandler.BatchUpsertMarks)
 	}
 
 	// Gate routes (M9)
@@ -1051,12 +1051,12 @@ func Run() error {
 
 		// Write side
 		gateGroup.GET("/policy", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.GetGatePolicy)
-		gateGroup.PUT("/policy", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.UpdateGatePolicy)
-		gateGroup.POST("/devices", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.PairDevice)
-		gateGroup.POST("/tags", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.IssueTag)
-		gateGroup.POST("/tags/:id/deactivate", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.DeactivateTag)
-		gateGroup.POST("/events", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.RecordGateEvents)
-		gateGroup.POST("/override", middleware.RequireRole(middleware.RoleSchoolAdministrators...), attendanceHandler.OverrideGate)
+		gateGroup.PUT("/policy", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageGateTags), attendanceHandler.UpdateGatePolicy)
+		gateGroup.POST("/devices", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageGateTags), attendanceHandler.PairDevice)
+		gateGroup.POST("/tags", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageGateTags), attendanceHandler.IssueTag)
+		gateGroup.POST("/tags/:id/deactivate", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageGateTags), attendanceHandler.DeactivateTag)
+		gateGroup.POST("/events", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageGateTags), attendanceHandler.RecordGateEvents)
+		gateGroup.POST("/override", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageGateTags), attendanceHandler.OverrideGate)
 		gateGroup.POST("/scan", middleware.RequireRole(middleware.RoleAllStaff...), attendanceHandler.ScanGate)
 	}
 
