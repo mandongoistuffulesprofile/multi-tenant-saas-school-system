@@ -200,6 +200,10 @@ func Run() error {
 	reconcileWorker := finance.NewReconcileWorker(database.DB.DB, slog.Default())
 	go reconcileWorker.Start(allocCtx, 24*time.Hour)
 
+	// Monthly usage snapshots feed the value ledger trend with volume counters.
+	usageWorker := platform.NewUsageWorker(database.DB, slog.Default())
+	go usageWorker.Start(allocCtx, 24*time.Hour)
+
 	// Outbox worker: deliver SMS/receipt/alert events idempotently with retries.
 	// Uses the new robust worker with lease timeouts and exponential backoff.
 	smsSvc := sms.NewSMSService()
@@ -687,6 +691,7 @@ func Run() error {
 	vlGroup := apiV1.Group("/value-ledger")
 	vlGroup.Use(middleware.RequireAuthGin(jwtManager))
 	vlGroup.GET("/metrics", valueLedgerHandler.GetMetrics)
+	vlGroup.GET("/trend", valueLedgerHandler.GetTrend)
 
 	obGroup := apiV1.Group("/opening-balances")
 	obGroup.Use(middleware.RequireAuthGin(jwtManager))
