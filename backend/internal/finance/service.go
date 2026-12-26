@@ -1252,6 +1252,15 @@ type Adjustment struct {
 	UpdatedAt      string        `json:"updated_at"`
 }
 
+// ErrAdjustmentInvalid is returned when an adjustment request fails business
+// validation (unknown type, zero amount, or a reduction larger than the
+// invoice's outstanding balance).
+var ErrAdjustmentInvalid = errors.New("invalid adjustment")
+
+// ErrAdjustmentConflict is returned when an adjustment cannot be applied to
+// the invoice in its current state.
+var ErrAdjustmentConflict = errors.New("adjustment conflict")
+
 // ListAdjustments returns the tenant's invoice adjustments, newest first.
 func (s *Service) ListAdjustments(ctx context.Context, tenantID string, limit, offset int) ([]Adjustment, error) {
 	q := middleware.TxFromContext(ctx)
@@ -1291,8 +1300,115 @@ func (s *Service) ListAdjustments(ctx context.Context, tenantID string, limit, o
 
 func (s *Service) CreateAdjustment(ctx context.Context, tenantID string, a Adjustment) (*Adjustment, error) {
 	q := middleware.TxFromContext(ctx)
-	err := q.QueryRow(
-		`INSERT INTO adjustments (tenant_id, invoice_id, adjustment_type, amount, reason, created_by)
+	if q == nil {
+		return nil, errors.New("no tenant transaction")
+	}
+
+	// Validate the adjustment type and amount before touching the invoice.
+	switch strings.ToUpper(strings.TrimSpace(a.AdjustmentType)) {
+	case "DISCOUNT", "SURCHARGE", "WAIVER", "CORRECTION":
+	default:
+		return nil, fmt.Errorf("%w: unsupported adjustment type %q", ErrAdjustmentInvalid, a.AdjustmentType)
+	}
+	a.AdjustmentType = strings.ToUpper(strings.TrimSpace(a.AdjustmentType))
+	if a.Amount.IsZero() {
+		return nil, fmt.Errorf("%w: amount must not be zero", ErrAdjustmentInvalid)
+	}
+	isReductionType := a.AdjustmentType == "DISCOUNT" || a.AdjustmentType == "WAIVER"
+	if isReductionType && !a.Amount.IsPositive() {
+		return nil, fmt.Errorf("%w: amount must be positive", ErrAdjustmentInvalid)
+	}
+	if a.AdjustmentType == "SURCHARGE" && !a.Amount.IsPositive() {
+		return nil, fmt.Errorf("%w: amount must be positive", ErrAdjustmentInvalid)
+	}
+
+	// Lock the invoice so two adjustments cannot race on the same balance.
+	var invoiceID, learnerID, status string
+	var totalStr, paidStr, outstandingStr string
+	err := q.QueryRowContext(ctx, `
+		SELECT invoice_id, learner_id, status, total_amount::text, amount_paid::text, amount_outstanding::text
+		  FROM invoices
+		 WHERE invoice_id = $1 AND tenant_id = $2
+		 FOR UPDATE`,
+		a.InvoiceID, tenantID).Scan(&invoiceID, &learnerID, &status, &totalStr, &paidStr, &outstandingStr)
+	if err == sql.ErrNoRows {
+		return nil, sql.ErrNoRows
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	total := money.New(totalStr)
+	paid := money.New(paidStr)
+	outstanding := money.New(outstandingStr)
+
+	state := NormalizeInvoiceState(status)
+	if state == InvoiceCancelled || state == InvoiceWaived || state == InvoiceSuspended || state == InvoiceDraft {
+		return nil, fmt.Errorf("%w: cannot adjust an invoice in state %s", ErrAdjustmentConflict, status)
+	}
+
+	// A positive amount means money is added to the invoice; a negative amount
+	// (only meaningful for a correction) reduces it.
+	delta := a.Amount
+	if isReductionType {
+		delta = a.Amount.Neg()
+	}
+
+	if delta.IsNegative() {
+		reduction := delta.Neg()
+		if outstanding.LessThan(reduction) {
+			return nil, fmt.Errorf("%w: waived or discounted amount cannot exceed amount owed", ErrAdjustmentInvalid)
+		}
+		if outstanding.LessThanOrEqual(money.Zero()) {
+			return nil, fmt.Errorf("%w: waived or discounted amount cannot exceed amount owed", ErrAdjustmentInvalid)
+		}
+	}
+
+	newTotal := total.Add(delta)
+	newOutstanding := outstanding.Add(delta)
+	if newTotal.LessThan(paid) || newOutstanding.IsNegative() || newTotal.IsNegative() {
+		return nil, fmt.Errorf("%w: adjustment would drive the invoice balance negative", ErrAdjustmentInvalid)
+	}
+
+	// Choose the invoice status that matches the new balance.
+	newStatus := status
+	if newOutstanding.LessThanOrEqual(money.Zero()) {
+		if a.AdjustmentType == "WAIVER" {
+			newStatus = string(InvoiceWaived)
+		} else {
+			newStatus = string(InvoiceFullyPaid)
+		}
+	} else {
+		if paid.GreaterThan(money.Zero()) {
+			newStatus = string(InvoicePartiallyPaid)
+		} else if state == InvoiceIssued || state == InvoicePartiallyPaid {
+			// Keep an overdue invoice marked as overdue in reporting terms.
+			if strings.EqualFold(status, "OVERDUE") {
+				newStatus = "OVERDUE"
+			} else {
+				newStatus = string(InvoiceIssued)
+			}
+		} else {
+			newStatus = string(InvoiceIssued)
+		}
+	}
+
+	setPaidAt := newOutstanding.LessThanOrEqual(money.Zero()) && paid.GreaterThan(money.Zero())
+
+	if _, err := q.ExecContext(ctx, `
+		UPDATE invoices
+		   SET total_amount = $1::numeric,
+		       amount_outstanding = $2::numeric,
+		       status = $3,
+		       paid_at = CASE WHEN $4::boolean THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE paid_at END,
+		       updated_at = CURRENT_TIMESTAMP
+		 WHERE invoice_id = $5::uuid AND tenant_id = $6`,
+		newTotal.StringFixed(2), newOutstanding.StringFixed(2), newStatus, setPaidAt, a.InvoiceID, tenantID); err != nil {
+		return nil, err
+	}
+
+	err = q.QueryRowContext(ctx, `
+		INSERT INTO adjustments (tenant_id, invoice_id, adjustment_type, amount, reason, created_by)
 		 VALUES ($1, $2, $3, $4, $5, $6)
 		 RETURNING adjustment_id, created_at`,
 		tenantID, a.InvoiceID, a.AdjustmentType, a.Amount, a.Reason, a.CreatedBy,
@@ -1301,6 +1417,14 @@ func (s *Service) CreateAdjustment(ctx context.Context, tenantID string, a Adjus
 		return nil, err
 	}
 	a.TenantID = tenantID
+	a.InvoiceID = invoiceID
+
+	// Post the double entry: a reduction credits fee receivable and debits other
+	// fee income; an increase does the reverse.
+	if err := postAdjustmentJournal(ctx, q, tenantID, a.CreatedBy, a.AdjustmentID, learnerID, delta); err != nil {
+		return nil, err
+	}
+
 	return &a, nil
 }
 
@@ -2611,12 +2735,26 @@ func (h *Handler) CreateAdjustment(c *gin.Context) {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}
+	a.CreatedBy = c.GetString("user_id")
 	created, err := h.service.CreateAdjustment(c.Request.Context(), tenantID, a)
 	if err != nil {
-		validation.DBError(c, err)
+		writeAdjustmentError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, created)
+}
+
+func writeAdjustmentError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		validation.NotFound(c, "Invoice not found")
+	case errors.Is(err, ErrAdjustmentInvalid):
+		validation.BadRequest(c, strings.TrimPrefix(err.Error(), ErrAdjustmentInvalid.Error()+": "), nil)
+	case errors.Is(err, ErrAdjustmentConflict):
+		validation.Conflict(c, strings.TrimPrefix(err.Error(), ErrAdjustmentConflict.Error()+": "))
+	default:
+		validation.DBError(c, err)
+	}
 }
 
 // M-Pesa Transactions handler

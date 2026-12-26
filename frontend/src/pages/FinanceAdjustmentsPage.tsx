@@ -49,8 +49,14 @@ export default function FinanceAdjustmentsPage() {
   const handleCreateAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = parseFloat(adjustmentForm.amount);
+    const isReduction = adjustmentForm.adjustment_type === "DISCOUNT" || adjustmentForm.adjustment_type === "WAIVER";
     if (!adjustmentForm.invoice_id || !Number.isFinite(amount) || amount <= 0 || !adjustmentForm.reason.trim()) {
       toast("Select an invoice, enter an amount greater than zero, and provide a reason", { type: "error" });
+      return;
+    }
+    const selectedInvoice = invoices.find((i) => i.invoice_id === adjustmentForm.invoice_id);
+    if (isReduction && selectedInvoice && amount > Number(selectedInvoice.amount_outstanding || 0)) {
+      toast("Waived or discounted amount cannot exceed amount owed", { type: "error" });
       return;
     }
     setCreating(true);
@@ -61,10 +67,14 @@ export default function FinanceAdjustmentsPage() {
         amount,
         reason: adjustmentForm.reason.trim(),
       });
-      toast("Adjustment created", { type: "success" });
+      toast("Adjustment applied to the invoice", { type: "success" });
       setModalOpen(false);
       setAdjustmentForm(adjustmentFormInit());
       api.get("/finance/adjustments").then((r) => setAdjustments(Array.isArray(r.data) ? r.data : []));
+      api.get("/finance/invoices", { params: { limit: 500, offset: 0 } }).then((res) => {
+        const rows: any[] = Array.isArray(res.data) ? res.data : [];
+        setInvoices(rows.filter((i) => isPositiveMoney(i.amount_outstanding) && String(i.status || "").toUpperCase() !== "PAID"));
+      }).catch(() => {});
     } catch (err: any) {
       toast(err.response?.data?.message || "Failed to create adjustment", { type: "error" });
     } finally {
@@ -128,7 +138,7 @@ export default function FinanceAdjustmentsPage() {
                 </select>
               </label>
               <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Amount (KES)<HelpTip text="Positive amount. DISCOUNT/WAIVER reduce outstanding; SURCHARGE increases it." /></span>
+                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Amount (KES)<HelpTip text="DISCOUNT or WAIVER cannot exceed the amount owed. SURCHARGE and CORRECTION increase the amount owed." /></span>
                 <input
                   type="number"
                   min="0.01"

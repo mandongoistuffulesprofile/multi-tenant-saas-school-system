@@ -193,6 +193,47 @@ func postManualCreditJournal(ctx context.Context, q ledger.Queryer, tenantID, us
 	return err
 }
 
+// postAdjustmentJournal records an invoice adjustment. A reduction (discount,
+// waiver or negative correction) debits other fee income and credits fee
+// receivable; an increase (surcharge or positive correction) does the reverse.
+func postAdjustmentJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, adjustmentID, learnerID string, delta money.Decimal) error {
+	if delta.IsZero() {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	amount := delta
+	lines := []ledger.Line{
+		{AccountCode: "4090", StudentID: learnerID, Debit: amount},
+		{AccountCode: "FEE_RECEIVABLE", StudentID: learnerID, Credit: amount},
+	}
+	memo := "Fee adjustment"
+	if delta.IsNegative() {
+		amount = delta.Neg()
+		lines = []ledger.Line{
+			{AccountCode: "4090", StudentID: learnerID, Debit: amount},
+			{AccountCode: "FEE_RECEIVABLE", StudentID: learnerID, Credit: amount},
+		}
+		memo = "Fee discount or waiver"
+	} else {
+		lines = []ledger.Line{
+			{AccountCode: "FEE_RECEIVABLE", StudentID: learnerID, Debit: amount},
+			{AccountCode: "4090", StudentID: learnerID, Credit: amount},
+		}
+		memo = "Fee surcharge or correction"
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "ADJUSTMENT",
+		SourceID:   adjustmentID,
+		Memo:       memo,
+		CreatedBy:  userID,
+		Lines:      lines,
+	})
+	return err
+}
+
 // postRefundJournal records a completed refund: fees in advance (the credit
 // liability) is reduced and the cash, bank or M-Pesa account is credited.
 func postRefundJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, refundID, learnerID, method, reason string, amount money.Decimal) error {

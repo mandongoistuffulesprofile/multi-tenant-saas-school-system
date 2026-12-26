@@ -222,9 +222,11 @@ ledger. The school context matters:
    Journal and Trial balance; confirm debits equal credits, the invoice and
    payment entries appear, and reversing the payment creates a mirror entry.
 6. **Not automated by this change**:
-   - adjustments and capitation receipts do not post journal entries yet;
-   - adjustment rows are recorded but do not yet change the invoice balance or
-     apply a waiver/discount to a line;
+   - invoice adjustments now change the invoice total, outstanding balance and
+     status, validate that a waiver or discount does not exceed the amount
+     owed, and post a ledger entry (debit or credit other fee income against
+     fee receivable);
+   - capitation receipts do not post journal entries yet;
    - M-Pesa statement import and reconciliation findings do not create journal
      entries unless they settle through the receipt allocator;
    - a cancelled invoice is still counted as an existing invoice for the
