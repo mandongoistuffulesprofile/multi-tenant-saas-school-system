@@ -597,6 +597,9 @@ export const SaaSAdminDesk: React.FC = () => {
         }}
         loading={statusBusy}
         variant={pendingStatusChange?.next === "SUSPENDED" ? "danger" : "primary"}
+        requireTypedMatch={
+          pendingStatusChange?.next === "SUSPENDED" ? pendingStatusChange.tenant.slug : undefined
+        }
         title={
           pendingStatusChange?.next === "SUSPENDED"
             ? `Suspend ${pendingStatusChange.tenant.name}?`

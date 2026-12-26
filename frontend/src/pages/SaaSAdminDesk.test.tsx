@@ -110,6 +110,19 @@ function SetupStub() {
  * first, and the change only leaves the browser when the operator accepts it.
  */
 async function confirmLicence(label: "Suspend School" | "Reinstate School") {
+  const dialog = container.querySelector('[role="dialog"]');
+  if (label === "Suspend School") {
+    const input = dialog?.querySelector('input[type="text"]') as HTMLInputElement | null;
+    expect(input).not.toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      )!.set!;
+      setter.call(input, input!.placeholder);
+      input!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
   const button = Array.from(container.querySelectorAll('[role="dialog"] button')).find(
     (b) => (b.textContent || "").trim() === label,
   ) as HTMLButtonElement | undefined;
