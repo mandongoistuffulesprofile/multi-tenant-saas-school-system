@@ -89,7 +89,14 @@ export default function FinancePaymentsPage() {
         source: payForm.payment_method,
         payment_reference: payForm.reference || undefined,
       });
-      toast(t("finance.payments.recorded", { defaultValue: "Payment recorded" }), { type: "success" });
+      const excess = Number(res?.data?.prepayment ?? res?.data?.overpayment ?? 0);
+      if (excess > 0) {
+        toast(`Payment recorded. KES ${formatMoney(excess)} excess is saved as learner credit; use Fee Refunds if the payer wants it back.`, {
+          type: "success",
+        });
+      } else {
+        toast(t("finance.payments.recorded", { defaultValue: "Payment recorded" }), { type: "success" });
+      }
       setPayModal(false);
       const fallbackMethod = methods.find((m) => m.is_active)?.code || "CASH";
       setPayForm({ learner_id: "", amount: "", payment_method: fallbackMethod, reference: "" });
@@ -455,7 +462,7 @@ export default function FinancePaymentsPage() {
       <HelpTip
         text={t("finance.payments.amount_help", {
           defaultValue:
-            "The payment is allocated to this learner's oldest unpaid invoice. Any remainder stays as an unallocated payment on account.",
+            "The payment is allocated to this learner's oldest unpaid invoice. Any excess is saved as learner credit and can be refunded through the approval workflow.",
         })}
       /></span>
                     <input
