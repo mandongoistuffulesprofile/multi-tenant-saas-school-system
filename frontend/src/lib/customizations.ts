@@ -158,6 +158,7 @@ export interface SchoolCustomizations {
   report_preferences: ReportPreferences;
   role_permissions: RolePermissionsMap;
   updated_at?: string;
+  version?: number;
 }
 
 export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMap = {
@@ -269,6 +270,7 @@ function mergeCustomizations(raw: Partial<SchoolCustomizations> | null | undefin
     report_preferences: { ...DEFAULT_CUSTOMIZATIONS.report_preferences, ...(r.report_preferences ?? {}) },
     role_permissions: mergedRoles,
     updated_at: r.updated_at,
+    version: typeof r.version === "number" ? r.version : undefined,
   };
 }
 

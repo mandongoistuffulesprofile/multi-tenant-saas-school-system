@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -15,16 +16,21 @@ import (
 // customisation document (attendance defaults, report layout, role matrix).
 const customizationsKey = "customizations"
 
-// GetSchoolCustomizations returns the saved document, or {} when the school
-// has never saved one; the SPA merges its defaults over the answer.
+// ErrCustomizationsConflict means another admin saved the document after the
+// caller loaded it. The caller must reload and merge before saving again.
+var ErrCustomizationsConflict = errors.New("customizations were changed by another user")
+
+// GetSchoolCustomizations returns the saved document, or an empty version 0
+// document when the school has never saved one; the SPA merges its defaults
+// over the answer.
 func (s *Service) GetSchoolCustomizations(ctx context.Context, tenantID string) (json.RawMessage, error) {
 	var raw []byte
 	err := s.q(ctx).QueryRow(
-		`SELECT (setting_value || jsonb_build_object('updated_at', updated_at))::text
+		`SELECT (setting_value || jsonb_build_object('updated_at', updated_at, 'version', version))::text
 		   FROM school_settings WHERE tenant_id = $1 AND setting_key = $2`,
 		tenantID, customizationsKey).Scan(&raw)
 	if err == sql.ErrNoRows {
-		return json.RawMessage(`{}`), nil
+		return json.RawMessage(`{"version":0}`), nil
 	}
 	if err != nil {
 		return nil, err
@@ -32,20 +38,39 @@ func (s *Service) GetSchoolCustomizations(ctx context.Context, tenantID string) 
 	return json.RawMessage(raw), nil
 }
 
-// SaveSchoolCustomizations replaces the document and bumps its version, so two
-// offices saving at once cannot silently overwrite each other without a trace.
-func (s *Service) SaveSchoolCustomizations(ctx context.Context, tenantID, userID string, body []byte) (json.RawMessage, error) {
+// SaveSchoolCustomizations replaces the document and bumps its version. When
+// expectedVersion is set, a save from a stale screen is refused instead of
+// overwriting the newer document.
+func (s *Service) SaveSchoolCustomizations(ctx context.Context, tenantID, userID string, body []byte, expectedVersion *int) (json.RawMessage, error) {
 	var raw []byte
-	err := s.q(ctx).QueryRow(
-		`INSERT INTO school_settings (tenant_id, setting_key, setting_value, updated_by)
-		 VALUES ($1, $2, $3::jsonb, NULLIF($4, '')::uuid)
-		 ON CONFLICT (tenant_id, setting_key) DO UPDATE SET
-		   setting_value = EXCLUDED.setting_value,
-		   version = school_settings.version + 1,
-		   updated_by = EXCLUDED.updated_by,
-		   updated_at = now()
-		 RETURNING (setting_value || jsonb_build_object('updated_at', updated_at))::text`,
-		tenantID, customizationsKey, string(body), userID).Scan(&raw)
+	var err error
+	if expectedVersion != nil {
+		err = s.q(ctx).QueryRow(
+			`INSERT INTO school_settings (tenant_id, setting_key, setting_value, updated_by)
+			 VALUES ($1, $2, $3::jsonb, NULLIF($4, '')::uuid)
+			 ON CONFLICT (tenant_id, setting_key) DO UPDATE SET
+			   setting_value = EXCLUDED.setting_value,
+			   version = school_settings.version + 1,
+			   updated_by = EXCLUDED.updated_by,
+			   updated_at = now()
+			 WHERE school_settings.version = $5
+			 RETURNING (setting_value || jsonb_build_object('updated_at', updated_at, 'version', version))::text`,
+			tenantID, customizationsKey, string(body), userID, *expectedVersion).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrCustomizationsConflict
+		}
+	} else {
+		err = s.q(ctx).QueryRow(
+			`INSERT INTO school_settings (tenant_id, setting_key, setting_value, updated_by)
+			 VALUES ($1, $2, $3::jsonb, NULLIF($4, '')::uuid)
+			 ON CONFLICT (tenant_id, setting_key) DO UPDATE SET
+			   setting_value = EXCLUDED.setting_value,
+			   version = school_settings.version + 1,
+			   updated_by = EXCLUDED.updated_by,
+			   updated_at = now()
+			 RETURNING (setting_value || jsonb_build_object('updated_at', updated_at, 'version', version))::text`,
+			tenantID, customizationsKey, string(body), userID).Scan(&raw)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +101,20 @@ func (h *Handler) UpdateSchoolCustomizations(c *gin.Context) {
 		})
 		return
 	}
-	raw, err := h.service.SaveSchoolCustomizations(c.Request.Context(), tenantID, c.GetString("user_id"), body)
+	var expectedVersion *int
+	if rawVersion, ok := probe["version"]; ok {
+		if n, ok := rawVersion.(float64); ok && n >= 0 && n == float64(int(n)) {
+			v := int(n)
+			expectedVersion = &v
+		}
+	}
+	raw, err := h.service.SaveSchoolCustomizations(c.Request.Context(), tenantID, c.GetString("user_id"), body, expectedVersion)
+	if errors.Is(err, ErrCustomizationsConflict) {
+		validation.JSONError(c, "CUSTOMIZATIONS_CONFLICT",
+			"Another admin saved changes to these settings after you opened the page. Reload the page, check the new values, and save again.",
+			http.StatusConflict, nil)
+		return
+	}
 	if err != nil {
 		validation.DBError(c, err)
 		return
