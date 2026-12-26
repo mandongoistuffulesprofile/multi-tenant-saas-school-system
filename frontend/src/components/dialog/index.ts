@@ -1,2 +1,2 @@
-export { GlobalModalDialog } from "./GlobalModalDialog";
-export type { DialogSeverity, DialogAction, GlobalModalProps } from "./GlobalModalDialog";
+export { default as Dialog } from "./Dialog";
+export { default as ConfirmDialog } from "./ConfirmDialog";
