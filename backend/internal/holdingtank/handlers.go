@@ -103,3 +103,35 @@ func (h *Handler) ListTokens(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, validation.List(toks))
 }
+
+// MatchHoldingEntry returns ranked learner candidates for an unmatched deposit.
+// The path parameter may be the holding entry ID or its transaction code.
+func (h *Handler) MatchHoldingEntry(c *gin.Context) {
+	tenantID := c.GetString("tenant_id")
+	entryRef := c.Param("id")
+
+	entries, err := h.service.List(c.Request.Context(), tenantID, "UNMATCHED", 200, 0)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	var target *HoldingEntry
+	for i := range entries {
+		if entries[i].ID == entryRef || entries[i].Reference == entryRef || entries[i].MSISDN == entryRef {
+			target = &entries[i]
+			break
+		}
+	}
+	if target == nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": "ENTRY_NOT_FOUND", "message": "unmatched entry not found"})
+		return
+	}
+
+	matches, err := NewMatcher(h.service.database).FindCandidates(c.Request.Context(), tenantID, *target)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, matches)
+}

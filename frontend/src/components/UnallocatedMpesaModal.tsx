@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { formatKES, maskPhoneNumber } from "../utils/kenyaFormatters";
+import { api } from "../lib/api";
+
+interface MatchCandidate {
+  learner_id: string;
+  admission_number: string;
+  learner_name: string;
+  guardian_phone?: string;
+  confidence_score: number;
+  match_basis: string;
+}
 
 export interface UnmatchedTransaction {
   id: string;
@@ -32,14 +42,47 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
   const [admission, setAdmission] = useState("");
   const [votehead, setVotehead] = useState("Tuition");
   const [selected, setSelected] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<MatchCandidate[]>([]);
+  const [candidateError, setCandidateError] = useState<string | null>(null);
+  const [candidateLoading, setCandidateLoading] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
       setAdmission("");
       setVotehead("Tuition");
       setSelected(null);
+      setCandidates([]);
+      setCandidateError(null);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !selected) {
+      setCandidates([]);
+      setCandidateError(null);
+      return;
+    }
+    let cancelled = false;
+    setCandidateLoading(true);
+    setCandidateError(null);
+    api
+      .get(`/holding-tank/${encodeURIComponent(selected)}/match`)
+      .then((res) => {
+        if (!cancelled) setCandidates(Array.isArray(res.data) ? res.data : []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCandidateError("Could not load matches. Enter the admission number manually.");
+          setCandidates([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCandidateLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, selected]);
 
   if (!isOpen) return null;
 
@@ -87,6 +130,30 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
         </div>
 
         <div className="border-t border-slate-200 p-4 flex flex-wrap items-end gap-2 bg-slate-50">
+          {candidateLoading && (
+            <div className="w-full text-[11px] text-slate-500">Loading suggested learners…</div>
+          )}
+          {candidateError && <div className="w-full text-[11px] text-rose-700">{candidateError}</div>}
+          {!candidateLoading && candidates.length > 0 && (
+            <div className="w-full flex flex-wrap gap-1.5">
+              {candidates.map((cand) => (
+                <button
+                  key={cand.learner_id}
+                  type="button"
+                  className={`text-left text-[11px] rounded p-2 border transition-colors ${
+                    admission === cand.admission_number ? "bg-emerald-50 border-emerald-400" : "bg-white border-slate-200 hover:border-slate-300"
+                  }`}
+                  onClick={() => setAdmission(cand.admission_number)}
+                >
+                  <div className="font-semibold text-slate-900">{cand.learner_name}</div>
+                  <div className="text-slate-500">{cand.admission_number}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    {cand.match_basis} &bull; {Math.round(cand.confidence_score * 100)}%
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
           <label className="text-[11px] font-semibold text-slate-600">
             Namba ya Usajili
             <input

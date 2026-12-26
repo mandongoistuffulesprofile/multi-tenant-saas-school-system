@@ -701,6 +701,7 @@ func Run() error {
 	holdingGroup := apiV1.Group("/holding-tank")
 	holdingGroup.Use(middleware.RequireAuthGin(jwtManager))
 	holdingGroup.GET("", middleware.RequireRole(middleware.RoleFinanceStaff...), holdingtankHandler.ListHoldingTank)
+	holdingGroup.GET("/:id/match", middleware.RequireRole(middleware.RoleFinanceStaff...), holdingtankHandler.MatchHoldingEntry)
 	holdingGroup.POST("/:id/resolve", middleware.RequireRole(middleware.RoleFinanceStaff...), holdingtankHandler.ResolveHoldingTank)
 
 	tokenGroup := apiV1.Group("/delegated-tokens")

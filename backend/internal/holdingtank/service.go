@@ -46,6 +46,11 @@ type HoldingEntry struct {
 	AllocatedTo *string    `json:"allocated_to,omitempty"`
 	AllocatedAt *time.Time `json:"allocated_at,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
+
+	// Inbox context used only for candidate scoring; never serialised.
+	ReceiverName     string `json:"-"`
+	ReceiverPhone    string `json:"-"`
+	AccountReference string `json:"-"`
 }
 
 func (s *Service) List(ctx context.Context, tenantID, status string, limit, offset int) ([]HoldingEntry, error) {
