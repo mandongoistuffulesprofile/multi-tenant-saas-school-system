@@ -437,10 +437,42 @@ func (h *Handler) GetSchool(c *gin.Context) {
 	c.JSON(http.StatusOK, school)
 }
 
+// maxBrandingDataURLLen caps the stored logo, stamp and signature images. The
+// school form reads files under 512 KB; base64 adds about a third, so 700,000
+// characters leaves room for that while blocking very large payloads.
+const maxBrandingDataURLLen = 700000
+
+func validateBrandingUpdates(updates map[string]interface{}) []validation.FieldError {
+	var errs []validation.FieldError
+	for _, field := range []string{"logo_ref", "stamp_ref", "head_signature_ref"} {
+		value, ok := updates[field]
+		if !ok || value == nil {
+			continue
+		}
+		text, ok := value.(string)
+		if !ok {
+			errs = append(errs, validation.FieldError{Field: field, Code: "INVALID_VALUE", Message: "must be an image reference or data URL"})
+			continue
+		}
+		if strings.HasPrefix(text, "data:") && !strings.HasPrefix(text, "data:image/") {
+			errs = append(errs, validation.FieldError{Field: field, Code: "INVALID_VALUE", Message: "must be an image data URL"})
+			continue
+		}
+		if len(text) > maxBrandingDataURLLen {
+			errs = append(errs, validation.FieldError{Field: field, Code: "TOO_LARGE", Message: "image must be 512 KB or smaller"})
+		}
+	}
+	return errs
+}
+
 func (h *Handler) UpdateSchool(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	var updates map[string]interface{}
 	if errs := validation.BindJSON(c, &updates); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if errs := validateBrandingUpdates(updates); len(errs) > 0 {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}

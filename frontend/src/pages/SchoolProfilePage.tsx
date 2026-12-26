@@ -182,6 +182,14 @@ export default function SchoolProfilePage() {
 
   const readImageFile = (file: File | undefined, onDone: (dataUrl: string) => void) => {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast("Choose an image file (PNG, JPG or WebP).", { type: "error" });
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      toast("This image is too large. Choose a file under 512 KB.", { type: "error" });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => onDone(reader.result as string);
     reader.readAsDataURL(file);
