@@ -17,6 +17,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
+	"github.com/shopspring/decimal"
 )
 
 // Write side of the platform console: tenant registry, subscriptions, plans,
@@ -692,6 +693,7 @@ func (h *Handler) CreatePlan(c *gin.Context) {
 		PlanCode     string         `json:"plan_code" binding:"required"`
 		Name         string         `json:"name" binding:"required"`
 		Description  string         `json:"description"`
+		PriceTermly  money.Decimal  `json:"price_termly"`
 		PriceMonthly money.Decimal  `json:"price_monthly"`
 		PriceYearly  money.Decimal  `json:"price_yearly"`
 		MaxLearners  int            `json:"max_learners"`
@@ -707,13 +709,19 @@ func (h *Handler) CreatePlan(c *gin.Context) {
 		features = map[string]any{}
 	}
 	raw, _ := json.Marshal(features)
+	// Billing charges the termly price. Keep it in step with the monthly price
+	// when only the monthly value is supplied, as migration 0083 does for seeds.
+	priceTermly := req.PriceTermly
+	if priceTermly.IsZero() && !req.PriceMonthly.IsZero() {
+		priceTermly = req.PriceMonthly.Mul(decimal.NewFromInt(3))
+	}
 
 	var planID string
 	err := h.q(c).QueryRow(
-		`INSERT INTO plans (plan_code, name, description, price_monthly, price_yearly, max_learners, max_staff, features)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING plan_id`,
+		`INSERT INTO plans (plan_code, name, description, price_termly, price_monthly, price_yearly, max_learners, max_staff, features)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb) RETURNING plan_id`,
 		strings.ToUpper(strings.TrimSpace(req.PlanCode)), req.Name, nullableString(req.Description),
-		req.PriceMonthly, req.PriceYearly, req.MaxLearners, req.MaxStaff, string(raw)).Scan(&planID)
+		priceTermly, req.PriceMonthly, req.PriceYearly, req.MaxLearners, req.MaxStaff, string(raw)).Scan(&planID)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key value") {
 			validation.Conflict(c, "A plan with that code already exists")
@@ -729,13 +737,15 @@ func (h *Handler) CreatePlan(c *gin.Context) {
 func (h *Handler) UpdatePlan(c *gin.Context) {
 	planID := c.Param("id")
 	var req struct {
-		Name         string  `json:"name"`
-		Description  string  `json:"description"`
-		PriceMonthly money.Decimal `json:"price_monthly"`
-		PriceYearly  money.Decimal `json:"price_yearly"`
-		MaxLearners  int     `json:"max_learners"`
-		MaxStaff     int     `json:"max_staff"`
-		IsActive     *bool   `json:"is_active"`
+		Name         string         `json:"name"`
+		Description  string         `json:"description"`
+		PriceTermly  money.Decimal  `json:"price_termly"`
+		PriceMonthly money.Decimal  `json:"price_monthly"`
+		PriceYearly  money.Decimal  `json:"price_yearly"`
+		MaxLearners  int            `json:"max_learners"`
+		MaxStaff     int            `json:"max_staff"`
+		Features     map[string]any `json:"features"`
+		IsActive     *bool          `json:"is_active"`
 	}
 	if errs := validation.BindJSON(c, &req); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
@@ -753,6 +763,9 @@ func (h *Handler) UpdatePlan(c *gin.Context) {
 	if req.Description != "" {
 		add("description", req.Description)
 	}
+	if !req.PriceTermly.IsZero() {
+		add("price_termly", req.PriceTermly)
+	}
 	if !req.PriceMonthly.IsZero() {
 		add("price_monthly", req.PriceMonthly)
 	}
@@ -764,6 +777,11 @@ func (h *Handler) UpdatePlan(c *gin.Context) {
 	}
 	if req.MaxStaff != 0 {
 		add("max_staff", req.MaxStaff)
+	}
+	if req.Features != nil {
+		raw, _ := json.Marshal(req.Features)
+		args = append(args, string(raw))
+		sets = append(sets, "features = $"+itoa(len(args))+"::jsonb")
 	}
 	if req.IsActive != nil {
 		add("is_active", *req.IsActive)

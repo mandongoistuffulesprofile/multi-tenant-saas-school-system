@@ -98,10 +98,14 @@ type Plan struct {
 }
 
 func (h *Handler) ListPlans(c *gin.Context) {
+	where := "WHERE is_active = TRUE"
+	if c.Query("include_inactive") == "true" {
+		where = ""
+	}
 	rows, err := h.q(c).Query(
 		`SELECT plan_id, plan_code, name, description, price_termly, price_monthly, price_yearly,
 			currency, max_learners, max_staff, features, is_active, created_at, updated_at
-		 FROM plans WHERE is_active = TRUE ORDER BY price_termly`,
+		 FROM plans ` + where + ` ORDER BY price_termly`,
 	)
 	if err != nil {
 		validation.DBError(c, err)

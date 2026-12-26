@@ -65,12 +65,23 @@ const FALLBACK_PLANS: PlanOption[] = [
   },
 ];
 
+function humanizeFeatureKey(key: string): string {
+  return key
+    .replace(/[_-]+/g, " ")
+    .replace(/^\w/, (c) => c.toUpperCase());
+}
+
 function parseFeatures(raw: unknown): string[] {
   if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (raw && typeof raw === "object") {
+    const record = raw as Record<string, unknown>;
+    return Object.entries(record)
+      .filter(([, value]) => value !== false && value != null && value !== 0 && value !== "")
+      .map(([key]) => humanizeFeatureKey(key));
+  }
   if (typeof raw === "string") {
     try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+      return parseFeatures(JSON.parse(raw));
     } catch {
       return raw.split(",").map((s) => s.trim()).filter(Boolean);
     }

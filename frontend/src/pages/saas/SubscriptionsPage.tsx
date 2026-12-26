@@ -19,7 +19,61 @@ import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { FormField } from "../../components/molecules/FormField";
 import ViewState from "../../components/organisms/ViewState";
 import DataTable from "../../components/organisms/DataTable";
-import { Plan, Subscription, Tenant } from "../../lib/types";
+import { Plan, PlatformInvoice, Subscription, Tenant } from "../../lib/types";
+
+type PlanForm = {
+  plan_code: string;
+  name: string;
+  description: string;
+  price_termly: string;
+  price_monthly: string;
+  price_yearly: string;
+  max_learners: string;
+  max_staff: string;
+  features: string;
+  is_active: boolean;
+};
+
+function planFeaturesToText(raw: string | null | undefined): string {
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean).join(", ");
+    if (parsed && typeof parsed === "object") {
+      return Object.entries(parsed as Record<string, unknown>)
+        .filter(([, value]) => value !== false && value != null)
+        .map(([key]) => key)
+        .join(", ");
+    }
+  } catch {
+    return raw;
+  }
+  return "";
+}
+
+function planFeaturesFromText(text: string): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const part of text.split(/[,\n]/)) {
+    const key = part.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (key) out[key] = true;
+  }
+  return out;
+}
+
+function emptyPlanForm(): PlanForm {
+  return {
+    plan_code: "",
+    name: "",
+    description: "",
+    price_termly: "",
+    price_monthly: "",
+    price_yearly: "",
+    max_learners: "0",
+    max_staff: "0",
+    features: "",
+    is_active: true,
+  };
+}
 
 export default function SubscriptionsPage() {
   const { t } = useTranslation();
@@ -42,23 +96,139 @@ export default function SubscriptionsPage() {
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const [reminding, setReminding] = useState(false);
   const [confirmReminders, setConfirmReminders] = useState(false);
+  const [invoices, setInvoices] = useState<PlatformInvoice[]>([]);
+  const [confirmInvoice, setConfirmInvoice] = useState<PlatformInvoice | null>(null);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
+  const [planManagerOpen, setPlanManagerOpen] = useState(false);
+  const [allPlans, setAllPlans] = useState<Plan[]>([]);
+  const [planEditingId, setPlanEditingId] = useState<string | null>(null);
+  const [planForm, setPlanForm] = useState<PlanForm>(emptyPlanForm);
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planError, setPlanError] = useState("");
 
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const [sRes, pRes, tRes] = await Promise.all([
+      const [sRes, pRes, tRes, iRes] = await Promise.all([
         api.get("/platform/subscriptions"),
         api.get("/platform/plans"),
         api.get("/platform/tenants"),
+        api.get("/platform/invoices"),
       ]);
       setSubs(Array.isArray(sRes.data) ? sRes.data : []);
       setPlans(Array.isArray(pRes.data) ? pRes.data : []);
       setTenants(Array.isArray(tRes.data) ? tRes.data : []);
+      setInvoices(Array.isArray(iRes.data) ? iRes.data : []);
       setState("content");
     } catch {
       setState("error");
     }
   }, []);
+
+  const loadAllPlans = useCallback(async () => {
+    const res = await api.get("/platform/plans", { params: { include_inactive: true } });
+    setAllPlans(Array.isArray(res.data) ? res.data : []);
+  }, []);
+
+  const openPlanManager = async () => {
+    setPlanError("");
+    setPlanEditingId(null);
+    setPlanForm(emptyPlanForm());
+    setPlanManagerOpen(true);
+    try {
+      await loadAllPlans();
+    } catch {
+      setPlanError("Could not load the plan catalogue.");
+    }
+  };
+
+  const startEditPlan = (plan: Plan) => {
+    setPlanError("");
+    setPlanEditingId(plan.plan_id);
+    setPlanForm({
+      plan_code: plan.plan_code || "",
+      name: plan.name || "",
+      description: plan.description || "",
+      price_termly: String(plan.price_termly ?? ""),
+      price_monthly: String(plan.price_monthly ?? ""),
+      price_yearly: String(plan.price_yearly ?? ""),
+      max_learners: String(plan.max_learners ?? 0),
+      max_staff: String(plan.max_staff ?? 0),
+      features: planFeaturesToText(plan.features),
+      is_active: plan.is_active !== false,
+    });
+  };
+
+  const savePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPlanError("");
+    const code = planForm.plan_code.trim().toUpperCase();
+    const name = planForm.name.trim();
+    if (!planEditingId && !code) {
+      setPlanError("Enter a plan code.");
+      return;
+    }
+    if (!name) {
+      setPlanError("Enter a plan name.");
+      return;
+    }
+    const payload = {
+      ...(planEditingId ? {} : { plan_code: code }),
+      name,
+      description: planForm.description.trim(),
+      price_termly: Number(planForm.price_termly) || 0,
+      price_monthly: Number(planForm.price_monthly) || 0,
+      price_yearly: Number(planForm.price_yearly) || 0,
+      max_learners: Math.max(0, Math.floor(Number(planForm.max_learners) || 0)),
+      max_staff: Math.max(0, Math.floor(Number(planForm.max_staff) || 0)),
+      features: planFeaturesFromText(planForm.features),
+      is_active: planForm.is_active,
+    };
+    setPlanSaving(true);
+    try {
+      if (planEditingId) {
+        await api.patch(`/platform/plans/${planEditingId}`, payload);
+      } else {
+        await api.post("/platform/plans", payload);
+      }
+      toast(planEditingId ? `Plan ${name} updated.` : `Plan ${name} created.`, {
+        title: "Plan saved",
+        type: "success",
+      });
+      setPlanEditingId(null);
+      setPlanForm(emptyPlanForm());
+      await Promise.all([loadAllPlans(), load()]);
+    } catch (err: unknown) {
+      setPlanError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          "Could not save the plan.",
+      );
+    } finally {
+      setPlanSaving(false);
+    }
+  };
+
+  const markInvoicePaid = async () => {
+    if (!confirmInvoice) return;
+    setInvoiceBusy(true);
+    try {
+      const res = await api.post(`/platform/invoices/${confirmInvoice.invoice_id}/mark-paid`);
+      toast(
+        `Invoice ${confirmInvoice.invoice_number} marked paid${res.data?.renewal_applied ? "; the subscription period was extended." : "."}`,
+        { title: "Invoice paid", type: "success" },
+      );
+      setConfirmInvoice(null);
+      await load();
+    } catch (err: unknown) {
+      toast(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          "Could not mark the invoice paid.",
+        { type: "error" },
+      );
+    } finally {
+      setInvoiceBusy(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -206,14 +376,19 @@ export default function SubscriptionsPage() {
           <h1 className="text-display">{t("saas.subscriptions")}</h1>
           <p className="text-caption mt-1">Manage school billing tiers, renewal preferences, and overdue plans.</p>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => setConfirmReminders(true)}
-          loading={reminding}
-          disabled={visibleSubs.every((s) => s.status !== "PAST_DUE") && !reminding}
-        >
-          Send overdue reminders
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => void openPlanManager()}>
+            Manage plans
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => setConfirmReminders(true)}
+            loading={reminding}
+            disabled={visibleSubs.every((s) => s.status !== "PAST_DUE") && !reminding}
+          >
+            Send overdue reminders
+          </Button>
+        </div>
       </div>
 
       <KPIStrip columns={4}>
@@ -371,6 +546,241 @@ export default function SubscriptionsPage() {
           keyField="subscription_id"
         />
       </Card>
+
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+          <div>
+            <h2 className="text-heading">Billing invoices</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Platform invoices issued to schools. Marking one paid extends the subscription when it is renewal time.
+            </p>
+          </div>
+          <span className="text-xs text-slate-500 tabular-nums">{invoices.length} invoice{invoices.length === 1 ? "" : "s"}</span>
+        </div>
+        <DataTable
+          embedded
+          data={invoices}
+          columns={[
+            { key: "invoice_number", header: "Invoice" },
+            {
+              key: "tenant_id",
+              header: "School",
+              render: (row: PlatformInvoice) =>
+                tenants.find((ten) => ten.tenant_id === row.tenant_id)?.school_name || row.tenant_id,
+            },
+            {
+              key: "amount",
+              header: "Amount",
+              render: (row: PlatformInvoice) => (
+                <span className="tabular-nums font-medium">{formatKESCompact(Number(row.amount))}</span>
+              ),
+            },
+            {
+              key: "due_date",
+              header: "Due",
+              render: (row: PlatformInvoice) => formatShortDate(row.due_date || ""),
+            },
+            {
+              key: "status",
+              header: t("status"),
+              render: (row: PlatformInvoice) => (
+                <Badge variant={platformStatusTone(row.status)}>{platformStatusLabel(row.status)}</Badge>
+              ),
+            },
+            {
+              key: "actions",
+              header: t("actions"),
+              sortable: false,
+              render: (row: PlatformInvoice) =>
+                String(row.status || "").toUpperCase() === "PAID" ? (
+                  <span className="text-xs text-slate-500">
+                    {row.paid_at ? `Paid ${formatShortDate(row.paid_at)}` : "Paid"}
+                  </span>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => setConfirmInvoice(row)}>
+                    Mark paid
+                  </Button>
+                ),
+            },
+          ]}
+          emptyMessage="No platform invoices yet."
+          emptyDescription="Invoices appear here when a school is billed, manually or by the subscription cycle."
+          keyField="invoice_id"
+        />
+      </Card>
+
+      <Dialog
+        open={planManagerOpen}
+        onClose={() => setPlanManagerOpen(false)}
+        title="Plans and features"
+        className="max-w-2xl"
+      >
+        <div className="space-y-4">
+          {planError && (
+            <p role="alert" className="text-sm text-danger">
+              {planError}
+            </p>
+          )}
+          <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+            {allPlans.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-slate-500">No plans in the catalogue.</p>
+            ) : (
+              allPlans.map((plan) => (
+                <div key={plan.plan_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <span className="text-sm font-medium text-slate-900">{plan.name}</span>{" "}
+                    <span className="font-mono text-xs text-slate-500">{plan.plan_code}</span>{" "}
+                    <Badge variant={plan.is_active === false ? "default" : "success"}>
+                      {plan.is_active === false ? "Inactive" : "Active"}
+                    </Badge>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {formatKESCompact(Number(plan.price_termly ?? 0))}/term · up to {Number(plan.max_learners ?? 0).toLocaleString()} learners
+                    </p>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => startEditPlan(plan)}>
+                    Edit
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={savePlan} className="space-y-4 border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {planEditingId ? "Edit plan" : "Create plan"}
+              </h3>
+              {planEditingId && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setPlanEditingId(null);
+                    setPlanForm(emptyPlanForm());
+                    setPlanError("");
+                  }}
+                >
+                  New plan
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {!planEditingId && (
+                <FormField label="Plan code" required helper="Unique code such as STANDARD.">
+                  <input
+                    required
+                    className="input-field font-mono uppercase"
+                    value={planForm.plan_code}
+                    onChange={(e) => setPlanForm({ ...planForm, plan_code: e.target.value })}
+                  />
+                </FormField>
+              )}
+              <FormField label="Plan name" required>
+                <input
+                  required
+                  className="input-field"
+                  value={planForm.name}
+                  onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Termly price (KES)" helper="Used for invoices and revenue.">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className="input-field tabular-nums"
+                  value={planForm.price_termly}
+                  onChange={(e) => setPlanForm({ ...planForm, price_termly: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Monthly price (KES)">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className="input-field tabular-nums"
+                  value={planForm.price_monthly}
+                  onChange={(e) => setPlanForm({ ...planForm, price_monthly: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Yearly price (KES)">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className="input-field tabular-nums"
+                  value={planForm.price_yearly}
+                  onChange={(e) => setPlanForm({ ...planForm, price_yearly: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Learner limit" helper="0 means no enforced limit in billing UI.">
+                <input
+                  type="number"
+                  min={0}
+                  className="input-field tabular-nums"
+                  value={planForm.max_learners}
+                  onChange={(e) => setPlanForm({ ...planForm, max_learners: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Staff limit">
+                <input
+                  type="number"
+                  min={0}
+                  className="input-field tabular-nums"
+                  value={planForm.max_staff}
+                  onChange={(e) => setPlanForm({ ...planForm, max_staff: e.target.value })}
+                />
+              </FormField>
+              <FormField label="Description">
+                <input
+                  className="input-field"
+                  value={planForm.description}
+                  onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })}
+                />
+              </FormField>
+            </div>
+            <FormField label="Feature keys" helper="Comma-separated keys such as cbc_assessment, advanced_fees, mpesa_payments.">
+              <input
+                className="input-field font-mono"
+                value={planForm.features}
+                onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })}
+              />
+            </FormField>
+            {planEditingId && (
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                  checked={planForm.is_active}
+                  onChange={(e) => setPlanForm({ ...planForm, is_active: e.target.checked })}
+                />
+                <span>Plan is available for onboarding and billing</span>
+              </label>
+            )}
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <Button type="button" variant="secondary" onClick={() => setPlanManagerOpen(false)}>
+                Close
+              </Button>
+              <Button type="submit" loading={planSaving}>
+                {planEditingId ? "Save plan" : "Create plan"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmInvoice)}
+        onClose={() => setConfirmInvoice(null)}
+        onConfirm={markInvoicePaid}
+        loading={invoiceBusy}
+        variant="primary"
+        title={`Mark invoice ${confirmInvoice?.invoice_number || ""} as paid?`}
+        description={`This records ${formatKESCompact(Number(confirmInvoice?.amount || 0))} as received for ${tenants.find((ten) => ten.tenant_id === confirmInvoice?.tenant_id)?.school_name || confirmInvoice?.tenant_id || "the school"}.`}
+        consequence="The invoice is closed as PAID. If it covers the next billing period, the school's subscription end date moves forward."
+        confirmLabel="Mark Invoice Paid"
+      />
 
       <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title="Manage School Subscription" className="max-w-md">
         <form onSubmit={handleFormSubmit} className="space-y-4">
