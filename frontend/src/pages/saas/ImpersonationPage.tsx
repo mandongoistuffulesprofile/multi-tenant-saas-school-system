@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Theater } from "lucide-react";
 import { api } from "../../lib/api";
@@ -50,6 +50,8 @@ export default function ImpersonationPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTenantId = searchParams.get("tenant_id") || "";
 
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [sessions, setSessions] = useState<ImpersonationRecord[]>([]);
@@ -79,7 +81,13 @@ export default function ImpersonationPage() {
       const sList = Array.isArray(impRes.data) ? impRes.data : [];
       setTenants(tList);
       setSessions(sList);
-      setSelectedTenantId((prev) => (prev && tList.some((ten) => ten.tenant_id === prev) ? prev : tList[0]?.tenant_id || ""));
+      setSelectedTenantId((prev) =>
+        prev && tList.some((ten) => ten.tenant_id === prev)
+          ? prev
+          : requestedTenantId && tList.some((ten) => ten.tenant_id === requestedTenantId)
+            ? requestedTenantId
+            : tList[0]?.tenant_id || "",
+      );
       const live = sList.find((item: ImpersonationRecord) => item.status === "ACTIVE");
       setActiveSession(live ?? null);
       setView("content");

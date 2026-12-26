@@ -16,6 +16,8 @@ import Card, { KPIStatCard, KPIStrip } from "../../components/atoms/Card";
 import Badge from "../../components/atoms/Badge";
 import Button from "../../components/atoms/Button";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+import Dialog from "../../components/dialog/Dialog";
+import { FormField } from "../../components/molecules/FormField";
 import ViewState from "../../components/organisms/ViewState";
 import { useToast } from "../../components/toast/ToastProvider";
 import type { EventRow } from "../../components/organisms/EventsLog";
@@ -33,6 +35,18 @@ export default function TenantDetailPage() {
   const [auditRows, setAuditRows] = useState<EventRow[]>([]);
   const [confirmToggle, setConfirmToggle] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    school_name: "",
+    county: "",
+    school_type: "PUBLIC",
+    funding_mode: "CAPITATION",
+    license_tier: "",
+  });
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     if (!tenantId) return;
@@ -73,6 +87,81 @@ export default function TenantDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openEdit = () => {
+    if (!tenant) return;
+    setEditError("");
+    setEditForm({
+      school_name: tenant.school_name || "",
+      county: tenant.county || "",
+      school_type: String(tenant.school_type || "PUBLIC").toUpperCase(),
+      funding_mode: String(tenant.funding_mode || "CAPITATION").toUpperCase(),
+      license_tier: tenant.license_tier || tenant.plan_code || "",
+    });
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tenant) return;
+    const name = editForm.school_name.trim();
+    if (!name) {
+      setEditError("Enter the school name.");
+      return;
+    }
+    setEditError("");
+    setEditBusy(true);
+    try {
+      await api.patch(`/platform/tenants/${tenant.tenant_id}`, {
+        school_name: name,
+        county: editForm.county.trim(),
+        school_type: editForm.school_type,
+        funding_mode: editForm.funding_mode,
+        license_tier: editForm.license_tier.trim(),
+      });
+      toast(`${name} details updated.`, { title: "School updated", type: "success" });
+      setEditOpen(false);
+      await load();
+    } catch (err: unknown) {
+      setEditError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          "Could not update the school.",
+      );
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleExport = async () => {
+    if (!tenant) return;
+    setExporting(true);
+    try {
+      const res = await api.get(`/platform/tenants/${tenant.tenant_id}/export`, {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `tenant-${tenant.tenant_id}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setConfirmExport(false);
+      toast("School data export downloaded. Store it securely; it contains personal data.", {
+        title: "Export ready",
+        type: "success",
+      });
+    } catch (err: unknown) {
+      toast(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          "Could not export the school data.",
+        { type: "error" },
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleToggleStatus = async () => {
     if (!tenant) return;
@@ -165,10 +254,16 @@ export default function TenantDetailPage() {
               <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
               Open setup
             </Button>
+            <Button size="sm" variant="secondary" onClick={openEdit}>
+              Edit school
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setConfirmExport(true)}>
+              Export data
+            </Button>
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => navigate(`/platform/impersonate`)}
+              onClick={() => navigate(`/platform/impersonate?tenant_id=${encodeURIComponent(tenant.tenant_id)}`)}
             >
               <Theater className="h-3.5 w-3.5" aria-hidden="true" />
               Support access
@@ -301,6 +396,83 @@ export default function TenantDetailPage() {
           </div>
         </Card>
       </div>
+
+      <Dialog open={editOpen} onClose={() => !editBusy && setEditOpen(false)} title="Edit school details" className="max-w-lg">
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          {editError && (
+            <p role="alert" className="text-sm text-danger">
+              {editError}
+            </p>
+          )}
+          <FormField label="School name" required>
+            <input
+              required
+              className="input-field"
+              value={editForm.school_name}
+              onChange={(e) => setEditForm({ ...editForm, school_name: e.target.value })}
+            />
+          </FormField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FormField label="County">
+              <input
+                className="input-field"
+                value={editForm.county}
+                onChange={(e) => setEditForm({ ...editForm, county: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Licence tier">
+              <input
+                className="input-field uppercase"
+                value={editForm.license_tier}
+                onChange={(e) => setEditForm({ ...editForm, license_tier: e.target.value })}
+              />
+            </FormField>
+            <FormField label="School type">
+              <select
+                className="input-field"
+                value={editForm.school_type}
+                onChange={(e) => setEditForm({ ...editForm, school_type: e.target.value })}
+              >
+                <option value="PUBLIC">Public</option>
+                <option value="PRIVATE">Private</option>
+                <option value="SNE">Special needs (SNE)</option>
+              </select>
+            </FormField>
+            <FormField label="Funding model">
+              <select
+                className="input-field"
+                value={editForm.funding_mode}
+                onChange={(e) => setEditForm({ ...editForm, funding_mode: e.target.value })}
+              >
+                <option value="CAPITATION">Government capitation</option>
+                <option value="PUBLIC">Public fees and grants</option>
+                <option value="PRIVATE">Private fees</option>
+                <option value="CUSTOM">Mixed or custom</option>
+              </select>
+            </FormField>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <Button type="button" variant="secondary" onClick={() => setEditOpen(false)} disabled={editBusy}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={editBusy}>
+              Save school
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmExport}
+        onClose={() => setConfirmExport(false)}
+        onConfirm={handleExport}
+        loading={exporting}
+        variant="warning"
+        title={`Export ${tenant.school_name} data?`}
+        description="This downloads a JSON file with the school profile, calendar, fee setup, learners and guardians."
+        consequence="The file contains personal data. Store it securely and share it only through an agreed handover channel."
+        confirmLabel="Download Export"
+      />
 
       <ConfirmDialog
         open={confirmToggle}

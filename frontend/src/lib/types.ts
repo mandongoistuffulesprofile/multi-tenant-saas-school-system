@@ -1109,6 +1109,7 @@ export interface Tenant {
   staff_count?: number;
   plan_code?: string;
   plan_name?: string;
+  license_tier?: string;
   price_termly?: number | string;
   is_platform_internal?: boolean;
   last_activity?: string;
