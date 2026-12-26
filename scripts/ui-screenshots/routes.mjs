@@ -138,6 +138,8 @@ export const routes = [
   { path: "/platform/integrations", file: "86-saas-integration-health.png", persona: "platform" },
   { path: "/platform/impersonate", file: "87-saas-impersonation.png", persona: "platform" },
   { path: "/platform/audit", file: "88-saas-platform-audit.png", persona: "platform" },
+  { path: "/platform/exports", file: "91-saas-exports.png", persona: "platform" },
+  { path: "/platform/reference-data", file: "92-saas-reference-data.png", persona: "platform" },
   {
     path: "/platform/tenants/:tenantId/setup",
     file: "89-saas-tenant-setup.png",

@@ -473,7 +473,7 @@ export interface WeightingProfile {
   name: string;
   description?: string | null;
   grade_id: ID;
-  weights: string; // JSON
+  weights: Record<string, number>;
   is_default: boolean;
   created_at: Timestamp;
   updated_at: Timestamp;
@@ -1166,4 +1166,12 @@ export interface Export {
   created_by?: ID | null;
   created_at: Timestamp;
   completed_at?: Timestamp | null;
+}
+
+export type PlatformExport = Export;
+
+export interface ExportTemplate {
+  export_type: string;
+  name: string;
+  format: string;
 }

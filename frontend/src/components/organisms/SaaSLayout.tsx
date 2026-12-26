@@ -17,6 +17,8 @@ import {
   X,
   LogOut,
   Search,
+  Download,
+  Database,
 } from "lucide-react";
 import TopBar from "../organisms/TopBar";
 import SkipLink from "../atoms/SkipLink";
@@ -54,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: "/platform/subscriptions", labelKey: "saas.subscriptions", icon: CreditCard },
       { path: "/platform/curriculum", labelKey: "saas.curriculum", icon: BookOpen },
+      { path: "/platform/reference-data", labelKey: "saas.reference_data", icon: Database },
     ],
   },
   {
@@ -62,6 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
       { path: "/platform/integrations", labelKey: "saas.integrations", icon: Zap },
       { path: "/platform/impersonate", labelKey: "saas.impersonate", icon: Theater },
       { path: "/platform/audit", labelKey: "saas.audit", icon: ShieldCheck },
+      { path: "/platform/exports", labelKey: "saas.exports", icon: Download },
     ],
   },
 ];

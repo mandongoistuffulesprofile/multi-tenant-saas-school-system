@@ -126,6 +126,8 @@ const SubscriptionsPage = lazy(() => import("./pages/saas/SubscriptionsPage"));
 const IntegrationHealthPage = lazy(() => import("./pages/saas/IntegrationHealthPage"));
 const ImpersonationPage = lazy(() => import("./pages/saas/ImpersonationPage"));
 const PlatformAuditPage = lazy(() => import("./pages/saas/PlatformAuditPage"));
+const PlatformExportsPage = lazy(() => import("./pages/saas/PlatformExportsPage"));
+const PlatformReferenceDataPage = lazy(() => import("./pages/saas/PlatformReferenceDataPage"));
 
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import PWAInstallCard from "./components/PWAInstallCard";
@@ -360,6 +362,8 @@ export default function App() {
             <Route path="/platform/integrations" element={page(IntegrationHealthPage)} />
             <Route path="/platform/impersonate" element={page(ImpersonationPage)} />
             <Route path="/platform/audit" element={page(PlatformAuditPage)} />
+            <Route path="/platform/exports" element={page(PlatformExportsPage)} />
+            <Route path="/platform/reference-data" element={page(PlatformReferenceDataPage)} />
             <Route path="/platform/operations" element={page(OperationsCentrePage)} />
             <Route path="/platform/*" element={<Navigate to="/platform/operations" replace />} />
           </Route>
