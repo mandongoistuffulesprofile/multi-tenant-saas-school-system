@@ -142,20 +142,67 @@ ledger. The school context matters:
   (with a balanced adjustment form) and **Trial balance**, plus the ledger
   verification badge.
 
+### 5. Overpayment credits, refund workflow and finance navigation
+
+**Findings**
+
+- An overpayment receipt did create a credit, but the Credits and Refunds pages
+  were missing from the finance sidebar, so staff could not find them.
+- Refunds could be requested against any completed payment up to its full
+  amount, even when the money was already spent on fees. Nothing prevented
+  several refund requests from exceeding the credit, and no approval or payout
+  step existed.
+- Refunds had no method, payout destination, approver, approval note or payout
+  reference. A pending refund never reached a paid state.
+- Manual credit notes were saved but never posted to the ledger and were not
+  applied to invoices, even though the screen said they would be.
+- The Money In screen hardcoded payment methods and did not open a receipt.
+
+**Fixes** (commits `c44f8a0`, `991477f`, `ff94d47`)
+
+- New migration `0090_refund_workflow.sql` adds `credits.refunded_amount`,
+  refund method, destination, notes, credit/payment/learner links, approval and
+  rejection fields, payout reference and refund reference.
+- A refund now starts from an **unapplied learner credit**. The request reserves
+  the amount so it cannot be spent on fees or requested twice. The flow is:
+  **requested (PENDING) → approved by a different school administrator
+  (APPROVED) → paid by finance with a payout reference (COMPLETED)**, or
+  rejected with a reason. A user cannot approve their own request.
+- Refund methods are the school's active CASH, BANK, CHEQUE and MPESA methods.
+  Non-cash methods require a payout destination. The screen asks for a reason
+  category and details.
+- Paying a refund reduces the credit and posts the ledger entry: debit fees in
+  advance, credit cash, bank or M-Pesa. Rejecting releases the reserved credit.
+  Reconciliation now counts completed refunds against the original receipt.
+- Manual credit notes validate input, post to the ledger (debit other fee
+  income, credit fees in advance) and apply to open invoices immediately. Any
+  remainder stays available for future bills or a refund.
+- Credits page shows credit, used amount, refunded amount, available amount,
+  reserved amount and a **Request refund** action for each eligible credit.
+- Refunds page has status tabs, pending/approved/paid summary cards, the request
+  dialog with learner credit, amount, method, destination and reason, and
+  approve/reject/pay actions with audit notes.
+- Finance sidebar now links Money In, Credits & Overpayments, Refunds,
+  Adjustments, Capitation and Receipt Sequences. Money In uses active payment
+  methods, enforces required references, opens the receipt, and says when an
+  excess payment becomes credit. Payments screen also reports the saved credit
+  amount after an overpayment.
+
 ## Verification done
 
 - `go build ./...`, `go vet` on changed packages, and `go test ./cmd/migrate
   ./internal/ledger ./internal/openingbalance` pass.
-- `npx tsc --noEmit`, `npm run build`, the Payments page Vitest file (5 tests),
-  API contract check and route manifest check pass.
+- `npx tsc --noEmit`, `npm run build`, full Vitest (206/206), API contract
+  check and route manifest check pass.
 - Database-backed Go tests were not run because PostgreSQL is not available
-  here. Fees pages, receipt print output and the new ledger tabs were not
-  viewed in a browser.
+  here. Fees pages, receipt print output, ledger tabs and the refund approval
+  workflow were not viewed in a browser.
 
 ## Residual gaps and manual staging checks
 
-1. **Run migrations** `0089_school_payment_methods.sql`, apply the regenerated
-   demo seed, then start the API and web app.
+1. **Run migrations** `0089_school_payment_methods.sql` and
+   `0090_refund_workflow.sql`, apply the regenerated demo seed, then start the
+   API and web app.
 2. **Billing**: create an `ALL` grade fee structure for TUITION, a grade-specific
    structure for another category, and check the preview and generated invoice
    lines for a learner with an optional category (no opt-in) and one with an
@@ -164,12 +211,20 @@ ledger. The school context matters:
    dialog and the API refuses it; mark a method as requiring a reference and
    confirm a blank reference is refused; record a payment and check the receipt
    in A4 and 80 mm print preview.
-4. **Ledger**: after billing and payment, open Value Ledger → Chart of accounts,
+4. **Overpayment and refund**: pay more than the learner owes; confirm the
+   excess appears on Fee Credits with available amount; request a partial
+   refund by M-Pesa or cash with a destination and reason; confirm a different
+   administrator sees Approve/Reject and the requester cannot approve their own
+   request; approve, mark paid with a payout reference, and confirm the credit
+   available amount drops, the refund shows Paid and the ledger shows debit
+   fees in advance / credit cash or M-Pesa.
+5. **Ledger**: after billing and payment, open Value Ledger → Chart of accounts,
    Journal and Trial balance; confirm debits equal credits, the invoice and
    payment entries appear, and reversing the payment creates a mirror entry.
-5. **Not automated by this change**:
-   - manual credits, adjustments, refunds and capitation receipts do not post
-     journal entries yet;
+6. **Not automated by this change**:
+   - adjustments and capitation receipts do not post journal entries yet;
+   - adjustment rows are recorded but do not yet change the invoice balance or
+     apply a waiver/discount to a line;
    - M-Pesa statement import and reconciliation findings do not create journal
      entries unless they settle through the receipt allocator;
    - a cancelled invoice is still counted as an existing invoice for the
