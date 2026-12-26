@@ -19,12 +19,60 @@ type Account struct {
 	Type string // ASSET, LIABILITY, EQUITY, INCOME or EXPENSE
 }
 
-// BaselineChart is the minimum a tenant needs before anything can post against
-// the ledger: an in-kind intake debits INV_FOOD and credits FEE_RECEIVABLE, and
-// is refused with "chart of accounts has no INV_FOOD account" without them.
+// BaselineChart is the chart a Kenyan school needs to keep its books:
+// cash, bank and M-Pesa accounts, fee receivable and food inventory on the
+// asset side; fees in advance and payables as liabilities; opening equity and
+// retained surplus; fee income split by votehead; and the running costs a
+// school pays (food, salaries, utilities, repairs, transport and so on).
+//
+// FEE_RECEIVABLE and INV_FOOD keep their legacy codes because in-kind intake
+// and opening stock post against them by code.
 var BaselineChart = []Account{
-	{Code: "INV_FOOD", Name: "Inventory — food", Type: "ASSET"},
+	// Assets
+	{Code: "1000", Name: "Cash on hand", Type: "ASSET"},
+	{Code: "1010", Name: "Bank account", Type: "ASSET"},
+	{Code: "1020", Name: "M-Pesa clearing account", Type: "ASSET"},
 	{Code: "FEE_RECEIVABLE", Name: "Fee receivable", Type: "ASSET"},
+	{Code: "INV_FOOD", Name: "Inventory — food", Type: "ASSET"},
+	{Code: "1200", Name: "Inventory — other supplies", Type: "ASSET"},
+
+	// Liabilities
+	{Code: "2000", Name: "Accounts payable", Type: "LIABILITY"},
+	{Code: "2100", Name: "Fees received in advance", Type: "LIABILITY"},
+	{Code: "2200", Name: "Refunds payable", Type: "LIABILITY"},
+	{Code: "2300", Name: "Statutory deductions payable", Type: "LIABILITY"},
+
+	// Equity
+	{Code: "3000", Name: "Retained surplus", Type: "EQUITY"},
+	{Code: "3900", Name: "Opening balance equity", Type: "EQUITY"},
+
+	// Income — fee voteheads and grants
+	{Code: "4000", Name: "Tuition fees", Type: "INCOME"},
+	{Code: "4010", Name: "Meals and lunch fees", Type: "INCOME"},
+	{Code: "4020", Name: "Boarding fees", Type: "INCOME"},
+	{Code: "4030", Name: "Transport fees", Type: "INCOME"},
+	{Code: "4040", Name: "Examination fees", Type: "INCOME"},
+	{Code: "4050", Name: "Activity and co-curricular fees", Type: "INCOME"},
+	{Code: "4060", Name: "Uniform fees", Type: "INCOME"},
+	{Code: "4070", Name: "PTA levy", Type: "INCOME"},
+	{Code: "4080", Name: "Capitation and government grants", Type: "INCOME"},
+	{Code: "4090", Name: "Other fee income", Type: "INCOME"},
+	{Code: "4900", Name: "Bursaries, scholarships and donations", Type: "INCOME"},
+
+	// Expenses — school running costs
+	{Code: "5000", Name: "Food and kitchen costs", Type: "EXPENSE"},
+	{Code: "5010", Name: "Teaching and learning materials", Type: "EXPENSE"},
+	{Code: "5020", Name: "Salaries and wages", Type: "EXPENSE"},
+	{Code: "5030", Name: "Statutory contributions", Type: "EXPENSE"},
+	{Code: "5040", Name: "Utilities", Type: "EXPENSE"},
+	{Code: "5050", Name: "Repairs and maintenance", Type: "EXPENSE"},
+	{Code: "5060", Name: "Transport and fuel", Type: "EXPENSE"},
+	{Code: "5070", Name: "Rent and rates", Type: "EXPENSE"},
+	{Code: "5080", Name: "Administration and office", Type: "EXPENSE"},
+	{Code: "5090", Name: "Examination costs", Type: "EXPENSE"},
+	{Code: "5100", Name: "Co-curricular activities", Type: "EXPENSE"},
+	{Code: "5900", Name: "Bank and M-Pesa charges", Type: "EXPENSE"},
+	{Code: "5990", Name: "Other expenses", Type: "EXPENSE"},
 }
 
 // DemoSeedTenant is the tenant migrations/seed creates.

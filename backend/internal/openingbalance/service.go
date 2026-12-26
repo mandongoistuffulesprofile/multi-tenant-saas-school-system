@@ -33,8 +33,8 @@ func (s *Service) q(ctx context.Context) queryer {
 // The opening-balance accounts. They are the standard codes the finance reports
 // expect: fee receivable, inventory, opening balance equity.
 const (
-	codeFeeReceivable = "1100"
-	codeInventory     = "1200"
+	codeFeeReceivable = "FEE_RECEIVABLE"
+	codeInventory     = "INV_FOOD"
 	codeOpeningEquity = "3900"
 )
 

@@ -87,6 +87,10 @@ func ApplyReceipt(ctx context.Context, q allocQueryer, app ReceiptApplication) (
 		if err := recordPrepaymentCredit(ctx, q, app, app.Amount); err != nil {
 			return nil, err
 		}
+		if err := postPaymentJournal(ctx, q, app.TenantID, app.PaymentID, app.UserID, app.LearnerID,
+			app.Amount, money.Zero(), app.Amount, ""); err != nil {
+			return nil, err
+		}
 		return &ReceiptOutcome{
 			Allocated:   money.Zero(),
 			Prepayment:  app.Amount,
@@ -113,6 +117,10 @@ func ApplyReceipt(ctx context.Context, q allocQueryer, app ReceiptApplication) (
 	}
 	if len(plan.Allocations) == 0 {
 		if err := recordPrepaymentCredit(ctx, q, app, plan.Prepayment); err != nil {
+			return nil, err
+		}
+		if err := postPaymentJournal(ctx, q, app.TenantID, app.PaymentID, app.UserID, app.LearnerID,
+			app.Amount, money.Zero(), plan.Prepayment, ""); err != nil {
 			return nil, err
 		}
 		return outcome, nil
@@ -143,6 +151,10 @@ func ApplyReceipt(ctx context.Context, q allocQueryer, app ReceiptApplication) (
 		if err := recordPrepaymentCredit(ctx, q, app, plan.Prepayment); err != nil {
 			return nil, err
 		}
+	}
+	if err := postPaymentJournal(ctx, q, app.TenantID, app.PaymentID, app.UserID, app.LearnerID,
+		app.Amount, outcome.Allocated, plan.Prepayment, ""); err != nil {
+		return nil, err
 	}
 	return outcome, nil
 }
@@ -658,6 +670,9 @@ func ApplyOpenCredits(ctx context.Context, q allocQueryer, tenantID, userID, lea
 			UPDATE credits SET applied_amount = $1::numeric, status = $2, updated_at = CURRENT_TIMESTAMP
 			 WHERE tenant_id = $3 AND credit_id = $4::uuid`,
 			newApplied.StringFixed(2), status, tenantID, credit.ID); err != nil {
+			return appliedTotal, err
+		}
+		if err := postCreditApplicationJournal(ctx, q, tenantID, userID, learnerID, applied); err != nil {
 			return appliedTotal, err
 		}
 		appliedTotal = appliedTotal.Add(applied)

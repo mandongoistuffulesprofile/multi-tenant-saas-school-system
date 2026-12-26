@@ -873,6 +873,14 @@ func Run() error {
 		financeGroup.GET("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListInvoiceLines)
 		financeGroup.POST("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateInvoiceLine)
 
+		// Chart of accounts, journal and double-entry verification
+		financeGroup.GET("/ledger/accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListLedgerAccounts)
+		financeGroup.POST("/ledger/accounts", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateLedgerAccount)
+		financeGroup.GET("/ledger/journal", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListJournal)
+		financeGroup.POST("/ledger/journal", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.PostManualJournal)
+		financeGroup.GET("/ledger/trial-balance", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.GetTrialBalance)
+		financeGroup.GET("/ledger/verify", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.VerifyLedger)
+
 		// Payment methods accepted by this school
 		financeGroup.GET("/payment-methods", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPaymentMethods)
 		financeGroup.PUT("/payment-methods", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.UpdatePaymentMethods)

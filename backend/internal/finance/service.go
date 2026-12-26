@@ -547,6 +547,9 @@ func (s *Service) CreateInvoice(ctx context.Context, tenantID string, inv Invoic
 		return nil, err
 	}
 	inv.TenantID = tenantID
+	if err := postManualInvoiceJournal(ctx, q, tenantID, inv.CreatedBy, inv.InvoiceID, inv.LearnerID, inv.TotalAmount, inv.Currency); err != nil {
+		return nil, err
+	}
 	_ = summary.RefreshLearnerFeeBalance(q, tenantID, inv.LearnerID)
 	return &inv, nil
 }

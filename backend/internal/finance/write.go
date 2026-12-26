@@ -286,6 +286,19 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 		 ORDER BY tenant_id NULLS LAST LIMIT 1`, tenantID,
 	).Scan(&transportCategoryID)
 
+	// Category codes map each invoice line to its income account in the ledger.
+	categoryCodes := map[string]string{}
+	if catRows, catErr := tx.Query(
+		`SELECT category_id::text, code FROM fee_categories WHERE tenant_id IS NULL OR tenant_id = $1`, tenantID); catErr == nil {
+		for catRows.Next() {
+			var id, code string
+			if scanErr := catRows.Scan(&id, &code); scanErr == nil {
+				categoryCodes[id] = code
+			}
+		}
+		catRows.Close()
+	}
+
 	// Group the lines per learner and add the transport charge once per learner.
 	drafts := make([]invoiceDraft, 0)
 	index := map[string]int{}
@@ -392,6 +405,13 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 				validation.DBError(c, err)
 				return
 			}
+		}
+
+		// Post the invoice to the ledger: debit fee receivable, credit each
+		// fee category's income account.
+		if err := postInvoiceJournal(c.Request.Context(), tx, tenantID, userID, invoiceID, d.learnerID, d.lines, categoryCodes); err != nil {
+			validation.DBError(c, err)
+			return
 		}
 
 		// Any unapplied prepayment this learner already holds is spent on the
@@ -1362,6 +1382,10 @@ func (h *Handler) ReversePayment(c *gin.Context) {
 	}
 	if err := ReverseReceipt(c.Request.Context(), tx, c.GetString("tenant_id"), c.GetString("user_id"), paymentID, req.Reason); err != nil {
 		validation.Conflict(c, err.Error())
+		return
+	}
+	if err := reversePaymentJournal(c.Request.Context(), tx, c.GetString("tenant_id"), c.GetString("user_id"), paymentID, "Payment reversed: "+strings.TrimSpace(req.Reason)); err != nil {
+		validation.DBError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"payment_id": paymentID, "status": "REVERSED"})

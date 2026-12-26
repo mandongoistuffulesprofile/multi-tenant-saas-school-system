@@ -1,0 +1,177 @@
+package finance
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/ledger"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
+)
+
+// postPaymentJournal writes the double entry for one receipt: debit the cash,
+// bank or M-Pesa account (or the bursary account for a CREDIT receipt), credit
+// fee receivable for the part that settled invoices, and credit fees received
+// in advance for any prepayment held for the learner.
+func postPaymentJournal(ctx context.Context, q ledger.Queryer, tenantID, paymentID, userID, learnerID string,
+	amount, allocated, prepayment money.Decimal, source string) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	// If this payment was recorded before the chart existed, or the source row
+	// cannot be read, fall back to CASH rather than lose the posting.
+	if strings.TrimSpace(source) == "" {
+		_ = q.QueryRowContext(ctx,
+			`SELECT source FROM payments WHERE tenant_id = $1 AND payment_id = $2::uuid`,
+			tenantID, paymentID).Scan(&source)
+	}
+	source = strings.ToUpper(strings.TrimSpace(source))
+	if source == "" {
+		source = "CASH"
+	}
+	lines := []ledger.Line{{
+		AccountCode: ledger.PaymentAssetAccount(source),
+		StudentID:   learnerID,
+		Debit:       amount,
+	}}
+	if allocated.IsPositive() {
+		lines = append(lines, ledger.Line{
+			AccountCode: "FEE_RECEIVABLE",
+			StudentID:   learnerID,
+			Credit:      allocated,
+		})
+	}
+	if prepayment.IsPositive() {
+		lines = append(lines, ledger.Line{
+			AccountCode: "2100",
+			StudentID:   learnerID,
+			Credit:      prepayment,
+		})
+	}
+	if len(lines) < 2 {
+		return nil
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "PAYMENT",
+		SourceID:   paymentID,
+		Memo:       "Fee payment received",
+		CreatedBy:  userID,
+		Lines:      lines,
+	})
+	return err
+}
+
+// postInvoiceJournal posts an issued invoice: debit fee receivable, credit the
+// income account for each fee category billed.
+func postInvoiceJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, invoiceID, learnerID string,
+	lines []feeLineDraft, categoryCodes map[string]string) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	total := money.Zero()
+	credits := map[string]money.Decimal{}
+	for _, line := range lines {
+		if !line.amount.IsPositive() {
+			continue
+		}
+		code := ledger.IncomeAccountForCategory(categoryCodes[line.categoryID])
+		credits[code] = credits[code].Add(line.amount)
+		total = total.Add(line.amount)
+	}
+	if !total.IsPositive() {
+		return nil
+	}
+	journalLines := []ledger.Line{{
+		AccountCode: "FEE_RECEIVABLE",
+		StudentID:   learnerID,
+		Debit:       total,
+	}}
+	for _, code := range sortedAccountCodes(credits) {
+		journalLines = append(journalLines, ledger.Line{
+			AccountCode: code,
+			StudentID:   learnerID,
+			Credit:      credits[code],
+		})
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "INVOICE",
+		SourceID:   invoiceID,
+		Memo:       "Term fee invoice issued",
+		CreatedBy:  userID,
+		Lines:      journalLines,
+	})
+	return err
+}
+
+func sortedAccountCodes(m map[string]money.Decimal) []string {
+	codes := make([]string, 0, len(m))
+	for code := range m {
+		codes = append(codes, code)
+	}
+	for i := 1; i < len(codes); i++ {
+		for j := i; j > 0 && codes[j] < codes[j-1]; j-- {
+			codes[j], codes[j-1] = codes[j-1], codes[j]
+		}
+	}
+	return codes
+}
+
+// postCreditApplicationJournal moves money already held as fees in advance onto
+// the learner's fee receivable when a new invoice spends that credit.
+func postCreditApplicationJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, learnerID string, amount money.Decimal) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "CREDIT_APPLICATION",
+		Memo:       "Prepayment applied to invoice",
+		CreatedBy:  userID,
+		Lines: []ledger.Line{
+			{AccountCode: "2100", StudentID: learnerID, Debit: amount},
+			{AccountCode: "FEE_RECEIVABLE", StudentID: learnerID, Credit: amount},
+		},
+	})
+	return err
+}
+
+// postManualInvoiceJournal posts a single manually created invoice to other fee
+// income when no fee lines were chosen.
+func postManualInvoiceJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, invoiceID, learnerID string, amount money.Decimal, currency string) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	_ = currency
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "INVOICE",
+		SourceID:   invoiceID,
+		Memo:       "Manual fee invoice issued",
+		CreatedBy:  userID,
+		Lines: []ledger.Line{
+			{AccountCode: "FEE_RECEIVABLE", StudentID: learnerID, Debit: amount},
+			{AccountCode: "4090", StudentID: learnerID, Credit: amount},
+		},
+	})
+	return err
+}
+
+// reversePaymentJournal posts the mirror of a receipt when the bursar voids it.
+func reversePaymentJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, paymentID, memo string) error {
+	_, err := ledger.ReverseEntry(ctx, q, tenantID, userID, "PAYMENT", paymentID, "PAYMENT_REVERSAL", memo)
+	return err
+}

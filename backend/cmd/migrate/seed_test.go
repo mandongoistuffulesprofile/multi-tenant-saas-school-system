@@ -117,7 +117,7 @@ func lookedUpLedgerCodes(t *testing.T) map[string]bool {
 var (
 	// One INSERT statement, up to its terminating semicolon.
 	ledgerInsert    = regexp.MustCompile(`(?is)INSERT\s+INTO\s+(?:public\.)?ledger_accounts\b.*?;`)
-	ledgerCodeValue = regexp.MustCompile(`'([A-Z][A-Z0-9_]{2,})'`)
+	ledgerCodeValue = regexp.MustCompile(`'([A-Z0-9][A-Z0-9_]{2,})'`)
 	ledgerLookup    = regexp.MustCompile(`\bcode\s*=\s*'([A-Z][A-Z0-9_]{2,})'`)
 	goStringLiteral = regexp.MustCompile("(?s)`[^`]*`")
 )
