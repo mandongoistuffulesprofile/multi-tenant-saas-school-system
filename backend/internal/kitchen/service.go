@@ -202,10 +202,10 @@ func (s *Service) ListRequisitions(ctx context.Context, tenantID string, status 
 }
 
 type RequisitionWithItems struct {
-	Requisition   StoreRequisition
-	Items         []StoreRequisitionItem
-	RecipeName    *string `json:"recipe_name,omitempty"`
-	TotalIssuedKg float64 `json:"total_issued_kg"`
+	Requisition   StoreRequisition       `json:"requisition"`
+	Items         []StoreRequisitionItem `json:"items"`
+	RecipeName    *string                `json:"recipe_name,omitempty"`
+	TotalIssuedKg float64                `json:"total_issued_kg"`
 }
 
 // GetRequisition returns one store requisition with its issued items, recipe

@@ -107,6 +107,8 @@ export const translations = {
       learner_statement: "Fee Statement",
       board_pack: "Board Pack",
       value_ledger: "Value Ledger",
+      in_kind_intake: "In-Kind Intake",
+      kitchen_requisitions: "Kitchen Requisitions",
       reconciliation: "Reconciliation",
       // Audit trail — human-readable column headers (no raw snake_case)
       audit_what_happened: "What happened",
@@ -1285,6 +1287,8 @@ export const translations = {
       learner_statement: "Taarifa ya Ada",
       board_pack: "Board Pack",
       value_ledger: "Daftari la Thamani",
+      in_kind_intake: "Ukusanyaji wa Vito",
+      kitchen_requisitions: "Sauru za Jikoni",
       reconciliation: "Sawarisha",
       // Audit trail — human-readable column headers
       audit_what_happened: "Kitu kilichotokea",
