@@ -202,21 +202,40 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 	userID := c.GetString("user_id")
 
 	// Collect the learners in scope with the fee structures that apply.
-	// Only structures that match the learner's residence type apply: a NULL
-	// residence_type is the legacy school-wide charge and still applies to all.
+	// A structure applies when its grade is the learner's grade or ALL, its
+	// residence is ALL (NULL) or the learner's mode, its category is active,
+	// and an optional/consent category has an explicit opt-in. When both a
+	// grade-specific and an ALL structure match, the more specific one wins so
+	// the learner is never billed twice for the same category.
 	query := `
-		SELECT l.learner_id, l.admission_number, fs.category_id, fs.amount_per_term, fc.name,
+		SELECT l.learner_id, l.admission_number, fs.category_id, fs.amount_per_term, fc.name, fc.code,
 			COALESCE(l.transport_trip_type, 'NONE'), COALESCE(tz.zone_name, ''),
 			COALESCE(tz.one_way_fee, 0), COALESCE(tz.two_way_fee, 0)
 		FROM learners l
 		JOIN enrolments e ON e.learner_id = l.learner_id AND e.status = 'ACTIVE'
 		JOIN class_groups cg ON cg.class_group_id = e.class_group_id
-		JOIN fee_structures fs ON fs.grade_id = cg.grade_id AND fs.academic_year_id = $2
-			AND fs.tenant_id = l.tenant_id
-			AND (fs.residence_type IS NULL OR fs.residence_type = l.residence_type)
-		JOIN fee_categories fc ON fc.category_id = fs.category_id
+		JOIN fee_structures fs ON fs.tenant_id = l.tenant_id AND fs.academic_year_id = $2
+			AND (fs.grade_id = cg.grade_id OR fs.grade_id = 'ALL')
+			AND (fs.residence_type IS NULL OR fs.residence_type = 'ALL' OR fs.residence_type = l.residence_type)
+			AND fs.amount_per_term > 0
+		JOIN fee_categories fc ON fc.category_id = fs.category_id AND fc.is_active = true
 		LEFT JOIN transport_zones tz ON tz.tenant_id = l.tenant_id AND tz.id = l.transport_zone_id
-		WHERE l.tenant_id = $1 AND l.status = 'ACTIVE'`
+		WHERE l.tenant_id = $1 AND l.status = 'ACTIVE'
+		  AND (fc.is_optional = false AND fc.requires_consent = false AND fs.is_mandatory = true
+		       OR EXISTS (
+		           SELECT 1 FROM learner_fee_options lfo
+		            WHERE lfo.tenant_id = l.tenant_id AND lfo.learner_id = l.learner_id
+		              AND lfo.category_id = fs.category_id AND lfo.structure_id = fs.structure_id
+		              AND lfo.opted_in = true))
+		  AND NOT EXISTS (
+		      SELECT 1 FROM fee_structures better
+		       WHERE better.tenant_id = fs.tenant_id AND better.academic_year_id = fs.academic_year_id
+		         AND better.category_id = fs.category_id AND better.structure_id <> fs.structure_id
+		         AND (better.grade_id = cg.grade_id OR better.grade_id = 'ALL')
+		         AND (better.residence_type IS NULL OR better.residence_type = 'ALL' OR better.residence_type = l.residence_type)
+		         AND better.amount_per_term > 0
+		         AND ((better.grade_id = cg.grade_id)::int + (better.residence_type = l.residence_type)::int)
+		           > ((fs.grade_id = cg.grade_id)::int + (fs.residence_type = l.residence_type)::int))`
 	args := []interface{}{tenantID, req.AcademicYearID}
 	if len(req.GradeIDs) > 0 {
 		query += " AND cg.grade_id = ANY($3)"
@@ -237,6 +256,7 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 		learnerID     string
 		admissionNo   string
 		categoryID    string
+		categoryCode  string
 		amount        money.Decimal
 		description   string
 		transportTrip string
@@ -247,7 +267,7 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 	lines := make([]feeLine, 0)
 	for rows.Next() {
 		var f feeLine
-		if err := rows.Scan(&f.learnerID, &f.admissionNo, &f.categoryID, &f.amount, &f.description,
+		if err := rows.Scan(&f.learnerID, &f.admissionNo, &f.categoryID, &f.amount, &f.description, &f.categoryCode,
 			&f.transportTrip, &f.zoneName, &f.oneWayFee, &f.twoWayFee); err != nil {
 			rows.Close()
 			validation.DBError(c, err)
@@ -300,6 +320,11 @@ func (h *Handler) CreateInvoiceRun(c *gin.Context) {
 					drafts[i].total = drafts[i].total.Add(transportCost)
 				}
 			}
+		}
+		// A zoned transport charge replaces the flat TRANSPORT structure for
+		// this learner, so both are never billed in the same invoice.
+		if l.categoryCode == "TRANSPORT" && l.transportTrip != "" && l.transportTrip != "NONE" {
+			continue
 		}
 		drafts[i].lines = append(drafts[i].lines, feeLineDraft{
 			learnerID:   l.learnerID,

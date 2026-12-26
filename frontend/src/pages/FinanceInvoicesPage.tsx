@@ -43,6 +43,20 @@ export default function FinanceInvoicesPage() {
   const [invoiceForm, setInvoiceForm] = useState<{ learner_id: string; term_id: string; amount: string; due_date: string }>(invoiceFormInit);
   const [creating, setCreating] = useState(false);
   const [addingLine, setAddingLine] = useState(false);
+  const [runOpen, setRunOpen] = useState(false);
+  const [runYears, setRunYears] = useState<any[]>([]);
+  const [runTerms, setRunTerms] = useState<any[]>([]);
+  const [runGrades, setRunGrades] = useState<any[]>([]);
+  const [runForm, setRunForm] = useState({
+    academic_year_id: "",
+    term_id: "",
+    scope: "ALL" as "ALL" | "GRADES" | "LEARNERS",
+    grade_ids: [] as string[],
+    learner_ids: [] as string[],
+    due_date: "",
+  });
+  const [runPreview, setRunPreview] = useState<any>(null);
+  const [runBusy, setRunBusy] = useState(false);
 
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,8 +156,99 @@ export default function FinanceInvoicesPage() {
       });
   }, []);
 
+  const loadRunOptions = useCallback(() => {
+    api.get("/calendar/years").then((r) => {
+      const rows = Array.isArray(r.data) ? r.data : [];
+      setRunYears(rows);
+      const current = rows.find((y: any) => y.is_current) || rows[0];
+      setRunForm((f) => (f.academic_year_id ? f : { ...f, academic_year_id: current?.year_id || "" }));
+    }).catch(() => {});
+    api.get("/structure/grades").then((r) => setRunGrades(Array.isArray(r.data) ? r.data : [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!runOpen) return;
+    if (runForm.academic_year_id) {
+      api.get(`/calendar/terms?year_id=${encodeURIComponent(runForm.academic_year_id)}`)
+        .then((r) => {
+          const rows = Array.isArray(r.data) ? r.data : [];
+          setRunTerms(rows);
+          setRunForm((f) => ({
+            ...f,
+            term_id: rows.some((t: any) => t.term_id === f.term_id) ? f.term_id : (rows.find((t: any) => t.is_current)?.term_id || rows[0]?.term_id || ""),
+          }));
+          setRunPreview(null);
+        })
+        .catch(() => setRunTerms([]));
+    } else {
+      setRunTerms([]);
+    }
+  }, [runOpen, runForm.academic_year_id]);
+
+  const openRun = () => {
+    setRunPreview(null);
+    loadRunOptions();
+    setRunOpen(true);
+  };
+
+  const runPayload = () => ({
+    academic_year_id: runForm.academic_year_id,
+    term_id: runForm.term_id,
+    grade_ids: runForm.scope === "GRADES" ? runForm.grade_ids : undefined,
+    learner_ids: runForm.scope === "LEARNERS" ? runForm.learner_ids : undefined,
+    due_date: runForm.due_date || undefined,
+  });
+
+  const runScopeReady = () => {
+    if (!runForm.academic_year_id || !runForm.term_id) return false;
+    if (runForm.scope === "GRADES" && runForm.grade_ids.length === 0) return false;
+    if (runForm.scope === "LEARNERS" && runForm.learner_ids.length === 0) return false;
+    return true;
+  };
+
+  const previewInvoiceRun = async () => {
+    if (!runScopeReady()) {
+      toast("Select the academic year, term, and at least one grade or learner.", { type: "error" });
+      return;
+    }
+    setRunBusy(true);
+    try {
+      const res = await api.post("/finance/invoice-runs?dry_run=true", runPayload());
+      setRunPreview(res.data);
+    } catch (err: any) {
+      toast(err.response?.data?.message || "Could not preview this invoice run", { type: "error" });
+    } finally {
+      setRunBusy(false);
+    }
+  };
+
+  const postInvoiceRun = async () => {
+    if (!runPreview) return;
+    setRunBusy(true);
+    try {
+      const res = await api.post("/finance/invoice-runs", runPayload());
+      toast(`Generated ${res.data?.invoice_count ?? 0} invoice(s); skipped ${res.data?.skipped ?? 0} already billed.`, { type: "success" });
+      setRunOpen(false);
+      setRunPreview(null);
+      loadInvoices();
+    } catch (err: any) {
+      toast(err.response?.data?.message || "Could not generate invoices", { type: "error" });
+    } finally {
+      setRunBusy(false);
+    }
+  };
+
+  const toggleRunId = (field: "grade_ids" | "learner_ids", id: string) => {
+    setRunForm((f) => ({
+      ...f,
+      [field]: f[field].includes(id) ? f[field].filter((x) => x !== id) : [...f[field], id],
+    }));
+    setRunPreview(null);
+  };
+
   useEffect(() => {
     loadInvoices();
+    loadRunOptions();
     api.get("/learners").then((res) => {
       const rows: any[] = Array.isArray(res.data) ? res.data : [];
       setLearners(rows.map((l) => ({
@@ -151,7 +256,7 @@ export default function FinanceInvoicesPage() {
         label: `${l.first_name || ""} ${l.last_name || ""}${l.admission_number ? ` (${l.admission_number})` : ""}`.trim() || l.learner_id,
       })));
     }).catch(() => {});
-  }, [loadInvoices]);
+  }, [loadInvoices, loadRunOptions]);
 
   const learnerName = (id: string) => learners.find((l) => l.id === id)?.label || id || "—";
   const categoryName = (id: string) => categories.find((c) => c.category_id === id)?.name || id || "—";
@@ -166,9 +271,14 @@ export default function FinanceInvoicesPage() {
               Generate learner fee invoices and inspect itemized fee lines.
             </p>
           </div>
-          <button type="button" className="btn-primary" onClick={() => setModalOpen(true)}>
-            Generate invoice
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary" onClick={openRun}>
+              Generate term invoices
+            </button>
+            <button type="button" className="btn-primary" onClick={() => setModalOpen(true)}>
+              Single invoice
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -245,6 +355,129 @@ export default function FinanceInvoicesPage() {
             />
           </Card>
         )}
+
+        {/* Term invoice run: bills every active learner from the fee structures in scope. */}
+        <Dialog open={runOpen} onClose={() => setRunOpen(false)} title="Generate term invoices" className="max-w-xl">
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Bills learners from the fee structures for the year. Structures set to “All grades” apply to every learner;
+              grade, residence and opt-in rules narrow the bill. Learners already billed for the year and term are skipped.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="label">Academic year</span>
+                <select
+                  className="input-field"
+                  value={runForm.academic_year_id}
+                  onChange={(e) => { setRunForm({ ...runForm, academic_year_id: e.target.value, term_id: "" }); setRunPreview(null); }}
+                >
+                  <option value="">Select year…</option>
+                  {runYears.map((y) => (
+                    <option key={y.year_id} value={y.year_id}>{y.year_label} {y.is_current ? "(current)" : ""}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="label">Term</span>
+                <select
+                  className="input-field"
+                  value={runForm.term_id}
+                  onChange={(e) => { setRunForm({ ...runForm, term_id: e.target.value }); setRunPreview(null); }}
+                >
+                  <option value="">Select term…</option>
+                  {runTerms.map((t) => (
+                    <option key={t.term_id} value={t.term_id}>{t.term_label || `Term ${t.term_number}`} {t.is_current ? "(current)" : ""}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <fieldset className="space-y-2">
+              <legend className="label">Who gets billed?</legend>
+              {([
+                ["ALL", "All active students"],
+                ["GRADES", "Specific grades"],
+                ["LEARNERS", "Specific learners"],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="radio"
+                    name="run-scope"
+                    checked={runForm.scope === value}
+                    onChange={() => { setRunForm({ ...runForm, scope: value }); setRunPreview(null); }}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+
+            {runForm.scope === "GRADES" && (
+              <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 p-2 grid grid-cols-2 gap-1">
+                {runGrades.length === 0 && <span className="text-xs text-slate-500 p-1">No grades configured.</span>}
+                {runGrades.map((g) => (
+                  <label key={g.grade_id} className="flex items-center gap-2 text-sm p-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={runForm.grade_ids.includes(g.grade_id)}
+                      onChange={() => toggleRunId("grade_ids", g.grade_id)}
+                    />
+                    <span>{g.grade_label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            {runForm.scope === "LEARNERS" && (
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-2 space-y-1">
+                {learners.length === 0 && <span className="text-xs text-slate-500 p-1">No learners found.</span>}
+                {learners.map((l) => (
+                  <label key={l.id} className="flex items-center gap-2 text-sm p-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={runForm.learner_ids.includes(l.id)}
+                      onChange={() => toggleRunId("learner_ids", l.id)}
+                    />
+                    <span>{l.label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            <label className="block space-y-1">
+              <span className="label">Due date (optional)</span>
+              <input
+                type="date"
+                value={runForm.due_date}
+                onChange={(e) => { setRunForm({ ...runForm, due_date: e.target.value }); setRunPreview(null); }}
+                className="input-field"
+              />
+            </label>
+
+            {runPreview && (
+              <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm">
+                <div className="font-semibold text-brand-900">Preview</div>
+                <div className="mt-1 grid grid-cols-3 gap-2">
+                  <div><span className="block text-xs text-slate-500">Invoices</span>{runPreview.invoice_count ?? 0}</div>
+                  <div><span className="block text-xs text-slate-500">Fee lines</span>{runPreview.line_count ?? 0}</div>
+                  <div><span className="block text-xs text-slate-500">Total</span>{formatKES(Number(runPreview.total_amount || 0))}</div>
+                </div>
+                <p className="mt-2 text-xs text-slate-600">
+                  No invoices are saved yet. Review the scope, then generate. Existing invoices for this term are skipped.
+                </p>
+              </div>
+            )}
+
+            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+              <button type="button" className="btn-secondary" onClick={() => setRunOpen(false)}>Cancel</button>
+              <button type="button" className="btn-secondary" onClick={previewInvoiceRun} disabled={runBusy || !runScopeReady()}>
+                {runBusy && !runPreview ? "Checking…" : "Preview"}
+              </button>
+              <button type="button" className="btn-primary" onClick={postInvoiceRun} disabled={runBusy || !runPreview || (runPreview.invoice_count ?? 0) === 0}>
+                {runBusy && runPreview ? "Generating…" : "Generate invoices"}
+              </button>
+            </div>
+          </div>
+        </Dialog>
 
         {/* Generate Invoice Modal */}
         <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Generate invoice" className="max-w-md">

@@ -59,7 +59,7 @@ export default function FinanceFeeStructuresPage() {
     api.get("/finance/fee-structures").then((r) => setStructures(Array.isArray(r.data) ? r.data : []));
 
   const currentYear = years.find((y) => y.is_current) || years[0];
-  const gradeLabelFor = (id: string) => grades.find((g) => g.grade_id === id)?.grade_label || id || "All Grades";
+  const gradeLabelFor = (id: string) => (id === "ALL" ? "All grades (all students)" : grades.find((g) => g.grade_id === id)?.grade_label || id || "All grades");
   const categoryLabelFor = (r: any) =>
     r.category_name || categories.find((c) => c.category_id === r.category_id)?.name || r.category_code || "—";
 
@@ -225,6 +225,7 @@ export default function FinanceFeeStructuresPage() {
                   required
                 >
                   <option value="">Select grade…</option>
+                  <option value="ALL">All grades (all students)</option>
                   {grades.map((g) => (
                     <option key={g.grade_id} value={g.grade_id}>
                       {g.grade_label}
@@ -309,7 +310,7 @@ export default function FinanceFeeStructuresPage() {
                 checked={form.is_mandatory}
                 onChange={(e) => setForm({ ...form, is_mandatory: e.target.checked })}
               />
-              <span>Mandatory for all learners in this grade / residence group</span>
+              <span>Mandatory for all learners in this grade / residence group (optional categories are billed only to learners who opt in)</span>
             </label>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

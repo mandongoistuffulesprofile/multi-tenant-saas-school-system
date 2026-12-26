@@ -284,6 +284,13 @@ var validResidenceTypes = map[string]struct{}{
 // school re-saving the fee matrix does not create duplicate charges.
 func (s *Service) CreateFeeStructure(ctx context.Context, tenantID string, fs FeeStructure) (*FeeStructure, error) {
 	q := middleware.TxFromContext(ctx)
+	fs.GradeID = strings.ToUpper(strings.TrimSpace(fs.GradeID))
+	if fs.GradeID == "" {
+		return nil, errors.New("grade_id is required (use ALL for every grade)")
+	}
+	if fs.AmountPerTerm.IsNegative() || fs.AmountPerYear.IsNegative() {
+		return nil, errors.New("fee amounts must not be negative")
+	}
 	residence := strings.ToUpper(strings.TrimSpace(fs.ResidenceType))
 	if residence == "" {
 		residence = "ALL"
