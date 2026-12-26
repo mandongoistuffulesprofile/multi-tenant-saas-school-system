@@ -11,6 +11,7 @@ import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import { useToast } from "../components/toast/ToastProvider";
 import { downloadCsv } from "../lib/csv";
 import { formatMoney } from "../lib/money";
+import ThermalReceiptModal from "../components/ThermalReceiptModal";
 
 // Shown when another clerk is mid-settlement on the same invoice. Kept next to
 // the form rather than taken from the 409 body, which is English.
@@ -30,6 +31,8 @@ export default function FinancePaymentsPage() {
   const [methodsOpen, setMethodsOpen] = useState(false);
   const [methodsDraft, setMethodsDraft] = useState(DEFAULT_METHODS);
   const [savingMethods, setSavingMethods] = useState(false);
+  const [receiptData, setReceiptData] = useState<any | null>(null);
+  const [receiptLoadingId, setReceiptLoadingId] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   // A 409 INVOICE_BUSY is not a failure: another clerk was mid-settlement on the
   // same invoice. Keep the form as typed and offer the same request again.
@@ -41,6 +44,19 @@ export default function FinancePaymentsPage() {
   const [reversing, setReversing] = useState(false);
 
   const learnerName = (id: string) => learners.find((l) => l.id === id)?.label || null;
+
+  const openReceipt = async (paymentId: string) => {
+    if (!paymentId) return;
+    setReceiptLoadingId(paymentId);
+    try {
+      const res = await api.get(`/finance/payments/${paymentId}/receipt`);
+      setReceiptData(res.data);
+    } catch (err: any) {
+      toast(err.response?.data?.message || "Could not load this receipt", { type: "error" });
+    } finally {
+      setReceiptLoadingId(null);
+    }
+  };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +95,9 @@ export default function FinancePaymentsPage() {
       setPayForm({ learner_id: "", amount: "", payment_method: fallbackMethod, reference: "" });
       setPage(1);
       loadPayments(1, searchQ);
+      if (res?.data?.payment_id) {
+        void openReceipt(res.data.payment_id);
+      }
     } catch (err: any) {
       const status = err.response?.status;
       const code = err.response?.data?.code;
@@ -341,21 +360,30 @@ export default function FinancePaymentsPage() {
                 {
                   key: "actions",
                   header: "",
-                  render: (r) =>
-                    r.status === "COMPLETED" ? (
+                  render: (r) => (
+                    <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        className="text-sm font-medium text-kenyan-red hover:underline"
-                        onClick={() => {
-                          setReverseTarget(r);
-                          setReverseReason("");
-                        }}
+                        className="text-sm font-medium text-brand-800 hover:underline disabled:opacity-50"
+                        disabled={receiptLoadingId === r.payment_id}
+                        onClick={() => openReceipt(r.payment_id)}
                       >
-                        Reverse
+                        {receiptLoadingId === r.payment_id ? "Loading…" : "Receipt"}
                       </button>
-                    ) : (
-                      "—"
-                    ),
+                      {r.status === "COMPLETED" && (
+                        <button
+                          type="button"
+                          className="text-sm font-medium text-kenyan-red hover:underline"
+                          onClick={() => {
+                            setReverseTarget(r);
+                            setReverseReason("");
+                          }}
+                        >
+                          Reverse
+                        </button>
+                      )}
+                    </div>
+                  ),
                 },
               ]}
             />
@@ -513,6 +541,12 @@ export default function FinancePaymentsPage() {
                   </div>
                 </form>
           </Dialog>
+
+          <ThermalReceiptModal
+            isOpen={receiptData !== null}
+            onClose={() => setReceiptData(null)}
+            receipt={receiptData}
+          />
 
           <Dialog
             open={methodsOpen}

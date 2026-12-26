@@ -882,6 +882,7 @@ func Run() error {
 		financeGroup.POST("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.RecordPayment)
 		financeGroup.POST("/payments/allocate", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.AllocatePayment)
 		financeGroup.POST("/payments/:payment_id/reverse", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ReversePayment)
+		financeGroup.GET("/payments/:payment_id/receipt", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.GetPaymentReceipt)
 
 		// M-Pesa inbox reconciliation
 		financeGroup.GET("/mpesa/events", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESAEvents)
