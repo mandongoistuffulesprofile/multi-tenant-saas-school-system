@@ -1122,6 +1122,7 @@ func Run() error {
 		platformGroup.GET("/weighting-profiles", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListWeightingProfiles)
 		platformGroup.POST("/weighting-profiles", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateWeightingProfile)
 		platformGroup.PATCH("/weighting-profiles/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateWeightingProfile)
+		platformGroup.GET("/knec/tools", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListKNECTools)
 		platformGroup.POST("/knec/tools", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CreateKNECTool)
 		platformGroup.PATCH("/knec/tools/:id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.UpdateKNECTool)
 

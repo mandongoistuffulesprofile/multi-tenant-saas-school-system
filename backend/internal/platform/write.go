@@ -867,8 +867,14 @@ func activateSubscription(q queryer, subscriptionID string) error {
 }
 
 // CreateExport queues an export job.
+var allowedExportTypes = map[string]bool{
+	"LEARNER_REGISTER": true, "ASSESSMENT_SUMMARY": true, "ATTENDANCE_SUMMARY": true,
+	"FINANCE_REPORT": true, "AUDIT_EXPORT": true, "KNEC_SHEET": true,
+}
+
 func (h *Handler) CreateExport(c *gin.Context) {
 	var req struct {
+		TenantID   string         `json:"tenant_id" binding:"required"`
 		ExportType string         `json:"export_type" binding:"required"`
 		Parameters map[string]any `json:"parameters"`
 	}
@@ -876,7 +882,23 @@ func (h *Handler) CreateExport(c *gin.Context) {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}
-	tenantID := c.GetString("tenant_id")
+	tenantID := strings.TrimSpace(req.TenantID)
+	exportType := strings.ToUpper(strings.TrimSpace(req.ExportType))
+	if !allowedExportTypes[exportType] {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "export_type", Code: "INVALID_VALUE", Message: "unknown export type"},
+		})
+		return
+	}
+	var tenantExists bool
+	if err := h.q(c).QueryRow(`SELECT EXISTS(SELECT 1 FROM schools WHERE tenant_id = $1)`, tenantID).Scan(&tenantExists); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if !tenantExists {
+		validation.NotFound(c, "Tenant not found")
+		return
+	}
 	userID := c.GetString("user_id")
 
 	params := req.Parameters
@@ -889,7 +911,7 @@ func (h *Handler) CreateExport(c *gin.Context) {
 	err := h.q(c).QueryRow(
 		`INSERT INTO exports (tenant_id, export_type, status, parameters, created_by)
 		 VALUES ($1, $2, 'PENDING', $3::jsonb, $4) RETURNING export_id`,
-		tenantID, strings.ToUpper(strings.TrimSpace(req.ExportType)), string(raw), nullableString(userID)).Scan(&exportID)
+		tenantID, exportType, string(raw), nullableString(userID)).Scan(&exportID)
 	if err != nil {
 		validation.DBError(c, err)
 		return
@@ -1027,7 +1049,8 @@ func (h *Handler) UpdateWeightingProfile(c *gin.Context) {
 	}
 	if req.Weights != nil {
 		raw, _ := json.Marshal(req.Weights)
-		add("weights::jsonb", string(raw))
+		args = append(args, string(raw))
+		sets = append(sets, "weights = $"+itoa(len(args))+"::jsonb")
 	}
 	if req.IsDefault != nil {
 		add("is_default", *req.IsDefault)
@@ -1079,6 +1102,40 @@ func (h *Handler) ListWeightingProfiles(c *gin.Context) {
 		profiles = append(profiles, p)
 	}
 	c.JSON(http.StatusOK, validation.List(profiles))
+}
+
+// ListKNECTools returns the global KNEC reporting tools for the platform console.
+func (h *Handler) ListKNECTools(c *gin.Context) {
+	rows, err := h.q(c).Query(
+		`SELECT tool_id, tool_code, name, COALESCE(description, ''), grade_id,
+		        assessment_year, is_active
+		   FROM knec_tools ORDER BY assessment_year DESC, grade_id, name`)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+
+	type tool struct {
+		ToolID         string `json:"tool_id"`
+		ToolCode       string `json:"tool_code"`
+		Name           string `json:"name"`
+		Description    string `json:"description"`
+		GradeID        string `json:"grade_id"`
+		AssessmentYear int    `json:"assessment_year"`
+		IsActive       bool   `json:"is_active"`
+	}
+	tools := make([]tool, 0)
+	for rows.Next() {
+		var item tool
+		if err := rows.Scan(&item.ToolID, &item.ToolCode, &item.Name, &item.Description,
+			&item.GradeID, &item.AssessmentYear, &item.IsActive); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		tools = append(tools, item)
+	}
+	c.JSON(http.StatusOK, validation.List(tools))
 }
 
 // CreateKNECTool registers a KNEC reporting tool.
