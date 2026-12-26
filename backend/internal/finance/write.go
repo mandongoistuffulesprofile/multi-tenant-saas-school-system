@@ -1160,6 +1160,25 @@ func (h *Handler) RecordPayment(c *gin.Context) {
 		return
 	}
 	reference := strings.TrimSpace(req.PaymentReference)
+	tenantID := c.GetString("tenant_id")
+	_, methodActive, methodNeedsRef, methodErr := activePaymentMethod(tx, tenantID, source)
+	if methodErr != nil {
+		validation.DBError(c, methodErr)
+		return
+	}
+	if !methodActive {
+		c.JSON(http.StatusConflict, gin.H{
+			"code":    "PAYMENT_METHOD_DISABLED",
+			"message": "This payment method is switched off in finance settings",
+		})
+		return
+	}
+	if methodNeedsRef && reference == "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "payment_reference", Code: "REQUIRED", Message: "this payment method requires a reference"},
+		})
+		return
+	}
 	if reference == "" {
 		reference = fmt.Sprintf("PAY-%s-%s", time.Now().Format("20060102"), strings.ToUpper(uuid.NewString()[:8]))
 	}
@@ -1171,8 +1190,6 @@ func (h *Handler) RecordPayment(c *gin.Context) {
 	}
 
 	paymentAmount := req.Amount
-
-	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 	idempotencyKey := c.GetHeader("Idempotency-Key")
 	if idempotencyKey == "" {

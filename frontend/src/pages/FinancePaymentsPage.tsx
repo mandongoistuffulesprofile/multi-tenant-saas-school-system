@@ -14,10 +14,22 @@ import { formatMoney } from "../lib/money";
 
 // Shown when another clerk is mid-settlement on the same invoice. Kept next to
 // the form rather than taken from the 409 body, which is English.
+const DEFAULT_METHODS = [
+  { code: "CASH", label: "Cash", is_active: true, requires_reference: false, instructions: "", sort_order: 10 },
+  { code: "BANK", label: "Bank transfer", is_active: true, requires_reference: false, instructions: "", sort_order: 20 },
+  { code: "CHEQUE", label: "Cheque", is_active: true, requires_reference: false, instructions: "", sort_order: 30 },
+  { code: "MPESA", label: "M-Pesa", is_active: true, requires_reference: false, instructions: "", sort_order: 40 },
+  { code: "CREDIT", label: "Credit / bursary", is_active: true, requires_reference: false, instructions: "", sort_order: 50 },
+];
+
 export default function FinancePaymentsPage() {
   const [payModal, setPayModal] = useState(false);
   const [learners, setLearners] = useState<{ id: string; label: string; outstanding: number }[]>([]);
   const [payForm, setPayForm] = useState({ learner_id: "", amount: "", payment_method: "CASH", reference: "" });
+  const [methods, setMethods] = useState(DEFAULT_METHODS);
+  const [methodsOpen, setMethodsOpen] = useState(false);
+  const [methodsDraft, setMethodsDraft] = useState(DEFAULT_METHODS);
+  const [savingMethods, setSavingMethods] = useState(false);
   const [recording, setRecording] = useState(false);
   // A 409 INVOICE_BUSY is not a failure: another clerk was mid-settlement on the
   // same invoice. Keep the form as typed and offer the same request again.
@@ -41,10 +53,19 @@ export default function FinancePaymentsPage() {
       toast(t("finance.payments.pick_amount", { defaultValue: "Select a learner and enter an amount greater than zero" }), { type: "error" });
       return;
     }
+    const selectedMethod = methods.find((m) => m.code === payForm.payment_method);
+    if (!selectedMethod || !selectedMethod.is_active) {
+      toast("Choose an active payment method", { type: "error" });
+      return;
+    }
+    if (selectedMethod.requires_reference && !payForm.reference.trim()) {
+      toast(`${selectedMethod.label} requires a reference`, { type: "error" });
+      return;
+    }
     setRecording(true);
     setInvoiceBusy(null);
     try {
-      await api.post("/finance/payments", {
+      const res = await api.post("/finance/payments", {
         learner_id: payForm.learner_id,
         amount,
         // The payments table column is `source` (CASH/BANK/CHEQUE/MPESA) and
@@ -54,12 +75,17 @@ export default function FinancePaymentsPage() {
       });
       toast(t("finance.payments.recorded", { defaultValue: "Payment recorded" }), { type: "success" });
       setPayModal(false);
-      setPayForm({ learner_id: "", amount: "", payment_method: "CASH", reference: "" });
+      const fallbackMethod = methods.find((m) => m.is_active)?.code || "CASH";
+      setPayForm({ learner_id: "", amount: "", payment_method: fallbackMethod, reference: "" });
       setPage(1);
       loadPayments(1, searchQ);
     } catch (err: any) {
       const status = err.response?.status;
       const code = err.response?.data?.code;
+      if (status === 409 && code === "PAYMENT_METHOD_DISABLED") {
+        toast("This payment method is switched off in finance settings.", { type: "error" });
+        return;
+      }
       if (status === 409 && code === "INVOICE_BUSY") {
         // The payment was refused, not lost: nothing was committed, so repeating
         // the same form cannot double-count. Say so and keep the dialog open.
@@ -160,7 +186,24 @@ export default function FinancePaymentsPage() {
     }
   };
 
+  const loadMethods = useCallback(() => {
+    api.get("/finance/payment-methods")
+      .then((res) => {
+        const rows = Array.isArray(res.data) && res.data.length > 0 ? res.data : DEFAULT_METHODS;
+        setMethods(rows);
+        setPayForm((f) => {
+          const current = rows.find((m: any) => m.code === f.payment_method);
+          if (current?.is_active) return f;
+          return { ...f, payment_method: rows.find((m: any) => m.is_active)?.code || "CASH" };
+        });
+      })
+      .catch(() => {
+        setMethods(DEFAULT_METHODS);
+      });
+  }, []);
+
   useEffect(() => {
+    loadMethods();
     Promise.all([
       api.get("/learners", { params: { limit: 200, status: "ACTIVE" } }),
       // Invoices let the clerk see each learner's outstanding balance and
@@ -187,7 +230,43 @@ export default function FinancePaymentsPage() {
         );
       })
       .catch(() => setLearners([]));
-  }, []);
+  }, [loadMethods]);
+
+  const activeMethods = methods.filter((m) => m.is_active);
+  const selectedMethodConfig = methods.find((m) => m.code === payForm.payment_method);
+
+  const openMethodsSettings = () => {
+    setMethodsDraft(methods);
+    setMethodsOpen(true);
+  };
+
+  const saveMethods = async () => {
+    if (!methodsDraft.some((m) => m.is_active)) {
+      toast("Keep at least one payment method active", { type: "error" });
+      return;
+    }
+    setSavingMethods(true);
+    try {
+      const res = await api.put("/finance/payment-methods", { methods: methodsDraft });
+      const rows = Array.isArray(res.data) && res.data.length > 0 ? res.data : methodsDraft;
+      setMethods(rows);
+      const fallback = rows.find((m: any) => m.is_active)?.code || "CASH";
+      setPayForm((f) => {
+        const current = rows.find((m: any) => m.code === f.payment_method);
+        return current?.is_active ? f : { ...f, payment_method: fallback };
+      });
+      toast("Payment methods saved", { type: "success" });
+      setMethodsOpen(false);
+    } catch (err: any) {
+      toast(err.response?.data?.message || "Could not save payment methods", { type: "error" });
+    } finally {
+      setSavingMethods(false);
+    }
+  };
+
+  const updateMethodDraft = (code: string, patch: Partial<(typeof DEFAULT_METHODS)[number]>) => {
+    setMethodsDraft((rows) => rows.map((m) => (m.code === code ? { ...m, ...patch } : m)));
+  };
 
   const selectedLearner = learners.find((l) => l.id === payForm.learner_id);
   const outstanding = selectedLearner?.outstanding || 0;
@@ -198,9 +277,14 @@ export default function FinancePaymentsPage() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">{t("finance.payments.title", { defaultValue: "Payments" })}</h2>
-            <button className="btn-primary" onClick={() => setPayModal(true)}>
-              {t("finance.payments.record", { defaultValue: "Record Payment" })}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn-secondary" onClick={openMethodsSettings} type="button">
+                Payment methods
+              </button>
+              <button className="btn-primary" onClick={() => setPayModal(true)}>
+                {t("finance.payments.record", { defaultValue: "Record Payment" })}
+              </button>
+            </div>
           </div>
           {loading ? (
             <Skeleton rows={5} columns={5} />
@@ -364,14 +448,17 @@ export default function FinancePaymentsPage() {
                       onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })}
                       style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                     >
-                      <option value="CASH">{t("finance.payments.cash", { defaultValue: "Cash" })}</option>
-                      <option value="BANK">{t("finance.payments.bank", { defaultValue: "Bank transfer" })}</option>
-                      <option value="CHEQUE">{t("finance.payments.cheque", { defaultValue: "Cheque" })}</option>
-                      <option value="MPESA">{t("finance.payments.mpesa", { defaultValue: "M-Pesa" })}</option>
+                      {activeMethods.length === 0 && <option value="">No active payment methods</option>}
+                      {activeMethods.map((m) => (
+                        <option key={m.code} value={m.code}>{m.label}</option>
+                      ))}
                     </select>
+                    {selectedMethodConfig?.instructions && (
+                      <p className="text-xs text-slate-600 mt-1">{selectedMethodConfig.instructions}</p>
+                    )}
                   </label>
                   <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>      {t("finance.payments.reference", { defaultValue: "Reference (optional)" })}
+                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>      {t("finance.payments.reference", { defaultValue: selectedMethodConfig?.requires_reference ? "Reference (required)" : "Reference (optional)" })}
       <HelpTip
         text={t("finance.payments.reference_help", {
           defaultValue:
@@ -380,6 +467,7 @@ export default function FinancePaymentsPage() {
       /></span>
                     <input
                       type="text"
+                      required={Boolean(selectedMethodConfig?.requires_reference)}
                       value={payForm.reference}
                       onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
                       placeholder={t("finance.payments.reference_placeholder", { defaultValue: "e.g. receipt no. or M-Pesa code" })}
@@ -424,6 +512,68 @@ export default function FinancePaymentsPage() {
                     </button>
                   </div>
                 </form>
+          </Dialog>
+
+          <Dialog
+            open={methodsOpen}
+            onClose={() => setMethodsOpen(false)}
+            title="Accepted payment methods"
+            className="max-w-lg"
+          >
+            <p className="text-sm text-slate-600 mb-3">
+              Switch off methods the desk does not accept. Only active methods appear when recording a payment.
+              A required reference blocks a payment with no slip, cheque number or M-Pesa code.
+            </p>
+            <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+              {methodsDraft.map((m) => (
+                <div key={m.code} className="rounded-lg border border-slate-200 p-3 space-y-2">
+                  <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={m.is_active}
+                      onChange={(e) => updateMethodDraft(m.code, { is_active: e.target.checked })}
+                    />
+                    <span>{m.code}</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="text-xs text-slate-600 space-y-1">
+                      <span>Receipt label</span>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={m.label}
+                        onChange={(e) => updateMethodDraft(m.code, { label: e.target.value })}
+                        className="input-field"
+                      />
+                    </label>
+                    <label className="text-xs text-slate-600 space-y-1">
+                      <span>Instructions (optional)</span>
+                      <input
+                        type="text"
+                        value={m.instructions}
+                        onChange={(e) => updateMethodDraft(m.code, { instructions: e.target.value })}
+                        className="input-field"
+                        placeholder="e.g. write M-Pesa code"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={m.requires_reference}
+                      onChange={(e) => updateMethodDraft(m.code, { requires_reference: e.target.checked })}
+                    />
+                    <span>Require a payment reference</span>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 mt-4">
+              <button type="button" className="btn-secondary" onClick={() => setMethodsOpen(false)}>Cancel</button>
+              <button type="button" className="btn-primary" onClick={saveMethods} disabled={savingMethods}>
+                {savingMethods ? "Saving…" : "Save methods"}
+              </button>
+            </div>
           </Dialog>
 
           <Dialog

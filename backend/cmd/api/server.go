@@ -873,6 +873,10 @@ func Run() error {
 		financeGroup.GET("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListInvoiceLines)
 		financeGroup.POST("/invoices/:invoice_id/lines", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateInvoiceLine)
 
+		// Payment methods accepted by this school
+		financeGroup.GET("/payment-methods", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPaymentMethods)
+		financeGroup.PUT("/payment-methods", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.UpdatePaymentMethods)
+
 		// Payments
 		financeGroup.GET("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListPayments)
 		financeGroup.POST("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.RecordPayment)
