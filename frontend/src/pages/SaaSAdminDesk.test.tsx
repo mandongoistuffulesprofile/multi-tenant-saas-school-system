@@ -21,6 +21,7 @@ vi.mock("../components/toast/ToastProvider", () => ({
 }));
 
 import { SaaSAdminDesk } from "./SaaSAdminDesk";
+import { useAuthStore } from "../lib/authStore";
 import i18n from "../i18n";
 
 const tenants = [
@@ -60,7 +61,22 @@ beforeEach(async () => {
   await i18n.changeLanguage("sw");
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   toastMock.mockReset();
-  harness.get.mockResolvedValue({ data: tenants });
+  useAuthStore.getState().clearAuth();
+  harness.get.mockImplementation((url: string) => {
+    if (url.endsWith("/token")) {
+      return Promise.resolve({
+        data: {
+          access_token: "imp-access-token",
+          expires_at: "2026-11-15T11:00:00Z",
+          read_only: true,
+          user_id: "admin-1",
+          tenant_id: "t-1",
+          roles: ["SCHOOL_ADMIN"],
+        },
+      });
+    }
+    return Promise.resolve({ data: tenants });
+  });
   harness.post.mockResolvedValue({ data: {} });
   harness.put.mockResolvedValue({ data: {} });
   container = document.createElement("div");

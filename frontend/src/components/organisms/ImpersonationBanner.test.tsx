@@ -7,13 +7,27 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 // banner has to read that same place, and ending it must reach the server so the
 // session stops being usable instead of running until it expires.
 const harness = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
-const auth = vi.hoisted(() => ({ clearAuth: vi.fn() }));
+const auth = vi.hoisted(() => ({ clearAuth: vi.fn(), setAuth: vi.fn() }));
 
-vi.mock("../../lib/api", () => ({ api: harness }));
-vi.mock("../../lib/authStore", () => ({
-  useAuthStore: (selector: (s: { clearAuth: () => void }) => unknown) =>
-    selector({ clearAuth: auth.clearAuth }),
+vi.mock("../../lib/api", () => ({
+  api: harness,
+  postWithSessionCookie: (url: string) => harness.post(url),
 }));
+vi.mock("../../lib/authStore", () => {
+  const state = {
+    clearAuth: auth.clearAuth,
+    setAuth: auth.setAuth,
+    userId: null,
+    tenantId: null,
+    roles: [] as string[],
+  };
+  return {
+    useAuthStore: Object.assign(
+      (selector: (s: typeof state) => unknown) => selector(state),
+      { getState: () => state },
+    ),
+  };
+});
 
 import ImpersonationBanner from "./ImpersonationBanner";
 

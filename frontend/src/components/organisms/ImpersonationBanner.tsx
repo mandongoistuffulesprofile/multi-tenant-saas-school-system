@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
-import { api } from "../../lib/api";
-import { useAuthStore } from "../../lib/authStore";
+import { finishImpersonation, IMPERSONATION_KEYS } from "../../lib/impersonationSession";
 
 /** Where the platform desk records a support session it has started. */
-export const IMPERSONATION_KEYS = ["imp_school", "imp_session_id", "imp_expires_at"] as const;
+export { IMPERSONATION_KEYS };
 
 export type ImpersonationSession = {
   school: string;
@@ -65,7 +64,6 @@ export default function ImpersonationBanner() {
   const [session, setSession] = useState<ImpersonationSession | null>(readImpersonationSession);
   const [ending, setEnding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const clearAuth = useAuthStore((s) => s.clearAuth);
   const navigate = useNavigate();
   const [now, setNow] = useState(() => Date.now());
 
@@ -87,7 +85,7 @@ export default function ImpersonationBanner() {
     setEnding(true);
     setError(null);
     try {
-      await api.post(`/platform/impersonations/${encodeURIComponent(session.sessionId)}/end`);
+      await finishImpersonation(session.sessionId);
     } catch (err: any) {
       // 404 means it is already over; anything else leaves it running and says so.
       if (err?.response?.status !== 404) {
@@ -98,10 +96,9 @@ export default function ImpersonationBanner() {
         setEnding(false);
         return;
       }
+      clearImpersonationSession();
     }
-    clearImpersonationSession();
     setSession(null);
-    clearAuth();
     navigate("/platform/operations");
   };
 

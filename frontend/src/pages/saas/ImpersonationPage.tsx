@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Theater } from "lucide-react";
 import { api } from "../../lib/api";
+import { beginImpersonation, finishImpersonation } from "../../lib/impersonationSession";
 import { schoolHost } from "../../lib/platformDomain";
 import {
   formatShortDateTime,
@@ -113,23 +114,17 @@ export default function ImpersonationPage() {
     }
     setProcessing(true);
     try {
-      const res = await api.post("/platform/impersonations", {
-        tenant_id: selectedTenantId,
+      const started = await beginImpersonation({
+        tenantId: selectedTenantId,
         reason: reason.trim(),
-        duration_minutes: Math.min(60, Math.max(5, Number(duration) || 30)),
+        durationMinutes: Math.min(60, Math.max(5, Number(duration) || 30)),
       });
-      const rec = res.data as ImpersonationRecord;
-      const sid = rec.session_id || rec.sessionId || "";
-      sessionStorage.setItem("imp_school", rec.school_name || "Selected School");
-      sessionStorage.setItem("imp_session_id", sid);
-      if (rec.expires_at) sessionStorage.setItem("imp_expires_at", rec.expires_at);
-      setActiveSession(rec);
       setReason("");
-      toast(`Support session started for ${rec.school_name}. All actions are recorded in the audit log.`, {
+      toast(`Support session started for ${started.schoolName}. All actions are recorded in the audit log.`, {
         title: "Impersonation active",
         type: "info",
       });
-      await loadData();
+      navigate("/dashboard");
     } catch (err: unknown) {
       toast(apiErrorMessage(err, "Failed to start support session."), { type: "error" });
     } finally {
@@ -142,16 +137,19 @@ export default function ImpersonationPage() {
     const sid = confirmEnd.session_id || confirmEnd.sessionId || "";
     setEnding(true);
     try {
-      await api.post(`/platform/impersonations/${sid}/end`);
-      sessionStorage.removeItem("imp_school");
-      sessionStorage.removeItem("imp_session_id");
-      sessionStorage.removeItem("imp_expires_at");
+      await finishImpersonation(sid);
       setActiveSession(null);
       setConfirmEnd(null);
       toast("Support session ended and closed in the audit trail.", { title: "Session ended", type: "success" });
-      await loadData();
-    } catch {
-      toast("Failed to close impersonation session.", { type: "error" });
+      navigate("/platform/operations");
+    } catch (err: unknown) {
+      const e = err as { response?: { status?: number } };
+      if (e?.response?.status === 404) {
+        setConfirmEnd(null);
+        navigate("/platform/operations");
+      } else {
+        toast("Failed to close impersonation session.", { type: "error" });
+      }
     } finally {
       setEnding(false);
     }

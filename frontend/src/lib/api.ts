@@ -15,6 +15,24 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+// A cookie-only request. Impersonation replaces the in-memory bearer token with
+// the school-scoped read-only token while the browser still holds the platform
+// admin's HttpOnly cookies. Ending the support session must use those cookies,
+// not the impersonation bearer token, which is not allowed on platform routes.
+export async function postWithSessionCookie(url: string) {
+  const csrf = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("csrf_token="))
+    ?.split("=")[1];
+  return axios.post(`${API_BASE}${url}`, {}, {
+    withCredentials: true,
+    headers: {
+      "Content-Type": "application/json",
+      ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+    },
+  });
+}
+
 const PUBLIC_API_BASE = import.meta.env.VITE_PUBLIC_API_BASE || "";
 
 export const publicApi = PUBLIC_API_BASE

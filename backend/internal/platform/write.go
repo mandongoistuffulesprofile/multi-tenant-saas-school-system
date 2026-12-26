@@ -627,6 +627,9 @@ func (h *Handler) GetImpersonationToken(c *gin.Context) {
 		"access_token":     token,
 		"expires_at":       expiresAt,
 		"read_only":        true,
+		"user_id":          targetUserID,
+		"tenant_id":        targetTenantID,
+		"roles":            roles,
 		"target_tenant_id": targetTenantID,
 	})
 }

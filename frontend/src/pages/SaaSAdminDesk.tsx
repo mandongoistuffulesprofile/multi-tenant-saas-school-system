@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, Users, CreditCard, UserCog, Check, Copy } from "lucide-react";
 import { api } from "../lib/api";
+import { beginImpersonation } from "../lib/impersonationSession";
 import { platformDomain, schoolHost } from "../lib/platformDomain";
 import {
   describeOnboardingProgress,
@@ -305,11 +306,8 @@ export const SaaSAdminDesk: React.FC = () => {
     setImpBusy(true);
     const t0 = impTarget;
     try {
-      const res = await api.post("/platform/impersonations", { tenant_id: t0.id, reason });
-      sessionStorage.setItem("imp_school", res.data.school_name || t0.name);
-      sessionStorage.setItem("imp_session_id", res.data.session_id || res.data.sessionId);
-      sessionStorage.setItem("imp_expires_at", res.data.expires_at);
-      toast(`Started audited support session for ${res.data.school_name || t0.name}.`, {
+      const started = await beginImpersonation({ tenantId: t0.id, reason });
+      toast(`Started audited support session for ${started.schoolName}.`, {
         title: "Support session active",
         type: "info",
       });
