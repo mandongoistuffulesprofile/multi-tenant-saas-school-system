@@ -14,6 +14,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/entitlements"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
@@ -317,9 +318,9 @@ func (h *Handler) ListGuardians(c *gin.Context) {
 }
 
 const (
-	learnerUPIIndex       = "uq_learners_active_upi_across_schools"
-	learnerKEMISIndex     = "uq_learners_active_kemis_upi_across_schools"
-	learnerIdentityIndex  = "uq_learners_active_identity_across_schools"
+	learnerUPIIndex      = "uq_learners_active_upi_across_schools"
+	learnerKEMISIndex    = "uq_learners_active_kemis_upi_across_schools"
+	learnerIdentityIndex = "uq_learners_active_identity_across_schools"
 )
 
 // respondLearnerIdentityConflict turns the cross-school learner indexes into a
@@ -514,6 +515,18 @@ func (h *Handler) CreateLearner(c *gin.Context) {
 		guardianRec.PhoneNumber = phone
 		guardianRows = append(guardianRows, guardianRec)
 	}
+	// Only an active learner takes a plan seat. Importing a historical or
+	// archived record must still work at the limit.
+	if status := strings.ToUpper(strings.TrimSpace(req.Status)); status == "" || status == "ACTIVE" {
+		if err := entitlements.Check(c.Request.Context(), tx, tenantID, entitlements.ResourceLearner); err != nil {
+			if entitlements.Respond(c, err) {
+				return
+			}
+			validation.DBError(c, err)
+			return
+		}
+	}
+
 	var learnerID string
 	err := tx.QueryRow(
 		`INSERT INTO learners (tenant_id, admission_number, upi_nemis_number, first_name,

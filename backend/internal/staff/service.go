@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/entitlements"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sms"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -76,10 +77,10 @@ func (h *Handler) ListStaff(c *gin.Context) {
 	defer rows.Close()
 
 	type StaffRow struct {
-		MembershipID   string   `json:"membership_id"`
-		UserID         string   `json:"user_id"`
-		Email          string   `json:"email"`
-		PhoneNumber    string   `json:"phone_number"`
+		MembershipID       string   `json:"membership_id"`
+		UserID             string   `json:"user_id"`
+		Email              string   `json:"email"`
+		PhoneNumber        string   `json:"phone_number"`
 		Role               string   `json:"role"`
 		Status             string   `json:"status"`
 		CrossSchoolAllowed bool     `json:"cross_school_allowed"`
@@ -157,6 +158,14 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 	tx := middleware.TxFromGin(c)
 	if tx == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "no tenant transaction"})
+		return
+	}
+
+	if err := entitlements.Check(c.Request.Context(), tx, tenantID, entitlements.ResourceStaff); err != nil {
+		if entitlements.Respond(c, err) {
+			return
+		}
+		validation.DBError(c, err)
 		return
 	}
 
