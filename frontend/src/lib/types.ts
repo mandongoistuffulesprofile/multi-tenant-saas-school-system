@@ -647,6 +647,8 @@ export interface InvoiceLine {
   quantity: number;
   unit_amount: number | string;
   line_amount: number | string;
+  status?: string;
+  outstanding?: number | string;
   academic_year_id?: ID | null;
   term_id?: ID | null;
   created_at: Timestamp;

@@ -27,6 +27,8 @@ type InvoiceLine = {
   quantity: number;
   unit_amount: number;
   line_amount: number;
+  status?: string;
+  outstanding?: number | string;
 };
 
 export default function FinanceInvoicesPage() {
@@ -56,9 +58,6 @@ export default function FinanceInvoicesPage() {
         learner_id: invoiceForm.learner_id,
         term_id: invoiceForm.term_id || undefined,
         total_amount: amount,
-        amount_outstanding: amount,
-        amount_paid: 0,
-        status: "OUTSTANDING",
         due_date: invoiceForm.due_date || undefined,
       });
       toast("Invoice generated successfully!", { type: "success" });
@@ -334,6 +333,20 @@ export default function FinanceInvoicesPage() {
                       key: "line_amount",
                       header: "Line amount",
                       render: (r) => <span className="tabular-nums font-medium">{formatKES(Number(r.line_amount || 0))}</span>,
+                    },
+                    {
+                      key: "outstanding",
+                      header: "Still owed",
+                      render: (r) => (
+                        <span className="tabular-nums">
+                          {r.outstanding != null ? formatKES(Number(r.outstanding)) : formatKES(Number(r.line_amount || 0))}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (r) => formatStatus(r.status || "BILLED", "invoice"),
                     },
                   ]}
                 />
