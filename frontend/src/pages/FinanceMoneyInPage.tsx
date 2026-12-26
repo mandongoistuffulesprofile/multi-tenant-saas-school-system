@@ -9,6 +9,7 @@ import { ErrorBoundary } from "../components/organisms/ErrorBoundary";
 import Button from "../components/atoms/Button";
 import { useToast } from "../components/toast/ToastProvider";
 import { formatMoney } from "../lib/money";
+import ThermalReceiptModal from "../components/ThermalReceiptModal";
 
 // Money In — the bursar's daily landing. One screen for the continuous morning
 // workflow: see money that came in, match it to invoices, handle exceptions,
@@ -63,6 +64,13 @@ export default function FinanceMoneyInPage() {
   const [payModal, setPayModal] = useState(false);
   const [payForm, setPayForm] = useState({ learner_id: "", amount: "", source: "CASH", reference: "" });
   const [recording, setRecording] = useState(false);
+  const [methods, setMethods] = useState([
+    { code: "CASH", label: "Cash", is_active: true, requires_reference: false },
+    { code: "BANK", label: "Bank transfer", is_active: true, requires_reference: false },
+    { code: "CHEQUE", label: "Cheque", is_active: true, requires_reference: false },
+    { code: "MPESA", label: "M-Pesa", is_active: true, requires_reference: false },
+  ]);
+  const [receiptData, setReceiptData] = useState<any | null>(null);
   // Match form (per unmatched M-Pesa event)
   const [matching, setMatching] = useState<Record<string, string>>({});
   const [matchingTxn, setMatchingTxn] = useState<string | null>(null);
@@ -70,12 +78,22 @@ export default function FinanceMoneyInPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const [eRes, pRes, iRes, lRes] = await Promise.all([
+      const [eRes, pRes, iRes, lRes, mRes] = await Promise.all([
         api.get("/finance/mpesa/events", { params: { limit: 100, offset: 0 } }).catch(() => ({ data: [] })),
         api.get("/finance/payments", { params: { limit: 100, offset: 0 } }).catch(() => ({ data: [] })),
         api.get("/finance/invoices", { params: { limit: 200, offset: 0 } }).catch(() => ({ data: [] })),
         api.get("/learners").catch(() => ({ data: [] })),
+        api.get("/finance/payment-methods").catch(() => ({ data: [] })),
       ]);
+      const mRows: any[] = Array.isArray(mRes.data) ? mRes.data : [];
+      const active = mRows.filter((m) => m.is_active && String(m.code).toUpperCase() !== "CREDIT");
+      if (active.length > 0) {
+        setMethods(active);
+        setPayForm((f) => {
+          if (active.some((m: any) => m.code === f.source)) return f;
+          return { ...f, source: active[0].code };
+        });
+      }
       const allEvents: MpesaEvent[] = Array.isArray(eRes.data?.events) ? eRes.data.events : [];
       // Unmatched = no invoice link yet
       setEvents(allEvents.filter((e) => !e.invoice_id));
@@ -104,24 +122,45 @@ export default function FinanceMoneyInPage() {
   const collectedToday = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const outstandingTotal = invoices.reduce((sum, inv) => sum + (Number(inv.amount_outstanding) || 0), 0);
 
+  const selectedMethod = methods.find((m) => m.code === payForm.source);
+
+  const openReceipt = async (paymentId: string) => {
+    try {
+      const res = await api.get(`/finance/payments/${paymentId}/receipt`);
+      setReceiptData(res.data);
+    } catch {
+      // The payment is saved; a failed receipt load can be retried from Payments.
+    }
+  };
+
   const recordPayment = async () => {
     const amount = parseFloat(payForm.amount);
     if (!payForm.learner_id || !Number.isFinite(amount) || amount <= 0) {
       toast(t("money_in.pick_amount", { defaultValue: "Select a learner and enter an amount greater than zero" }), { type: "error" });
       return;
     }
+    if (selectedMethod?.requires_reference && !payForm.reference.trim()) {
+      toast(`${selectedMethod.label} requires a reference`, { type: "error" });
+      return;
+    }
     setRecording(true);
     try {
-      await api.post("/finance/payments", {
+      const res = await api.post("/finance/payments", {
         learner_id: payForm.learner_id,
         amount,
         source: payForm.source,
         payment_reference: payForm.reference || undefined,
       });
-      toast(t("money_in.recorded", { defaultValue: "Payment recorded" }), { type: "success" });
+      toast(
+        amount > outstandingTotal
+          ? "Payment recorded. Any excess over the learner's fees is saved as credit."
+          : t("money_in.recorded", { defaultValue: "Payment recorded" }),
+        { type: "success" },
+      );
       setPayModal(false);
-      setPayForm({ learner_id: "", amount: "", source: "CASH", reference: "" });
+      setPayForm({ learner_id: "", amount: "", source: methods.find((m) => m.is_active)?.code || "CASH", reference: "" });
       await load();
+      if (res?.data?.payment_id) void openReceipt(res.data.payment_id);
     } catch (err: any) {
       toast(err.response?.data?.message || t("money_in.failed", { defaultValue: "Failed to record payment" }), { type: "error" });
     } finally {
@@ -295,11 +334,23 @@ export default function FinanceMoneyInPage() {
                     value={payForm.source}
                     onChange={(e) => setPayForm({ ...payForm, source: e.target.value })}
                   >
-                    <option value="CASH">{t("money_in.cash", { defaultValue: "Cash" })}</option>
-                    <option value="BANK">{t("money_in.bank", { defaultValue: "Bank transfer" })}</option>
-                    <option value="CHEQUE">{t("money_in.cheque", { defaultValue: "Cheque" })}</option>
-                    <option value="MPESA">{t("money_in.mpesa", { defaultValue: "M-Pesa" })}</option>
+                    {methods.map((m) => (
+                      <option key={m.code} value={m.code}>{m.label}</option>
+                    ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {t("money_in.reference", { defaultValue: selectedMethod?.requires_reference ? "Reference (required)" : "Reference" })}
+                  </label>
+                  <input
+                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                    type="text"
+                    value={payForm.reference}
+                    onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
+                    required={Boolean(selectedMethod?.requires_reference)}
+                    placeholder="Receipt no. or M-Pesa code"
+                  />
                 </div>
                 <div className="flex items-end">
                   <button
@@ -379,17 +430,17 @@ export default function FinanceMoneyInPage() {
                 value={payForm.source}
                 onChange={(e) => setPayForm({ ...payForm, source: e.target.value })}
               >
-                <option value="CASH">{t("money_in.cash", { defaultValue: "Cash" })}</option>
-                <option value="BANK">{t("money_in.bank", { defaultValue: "Bank transfer" })}</option>
-                <option value="CHEQUE">{t("money_in.cheque", { defaultValue: "Cheque" })}</option>
-                <option value="MPESA">{t("money_in.mpesa", { defaultValue: "M-Pesa" })}</option>
+                {methods.map((m) => (
+                  <option key={m.code} value={m.code}>{m.label}</option>
+                ))}
               </select>
             </div>
             <div className="space-y-3">
-              <label className="block text-xs font-medium text-slate-700">{t("money_in.reference", { defaultValue: "Reference (optional)" })}</label>
+              <label className="block text-xs font-medium text-slate-700">{t("money_in.reference", { defaultValue: selectedMethod?.requires_reference ? "Reference (required)" : "Reference (optional)" })}</label>
               <input
                 className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                 type="text"
+                required={Boolean(selectedMethod?.requires_reference)}
                 value={payForm.reference}
                 onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
                 placeholder={t("money_in.reference_placeholder", { defaultValue: "e.g. receipt no. or M-Pesa code" })}
@@ -405,6 +456,12 @@ export default function FinanceMoneyInPage() {
             </div>
           </form>
         </Dialog>
+
+        <ThermalReceiptModal
+          isOpen={receiptData !== null}
+          onClose={() => setReceiptData(null)}
+          receipt={receiptData}
+        />
       </div>
     </ErrorBoundary>
   );
