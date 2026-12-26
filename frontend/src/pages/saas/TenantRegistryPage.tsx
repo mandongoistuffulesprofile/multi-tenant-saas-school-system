@@ -18,7 +18,7 @@ import {
 } from "../../lib/platform";
 import { Tenant } from "../../lib/types";
 
-type StatusFilter = "ALL" | "ACTIVE" | "GRACE_PERIOD" | "SUSPENDED";
+type StatusFilter = "ALL" | "ACTIVE" | "GRACE_PERIOD" | "SUSPENDED" | "ARCHIVED";
 
 export default function TenantRegistryPage() {
   const { t } = useTranslation();
@@ -147,6 +147,7 @@ export default function TenantRegistryPage() {
     ACTIVE: tenants.filter((r) => String(r.status || "ACTIVE").toUpperCase() === "ACTIVE").length,
     GRACE_PERIOD: tenants.filter((r) => String(r.status || "").toUpperCase() === "GRACE_PERIOD").length,
     SUSPENDED: tenants.filter((r) => String(r.status || "").toUpperCase() === "SUSPENDED").length,
+    ARCHIVED: tenants.filter((r) => String(r.status || "").toUpperCase() === "ARCHIVED").length,
   };
 
   const filtered = tenants.filter((row) => {
@@ -215,6 +216,7 @@ export default function TenantRegistryPage() {
               { id: "ACTIVE", label: `Active (${countByStatus.ACTIVE})` },
               { id: "GRACE_PERIOD", label: `Grace (${countByStatus.GRACE_PERIOD})` },
               { id: "SUSPENDED", label: `Suspended (${countByStatus.SUSPENDED})` },
+              { id: "ARCHIVED", label: `Archived (${countByStatus.ARCHIVED})` },
             ] as const).map((item) => (
               <button
                 key={item.id}
@@ -303,31 +305,47 @@ export default function TenantRegistryPage() {
               render: (row: Tenant) => {
                 const st = String(row.status || "ACTIVE").toUpperCase();
                 const nextStatus = st === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+                const archived = st === "ARCHIVED";
                 return (
                   <div className="flex gap-2 flex-wrap">
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => navigate(`/platform/tenants/${row.tenant_id}/setup`)}
+                      onClick={() => navigate(`/platform/tenants/${row.tenant_id}`)}
                     >
-                      Setup
+                      Open
                     </Button>
-                    <Button
-                      size="sm"
-                      variant={nextStatus === "SUSPENDED" ? "danger-outline" : "primary"}
-                      onClick={() =>
-                        setPendingAction({
-                          tenantId: row.tenant_id,
-                          schoolName: row.school_name || row.subdomain || "",
-                          subdomain: row.subdomain || row.tenant_id,
-                          learners: Number(row.learners ?? 0),
-                          currentStatus: st,
-                          nextStatus,
-                        })
-                      }
-                    >
-                      {st === "SUSPENDED" ? "Activate" : "Suspend"}
-                    </Button>
+                    {!archived ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => navigate(`/platform/tenants/${row.tenant_id}/setup`)}
+                        >
+                          Setup
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={nextStatus === "SUSPENDED" ? "danger-outline" : "primary"}
+                          onClick={() =>
+                            setPendingAction({
+                              tenantId: row.tenant_id,
+                              schoolName: row.school_name || row.subdomain || "",
+                              subdomain: row.subdomain || row.tenant_id,
+                              learners: Number(row.learners ?? 0),
+                              currentStatus: st,
+                              nextStatus,
+                            })
+                          }
+                        >
+                          {st === "SUSPENDED" ? "Activate" : "Suspend"}
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-slate-500 self-center">
+                        Open to restore or purge
+                      </span>
+                    )}
                   </div>
                 );
               },

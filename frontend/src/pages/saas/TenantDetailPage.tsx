@@ -47,6 +47,9 @@ export default function TenantDetailPage() {
   const [editError, setEditError] = useState("");
   const [confirmExport, setConfirmExport] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [purging, setPurging] = useState(false);
 
   const load = useCallback(async () => {
     if (!tenantId) return;
@@ -163,32 +166,68 @@ export default function TenantDetailPage() {
     }
   };
 
-  const handleToggleStatus = async () => {
+  const applyStatus = async (nextStatus: "ACTIVE" | "SUSPENDED" | "ARCHIVED") => {
     if (!tenant) return;
     const currentStatus = String(tenant.status || "ACTIVE").toUpperCase();
-    const nextStatus = currentStatus === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
     setUpdating(true);
     try {
       await api.put(`/platform/tenants/${tenant.tenant_id}/status`, {
         status: nextStatus,
         expected_status: currentStatus,
       });
-      toast(
-        nextStatus === "SUSPENDED"
-          ? `${tenant.school_name} has been suspended.`
-          : `${tenant.school_name} is now active.`,
-        {
-          title: nextStatus === "SUSPENDED" ? "School suspended" : "School activated",
-          type: nextStatus === "SUSPENDED" ? "warning" : "success",
+      const messages: Record<string, { title: string; body: string; type: "success" | "warning" | "info" }> = {
+        SUSPENDED: {
+          title: "School suspended",
+          body: `${tenant.school_name} has been suspended.`,
+          type: "warning",
         },
-      );
+        ARCHIVED: {
+          title: "School archived",
+          body: `${tenant.school_name} is archived. It can now be restored or purged.`,
+          type: "warning",
+        },
+        ACTIVE: {
+          title: "School activated",
+          body: `${tenant.school_name} is now active.`,
+          type: "success",
+        },
+      };
+      const msg = messages[nextStatus];
+      toast(msg.body, { title: msg.title, type: msg.type });
       setConfirmToggle(false);
+      setConfirmArchive(false);
       await load();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       toast(e?.response?.data?.message || "Failed to update school status.", { type: "error" });
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const handleToggleStatus = async () => {
+    if (!tenant) return;
+    const currentStatus = String(tenant.status || "ACTIVE").toUpperCase();
+    await applyStatus(currentStatus === "SUSPENDED" ? "ACTIVE" : "SUSPENDED");
+  };
+
+  const handlePurge = async () => {
+    if (!tenant) return;
+    const name = tenant.school_name;
+    setPurging(true);
+    try {
+      await api.delete(`/platform/tenants/${tenant.tenant_id}`);
+      toast(`${name} and its school data were permanently deleted.`, {
+        title: "School purged",
+        type: "warning",
+      });
+      setConfirmPurge(false);
+      navigate("/platform/tenants", { replace: true });
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast(e?.response?.data?.message || "Could not purge the school.", { type: "error" });
+    } finally {
+      setPurging(false);
     }
   };
 
@@ -219,6 +258,7 @@ export default function TenantDetailPage() {
 
   const currentStatus = String(tenant.status || "ACTIVE").toUpperCase();
   const isSuspended = currentStatus === "SUSPENDED";
+  const isArchived = currentStatus === "ARCHIVED";
   const prog = describeOnboardingProgress(tenant.onboarding_status, tenant.onboarding_step);
   const schoolSlug = tenant.subdomain || tenant.tenant_id;
 
@@ -268,13 +308,29 @@ export default function TenantDetailPage() {
               <Theater className="h-3.5 w-3.5" aria-hidden="true" />
               Support access
             </Button>
-            <Button
-              size="sm"
-              variant={isSuspended ? "primary" : "danger-outline"}
-              onClick={() => setConfirmToggle(true)}
-            >
-              {isSuspended ? "Activate school" : "Suspend school"}
-            </Button>
+            {isArchived ? (
+              <>
+                <Button size="sm" variant="primary" onClick={() => void applyStatus("ACTIVE")} loading={updating}>
+                  Restore school
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => setConfirmPurge(true)}>
+                  Purge permanently
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  size="sm"
+                  variant={isSuspended ? "primary" : "danger-outline"}
+                  onClick={() => setConfirmToggle(true)}
+                >
+                  {isSuspended ? "Activate school" : "Suspend school"}
+                </Button>
+                <Button size="sm" variant="danger-outline" onClick={() => setConfirmArchive(true)}>
+                  Archive school
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -472,6 +528,34 @@ export default function TenantDetailPage() {
         description="This downloads a JSON file with the school profile, calendar, fee setup, learners and guardians."
         consequence="The file contains personal data. Store it securely and share it only through an agreed handover channel."
         confirmLabel="Download Export"
+      />
+
+      <ConfirmDialog
+        open={confirmArchive}
+        onClose={() => setConfirmArchive(false)}
+        onConfirm={() => void applyStatus("ARCHIVED")}
+        loading={updating}
+        variant="danger"
+        tier={3}
+        requireTypedMatch={schoolSlug}
+        title={`Archive ${tenant.school_name}?`}
+        description="Archiving closes the school workspace. Staff and parents cannot sign in, and the school appears under the Archived filter."
+        consequence="The school and its records stay in the database. Restore the school later, or purge it permanently from this page."
+        confirmLabel="Archive School"
+      />
+
+      <ConfirmDialog
+        open={confirmPurge}
+        onClose={() => setConfirmPurge(false)}
+        onConfirm={handlePurge}
+        loading={purging}
+        variant="danger"
+        tier={3}
+        requireTypedMatch={schoolSlug}
+        title={`Permanently purge ${tenant.school_name}?`}
+        description={`This deletes the school workspace and all of its learners, guardians, fees, assessments and attendance records. Type ${schoolSlug} to confirm.`}
+        consequence="This cannot be undone. Download an export first if you need a copy of the school data."
+        confirmLabel="Purge Permanently"
       />
 
       <ConfirmDialog
