@@ -1133,10 +1133,17 @@ type Credit struct {
 	CreatedBy       string        `json:"created_by,omitempty"`
 	CreatedAt       string        `json:"created_at"`
 	UpdatedAt       string        `json:"updated_at"`
-	// AppliedAmount is how much of this prepayment has already been spent on fee
-	// lines; Status is UNAPPLIED, PARTIALLY_APPLIED, APPLIED or VOID.
-	AppliedAmount float64 `json:"applied_amount"`
-	Status        string  `json:"status"`
+	// AppliedAmount is how much of this credit has already been spent on fee
+	// lines; RefundedAmount has been paid back to the payer. ReservedAmount is
+	// held by pending or approved refunds; RefundableAmount is what can still
+	// be refunded right now. Status is UNAPPLIED, PARTIALLY_APPLIED, APPLIED,
+	// VOID or REFUNDED.
+	AppliedAmount    float64 `json:"applied_amount"`
+	RefundedAmount   float64 `json:"refunded_amount"`
+	ReservedAmount   float64 `json:"reserved_amount"`
+	RefundableAmount float64 `json:"refundable_amount"`
+	RemainingAmount  float64 `json:"remaining_amount"`
+	Status           string  `json:"status"`
 }
 
 // ListCredits returns the tenant's credit notes, newest first.
@@ -1149,10 +1156,14 @@ func (s *Service) ListCredits(ctx context.Context, tenantID string, limit, offse
 		offset = 0
 	}
 	rows, err := q.Query(
-		`SELECT credit_id, tenant_id, learner_id, amount, currency, reason,
-			source_payment_id, expires_at, created_by, created_at, updated_at,
-			applied_amount, status
-		 FROM credits WHERE tenant_id = $1 ORDER BY created_at DESC
+		`SELECT c.credit_id, c.tenant_id, c.learner_id, c.amount, c.currency, c.reason,
+			c.source_payment_id, c.expires_at, c.created_by, c.created_at, c.updated_at,
+			c.applied_amount, c.refunded_amount,
+			COALESCE((SELECT SUM(r.amount) FROM refunds r
+			           WHERE r.tenant_id = c.tenant_id AND r.credit_id = c.credit_id
+			             AND r.status IN ('PENDING', 'APPROVED')), 0),
+			c.status
+		 FROM credits c WHERE c.tenant_id = $1 ORDER BY c.created_at DESC
 		 LIMIT $2 OFFSET $3`,
 		tenantID, limit, offset,
 	)
@@ -1168,13 +1179,19 @@ func (s *Service) ListCredits(ctx context.Context, tenantID string, limit, offse
 		if err := rows.Scan(
 			&c.CreditID, &c.TenantID, &c.LearnerID, &c.Amount, &c.Currency,
 			&c.Reason, &sourcePayment, &expiresAt, &createdBy, &c.CreatedAt, &c.UpdatedAt,
-			&c.AppliedAmount, &c.Status,
+			&c.AppliedAmount, &c.RefundedAmount, &c.ReservedAmount, &c.Status,
 		); err != nil {
 			return nil, err
 		}
 		c.SourcePaymentID = sourcePayment.String
 		c.ExpiresAt = expiresAt.String
 		c.CreatedBy = createdBy.String
+		c.RemainingAmount = money.New(c.Amount).Sub(money.New(c.AppliedAmount)).Sub(money.New(c.RefundedAmount)).InexactFloat64()
+		refundable := money.New(c.RemainingAmount).Sub(money.New(c.ReservedAmount))
+		if refundable.IsNegative() {
+			refundable = money.Zero()
+		}
+		c.RefundableAmount = refundable.InexactFloat64()
 		credits = append(credits, c)
 	}
 	return credits, nil
@@ -1182,18 +1199,42 @@ func (s *Service) ListCredits(ctx context.Context, tenantID string, limit, offse
 
 func (s *Service) CreateCredit(ctx context.Context, tenantID string, c Credit) (*Credit, error) {
 	q := middleware.TxFromContext(ctx)
+	if strings.TrimSpace(c.LearnerID) == "" {
+		return nil, errors.New("learner is required")
+	}
+	if !c.Amount.IsPositive() {
+		return nil, errors.New("credit amount must be positive")
+	}
+	if strings.TrimSpace(c.Reason) == "" {
+		return nil, errors.New("credit reason is required")
+	}
+	if strings.TrimSpace(c.SourcePaymentID) != "" {
+		return nil, errors.New("overpayments are credited automatically; create a standalone credit note instead")
+	}
+	if strings.TrimSpace(c.Currency) == "" {
+		c.Currency = "KES"
+	}
 	err := q.QueryRow(
 		`INSERT INTO credits (tenant_id, learner_id, amount, currency, reason,
-			source_payment_id, expires_at, created_by)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			expires_at, created_by)
+		 VALUES ($1, $2::uuid, $3::numeric, $4, $5, NULLIF($6, '')::timestamptz, NULLIF($7, '')::uuid)
 		 RETURNING credit_id, created_at`,
 		tenantID, c.LearnerID, c.Amount, c.Currency, c.Reason,
-		c.SourcePaymentID, c.ExpiresAt, c.CreatedBy,
+		c.ExpiresAt, c.CreatedBy,
 	).Scan(&c.CreditID, &c.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
 	c.TenantID = tenantID
+	c.Status = "UNAPPLIED"
+	if err := postManualCreditJournal(ctx, q, tenantID, c.CreatedBy, c.CreditID, c.LearnerID, c.Amount); err != nil {
+		return nil, err
+	}
+	// Spend the credit on any open invoices straight away; any remainder stays
+	// available for the next term's invoice or a refund.
+	if _, err := ApplyOpenCredits(ctx, q, tenantID, c.CreatedBy, c.LearnerID); err != nil {
+		return nil, err
+	}
 	return &c, nil
 }
 
@@ -1261,80 +1302,6 @@ func (s *Service) CreateAdjustment(ctx context.Context, tenantID string, a Adjus
 	}
 	a.TenantID = tenantID
 	return &a, nil
-}
-
-// ============ Refunds (tenant-scoped) ============
-
-type Refund struct {
-	RefundID          string        `json:"refund_id"`
-	TenantID          string        `json:"tenant_id"`
-	PaymentID         string        `json:"payment_id"`
-	Amount            money.Decimal `json:"amount"`
-	Currency          string        `json:"currency"`
-	Reason            string        `json:"reason"`
-	Status            string        `json:"status"`
-	MPESAB2CRequestID string        `json:"mpesa_b2c_request_id,omitempty"`
-	ProcessedAt       string        `json:"processed_at,omitempty"`
-	ProcessedBy       string        `json:"processed_by,omitempty"`
-	CreatedBy         string        `json:"created_by,omitempty"`
-	CreatedAt         string        `json:"created_at"`
-	UpdatedAt         string        `json:"updated_at"`
-}
-
-// ListRefunds returns the tenant's refunds, newest first.
-func (s *Service) ListRefunds(ctx context.Context, tenantID string, limit, offset int) ([]Refund, error) {
-	q := middleware.TxFromContext(ctx)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	rows, err := q.Query(
-		`SELECT refund_id, tenant_id, payment_id, amount, currency, reason, status,
-			mpesa_b2c_request_id, processed_at, processed_by, created_by, created_at, updated_at
-		 FROM refunds WHERE tenant_id = $1 ORDER BY created_at DESC
-		 LIMIT $2 OFFSET $3`,
-		tenantID, limit, offset,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var refunds []Refund
-	for rows.Next() {
-		var r Refund
-		var b2c, processedAt, processedBy, createdBy sql.NullString
-		if err := rows.Scan(
-			&r.RefundID, &r.TenantID, &r.PaymentID, &r.Amount, &r.Currency,
-			&r.Reason, &r.Status, &b2c, &processedAt, &processedBy, &createdBy,
-			&r.CreatedAt, &r.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		r.MPESAB2CRequestID = b2c.String
-		r.ProcessedAt = processedAt.String
-		r.ProcessedBy = processedBy.String
-		r.CreatedBy = createdBy.String
-		refunds = append(refunds, r)
-	}
-	return refunds, nil
-}
-
-func (s *Service) CreateRefund(ctx context.Context, tenantID string, r Refund) (*Refund, error) {
-	q := middleware.TxFromContext(ctx)
-	err := q.QueryRow(
-		`INSERT INTO refunds (tenant_id, payment_id, amount, currency, reason, status, created_by)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)
-		 RETURNING refund_id, created_at`,
-		tenantID, r.PaymentID, r.Amount, r.Currency, r.Reason, r.Status, r.CreatedBy,
-	).Scan(&r.RefundID, &r.CreatedAt)
-	if err != nil {
-		return nil, err
-	}
-	r.TenantID = tenantID
-	return &r, nil
 }
 
 // ============ M-Pesa Transactions (tenant-scoped) ============
@@ -2612,8 +2579,13 @@ func (h *Handler) CreateCredit(c *gin.Context) {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}
+	credit.CreatedBy = c.GetString("user_id")
 	created, err := h.service.CreateCredit(c.Request.Context(), tenantID, credit)
 	if err != nil {
+		if strings.Contains(err.Error(), "required") || strings.Contains(err.Error(), "must be positive") || strings.Contains(err.Error(), "standalone") {
+			validation.BadRequest(c, err.Error(), nil)
+			return
+		}
 		validation.DBError(c, err)
 		return
 	}
@@ -2640,33 +2612,6 @@ func (h *Handler) CreateAdjustment(c *gin.Context) {
 		return
 	}
 	created, err := h.service.CreateAdjustment(c.Request.Context(), tenantID, a)
-	if err != nil {
-		validation.DBError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, created)
-}
-
-// Refunds handler
-func (h *Handler) ListRefunds(c *gin.Context) {
-	tenantID := c.GetString("tenant_id")
-	limit, offset := paginationParams(c)
-	refunds, err := h.service.ListRefunds(c.Request.Context(), tenantID, limit, offset)
-	if err != nil {
-		validation.DBError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, validation.List(refunds))
-}
-
-func (h *Handler) CreateRefund(c *gin.Context) {
-	tenantID := c.GetString("tenant_id")
-	var r Refund
-	if errs := validation.BindJSON(c, &r); errs != nil {
-		validation.BadRequest(c, "Invalid request", errs)
-		return
-	}
-	created, err := h.service.CreateRefund(c.Request.Context(), tenantID, r)
 	if err != nil {
 		validation.DBError(c, err)
 		return

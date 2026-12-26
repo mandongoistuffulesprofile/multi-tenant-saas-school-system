@@ -907,6 +907,9 @@ func Run() error {
 		// Refunds
 		financeGroup.GET("/refunds", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListRefunds)
 		financeGroup.POST("/refunds", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.CreateRefund)
+		financeGroup.POST("/refunds/:refund_id/approve", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ApproveRefund)
+		financeGroup.POST("/refunds/:refund_id/reject", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.RejectRefund)
+		financeGroup.POST("/refunds/:refund_id/process", middleware.RequireRole(middleware.RoleFinanceStaff...), middleware.RequireCapability(middleware.CapManageFees), financeHandler.ProcessRefund)
 
 		// M-Pesa transactions
 		financeGroup.GET("/mpesa/transactions", middleware.RequireRole(middleware.RoleFinanceStaff...), financeHandler.ListMPESATransactions)

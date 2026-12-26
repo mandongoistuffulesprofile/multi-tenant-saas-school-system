@@ -170,6 +170,52 @@ func postManualInvoiceJournal(ctx context.Context, q ledger.Queryer, tenantID, u
 	return err
 }
 
+// postManualCreditJournal posts a manual credit note: debit other fee income,
+// credit fees received in advance until the credit is spent on a fee line.
+func postManualCreditJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, creditID, learnerID string, amount money.Decimal) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "CREDIT",
+		SourceID:   creditID,
+		Memo:       "Manual fee credit note",
+		CreatedBy:  userID,
+		Lines: []ledger.Line{
+			{AccountCode: "4090", StudentID: learnerID, Debit: amount},
+			{AccountCode: "2100", StudentID: learnerID, Credit: amount},
+		},
+	})
+	return err
+}
+
+// postRefundJournal records a completed refund: fees in advance (the credit
+// liability) is reduced and the cash, bank or M-Pesa account is credited.
+func postRefundJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, refundID, learnerID, method, reason string, amount money.Decimal) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "REFUND",
+		SourceID:   refundID,
+		Memo:       "Fee refund: " + reason,
+		CreatedBy:  userID,
+		Lines: []ledger.Line{
+			{AccountCode: "2100", StudentID: learnerID, Debit: amount},
+			{AccountCode: ledger.PaymentAssetAccount(method), StudentID: learnerID, Credit: amount},
+		},
+	})
+	return err
+}
+
 // reversePaymentJournal posts the mirror of a receipt when the bursar voids it.
 func reversePaymentJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, paymentID, memo string) error {
 	_, err := ledger.ReverseEntry(ctx, q, tenantID, userID, "PAYMENT", paymentID, "PAYMENT_REVERSAL", memo)

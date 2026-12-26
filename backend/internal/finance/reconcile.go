@@ -106,20 +106,28 @@ func ReconcileTenant(ctx context.Context, q allocQueryer, tenantID string) ([]Fi
 		     GROUP BY payment_id
 		), credit AS (
 		    SELECT source_payment_id,
-		           COALESCE(SUM(amount) FILTER (WHERE status <> 'VOID'), 0) AS credit_amount
+		           COALESCE(SUM(amount - refunded_amount) FILTER (WHERE status <> 'VOID'), 0) AS credit_amount
 		      FROM credits
 		     WHERE tenant_id = $1 AND source_payment_id IS NOT NULL
 		     GROUP BY source_payment_id
+		), refund AS (
+		    SELECT payment_id,
+		           COALESCE(SUM(amount) FILTER (WHERE status = 'COMPLETED'), 0) AS refunded_amount
+		      FROM refunds
+		     WHERE tenant_id = $1 AND payment_id IS NOT NULL
+		     GROUP BY payment_id
 		)
 		SELECT p.payment_id::text,
 		       COALESCE(p.learner_id::text, ''),
 		       p.amount::text,
 		       COALESCE(a.net, 0)::text,
 		       COALESCE(a.reversals, 0),
-		       COALESCE(c.credit_amount, 0)::text
+		       COALESCE(c.credit_amount, 0)::text,
+		       COALESCE(r.refunded_amount, 0)::text
 		  FROM payments p
 		  LEFT JOIN alloc a ON a.payment_id = p.payment_id
 		  LEFT JOIN credit c ON c.source_payment_id = p.payment_id
+		  LEFT JOIN refund r ON r.payment_id = p.payment_id
 		 WHERE p.tenant_id = $1 AND p.status = 'COMPLETED'
 		 ORDER BY p.payment_id`, tenantID)
 	if err != nil {
@@ -127,16 +135,16 @@ func ReconcileTenant(ctx context.Context, q allocQueryer, tenantID string) ([]Fi
 	}
 	for receiptRows.Next() {
 		var (
-			paymentID, learnerID      string
-			amount, net, creditAmount string
-			reversals                 int
+			paymentID, learnerID                string
+			amount, net, creditAmount, refunded string
+			reversals                           int
 		)
-		if err := receiptRows.Scan(&paymentID, &learnerID, &amount, &net, &reversals, &creditAmount); err != nil {
+		if err := receiptRows.Scan(&paymentID, &learnerID, &amount, &net, &reversals, &creditAmount, &refunded); err != nil {
 			receiptRows.Close()
 			return nil, err
 		}
 		received := money.New(amount)
-		placed := money.New(net).Add(money.New(creditAmount))
+		placed := money.New(net).Add(money.New(creditAmount)).Add(money.New(refunded))
 		expected := received
 		if reversals > 0 {
 			// A reversed receipt must leave nothing placed and no live credit.

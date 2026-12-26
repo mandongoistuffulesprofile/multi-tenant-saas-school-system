@@ -575,29 +575,34 @@ func ReverseReceipt(ctx context.Context, q allocQueryer, tenantID, userID, payme
 	return nil
 }
 
-// ApplyOpenCredits spends a learner's unapplied prepayment on newly billed
-// lines using the same planner as a receipt. Only credits created by a receipt
-// are handled: a manual credit has no payment row to anchor its allocations to.
+// ApplyOpenCredits spends a learner's unapplied credit on newly billed lines
+// using the same planner as a receipt. It covers receipt overpayments and
+// manual credit notes. Credit held by a pending or approved refund is not
+// available to spend, and credit already refunded is excluded.
 func ApplyOpenCredits(ctx context.Context, q allocQueryer, tenantID, userID, learnerID string) (money.Decimal, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT credit_id::text, amount::text, applied_amount::text,
-		       COALESCE(source_payment_id::text, '')
-		  FROM credits
-		 WHERE tenant_id = $1 AND learner_id = $2::uuid
-		   AND status IN ('UNAPPLIED', 'PARTIALLY_APPLIED')
-		   AND source_payment_id IS NOT NULL
-		 ORDER BY created_at
+		SELECT c.credit_id::text, c.amount::text, c.applied_amount::text, c.refunded_amount::text,
+		       (c.amount - c.applied_amount - c.refunded_amount
+		        - COALESCE((SELECT SUM(r.amount) FROM refunds r
+		                     WHERE r.tenant_id = c.tenant_id AND r.credit_id = c.credit_id
+		                       AND r.status IN ('PENDING', 'APPROVED')), 0))::text,
+		       COALESCE(c.source_payment_id::text, c.credit_id::text)
+		  FROM credits c
+		 WHERE c.tenant_id = $1 AND c.learner_id = $2::uuid
+		   AND c.status IN ('UNAPPLIED', 'PARTIALLY_APPLIED')
+		   AND c.amount - c.applied_amount - c.refunded_amount > 0
+		 ORDER BY c.created_at
 		 FOR UPDATE`, tenantID, learnerID)
 	if err != nil {
 		return money.Zero(), err
 	}
 	type openCredit struct {
-		ID, Amount, Applied, PaymentID string
+		ID, Amount, Applied, Refunded, Available, PaymentID string
 	}
 	var credits []openCredit
 	for rows.Next() {
 		var credit openCredit
-		if err := rows.Scan(&credit.ID, &credit.Amount, &credit.Applied, &credit.PaymentID); err != nil {
+		if err := rows.Scan(&credit.ID, &credit.Amount, &credit.Applied, &credit.Refunded, &credit.Available, &credit.PaymentID); err != nil {
 			rows.Close()
 			return money.Zero(), err
 		}
@@ -619,7 +624,7 @@ func ApplyOpenCredits(ctx context.Context, q allocQueryer, tenantID, userID, lea
 
 	var appliedTotal money.Decimal
 	for _, credit := range credits {
-		remaining := money.New(credit.Amount).Sub(money.New(credit.Applied))
+		remaining := money.New(credit.Available)
 		if !remaining.IsPositive() {
 			continue
 		}
@@ -662,9 +667,13 @@ func ApplyOpenCredits(ctx context.Context, q allocQueryer, tenantID, userID, lea
 		}
 
 		newApplied := money.New(credit.Applied).Add(applied)
+		usedTotal := newApplied.Add(money.New(credit.Refunded))
 		status := "PARTIALLY_APPLIED"
-		if newApplied.GreaterThanOrEqual(money.New(credit.Amount)) {
+		if usedTotal.GreaterThanOrEqual(money.New(credit.Amount)) {
 			status = "APPLIED"
+		}
+		if money.New(credit.Refunded).IsPositive() && usedTotal.GreaterThanOrEqual(money.New(credit.Amount)) {
+			status = "REFUNDED"
 		}
 		if _, err := q.ExecContext(ctx, `
 			UPDATE credits SET applied_amount = $1::numeric, status = $2, updated_at = CURRENT_TIMESTAMP
