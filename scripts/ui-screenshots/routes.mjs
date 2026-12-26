@@ -71,6 +71,9 @@ export const routes = [
   { path: "/finance/receipt-sequences", file: "39-admin-finance-receipt-sequences.png", persona: "admin" },
   { path: "/finance/stk", file: "53-admin-finance-stk.png", persona: "admin" },
   { path: "/finance/statement", file: "54-admin-finance-statement.png", persona: "admin" },
+  { path: "/finance/in-kind", file: "56-admin-finance-in-kind.png", persona: "admin" },
+  { path: "/finance/kitchen", file: "57-admin-finance-kitchen.png", persona: "admin" },
+  { path: "/finance/value-ledger", file: "58-admin-finance-value-ledger.png", persona: "admin" },
 
   // ---------- academics / compliance / comms ----------
   { path: "/calendar", file: "30-admin-calendar.png", persona: "admin" },
@@ -157,7 +160,12 @@ export const routes = [
   { path: "/record-payment", skip: { reason: "redirect alias for /finance/payments?action=record" } },
   { path: "/saas-admin", skip: { reason: "redirect alias for /platform/operations" } },
   { path: "/platform/tenants/onboarding", skip: { reason: "redirect alias for /platform/onboard" } },
-  { path: "/platform/tenants/:tenantId", skip: { reason: "school overview detail route; needs a resolved tenant id" } },
+  {
+    path: "/platform/tenants/:tenantId",
+    file: "90-saas-tenant-detail.png",
+    persona: "platform",
+    resolve: "first-tenant",
+  },
   { path: "/platform/*", skip: { reason: "redirect fallback for /platform/operations" } },
   { path: "*", skip: { reason: "not-found screen; covered by while-navigating checks" } },
 ];

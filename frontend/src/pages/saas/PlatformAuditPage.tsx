@@ -19,9 +19,11 @@ export default function PlatformAuditPage() {
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [logs, setLogs] = useState<PlatformAuditRow[]>([]);
   const [search, setSearch] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setState("loading");
     api
       .get<PlatformAuditRow[]>("/platform/audit")
       .then((r) => {
@@ -31,7 +33,7 @@ export default function PlatformAuditPage() {
       })
       .catch(() => alive && setState("error"));
     return () => { alive = false; };
-  }, []);
+  }, [reloadKey]);
 
   const filtered = logs.filter((l) =>
     formatAuditNarrative(l).toLowerCase().includes(search.toLowerCase()) ||
@@ -84,7 +86,11 @@ export default function PlatformAuditPage() {
           {state === "loading" ? (
             <ViewState state="loading" />
           ) : state === "error" ? (
-            <ViewState state="error" message={t("saas.audit_load_failed")} />
+            <ViewState
+              state="error"
+              message={t("saas.audit_load_failed")}
+              onRetry={() => setReloadKey((key) => key + 1)}
+            />
           ) : (
             <Card padded={false}>
               <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">

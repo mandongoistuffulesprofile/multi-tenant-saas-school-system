@@ -38,12 +38,16 @@ export default function IntegrationHealthPage() {
     setPinging(name);
     try {
       const res = await api.post<IntegrationPingResult>("/platform/integrations/ping", { name });
-      toast(`${name} responded healthy in ${res.data?.latency_ms ?? 180} ms.`, {
-        title: "Gateway check passed",
-        type: "success",
-      });
+      toast(
+        res.data?.note ||
+          `Platform check passed for ${name} in ${res.data?.latency_ms ?? 0} ms. This does not call the provider.`,
+        {
+          title: "Platform check passed",
+          type: "success",
+        },
+      );
     } catch {
-      toast(`Could not reach ${name}.`, { type: "error" });
+      toast(`Platform check failed for ${name}.`, { type: "error" });
     } finally {
       setPinging(null);
     }
