@@ -63,6 +63,10 @@ func TenantContextMiddleware(jwtManager *auth.JWTManager, database *db.DB) gin.H
 			c.Set("current_user_id", claims.UserID)
 			c.Set(ContextTenantID, claims.TenantID)
 			c.Set(ContextRoles, claims.Roles)
+			// Propagate the read-only flag (set on impersonation tokens) so
+			// TenantTxMiddleware, which runs next, can open a READ ONLY
+			// transaction. Without this the flag never reaches the DB layer.
+			c.Set(ContextReadOnly, claims.ReadOnly)
 			if len(claims.Roles) > 0 {
 				c.Set(ContextRole, claims.Roles[0])
 			}

@@ -120,6 +120,17 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 			}
 		}
 
+		// An impersonation session is read-only by default: refuse mutating
+		// requests up front with a clear answer instead of letting them fail
+		// deep in the database with a generic error.
+		if readOnly && c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead && c.Request.Method != http.MethodOptions {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":    "READ_ONLY_SESSION",
+				"message": "This support session is read-only. End it and sign in directly to make changes.",
+			})
+			return
+		}
+
 		// Suspended schools cannot make API calls.
 		//
 		// Redis is only the cache; the database holds the answer. Neither a missing

@@ -654,8 +654,11 @@ func (h *Handler) EndImpersonation(c *gin.Context) {
 // ListImpersonations shows active support sessions.
 func (h *Handler) ListImpersonations(c *gin.Context) {
 	rows, err := h.q(c).Query(
-		`SELECT session_id, admin_user_id, target_user_id, target_tenant_id, reason, expires_at, revoked_at, created_at
-		 FROM impersonation_sessions ORDER BY created_at DESC LIMIT 100`)
+		`SELECT is2.session_id, is2.admin_user_id, is2.target_user_id, is2.target_tenant_id,
+		        COALESCE(s.school_name, ''), is2.reason, is2.expires_at, is2.revoked_at, is2.created_at
+		 FROM impersonation_sessions is2
+		 LEFT JOIN schools s ON s.tenant_id = is2.target_tenant_id
+		 ORDER BY is2.created_at DESC LIMIT 100`)
 	if err != nil {
 		validation.DBError(c, err)
 		return
@@ -667,21 +670,43 @@ func (h *Handler) ListImpersonations(c *gin.Context) {
 		AdminUserID    string `json:"admin_user_id"`
 		TargetUserID   string `json:"target_user_id"`
 		TargetTenantID string `json:"target_tenant_id"`
+		TenantID       string `json:"tenant_id"`
+		SchoolName     string `json:"school_name,omitempty"`
 		Reason         string `json:"reason"`
 		ExpiresAt      string `json:"expires_at"`
 		RevokedAt      string `json:"revoked_at,omitempty"`
+		EndedAt        string `json:"ended_at,omitempty"`
 		CreatedAt      string `json:"created_at"`
+		StartedAt      string `json:"started_at"`
+		Status         string `json:"status"`
 	}
 	sessions := make([]session, 0)
 	for rows.Next() {
 		var s session
 		var revokedAt sql.NullString
+		var expiresAt, createdAt string
 		if err := rows.Scan(&s.SessionID, &s.AdminUserID, &s.TargetUserID, &s.TargetTenantID,
-			&s.Reason, &s.ExpiresAt, &revokedAt, &s.CreatedAt); err != nil {
+			&s.SchoolName, &s.Reason, &expiresAt, &revokedAt, &createdAt); err != nil {
 			validation.DBError(c, err)
 			return
 		}
+		s.ExpiresAt = expiresAt
+		s.CreatedAt = createdAt
+		s.StartedAt = createdAt
+		s.TenantID = s.TargetTenantID
+		s.EndedAt = revokedAt.String
 		s.RevokedAt = revokedAt.String
+		if revokedAt.Valid {
+			s.Status = "ENDED"
+		} else if expiresAt != "" {
+			if t, err := time.Parse(time.RFC3339, expiresAt); err == nil && time.Now().After(t) {
+				s.Status = "EXPIRED"
+			} else {
+				s.Status = "ACTIVE"
+			}
+		} else {
+			s.Status = "ACTIVE"
+		}
 		sessions = append(sessions, s)
 	}
 	c.JSON(http.StatusOK, validation.List(sessions))
