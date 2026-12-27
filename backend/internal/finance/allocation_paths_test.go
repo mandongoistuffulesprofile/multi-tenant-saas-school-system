@@ -336,7 +336,7 @@ func TestInKindCreditLandsOnVotehead(t *testing.T) {
 	handler := finance.NewHandler(finance.NewService(database))
 
 	result, err := handler.CreditStudentInvoiceForInKind(
-		s.tenantID, s.userID, s.learnerID, "BOARDING", money.FromCents(250000), "MAIZE-1",
+		context.Background(), s.tenantID, s.userID, s.learnerID, "BOARDING", money.FromCents(250000), "MAIZE-1",
 	)
 	if err != nil {
 		t.Fatalf("in-kind credit: %v", err)
@@ -366,6 +366,30 @@ func TestInKindCreditLandsOnVotehead(t *testing.T) {
 	}
 	if paymentSource != "IN_KIND_PRODUCE" {
 		t.Fatalf("in-kind payment source = %s", paymentSource)
+	}
+
+	// The receipt journal debits food inventory (not cash), credits receivable
+	// for the boarding line it cleared, and holds the 500 excess as fees in
+	// advance. Strict hint keeps the excess off the tuition line.
+	var inventoryDebit, receivableCredit, advanceCredit string
+	if err := database.WithTenant(context.Background(), s.tenantID, "", func(tx *db.Tx) error {
+		return tx.QueryRow(`
+			SELECT COALESCE(SUM(CASE WHEN la.code = 'INV_FOOD' THEN jl.debit ELSE 0 END), 0)::text,
+			       COALESCE(SUM(CASE WHEN la.code = 'FEE_RECEIVABLE' THEN jl.credit ELSE 0 END), 0)::text,
+			       COALESCE(SUM(CASE WHEN la.code = '2100' THEN jl.credit ELSE 0 END), 0)::text
+			  FROM journal_lines jl
+			  JOIN journal_entries je ON je.id = jl.entry_id AND je.tenant_id = jl.tenant_id
+			  JOIN ledger_accounts la ON la.id = jl.account_id AND la.tenant_id = jl.tenant_id
+			 WHERE jl.tenant_id = $1 AND je.source_type = 'PAYMENT' AND je.source_id = $2::uuid`,
+			s.tenantID, result.PaymentID).Scan(&inventoryDebit, &receivableCredit, &advanceCredit)
+	}); err != nil {
+		t.Fatalf("read in-kind journal: %v", err)
+	}
+	if money.New(inventoryDebit).StringFixed(2) != "2500.00" ||
+		money.New(receivableCredit).StringFixed(2) != "2000.00" ||
+		money.New(advanceCredit).StringFixed(2) != "500.00" {
+		t.Fatalf("in-kind journal inventory=%s receivable=%s advance=%s, want 2500/2000/500",
+			inventoryDebit, receivableCredit, advanceCredit)
 	}
 }
 

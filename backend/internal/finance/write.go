@@ -40,12 +40,14 @@ type InKindCreditResult struct {
 	VoteheadCode        string  `json:"votehead_code"`
 }
 
-// CreditStudentInvoiceForInKind credits one student's open invoice for a
-// boarding/lunch votehead with the cash equivalent of in-kind produce.
-// Unpaid invoices are preferred; partially paid invoices are credited
-// against the remaining balance. If the invoice would be overpaid, the
-// credit is capped at the outstanding balance.
+// CreditStudentInvoiceForInKind records the cash equivalent of in-kind produce
+// as a receipt funded by food inventory. It posts one journal through the
+// shared receipt allocator: debit food inventory, credit fee receivable for the
+// boarding/lunch fees it clears, and credit fees in advance for any excess.
+// The receipt never spills onto other voteheads. When the learner has no open
+// invoice, the whole value is held as a learner credit.
 func (h *Handler) CreditStudentInvoiceForInKind(
+	ctx context.Context,
 	tenantID string,
 	userID string,
 	studentID string,
@@ -53,10 +55,15 @@ func (h *Handler) CreditStudentInvoiceForInKind(
 	amount money.Decimal,
 	sourceRef string,
 ) (*InKindCreditResult, error) {
-	ctx := context.Background()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if !amount.IsPositive() {
+		return nil, errors.New("in-kind value must be greater than zero")
+	}
 	var result *InKindCreditResult
 
-	err := h.db.WithTenant(ctx, tenantID, userID, func(tx *db.Tx) error {
+	run := func(tx *sqlx.Tx) error {
 		// Resolve the votehead so the credit lands on the produce the school
 		// actually received, not just the largest bill on the account.
 		var voteheadID string
@@ -84,36 +91,12 @@ func (h *Handler) CreditStudentInvoiceForInKind(
 
 		var invoiceID, invoiceNumber, outstandingStr string
 		if err := tx.QueryRowContext(ctx, query, args...).Scan(&invoiceID, &invoiceNumber, &outstandingStr); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("no open invoice for student %s: %w", studentID, err)
-			}
-			return err
-		}
-
-		// In-kind produce never becomes cash credit, and it must not spill onto
-		// other voteheads: cap it at what this votehead still owes on the
-		// invoice, then at the invoice itself.
-		credit := amount
-		if voteheadID != "" {
-			var voteheadOutstanding string
-			if err := tx.QueryRowContext(ctx, `
-				SELECT COALESCE(SUM(v.outstanding), 0)::text
-				  FROM v_line_outstanding v
-				  JOIN invoice_lines l ON l.line_id = v.line_id AND l.tenant_id = v.tenant_id
-				  JOIN fee_categories fc ON fc.category_id = l.category_id
-				 WHERE v.tenant_id = $1 AND v.invoice_id = $2::uuid AND fc.votehead_id = $3::uuid`,
-				tenantID, invoiceID, voteheadID).Scan(&voteheadOutstanding); err != nil {
+			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if limit := money.New(voteheadOutstanding); credit.GreaterThan(limit) {
-				credit = limit
-			}
-		}
-		if outstanding := money.New(outstandingStr); credit.GreaterThan(outstanding) {
-			credit = outstanding
-		}
-		if !credit.IsPositive() {
-			return nil // this votehead is already fully cleared
+			// No open invoice to settle: the receipt becomes an unapplied
+			// learner credit, still backed by food inventory in the ledger.
+			invoiceID, invoiceNumber, outstandingStr = "", "", "0"
 		}
 
 		var paymentID string
@@ -121,7 +104,7 @@ func (h *Handler) CreditStudentInvoiceForInKind(
 			INSERT INTO payments (tenant_id, payment_reference, learner_id, source, amount, status, recorded_by)
 			VALUES ($1, $2, $3, 'IN_KIND_PRODUCE', $4::numeric, 'COMPLETED', NULLIF($5, '')::uuid)
 			RETURNING payment_id`,
-			tenantID, shortPaymentRef(sourceRef), studentID, credit.StringFixed(2), userID).Scan(&paymentID); err != nil {
+			tenantID, shortPaymentRef(sourceRef), studentID, amount.StringFixed(2), userID).Scan(&paymentID); err != nil {
 			return fmt.Errorf("create payment row: %w", err)
 		}
 
@@ -130,8 +113,9 @@ func (h *Handler) CreditStudentInvoiceForInKind(
 			UserID:        userID,
 			PaymentID:     paymentID,
 			LearnerID:     studentID,
-			Amount:        credit,
+			Amount:        amount,
 			HintVotehead:  voteheadID,
+			StrictHint:    true,
 			OnlyInvoiceID: invoiceID,
 			Rule:          AllocationPriority,
 			Reference:     shortPaymentRef(sourceRef),
@@ -141,20 +125,39 @@ func (h *Handler) CreditStudentInvoiceForInKind(
 		}
 
 		previous := money.New(outstandingStr)
+		newOutstanding := previous.Sub(outcome.Allocated)
+		if newOutstanding.IsNegative() {
+			newOutstanding = money.Zero()
+		}
 		result = &InKindCreditResult{
 			PaymentID:           paymentID,
 			InvoiceID:           invoiceID,
 			InvoiceNumber:       invoiceNumber,
 			PreviousOutstanding: previous.InexactFloat64(),
-			NewOutstanding:      previous.Sub(outcome.Allocated).InexactFloat64(),
+			NewOutstanding:      newOutstanding.InexactFloat64(),
 			VoteheadCode:        voteheadCode,
 		}
 		return nil
-	})
+	}
+
+	var err error
+	if tx := middleware.TxFromContext(ctx); tx != nil {
+		err = run(tx)
+	} else {
+		err = h.db.WithTenant(ctx, tenantID, userID, func(tx *db.Tx) error {
+			return run(tx.Tx)
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
 	return result, nil
+}
+
+// InKindPaymentReference is the payment reference an in-kind intake uses. Void
+// uses it to find and reverse the receipt that the intake created.
+func InKindPaymentReference(sourceRef string) string {
+	return shortPaymentRef(sourceRef)
 }
 
 func shortPaymentRef(sourceRef string) string {

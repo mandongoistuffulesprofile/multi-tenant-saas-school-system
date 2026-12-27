@@ -15,6 +15,9 @@ type Handler struct {
 }
 
 func NewHandler(service *Service, fin *finance.Handler) *Handler {
+	if fin != nil {
+		service.SetFinanceCrediter(fin)
+	}
 	return &Handler{service: service, fin: fin}
 }
 

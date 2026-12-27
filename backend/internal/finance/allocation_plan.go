@@ -48,8 +48,13 @@ type AllocationRequest struct {
 	// HintVotehead is the votehead parsed from an M-Pesa account reference or
 	// chosen by the bursar. An unknown hint is ignored, never an error.
 	HintVotehead string
-	Rule         AllocationRule
-	Lines        []LineState
+	// StrictHint keeps the receipt on the hinted votehead only: anything left
+	// after those lines are settled becomes prepayment instead of spilling onto
+	// other voteheads. Used for in-kind produce, which must stay on boarding or
+	// lunch fees.
+	StrictHint bool
+	Rule       AllocationRule
+	Lines      []LineState
 }
 
 // LineAllocation is one (receipt, line) settlement. Amount is always positive;
@@ -99,6 +104,7 @@ func PlanAllocation(req AllocationRequest) AllocationPlan {
 
 	// A votehead hint is satisfied first; an unresolvable hint changes nothing.
 	hint := strings.TrimSpace(req.HintVotehead)
+	strictHint := req.StrictHint && hint != ""
 	var hinted, rest []LineState
 	if hint == "" {
 		rest = usable
@@ -119,7 +125,7 @@ func PlanAllocation(req AllocationRequest) AllocationPlan {
 		allocations = append(allocations, batch...)
 		remaining = left
 	}
-	if remaining > 0 && len(rest) > 0 {
+	if remaining > 0 && !strictHint && len(rest) > 0 {
 		batch, left := allocateSubset(rest, remaining, rule)
 		allocations = append(allocations, batch...)
 		remaining = left

@@ -34,6 +34,9 @@ type ReceiptApplication struct {
 	LearnerID    string
 	Amount       money.Decimal
 	HintVotehead string
+	// StrictHint keeps the receipt on HintVotehead only and parks the rest as
+	// prepayment. In-kind produce uses it so it never pays unrelated voteheads.
+	StrictHint bool
 	// OnlyInvoiceID restricts the receipt to one invoice, for a bursar who
 	// picked a specific bill. Empty means the whole learner account.
 	OnlyInvoiceID string
@@ -106,6 +109,7 @@ func ApplyReceipt(ctx context.Context, q allocQueryer, app ReceiptApplication) (
 	plan := PlanAllocation(AllocationRequest{
 		Receipt:      app.Amount,
 		HintVotehead: app.HintVotehead,
+		StrictHint:   app.StrictHint,
 		Rule:         rule,
 		Lines:        lines,
 	})
@@ -487,10 +491,6 @@ func ReverseReceipt(ctx context.Context, q allocQueryer, tenantID, userID, payme
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if len(originals) == 0 {
-		return errors.New("no allocations to reverse for this receipt")
-	}
-
 	var spent int
 	if err := q.QueryRowContext(ctx, `
 		SELECT count(*) FROM credits
@@ -500,6 +500,22 @@ func ReverseReceipt(ctx context.Context, q allocQueryer, tenantID, userID, payme
 	}
 	if spent > 0 {
 		return errors.New("this receipt's prepayment has already been applied to other lines; reverse those applications first")
+	}
+	if len(originals) == 0 {
+		// A receipt that was entirely prepayment has no invoice allocation
+		// rows, only a credit to void. If there is no live credit either,
+		// there is nothing this reversal could undo.
+		var liveCredits int
+		if err := q.QueryRowContext(ctx, `
+			SELECT count(*) FROM credits
+			 WHERE tenant_id = $1 AND source_payment_id = $2::uuid
+			   AND status IN ('UNAPPLIED', 'PARTIALLY_APPLIED')`,
+			tenantID, paymentID).Scan(&liveCredits); err != nil {
+			return err
+		}
+		if liveCredits == 0 {
+			return errors.New("no allocations to reverse for this receipt")
+		}
 	}
 
 	byInvoice := make(map[string][]receiptAllocation)

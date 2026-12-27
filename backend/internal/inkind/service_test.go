@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 )
 
@@ -74,7 +75,9 @@ func TestIntakeRefusesAnItemWithNoRate(t *testing.T) {
 	}
 
 	ctx := middleware.WithTx(context.Background(), tx)
-	_, err := NewService(database).CreateIntake(ctx, tenantID, "", CreateIntakeLogRequest{
+	svc := NewService(database)
+	svc.SetFinanceCrediter(finance.NewHandler(finance.NewService(database)))
+	_, err := svc.CreateIntake(ctx, tenantID, "", CreateIntakeLogRequest{
 		StudentID:    learnerID,
 		IntakeNumber: "IK-NO-RATE",
 		Items:        []CreateIntakeItemRequest{{InventoryItemID: itemID, Quantity: 2}},
@@ -140,6 +143,7 @@ func TestIntakePostsADoubleEntryAndVoidReversesIt(t *testing.T) {
 	}
 
 	svc := NewService(database)
+	svc.SetFinanceCrediter(finance.NewHandler(finance.NewService(database)))
 
 	rateTx, rateCtx := inkindTenantTx(t, database, f.tenantID)
 	rate, err := svc.CreateRate(rateCtx, f.tenantID, "", CreateInKindRateRequest{
@@ -180,17 +184,28 @@ func TestIntakePostsADoubleEntryAndVoidReversesIt(t *testing.T) {
 	if cash != 100 {
 		t.Fatalf("cash equivalent %.2f for 5kg at 20/kg, want 100", cash)
 	}
+	// Finance posts one receipt journal for the intake: debit food inventory,
+	// credit fees in advance because this fixture learner has no invoice.
 	var debit, credit float64
 	if err := intakeTx.QueryRow(
 		`SELECT COALESCE(SUM(jl.debit), 0)::float8, COALESCE(SUM(jl.credit), 0)::float8
 		   FROM journal_lines jl
 		   JOIN journal_entries je ON je.id = jl.entry_id AND je.tenant_id = jl.tenant_id
-		  WHERE jl.tenant_id = $1 AND je.source_type = 'IN_KIND_INTAKE' AND je.source_id = $2`,
-		f.tenantID, intake.ID).Scan(&debit, &credit); err != nil {
-		t.Fatalf("read journal lines: %v", err)
+		  WHERE jl.tenant_id = $1 AND je.source_type = 'PAYMENT'`,
+		f.tenantID).Scan(&debit, &credit); err != nil {
+		t.Fatalf("read payment journal lines: %v", err)
 	}
 	if debit != 100 || credit != 100 {
-		t.Fatalf("journal debit %.2f credit %.2f, want 100/100", debit, credit)
+		t.Fatalf("payment journal debit %.2f credit %.2f, want 100/100", debit, credit)
+	}
+	var intakeJournals int
+	if err := intakeTx.QueryRow(
+		`SELECT COUNT(*) FROM journal_entries WHERE tenant_id = $1 AND source_type = 'IN_KIND_INTAKE'`,
+		f.tenantID).Scan(&intakeJournals); err != nil {
+		t.Fatalf("count in-kind journals: %v", err)
+	}
+	if intakeJournals != 0 {
+		t.Fatalf("intake posted %d extra IN_KIND_INTAKE journal(s); finance owns the posting", intakeJournals)
 	}
 	if err := intakeTx.Commit(); err != nil {
 		t.Fatalf("commit intake: %v", err)
@@ -218,7 +233,7 @@ func TestIntakePostsADoubleEntryAndVoidReversesIt(t *testing.T) {
 		`SELECT COALESCE(SUM(jl.debit), 0)::float8, COALESCE(SUM(jl.credit), 0)::float8
 		   FROM journal_lines jl
 		   JOIN journal_entries je ON je.id = jl.entry_id AND je.tenant_id = jl.tenant_id
-		  WHERE jl.tenant_id = $1 AND je.source_type = 'IN_KIND_VOID'`, f.tenantID).Scan(&reversalDebit, &reversalCredit); err != nil {
+		  WHERE jl.tenant_id = $1 AND je.source_type = 'PAYMENT_REVERSAL'`, f.tenantID).Scan(&reversalDebit, &reversalCredit); err != nil {
 		t.Fatalf("read reversal lines: %v", err)
 	}
 	if reversalDebit != 100 || reversalCredit != 100 {

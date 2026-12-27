@@ -416,20 +416,23 @@ func (s *Service) SetFinanceCrediter(f *finance.Handler) {
 }
 
 func (s *Service) creditStudentInvoiceForInKind(
+	ctx context.Context,
 	tenantID, userID, studentID, intakeNumber string,
 	sourceType string,
 	amount money.Decimal,
-) {
+) error {
 	voteheadCode := "BOARDING_PRODUCE"
 	if strings.EqualFold(sourceType, "LUNCH") || strings.EqualFold(sourceType, "FOOD") {
 		voteheadCode = "LUNCH_PRODUCE"
 	}
 
-	if s.fin != nil {
-		_, _ = s.fin.CreditStudentInvoiceForInKind(
-			tenantID, userID, studentID, voteheadCode, amount, intakeNumber,
-		)
+	if s.fin == nil {
+		return errors.New("finance ledger is not configured for in-kind intake")
 	}
+	_, err := s.fin.CreditStudentInvoiceForInKind(
+		ctx, tenantID, userID, studentID, voteheadCode, amount, intakeNumber,
+	)
+	return err
 }
 
 func (s *Service) GetIntake(ctx context.Context, tenantID, logID string) (*InKindIntakeLog, error) {
@@ -532,55 +535,6 @@ func (s *Service) CreateIntake(ctx context.Context, tenantID, userID string, req
 		}
 	}
 
-	// Create journal entry (double-entry): debit inventory asset, credit student fee receivable
-	var entryID string
-	err = tx.QueryRow(
-		`INSERT INTO journal_entries (tenant_id, entry_date, source_type, source_id, memo, created_by)
-		 VALUES ($1, CURRENT_TIMESTAMP, 'IN_KIND_INTAKE', $2, $3, $4)
-		 RETURNING id`,
-		tenantID, l.ID, "In-kind intake "+req.IntakeNumber, nullIfEmpty(userID),
-	).Scan(&entryID)
-	if err != nil {
-		return nil, fmt.Errorf("insert journal entry: %w", err)
-	}
-
-	// Debit: Central Food Inventory asset account
-	// Credit: student fee receivable (Boarding votehead)
-	// For simplicity, we create two lines. In production, look up account IDs.
-	// Line 1: Debit inventory (asset +)
-	// The INSERT ... SELECT writes nothing when the chart of accounts is missing
-	// the code, which used to leave an entry with no lines and no error. A
-	// half-posted intake is worse than a refused one, so check that a line landed.
-	debitRes, err := tx.Exec(
-		// Every parameter is cast: an untyped parameter in the SELECT list of an
-		// INSERT ... SELECT is resolved as text, which then conflicts with the
-		// varchar column it is compared to in the WHERE clause.
-		`INSERT INTO journal_lines (tenant_id, entry_id, account_id, student_id, debit, credit)
-		 SELECT $1::varchar, $2::uuid, la.id, $3::uuid, $4::numeric, 0::numeric
-		 FROM ledger_accounts la WHERE la.tenant_id = $1::varchar AND la.code = 'INV_FOOD' LIMIT 1`,
-		tenantID, entryID, req.StudentID, totalValue.StringFixed(2),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("debit journal line: %w", err)
-	}
-	if n, _ := debitRes.RowsAffected(); n == 0 {
-		return nil, errors.New("chart of accounts has no INV_FOOD account to debit")
-	}
-
-	// Line 2: Credit student fee receivable (liability -)
-	creditRes, err := tx.Exec(
-		`INSERT INTO journal_lines (tenant_id, entry_id, account_id, student_id, debit, credit)
-		 SELECT $1::varchar, $2::uuid, la.id, $3::uuid, 0::numeric, $4::numeric
-		 FROM ledger_accounts la WHERE la.tenant_id = $1::varchar AND la.code = 'FEE_RECEIVABLE' LIMIT 1`,
-		tenantID, entryID, req.StudentID, totalValue.StringFixed(2),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("credit journal line: %w", err)
-	}
-	if n, _ := creditRes.RowsAffected(); n == 0 {
-		return nil, errors.New("chart of accounts has no FEE_RECEIVABLE account to credit")
-	}
-
 	// Queue the SMS receipt to the primary payer's guardian.
 	//
 	// This used to write notification_outbox, a table that does not exist, and
@@ -607,12 +561,15 @@ func (s *Service) CreateIntake(ctx context.Context, tenantID, userID string, req
 		return nil, fmt.Errorf("queue intake receipt: %w", err)
 	}
 
-	// Credit the student's invoice for the cash equivalent of the produce.
-	// This clears the learner's boarding/lunch balance in the same transaction.
-	s.creditStudentInvoiceForInKind(
-		tenantID, userID, req.StudentID, req.IntakeNumber, "IN_KIND",
+	// Credit the student's account for the cash equivalent of the produce.
+	// Finance posts the single journal for this receipt in the same transaction:
+	// debit food inventory, credit fee receivable or fees in advance.
+	if err := s.creditStudentInvoiceForInKind(
+		ctx, tenantID, userID, req.StudentID, req.IntakeNumber, "IN_KIND",
 		totalValue,
-	)
+	); err != nil {
+		return nil, fmt.Errorf("credit student invoice: %w", err)
+	}
 
 	return &l, nil
 }
@@ -700,33 +657,47 @@ func (s *Service) VoidIntake(ctx context.Context, tenantID, userID, logID, reaso
 		}
 	}
 
-	// Create reversing journal entry
-	var originalEntryID string
+	// Reverse the finance side of the intake: the receipt journal, the
+	// invoice allocations and any unspent learner credit. Intakes recorded
+	// before finance owned the posting have an IN_KIND_INTAKE entry and no
+	// payment, so keep the direct reversal as a fallback for those rows.
+	var paymentID string
 	_ = tx.QueryRow(
-		`SELECT id FROM journal_entries WHERE tenant_id = $1 AND source_type = 'IN_KIND_INTAKE' AND source_id = $2 LIMIT 1`,
-		tenantID, logID,
-	).Scan(&originalEntryID)
-
-	var reversalEntryID string
-	err = tx.QueryRow(
-		`INSERT INTO journal_entries (tenant_id, entry_date, source_type, source_id, memo, reverses_entry_id, created_by)
-		 VALUES ($1, CURRENT_TIMESTAMP, 'IN_KIND_VOID', $2, $3, $4, $5)
-		 RETURNING id`,
-		tenantID, logID, "Void of intake "+l.IntakeNumber, nullIfEmpty(originalEntryID), nullIfEmpty(userID),
-	).Scan(&reversalEntryID)
-	if err != nil {
-		return nil, err
-	}
-
-	// Reverse lines: swap debit/credit
-	_, err = tx.Exec(
-		`INSERT INTO journal_lines (tenant_id, entry_id, account_id, student_id, debit, credit)
-		 SELECT tenant_id, $1::uuid, account_id, student_id, credit, debit
-		 FROM journal_lines WHERE tenant_id = $2::varchar AND entry_id = $3::uuid`,
-		reversalEntryID, tenantID, originalEntryID,
-	)
-	if err != nil {
-		return nil, err
+		`SELECT payment_id FROM payments
+		  WHERE tenant_id = $1 AND source = 'IN_KIND_PRODUCE' AND payment_reference = $2
+		  ORDER BY created_at DESC LIMIT 1`,
+		tenantID, finance.InKindPaymentReference(l.IntakeNumber),
+	).Scan(&paymentID)
+	if paymentID != "" {
+		if err := finance.ReverseReceipt(ctx, tx, tenantID, userID, paymentID, "in-kind intake voided: "+reason); err != nil {
+			return nil, err
+		}
+	} else {
+		var originalEntryID string
+		_ = tx.QueryRow(
+			`SELECT id FROM journal_entries WHERE tenant_id = $1 AND source_type = 'IN_KIND_INTAKE' AND source_id = $2 LIMIT 1`,
+			tenantID, logID,
+		).Scan(&originalEntryID)
+		if originalEntryID != "" {
+			var reversalEntryID string
+			err = tx.QueryRow(
+				`INSERT INTO journal_entries (tenant_id, entry_date, source_type, source_id, memo, reverses_entry_id, created_by)
+				 VALUES ($1, CURRENT_TIMESTAMP, 'IN_KIND_VOID', $2, $3, $4, $5)
+				 RETURNING id`,
+				tenantID, logID, "Void of intake "+l.IntakeNumber, nullIfEmpty(originalEntryID), nullIfEmpty(userID),
+			).Scan(&reversalEntryID)
+			if err != nil {
+				return nil, err
+			}
+			if _, err = tx.Exec(
+				`INSERT INTO journal_lines (tenant_id, entry_id, account_id, student_id, debit, credit)
+				 SELECT tenant_id, $1::uuid, account_id, student_id, credit, debit
+				 FROM journal_lines WHERE tenant_id = $2::varchar AND entry_id = $3::uuid`,
+				reversalEntryID, tenantID, originalEntryID,
+			); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	// Mark intake as voided
