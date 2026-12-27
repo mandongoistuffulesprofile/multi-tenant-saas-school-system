@@ -94,17 +94,18 @@ type ReadinessCheck struct {
 // SetupSchool is the school-profile slice the setup wizard edits and echoes
 // back in its header and review step.
 type SetupSchool struct {
-	SchoolName  string `json:"school_name"`
-	Subdomain   string `json:"subdomain"`
-	SchoolType  string `json:"school_type"`
-	FundingMode string `json:"funding_mode"`
-	County      string `json:"county"`
-	SubCounty   string `json:"sub_county"`
-	Address     string `json:"address"`
-	NemisCode   string `json:"nemis_code"`
-	KemisCode   string `json:"kemis_code"`
-	KnecCode    string `json:"knec_code"`
-	Status      string `json:"status"`
+	SchoolName   string `json:"school_name"`
+	Subdomain    string `json:"subdomain"`
+	SchoolType   string `json:"school_type"`
+	FundingMode  string `json:"funding_mode"`
+	County       string `json:"county"`
+	SubCounty    string `json:"sub_county"`
+	Address      string `json:"address"`
+	NemisCode    string `json:"nemis_code"`
+	KemisCode    string `json:"kemis_code"`
+	KnecCode     string `json:"knec_code"`
+	Status       string `json:"status"`
+	HostsJunior  bool   `json:"hosts_junior"`
 }
 
 // SetupGrade is a row of the global grades reference table. The structure and
@@ -255,11 +256,11 @@ func (h *Handler) setupSchool(ctx context.Context, tenantID string) (*SetupSchoo
 		`SELECT COALESCE(school_name,''), COALESCE(subdomain,''), COALESCE(school_type,''),
 		        COALESCE(funding_mode,''), COALESCE(county,''), COALESCE(sub_county,''),
 		        COALESCE(address,''), COALESCE(nemis_code,''), COALESCE(kemis_code,''),
-		        COALESCE(knec_code,''), COALESCE(status,'')
+		        COALESCE(knec_code,''), COALESCE(status,''), COALESCE(hosts_junior,false)
 		 FROM schools WHERE tenant_id = $1`, tenantID).
 		Scan(&school.SchoolName, &school.Subdomain, &school.SchoolType, &school.FundingMode,
 			&school.County, &school.SubCounty, &school.Address, &school.NemisCode,
-			&school.KemisCode, &school.KnecCode, &school.Status)
+			&school.KemisCode, &school.KnecCode, &school.Status, &school.HostsJunior)
 	if err != nil {
 		return nil, err
 	}
@@ -539,6 +540,16 @@ func (h *Handler) SetupProfile(c *gin.Context) {
 	for k, v := range req {
 		if !allowed[k] {
 			continue
+		}
+		if k == "hosts_junior" {
+			switch val := v.(type) {
+			case bool:
+				v = val
+			case string:
+				v = strings.EqualFold(strings.TrimSpace(val), "true")
+			default:
+				v = false
+			}
 		}
 		if k == "nemis_code" {
 			if s, ok := v.(string); ok {

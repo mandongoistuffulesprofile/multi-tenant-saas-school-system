@@ -129,6 +129,7 @@ type Profile = {
   nemis_code: string;
   kemis_code: string;
   knec_code: string;
+  hosts_junior: string;
 };
 
 type Calendar = {
@@ -429,6 +430,7 @@ export default function TenantSetupPage() {
     nemis_code: "",
     kemis_code: "",
     knec_code: "",
+    hosts_junior: "false",
   });
 
   // The crumb for /platform/tenants/:id otherwise reads "Details". Name it with
@@ -480,6 +482,7 @@ export default function TenantSetupPage() {
       nemis_code: school.nemis_code || "",
       kemis_code: school.kemis_code || "",
       knec_code: school.knec_code || "",
+      hosts_junior: String(school.hosts_junior) === "true" ? "true" : "false",
     });
 
     const draft = (payload?.onboarding?.draft || {}) as Record<string, unknown>;
@@ -1343,6 +1346,20 @@ export default function TenantSetupPage() {
                 }}
               />
             </div>
+            <SelectField
+              label="Hosts Junior School (G7–G9)"
+              value={profile.hosts_junior}
+              options={[
+                { value: "true", label: "Yes — comprehensive school includes Grade 7 to 9" },
+                { value: "false", label: "No — primary school only (PP1–G6)" },
+              ]}
+              onChange={(value) => {
+                setProfile({ ...profile, hosts_junior: value });
+                touch("profile");
+              }}
+              helper="Enable this if the school runs Grade 7–9 in the same institution."
+            />
+
             <Input
               label="Physical address"
               value={profile.address}
@@ -1586,14 +1603,22 @@ export default function TenantSetupPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => applyGradePreset(["JUNIOR_SCHOOL"])}
+                  onClick={() => {
+                    applyGradePreset(["JUNIOR_SCHOOL"]);
+                    setProfile((p) => ({ ...p, hosts_junior: "true" }));
+                    touch("profile");
+                  }}
                 >
                   Junior School (G7–G9)
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => applyGradePreset(["ECDE", "LOWER_PRIMARY", "UPPER_PRIMARY", "JUNIOR_SCHOOL"])}
+                  onClick={() => {
+                    applyGradePreset(["ECDE", "LOWER_PRIMARY", "UPPER_PRIMARY", "JUNIOR_SCHOOL"]);
+                    setProfile((p) => ({ ...p, hosts_junior: "true" }));
+                    touch("profile");
+                  }}
                 >
                   Comprehensive (PP1–G9)
                 </Button>
