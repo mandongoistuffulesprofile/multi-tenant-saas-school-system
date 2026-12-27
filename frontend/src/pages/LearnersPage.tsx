@@ -283,6 +283,20 @@ export default function LearnersPage() {
         setGradeIdByLabel(map);
         if (labels.length) {
           setGradeOptions(labels);
+          const nextGrade = labels[0];
+          const gradeId = map[nextGrade];
+          const applicable = new Set(
+            Array.isArray(structs)
+              ? (structs as any[]).filter((s) => !gradeId || s.grade_id === gradeId).map((s: any) => s.category_id)
+              : [],
+          );
+          const nextChecks: Record<string, boolean> = {};
+          list.forEach((c: FeeCategory) => {
+            if (applicable.size === 0 || applicable.has(c.category_id)) {
+              nextChecks[c.category_id] = Boolean(c.is_tuition);
+            }
+          });
+          setFeeChecks(nextChecks);
           setForm((f) => (labels.includes(f.grade_label) ? f : { ...f, grade_label: labels[0] }));
         }
       }
@@ -580,6 +594,23 @@ export default function LearnersPage() {
   };
   const availableCategories = categories.filter((c) => Boolean(structureForCategory(c.category_id)));
 
+  // Auto-fetch the fee categories that actually have a fee structure for the
+  // selected grade, so the wizard never offers (or silently skips) options
+  // that cannot be saved for that grade.
+  const defaultFeeChecksForGrade = (gradeLabel: string): Record<string, boolean> => {
+    const gradeId = gradeIdByLabel[gradeLabel];
+    const applicable = new Set(
+      structures.filter((s) => !gradeId || s.grade_id === gradeId).map((s) => s.category_id),
+    );
+    const next: Record<string, boolean> = {};
+    categories.forEach((c) => {
+      if (applicable.has(c.category_id) || !gradeId) {
+        next[c.category_id] = Boolean(c.is_tuition);
+      }
+    });
+    return next;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -662,8 +693,8 @@ export default function LearnersPage() {
       setIsEditMode(false);
       setEditingLearner(null);
       resetWizard();
-      const r = await api.get<Learner[]>("/learners").catch(() => null);
-      if (r) setLearners(Array.isArray(r.data) ? r.data : []);
+      setPage(1);
+      loadLearners(1).catch(() => undefined);
     } catch (err) {
       toast(apiErrorMessage(err, "Failed to save learner"), { type: "error" });
     } finally {
@@ -1149,7 +1180,15 @@ export default function LearnersPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label={t("grade")}>
-                  <select className="input-field" value={form.grade_label} onChange={(e) => setForm({ ...form, grade_label: e.target.value })}>
+                  <select
+                    className="input-field"
+                    value={form.grade_label}
+                    onChange={(e) => {
+                      const nextGrade = e.target.value;
+                      setForm({ ...form, grade_label: nextGrade });
+                      setFeeChecks(defaultFeeChecksForGrade(nextGrade));
+                    }}
+                  >
                     {gradeOptions.map((g) => <option key={g} value={g}>{g}</option>)}
                   </select>
                 </FormField>
