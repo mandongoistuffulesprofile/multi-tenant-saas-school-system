@@ -316,6 +316,17 @@ func (w *ReconcileWorker) RunOnce(ctx context.Context) (int, error) {
 	}
 	defer tx.Rollback()
 
+	// Fail fast with a clear message if the migration that creates the
+	// reconciliation read model has not run yet, instead of spamming every
+	// tenant with "relation does not exist".
+	var viewName sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('public.v_allocation_reconciliation')::text`).Scan(&viewName); err != nil {
+		return 0, fmt.Errorf("check reconciliation view: %w", err)
+	}
+	if !viewName.Valid || viewName.String == "" {
+		return 0, fmt.Errorf("v_allocation_reconciliation is missing; apply migration 0087_finance_allocation_ledger.sql")
+	}
+
 	// The worker needs to see every tenant to enumerate them, exactly as the
 	// M-Pesa worker does; each tenant's findings are then evaluated with that
 	// tenant's RLS context set.
@@ -345,14 +356,17 @@ func (w *ReconcileWorker) RunOnce(ctx context.Context) (int, error) {
 	total := 0
 	for _, tenantID := range tenants {
 		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.current_tenant_id', $1, true)", tenantID); err != nil {
-			return total, err
+			w.logger.Error("reconciliation tenant context failed", "tenant", tenantID, "error", err)
+			continue
 		}
 		findings, err := ReconcileTenant(ctx, tx, tenantID)
 		if err != nil {
-			return total, fmt.Errorf("tenant %s: %w", tenantID, err)
+			w.logger.Error("reconciliation failed for tenant", "tenant", tenantID, "error", err)
+			continue
 		}
 		if err := RecordFindings(ctx, tx, tenantID, runID, findings); err != nil {
-			return total, fmt.Errorf("tenant %s: %w", tenantID, err)
+			w.logger.Error("reconciliation findings not recorded", "tenant", tenantID, "error", err)
+			continue
 		}
 		total += len(findings)
 	}

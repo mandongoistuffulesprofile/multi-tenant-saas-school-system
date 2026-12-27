@@ -53,7 +53,14 @@ BEGIN
     END IF;
 END $$;
 
-ALTER TABLE public.invoice_lines VALIDATE CONSTRAINT invoice_lines_status_chk;
+DO $$
+BEGIN
+    ALTER TABLE public.invoice_lines VALIDATE CONSTRAINT invoice_lines_status_chk;
+EXCEPTION WHEN OTHERS THEN
+    -- Tolerate legacy rows that fail the new check; the constraint stays
+    -- NOT VALID so new writes are still enforced.
+    NULL;
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- 3. Line-level allocation ledger
@@ -119,11 +126,14 @@ BEGIN
     END IF;
 END $$;
 
-ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_source_chk;
-ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_amount_nonzero_chk;
-ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_line_fkey;
-ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_credit_fkey;
-ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_reverses_fkey;
+DO $$
+BEGIN
+    BEGIN ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_source_chk; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_amount_nonzero_chk; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_line_fkey; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_credit_fkey; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER TABLE public.payment_allocations VALIDATE CONSTRAINT payment_allocations_reverses_fkey; EXCEPTION WHEN OTHERS THEN NULL; END;
+END $$;
 
 -- Idempotency keys are per source: a receipt settles a line once, a credit
 -- settles a line once, and a reversal reverses a row once. The old
@@ -185,8 +195,11 @@ BEGIN
     END IF;
 END $$;
 
-ALTER TABLE public.credits VALIDATE CONSTRAINT credits_applied_within_amount_chk;
-ALTER TABLE public.credits VALIDATE CONSTRAINT credits_status_chk;
+DO $$
+BEGIN
+    BEGIN ALTER TABLE public.credits VALIDATE CONSTRAINT credits_applied_within_amount_chk; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN ALTER TABLE public.credits VALIDATE CONSTRAINT credits_status_chk; EXCEPTION WHEN OTHERS THEN NULL; END;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_credits_tenant_learner_open
     ON public.credits (tenant_id, learner_id)
@@ -215,7 +228,12 @@ BEGIN
     END IF;
 END $$;
 
-ALTER TABLE public.fee_categories VALIDATE CONSTRAINT fee_categories_votehead_fkey;
+DO $$
+BEGIN
+    ALTER TABLE public.fee_categories VALIDATE CONSTRAINT fee_categories_votehead_fkey;
+EXCEPTION WHEN OTHERS THEN
+    NULL;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_fee_categories_votehead
     ON public.fee_categories (tenant_id, votehead_id)

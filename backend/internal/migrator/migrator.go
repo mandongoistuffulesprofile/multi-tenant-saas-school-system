@@ -55,6 +55,14 @@ var repairedChecksums = map[string][]string{
 	"0062_staff_profiles_tenant_scope.sql": {
 		"0757890ada53940a277c13564a298a352abfe9262d9896e95250a0526a45e1b3",
 	},
+	// 0087 originally validated new constraints against all existing rows, which
+	// could fail on legacy data and abort the whole migration (leaving the
+	// allocation reconciliation view missing). Constraints are now validated
+	// best-effort (NOT VALID retained), so a database that recorded the old
+	// 0087 checksum adopts the corrected file without re-running it.
+	"0087_finance_allocation_ledger.sql": {
+		"ac655f778f2fd114decac9eaf3ca264a354635387b03ba5cf5a981da98b285aa",
+	},
 	// 0088 first reused staff_profiles.employment_status (TSC/BOM from 0068)
 	// for the ACTIVE/SUSPENDED/LEFT staff status. 0092 moves that state to
 	// staff_status and restores the TSC/BOM constraint, so a database that
