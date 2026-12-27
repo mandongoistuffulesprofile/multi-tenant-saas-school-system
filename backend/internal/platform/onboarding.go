@@ -1104,6 +1104,16 @@ func (h *Handler) SetupSeeds(c *gin.Context) {
 			last, _ := st["last_name"].(string)
 			phone, _ := st["phone_number"].(string)
 			email, _ := st["email"].(string)
+			role, _ := st["role"].(string)
+			role = strings.ToUpper(strings.TrimSpace(role))
+			if role == "" {
+				role = "TEACHER"
+			}
+			switch role {
+			case "HEAD", "DEPUTY", "BURSAR", "CLERK", "TEACHER":
+			default:
+				role = "TEACHER"
+			}
 			if strings.TrimSpace(first) == "" || strings.TrimSpace(last) == "" {
 				continue
 			}
@@ -1123,7 +1133,7 @@ func (h *Handler) SetupSeeds(c *gin.Context) {
 			if uid == "" {
 				continue
 			}
-			if _, err := tx.ExecContext(c.Request.Context(), `INSERT INTO tenant_memberships (user_id, tenant_id, role, status) VALUES ($1,$2,'TEACHER','ACTIVE') ON CONFLICT DO NOTHING`, uid, tenantID); err != nil {
+			if _, err := tx.ExecContext(c.Request.Context(), `INSERT INTO tenant_memberships (user_id, tenant_id, role, status) VALUES ($1,$2,$3,'ACTIVE') ON CONFLICT DO NOTHING`, uid, tenantID, role); err != nil {
 				return err
 			}
 			// The name lives on the account. The wizard's handoff list has to name

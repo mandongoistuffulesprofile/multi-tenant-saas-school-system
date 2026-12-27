@@ -98,6 +98,7 @@ type StaffRow = {
   last_name: string;
   phone: string;
   email: string;
+  role: string;
 };
 
 type LearnerRow = {
@@ -267,6 +268,7 @@ const emptyStaffRow = (): StaffRow => ({
   last_name: "",
   phone: "",
   email: "",
+  role: "TEACHER",
 });
 
 const emptyLearnerRow = (): LearnerRow => ({
@@ -604,7 +606,7 @@ export default function TenantSetupPage() {
       });
     }
 
-    const seeds = draft.seeds as { staff?: { first_name?: string; last_name?: string; phone_number?: string; email?: string }[]; learners?: { first_name?: string; last_name?: string; admission_number?: string }[] } | undefined;
+    const seeds = draft.seeds as { staff?: { first_name?: string; last_name?: string; phone_number?: string; email?: string; role?: string }[]; learners?: { first_name?: string; last_name?: string; admission_number?: string }[] } | undefined;
     if (seeds && typeof seeds === "object") {
       const staff: StaffRow[] = (Array.isArray(seeds.staff) ? seeds.staff : []).map((s) => ({
         id: newId(),
@@ -612,6 +614,7 @@ export default function TenantSetupPage() {
         last_name: s.last_name || "",
         phone: s.phone_number || "",
         email: s.email || "",
+        role: (s.role || "TEACHER").toUpperCase(),
       }));
       const learners: LearnerRow[] = (Array.isArray(seeds.learners) ? seeds.learners : []).map((l) => ({
         id: newId(),
@@ -1190,6 +1193,7 @@ export default function TenantSetupPage() {
       last_name: r.last_name.trim(),
       phone_number: normalizePhone(r.phone),
       email: r.email.trim(),
+      role: r.role || "TEACHER",
     }));
     const learners = validLearnerRows.map((r) => ({
       first_name: r.first_name.trim(),
@@ -2037,9 +2041,10 @@ export default function TenantSetupPage() {
                 </div>
                 <span className="text-[13px] text-slate-500">{validStaffRows.length} row(s)</span>
               </div>
-              <div className="hidden gap-2 text-[13px] font-medium text-slate-600 sm:grid sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+              <div className="hidden gap-2 text-[13px] font-medium text-slate-600 sm:grid sm:grid-cols-[1fr_1fr_110px_1fr_1fr_auto]">
                 <span>First name</span>
                 <span>Last name</span>
+                <span>Role</span>
                 <span>Phone</span>
                 <span>Email (optional)</span>
                 <span />
@@ -2050,7 +2055,7 @@ export default function TenantSetupPage() {
                   errs.length > 0 && (row.first_name || row.last_name || row.phone || row.email);
                 return (
                   <div key={row.id} className="rounded-xl border border-slate-200 p-3">
-                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-center">
+                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_110px_1fr_1fr_auto] sm:items-center">
                       <Input
                         aria-label={`Staff ${index + 1} first name`}
                         value={row.first_name}
@@ -2073,6 +2078,23 @@ export default function TenantSetupPage() {
                           touch("seeds");
                         }}
                       />
+                      <select
+                        aria-label={`Staff ${index + 1} role`}
+                        className="input-field"
+                        value={row.role || "TEACHER"}
+                        onChange={(e) => {
+                          const next = [...staffRows];
+                          next[index] = { ...row, role: e.target.value };
+                          setStaffRows(next);
+                          touch("seeds");
+                        }}
+                      >
+                        <option value="TEACHER">Teacher</option>
+                        <option value="BURSAR">Bursar</option>
+                        <option value="CLERK">Clerk</option>
+                        <option value="DEPUTY">Deputy</option>
+                        <option value="HEAD">Head</option>
+                      </select>
                       <Input
                         aria-label={`Staff ${index + 1} phone`}
                         value={row.phone}
