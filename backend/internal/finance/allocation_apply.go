@@ -37,6 +37,10 @@ type ReceiptApplication struct {
 	// StrictHint keeps the receipt on HintVotehead only and parks the rest as
 	// prepayment. In-kind produce uses it so it never pays unrelated voteheads.
 	StrictHint bool
+	// HoldAsCredit parks the whole receipt as fees in advance without paying
+	// any invoice. A transaction flagged for refund uses it so the money stays
+	// available for the refund instead of settling bills first.
+	HoldAsCredit bool
 	// OnlyInvoiceID restricts the receipt to one invoice, for a bursar who
 	// picked a specific bill. Empty means the whole learner account.
 	OnlyInvoiceID string
@@ -79,6 +83,21 @@ func ApplyReceipt(ctx context.Context, q allocQueryer, app ReceiptApplication) (
 	rule := app.Rule
 	if rule != AllocationProRata {
 		rule = AllocationPriority
+	}
+
+	if app.HoldAsCredit {
+		if err := recordPrepaymentCredit(ctx, q, app, app.Amount); err != nil {
+			return nil, err
+		}
+		if err := postPaymentJournal(ctx, q, app.TenantID, app.PaymentID, app.UserID, app.LearnerID,
+			app.Amount, money.Zero(), app.Amount, ""); err != nil {
+			return nil, err
+		}
+		return &ReceiptOutcome{
+			Allocated:   money.Zero(),
+			Prepayment:  app.Amount,
+			Allocations: nil,
+		}, nil
 	}
 
 	invoices, err := lockOpenInvoices(ctx, q, app.TenantID, app.LearnerID, app.OnlyInvoiceID)

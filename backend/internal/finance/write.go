@@ -759,11 +759,13 @@ func (h *Handler) FlagRefundForReconciliation(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 
-	var learnerID string
-	var amountStr string
+	var billRef, msisdn, amountStr, status string
+	// Lock the transaction so two clerks cannot flag the same money twice.
 	err := tx.QueryRow(
-		`SELECT COALESCE(bill_ref, ''), amount::text FROM mpesa_transactions WHERE trans_id = $1 AND tenant_id = $2`,
-		transactionID, tenantID).Scan(&learnerID, &amountStr)
+		`SELECT COALESCE(bill_ref, ''), COALESCE(msisdn_masked, ''), amount::text, status
+		   FROM mpesa_transactions
+		  WHERE trans_id = $1 AND tenant_id = $2 FOR UPDATE`,
+		transactionID, tenantID).Scan(&billRef, &msisdn, &amountStr, &status)
 	if err == sql.ErrNoRows {
 		validation.NotFound(c, "Transaction not found")
 		return
@@ -772,21 +774,27 @@ func (h *Handler) FlagRefundForReconciliation(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
+	if status == "REFUND_FLAGGED" {
+		validation.Conflict(c, "Transaction is already flagged for a refund")
+		return
+	}
 
 	amount := money.New(amountStr)
 
-	// The refund references a payment row, so make sure one exists for this
-	// transaction before raising the refund.
+	// Find or create the receipt for this transaction. If no receipt exists yet,
+	// record the whole amount as a fee-in-advance credit (with its journal)
+	// instead of settling invoices, so the credit can back the refund.
 	var paymentID string
 	err = tx.QueryRow(
 		`SELECT payment_id FROM payments WHERE tenant_id = $1 AND mpesa_trans_id = $2 LIMIT 1`,
 		tenantID, transactionID).Scan(&paymentID)
 	if err == sql.ErrNoRows {
-		resolvedLearner := learnerID
-		if resolvedLearner == "" {
+		accountRef, _ := ResolveReferenceHint(c.Request.Context(), tx, tenantID, billRef)
+		resolvedLearner := ""
+		if accountRef != "" {
 			_ = tx.QueryRow(
 				`SELECT learner_id FROM learners WHERE tenant_id = $1 AND admission_number = $2`,
-				tenantID, learnerID).Scan(&resolvedLearner)
+				tenantID, accountRef).Scan(&resolvedLearner)
 		}
 		if resolvedLearner == "" {
 			validation.BadRequest(c, "Invalid request", []validation.FieldError{
@@ -803,18 +811,68 @@ func (h *Handler) FlagRefundForReconciliation(c *gin.Context) {
 			validation.DBError(c, err)
 			return
 		}
+		if _, err := ApplyReceipt(c.Request.Context(), tx, ReceiptApplication{
+			TenantID:     tenantID,
+			UserID:       userID,
+			PaymentID:    paymentID,
+			LearnerID:    resolvedLearner,
+			Amount:       amount,
+			HoldAsCredit: true,
+			Rule:         AllocationPriority,
+			Reference:    "MPESA-" + shortID(transactionID),
+		}); err != nil {
+			validation.DBError(c, err)
+			return
+		}
 	} else if err != nil {
 		validation.DBError(c, err)
 		return
 	}
 
-	var refundID string
+	// The refund workflow reserves and pays out a learner credit, so locate the
+	// unapplied credit that this receipt created. Fully allocated receipts must
+	// be reversed or adjusted instead of refunded.
+	var creditID, creditAmount, applied, refunded, reserved string
 	err = tx.QueryRow(
-		`INSERT INTO refunds (tenant_id, payment_id, amount, reason, status, created_by)
-		 VALUES ($1, $2, $3::numeric, $4, 'PENDING', $5) RETURNING refund_id`,
-		tenantID, paymentID, amount.StringFixed(2), req.Reason, nullableString(userID)).Scan(&refundID)
+		`SELECT c.credit_id::text, c.amount::text, c.applied_amount::text, c.refunded_amount::text,
+		        COALESCE((SELECT SUM(r.amount) FROM refunds r
+		                   WHERE r.tenant_id = c.tenant_id AND r.credit_id = c.credit_id
+		                     AND r.status IN ('PENDING', 'APPROVED')), 0)::text
+		   FROM credits c
+		  WHERE c.tenant_id = $1 AND c.source_payment_id = $2::uuid
+		    AND c.status IN ('UNAPPLIED', 'PARTIALLY_APPLIED')
+		  ORDER BY c.created_at LIMIT 1 FOR UPDATE`,
+		tenantID, paymentID).Scan(&creditID, &creditAmount, &applied, &refunded, &reserved)
+	if err == sql.ErrNoRows {
+		validation.Conflict(c, "This transaction has no unapplied credit to refund; reverse the receipt or raise an adjustment instead")
+		return
+	}
 	if err != nil {
 		validation.DBError(c, err)
+		return
+	}
+	available := money.New(creditAmount).Sub(money.New(applied)).Sub(money.New(refunded)).Sub(money.New(reserved))
+	if available.IsNegative() {
+		available = money.Zero()
+	}
+	if amount.GreaterThan(available) {
+		validation.Conflict(c, fmt.Sprintf("Only KES %s of this transaction is unapplied credit; refund that amount from the refunds page or reverse the receipt", available.StringFixed(2)))
+		return
+	}
+
+	destination := strings.TrimSpace(msisdn)
+	if destination == "" {
+		destination = "M-Pesa " + transactionID
+	}
+	refund, err := h.service.CreateRefund(c.Request.Context(), tenantID, userID, Refund{
+		CreditID:    creditID,
+		Amount:      amount,
+		Reason:      req.Reason,
+		Method:      "MPESA",
+		Destination: destination,
+	})
+	if err != nil {
+		writeRefundError(c, err)
 		return
 	}
 
@@ -825,7 +883,7 @@ func (h *Handler) FlagRefundForReconciliation(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"refund_id": refundID, "transaction_id": transactionID})
+	c.JSON(http.StatusCreated, gin.H{"refund_id": refund.RefundID, "transaction_id": transactionID, "status": "PENDING"})
 }
 
 // LearnerStatement returns everything owed and paid for one learner.

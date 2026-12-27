@@ -106,6 +106,8 @@ func seedJournalFixture(t *testing.T) *journalFixture {
 				`DELETE FROM payments WHERE tenant_id = $1`,
 				`DELETE FROM capitation_receipts WHERE tenant_id = $1`,
 				`DELETE FROM mpesa_inbox WHERE tenant_id = $1`,
+				`DELETE FROM mpesa_transactions WHERE tenant_id = $1`,
+				`DELETE FROM school_payment_channels WHERE tenant_id = $1`,
 				`DELETE FROM outbound_messages WHERE tenant_id = $1`,
 				`DELETE FROM learners WHERE tenant_id = $1`,
 				`DELETE FROM terms WHERE tenant_id = $1`,
@@ -342,6 +344,101 @@ func TestWaiveInvoiceReversesInvoiceAndAdjustmentJournal(t *testing.T) {
 		if got := f.accountBalance(t, code); got != "0.00" {
 			t.Fatalf("account %s balance after waive = %s, want 0.00", code, got)
 		}
+	}
+	f.ledgerValid(t)
+}
+
+func TestFlagRefundCreatesCreditRefundAndPostsPayoutJournal(t *testing.T) {
+	f := seedJournalFixture(t)
+	service := NewService(f.db)
+	handler := NewHandler(service)
+
+	var recorder *httptest.ResponseRecorder
+	var transactionID string
+	var admission string
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		if err := tx.QueryRow(`SELECT admission_number FROM learners WHERE learner_id = $1::uuid`,
+			f.learnerID).Scan(&admission); err != nil {
+			return err
+		}
+		var channelID string
+		if err := tx.QueryRow(`INSERT INTO school_payment_channels
+			(tenant_id, channel_type, shortcode_or_account, label, channel_token)
+			VALUES ($1, 'PAYBILL', '555555', 'M-Pesa', $2) RETURNING channel_id::text`,
+			f.tenantID, "TOKEN-"+f.tenantID).Scan(&channelID); err != nil {
+			return err
+		}
+		externalID := "QX" + strconv.FormatInt(time.Now().UnixNano(), 10)
+		if err := tx.QueryRow(`INSERT INTO mpesa_transactions
+			(tenant_id, channel_id, external_trans_id, shortcode, channel_type, bill_ref, msisdn_masked, amount, currency, status, raw_payload)
+			VALUES ($1, $2::uuid, $3, '555555', 'PAYBILL', $4, '2547***000', 1000, 'KES', 'RECEIVED', '{}'::jsonb)
+			RETURNING trans_id::text`, f.tenantID, channelID, externalID, admission).Scan(&transactionID); err != nil {
+			return err
+		}
+		req := httptest.NewRequest(http.MethodPost, "/finance/reconciliation/transactions/"+transactionID+"/flag-refund",
+			strings.NewReader(`{"reason":"parent asked for a refund"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(ctx)
+		recorder = httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = req
+		c.Params = gin.Params{{Key: "txn_id", Value: transactionID}}
+		c.Set("tenant_id", f.tenantID)
+		c.Set("user_id", f.userID)
+		c.Set("tx", tx.Tx)
+		handler.FlagRefundForReconciliation(c)
+		return nil
+	})
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("flag refund status = %d body = %s", recorder.Code, recorder.Body.String())
+	}
+	var flagged struct {
+		RefundID string `json:"refund_id"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &flagged); err != nil || flagged.RefundID == "" {
+		t.Fatalf("flag refund response = %s err = %v", recorder.Body.String(), err)
+	}
+
+	// The flagged transaction becomes an unapplied credit, not a paid invoice.
+	// Account 2100 is a liability, so a credit balance is negative in debit-credit.
+	if got := f.accountBalance(t, "2100"); got != "-1000.00" {
+		t.Fatalf("fees in advance after flag = %s, want -1000.00", got)
+	}
+	if got := f.accountBalance(t, "FEE_RECEIVABLE"); got != "1000.00" {
+		t.Fatalf("fee receivable after flag = %s, want 1000.00", got)
+	}
+
+	// Approve with a different user, then pay out through the refund workflow.
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		if err := service.ApproveRefund(ctx, f.tenantID, flagged.RefundID, "00000000-0000-0000-0000-000000000099", "ok"); err != nil {
+			return err
+		}
+		if err := service.ProcessRefund(ctx, f.tenantID, flagged.RefundID, "00000000-0000-0000-0000-000000000099", "PAYOUT-1", "paid at desk"); err != nil {
+			return err
+		}
+		var refundStatus, creditStatus, txnStatus string
+		if err := tx.QueryRow(`SELECT r.status, c.status, t.status
+			FROM refunds r JOIN credits c ON c.credit_id = r.credit_id
+			JOIN mpesa_transactions t ON t.trans_id = $2::uuid
+			WHERE r.refund_id = $1::uuid`, flagged.RefundID, transactionID).Scan(&refundStatus, &creditStatus, &txnStatus); err != nil {
+			return err
+		}
+		if refundStatus != "COMPLETED" || creditStatus != "REFUNDED" || txnStatus != "REFUND_FLAGGED" {
+			t.Fatalf("refund=%s credit=%s txn=%s, want COMPLETED/REFUNDED/REFUND_FLAGGED", refundStatus, creditStatus, txnStatus)
+		}
+		return nil
+	})
+	if entries := f.entries(t, "REFUND"); len(entries) != 1 {
+		t.Fatalf("refund journal entries = %+v, want 1", entries)
+	}
+	if got := f.accountBalance(t, "2100"); got != "0.00" {
+		t.Fatalf("fees in advance after refund = %s, want 0.00", got)
+	}
+	if got := f.accountBalance(t, "1020"); got != "0.00" {
+		t.Fatalf("M-Pesa clearing balance after refund = %s, want 0.00", got)
+	}
+	if got := f.accountBalance(t, "1000"); got != "0.00" {
+		t.Fatalf("cash balance after M-Pesa refund = %s, want 0.00", got)
 	}
 	f.ledgerValid(t)
 }
