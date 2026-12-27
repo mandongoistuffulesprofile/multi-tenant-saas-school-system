@@ -257,6 +257,44 @@ func postRefundJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, 
 	return err
 }
 
+// reverseInvoiceLedger mirrors the invoice issue entry and every adjustment
+// posted against that invoice. Cancelling or waiving an invoice must remove its
+// income and receivable from the books, not only change its status.
+func reverseInvoiceLedger(ctx context.Context, q ledger.Queryer, tenantID, userID, invoiceID, memo string) error {
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	if _, err := ledger.ReverseEntry(ctx, q, tenantID, userID, "INVOICE", invoiceID, "INVOICE_REVERSAL", memo); err != nil {
+		return err
+	}
+	rows, err := q.QueryContext(ctx,
+		`SELECT adjustment_id::text FROM adjustments
+		  WHERE tenant_id = $1 AND invoice_id = $2::uuid ORDER BY created_at, adjustment_id`,
+		tenantID, invoiceID)
+	if err != nil {
+		return err
+	}
+	var adjustmentIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		adjustmentIDs = append(adjustmentIDs, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, adjustmentID := range adjustmentIDs {
+		if _, err := ledger.ReverseEntry(ctx, q, tenantID, userID, "ADJUSTMENT", adjustmentID, "ADJUSTMENT_REVERSAL", memo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // postCapitationJournal records a government capitation grant received into
 // the school bank account: debit bank, credit capitation income.
 func postCapitationJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, receiptID, receiptNumber string, amount money.Decimal) error {

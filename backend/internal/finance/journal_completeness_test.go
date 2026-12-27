@@ -278,6 +278,74 @@ func TestReverseReceiptPostsMirrorJournal(t *testing.T) {
 	f.ledgerValid(t)
 }
 
+func TestCancelInvoiceClearsBalanceAndReversesJournal(t *testing.T) {
+	f := seedJournalFixture(t)
+	service := NewService(f.db)
+	var cancelled *Invoice
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		var err error
+		cancelled, err = service.CancelInvoice(ctx, f.tenantID, f.invoiceID, f.userID)
+		return err
+	})
+	if cancelled.Status != string(InvoiceCancelled) || money.ToCents(cancelled.AmountOutstanding) != 0 {
+		t.Fatalf("cancelled invoice = %+v, want CANCELLED with zero outstanding", cancelled)
+	}
+	var storedStatus, outstanding string
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		return tx.QueryRow(`SELECT status, amount_outstanding::text FROM invoices WHERE invoice_id = $1::uuid`,
+			f.invoiceID).Scan(&storedStatus, &outstanding)
+	})
+	if storedStatus != "CANCELLED" || money.New(outstanding).IsPositive() {
+		t.Fatalf("stored invoice status=%s outstanding=%s, want CANCELLED/0", storedStatus, outstanding)
+	}
+	if entries := f.entries(t, "INVOICE_REVERSAL"); len(entries) != 1 {
+		t.Fatalf("invoice reversal entries = %+v, want 1", entries)
+	}
+	if got := f.accountBalance(t, "FEE_RECEIVABLE"); got != "0.00" {
+		t.Fatalf("fee receivable after cancel = %s, want 0.00", got)
+	}
+	if got := f.accountBalance(t, "4000"); got != "0.00" {
+		t.Fatalf("tuition income after cancel = %s, want 0.00", got)
+	}
+	f.ledgerValid(t)
+}
+
+func TestWaiveInvoiceReversesInvoiceAndAdjustmentJournal(t *testing.T) {
+	f := seedJournalFixture(t)
+	service := NewService(f.db)
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		_, err := service.CreateAdjustment(ctx, f.tenantID, Adjustment{
+			InvoiceID:      f.invoiceID,
+			AdjustmentType: "DISCOUNT",
+			Amount:         money.New(200),
+			Reason:         "staff discount",
+			CreatedBy:      f.userID,
+		})
+		return err
+	})
+	var waived *Invoice
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		var err error
+		waived, err = service.WaiveInvoice(ctx, f.tenantID, f.invoiceID, f.userID)
+		return err
+	})
+	if waived.Status != string(InvoiceWaived) || money.ToCents(waived.AmountOutstanding) != 0 {
+		t.Fatalf("waived invoice = %+v, want WAIVED with zero outstanding", waived)
+	}
+	if entries := f.entries(t, "INVOICE_REVERSAL"); len(entries) != 1 {
+		t.Fatalf("invoice reversal entries = %+v, want 1", entries)
+	}
+	if entries := f.entries(t, "ADJUSTMENT_REVERSAL"); len(entries) != 1 {
+		t.Fatalf("adjustment reversal entries = %+v, want 1", entries)
+	}
+	for _, code := range []string{"FEE_RECEIVABLE", "4000", "4090"} {
+		if got := f.accountBalance(t, code); got != "0.00" {
+			t.Fatalf("account %s balance after waive = %s, want 0.00", code, got)
+		}
+	}
+	f.ledgerValid(t)
+}
+
 func TestMpesaUnmatchedResolutionAllocatesAndPostsJournal(t *testing.T) {
 	f := seedJournalFixture(t)
 	EnableMpesaUnmatched()

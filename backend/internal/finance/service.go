@@ -935,11 +935,11 @@ func (s *Service) CancelInvoice(ctx context.Context, tenantID, invoiceID, cancel
 	var inv Invoice
 	var totalStr, paidStr string
 	err := tx.QueryRowContext(ctx, `
-		SELECT invoice_id, tenant_id, status, total_amount::text, amount_paid::text
+		SELECT invoice_id, tenant_id, learner_id, status, total_amount::text, amount_paid::text
 		  FROM invoices
 		 WHERE invoice_id = $1 AND tenant_id = $2
 		 FOR UPDATE`,
-		invoiceID, tenantID).Scan(&inv.InvoiceID, &inv.TenantID, &inv.Status, &totalStr, &paidStr)
+		invoiceID, tenantID).Scan(&inv.InvoiceID, &inv.TenantID, &inv.LearnerID, &inv.Status, &totalStr, &paidStr)
 	if err == sql.ErrNoRows {
 		return nil, sql.ErrNoRows
 	}
@@ -962,6 +962,7 @@ func (s *Service) CancelInvoice(ctx context.Context, tenantID, invoiceID, cancel
 	_, err = tx.ExecContext(ctx, `
 		UPDATE invoices
 		   SET status = $1,
+		       amount_outstanding = 0,
 		       voided_at = CURRENT_TIMESTAMP,
 		       void_reason = $2,
 		       updated_at = CURRENT_TIMESTAMP
@@ -971,12 +972,19 @@ func (s *Service) CancelInvoice(ctx context.Context, tenantID, invoiceID, cancel
 		return nil, err
 	}
 
+	if err := reverseInvoiceLedger(ctx, tx, tenantID, cancelledBy, invoiceID, "Invoice cancelled"); err != nil {
+		return nil, err
+	}
 	logInvoiceTransition(tx, tenantID, invoiceID, string(currentState), string(nextState),
 		string(EventCancel), cancelledBy, "invoice cancelled")
+	if inv.LearnerID != "" {
+		_ = summary.RefreshLearnerFeeBalance(tx, tenantID, inv.LearnerID)
+	}
 
 	inv.Status = string(nextState)
 	inv.TotalAmount = totalAmount
 	inv.AmountPaid = paidAmount
+	inv.AmountOutstanding = money.Zero()
 	return &inv, nil
 }
 
@@ -990,11 +998,11 @@ func (s *Service) WaiveInvoice(ctx context.Context, tenantID, invoiceID, waivedB
 	var inv Invoice
 	var totalStr, paidStr string
 	err := tx.QueryRowContext(ctx, `
-		SELECT invoice_id, tenant_id, status, total_amount::text, amount_paid::text
+		SELECT invoice_id, tenant_id, learner_id, status, total_amount::text, amount_paid::text
 		  FROM invoices
 		 WHERE invoice_id = $1 AND tenant_id = $2
 		 FOR UPDATE`,
-		invoiceID, tenantID).Scan(&inv.InvoiceID, &inv.TenantID, &inv.Status, &totalStr, &paidStr)
+		invoiceID, tenantID).Scan(&inv.InvoiceID, &inv.TenantID, &inv.LearnerID, &inv.Status, &totalStr, &paidStr)
 	if err == sql.ErrNoRows {
 		return nil, sql.ErrNoRows
 	}
@@ -1017,6 +1025,7 @@ func (s *Service) WaiveInvoice(ctx context.Context, tenantID, invoiceID, waivedB
 	_, err = tx.ExecContext(ctx, `
 		UPDATE invoices
 		   SET status = $1,
+		       amount_outstanding = 0,
 		       voided_at = CURRENT_TIMESTAMP,
 		       void_reason = $2,
 		       updated_at = CURRENT_TIMESTAMP
@@ -1026,12 +1035,19 @@ func (s *Service) WaiveInvoice(ctx context.Context, tenantID, invoiceID, waivedB
 		return nil, err
 	}
 
+	if err := reverseInvoiceLedger(ctx, tx, tenantID, waivedBy, invoiceID, "Invoice waived"); err != nil {
+		return nil, err
+	}
 	logInvoiceTransition(tx, tenantID, invoiceID, string(currentState), string(nextState),
 		string(EventWaive), waivedBy, "invoice waived")
+	if inv.LearnerID != "" {
+		_ = summary.RefreshLearnerFeeBalance(tx, tenantID, inv.LearnerID)
+	}
 
 	inv.Status = string(nextState)
 	inv.TotalAmount = totalAmount
 	inv.AmountPaid = paidAmount
+	inv.AmountOutstanding = money.Zero()
 	return &inv, nil
 }
 
