@@ -188,21 +188,72 @@ ledger. The school context matters:
   excess payment becomes credit. Payments screen also reports the saved credit
   amount after an overpayment.
 
+### 6. Journal completeness and live M-Pesa paths
+
+**Findings**
+
+- Cancelling or waiving an invoice changed its status but left `amount_outstanding`
+  and the original invoice/adjustment journal entries in the ledger.
+- Receipt reversal was duplicated by the payment handler, capitation receipts
+  did not post to the ledger, and unmatched M-Pesa resolution did not allocate
+  or post the receipt.
+- In-kind intake posted its own `IN_KIND_INTAKE` journal and then a second
+  `PAYMENT` journal. A void reversed only the first journal and left the
+  finance receipt, allocation and credit open.
+- Flagging an M-Pesa transaction for refund created a legacy PENDING refund with
+  no credit, learner or payout workflow link, so it could never be paid through
+  the refund workflow.
+- Manual adjustments now change the invoice total, outstanding balance and
+  status, validate that a waiver or discount does not exceed the amount owed,
+  and post a ledger entry (debit or credit other fee income against fee
+  receivable).
+
+**Fixes** (commits `82e14cb`, `b3bd97f`, `4d538fa`, `5b00514`, `a71ee4a`)
+
+- Capitation receipts post `Dr 1010 Bank / Cr 4080 Capitation income`, are
+  idempotent by receipt id, reject non-positive totals, and list with NULL
+  currency/date/reference safely.
+- `ReverseReceipt` posts the mirror journal for every caller; the payment
+  handler no longer posts a duplicate. Receipts that are entirely prepayment
+  can now be reversed by voiding the credit and mirroring the journal.
+- M-Pesa unmatched resolution runs the shared receipt allocator, so the
+  payment, invoice allocations, excess credit and journal all post together.
+  Migration `0091_mpesa_inbox_unmatched_status.sql` widens the inbox status check
+  to allow `UNMATCHED` and `MANUAL_REVIEW`.
+- Cancelling or waiving an invoice clears `amount_outstanding`, refreshes the
+  learner fee summary, and reverses the invoice entry plus every adjustment
+  entry posted against that invoice.
+- In-kind intake posts once through the finance receipt allocator in the caller
+  transaction: debit food inventory, credit fee receivable for boarding/lunch
+  fees, and credit fees in advance for excess or when no invoice exists. A
+  strict votehead hint keeps produce value off unrelated voteheads. Voiding an
+  intake reverses the receipt, allocations and credit; older intakes with an
+  `IN_KIND_INTAKE` entry and no payment keep a direct reversal fallback.
+- Flagging an M-Pesa transaction for refund now records a fee-in-advance credit
+  if no receipt exists yet, then opens a PENDING M-Pesa refund against that
+  credit in the normal approval/payout workflow. Payout consumes the credit and
+  posts the refund journal. Already-flagged transactions and receipts without
+  unapplied credit are refused with a clear message.
+
 ## Verification done
 
-- `go build ./...`, `go vet` on changed packages, and `go test ./cmd/migrate
-  ./internal/ledger ./internal/openingbalance` pass.
+- `go build ./...`, `go vet` on changed packages pass.
 - `npx tsc --noEmit`, `npm run build`, full Vitest (206/206), API contract
   check and route manifest check pass.
-- Database-backed Go tests were not run because PostgreSQL is not available
-  here. Fees pages, receipt print output, ledger tabs and the refund approval
+- Database-backed Go tests ran against a local PostgreSQL 19 database with all
+  migrations through `0091_mpesa_inbox_unmatched_status.sql` applied: ledger and
+  finance packages, plus in-kind, value ledger and opening balance tests. New
+  DB tests cover capitation posting, receipt reversal, invoice cancel/waive
+  reversal, M-Pesa unmatched allocation, flagged-refund approval/payout and
+  ledger verification.
+- Fees pages, receipt print output, ledger tabs and the refund approval
   workflow were not viewed in a browser.
 
 ## Residual gaps and manual staging checks
 
-1. **Run migrations** `0089_school_payment_methods.sql` and
-   `0090_refund_workflow.sql`, apply the regenerated demo seed, then start the
-   API and web app.
+1. **Run migrations** `0089_school_payment_methods.sql`,
+   `0090_refund_workflow.sql` and `0091_mpesa_inbox_unmatched_status.sql`,
+   apply the regenerated demo seed, then start the API and web app.
 2. **Billing**: create an `ALL` grade fee structure for TUITION, a grade-specific
    structure for another category, and check the preview and generated invoice
    lines for a learner with an optional category (no opt-in) and one with an
@@ -221,14 +272,16 @@ ledger. The school context matters:
 5. **Ledger**: after billing and payment, open Value Ledger → Chart of accounts,
    Journal and Trial balance; confirm debits equal credits, the invoice and
    payment entries appear, and reversing the payment creates a mirror entry.
-6. **Not automated by this change**:
-   - invoice adjustments now change the invoice total, outstanding balance and
-     status, validate that a waiver or discount does not exceed the amount
-     owed, and post a ledger entry (debit or credit other fee income against
-     fee receivable);
-   - capitation receipts do not post journal entries yet;
-   - M-Pesa statement import and reconciliation findings do not create journal
-     entries unless they settle through the receipt allocator;
+6. **Known limits after these fixes**:
+   - M-Pesa statement imports and unmatched inbox items move ledger money only
+     when they are resolved into a receipt; the import itself does not post a
+     journal entry;
+   - flagged M-Pesa refunds use the M-Pesa refund method and open the payout
+     workflow; actual B2C disbursement is still a manual payout with a
+     reference, not automatic;
+   - in-kind intake credits boarding/lunch produce voteheads through the shared
+     allocator and parks excess as learner credit; legacy intake rows without a
+     finance payment void through the direct journal reversal fallback;
    - a cancelled invoice is still counted as an existing invoice for the
      year+term skip rule;
    - payment methods are the five built-in codes; schools can relabel and
@@ -237,4 +290,6 @@ ledger. The school context matters:
      individual learner (individual targeting is available at invoice-run
      time);
    - receipts print through the browser print dialog, not a server PDF;
-   - no accounting period close or lock exists.
+   - no accounting period close or lock exists;
+   - Swahili UI translations are not complete; English-only is accepted for
+     now.

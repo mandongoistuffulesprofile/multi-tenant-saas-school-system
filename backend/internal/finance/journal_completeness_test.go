@@ -443,6 +443,38 @@ func TestFlagRefundCreatesCreditRefundAndPostsPayoutJournal(t *testing.T) {
 	f.ledgerValid(t)
 }
 
+func TestVerifyLedgerReportsClearedJournal(t *testing.T) {
+	f := seedJournalFixture(t)
+	handler := NewHandler(NewService(f.db))
+	var recorder *httptest.ResponseRecorder
+	f.tenantContext(t, func(ctx context.Context, tx *db.Tx) error {
+		req := httptest.NewRequest(http.MethodGet, "/finance/ledger/verify", nil).WithContext(ctx)
+		recorder = httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = req
+		c.Set("tenant_id", f.tenantID)
+		c.Set("user_id", f.userID)
+		c.Set("tx", tx.Tx)
+		handler.VerifyLedger(c)
+		return nil
+	})
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("verify ledger status = %d body = %s", recorder.Code, recorder.Body.String())
+	}
+	var result struct {
+		Valid             bool `json:"valid"`
+		Entries           int  `json:"entries"`
+		UnbalancedEntries int  `json:"unbalanced_entries"`
+		OrphanLines       int  `json:"orphan_lines"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode verify response: %v", err)
+	}
+	if !result.Valid || result.Entries == 0 || result.UnbalancedEntries != 0 || result.OrphanLines != 0 {
+		t.Fatalf("verify result = %+v, want valid with entries and no problems", result)
+	}
+}
+
 func TestMpesaUnmatchedResolutionAllocatesAndPostsJournal(t *testing.T) {
 	f := seedJournalFixture(t)
 	EnableMpesaUnmatched()
