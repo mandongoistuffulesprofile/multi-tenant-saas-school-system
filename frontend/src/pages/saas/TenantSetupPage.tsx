@@ -458,6 +458,7 @@ export default function TenantSetupPage() {
   const [learnerRows, setLearnerRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
   const [handoffAck, setHandoffAck] = useState(false);
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
+  const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState<string | null>(null);
   const [manualInvite, setManualInvite] = useState<{ userId: string; url: string } | null>(null);
 
@@ -1226,6 +1227,23 @@ export default function TenantSetupPage() {
       setError(err?.response?.data?.message || err?.message || "Could not create an invite link");
     } finally {
       setInviteBusy(null);
+    }
+  };
+
+  const revokeStaff = async (userId: string, name: string) => {
+    if (!window.confirm(`Remove ${name || "this staff member"} from this school? They will no longer be able to sign in.`)) return;
+    setRevokeBusy(userId);
+    setError(null);
+    try {
+      await api.delete(
+        `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(userId)}`
+      );
+      await load();
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string } }; message?: string };
+      setError(err?.response?.data?.message || err?.message || "Could not remove this staff member");
+    } finally {
+      setRevokeBusy(null);
     }
   };
 
@@ -2188,7 +2206,8 @@ export default function TenantSetupPage() {
                 <h3 className="text-sm font-semibold text-slate-900">Staff sign-in</h3>
                 <p className="text-[13px] text-slate-600">
                   Seeded teachers are created without a password, so each one needs an invite link before they can sign
-                  in. The school cannot be marked ready while a staff account has neither.
+                  in. The school cannot be marked ready while a staff account has neither. The school administrator
+                  account is created separately when the tenant is provisioned and cannot be removed here.
                 </p>
               </div>
 
@@ -2238,6 +2257,16 @@ export default function TenantSetupPage() {
                               onClick={() => copyInviteLink(row.user_id)}
                             >
                               {copiedInvite === row.user_id ? "Copied ✓" : "Copy invite link"}
+                            </Button>
+                          )}
+                          {row.role !== "SCHOOL_ADMIN" && (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              loading={revokeBusy === row.user_id}
+                              onClick={() => revokeStaff(row.user_id, row.name)}
+                            >
+                              Remove
                             </Button>
                           )}
                         </div>

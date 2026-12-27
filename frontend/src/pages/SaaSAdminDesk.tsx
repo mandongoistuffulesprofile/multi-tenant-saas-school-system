@@ -798,6 +798,10 @@ export const SaaSAdminDesk: React.FC = () => {
         {createdTenant && (
           <div className="space-y-4 text-sm">
             <p className="text-slate-700 font-medium">{createdTenant.schoolName}</p>
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              The temporary password below is shown only once. Copy it now and share it privately with the school
+              administrator; it cannot be retrieved again.
+            </div>
             {createdTenant.subdomain && (
               <div>
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Sign-in URL</span>

@@ -3676,6 +3676,18 @@ export function createMockApiRouter() {
       expires_at: expiresAt,
     });
   });
+  api.delete("/platform/tenants/:id/setup/staff/:uid", requireAuth, (req, res) => {
+    const setup = getOrInitTenantSetup(req.params.id);
+    const idx = (setup.staff_access || []).findIndex((s: any) => s.user_id === req.params.uid);
+    if (idx < 0) {
+      return res.status(404).json({ message: "Staff member not found in this school" });
+    }
+    if (setup.staff_access[idx].role === "SCHOOL_ADMIN") {
+      return res.status(409).json({ message: "The school administrator account cannot be removed here" });
+    }
+    setup.staff_access.splice(idx, 1);
+    res.json({ tenant_id: req.params.id, user_id: req.params.uid, invite_status: "REVOKED" });
+  });
   api.post("/platform/tenants/:id/setup/complete", requireAuth, (req, res) => {
     const setup = getOrInitTenantSetup(req.params.id);
     const school = state.schools.find((s) => s.tenant_id === req.params.id);

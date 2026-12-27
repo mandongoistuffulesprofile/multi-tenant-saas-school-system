@@ -1021,8 +1021,9 @@ type SetupStaffAccess struct {
 }
 
 var (
-	errSetupStaffNotFound = errors.New("staff member not found in this school")
-	errSetupStaffActive   = errors.New("staff member can already sign in")
+	errSetupStaffNotFound  = errors.New("staff member not found in this school")
+	errSetupStaffActive    = errors.New("staff member can already sign in")
+	errSetupStaffProtected = errors.New("protected staff account cannot be removed here")
 )
 
 // setupAppBaseURL mirrors the SPA origin convention used by staff invitations
@@ -1250,6 +1251,58 @@ func (h *Handler) SetupStaffInvite(c *gin.Context) {
 			"user_id":       userID,
 			"invite_status": "INVITED",
 			"invite_url":    inviteURL,
+		})
+	}
+}
+
+// SetupStaffRevoke deactivates a staff membership for this tenant during setup.
+// Platform admin can use it to remove a seeded account that should not be there
+// (for example a row saved with the wrong email). The school administrator
+// account itself cannot be removed here.
+func (h *Handler) SetupStaffRevoke(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	actor := c.GetString("user_id")
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		var role string
+		err := tx.QueryRowContext(c.Request.Context(),
+			`SELECT tm.role
+			 FROM tenant_memberships tm
+			 WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'`,
+			tenantID, userID).Scan(&role)
+		if err == sql.ErrNoRows {
+			return errSetupStaffNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if strings.ToUpper(strings.TrimSpace(role)) == "SCHOOL_ADMIN" {
+			return errSetupStaffProtected
+		}
+		if _, err := tx.ExecContext(c.Request.Context(),
+			`UPDATE tenant_memberships SET status = 'INACTIVE', updated_at = now()
+			 WHERE tenant_id = $1 AND user_id = $2 AND status = 'ACTIVE'`,
+			tenantID, userID); err != nil {
+			return err
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case errors.Is(err, errSetupStaffProtected):
+		validation.Conflict(c, "The school administrator account cannot be removed here")
+	case err != nil:
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_REVOKE", map[string]any{"user_id": userID})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id":     tenantID,
+			"user_id":       userID,
+			"invite_status": "REVOKED",
 		})
 	}
 }
