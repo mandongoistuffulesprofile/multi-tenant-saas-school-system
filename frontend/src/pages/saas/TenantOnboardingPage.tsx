@@ -311,6 +311,16 @@ export default function TenantOnboardingPage() {
             </div>
           </dl>
 
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+            <p className="text-xs font-semibold text-slate-700">How the school admin signs in</p>
+            <ol className="text-xs text-slate-700 space-y-1 list-decimal list-inside">
+              <li>Open <span className="font-mono font-medium">{schoolUrl}</span></li>
+              <li>Username / email: <span className="font-mono font-medium break-all">{form.admin_email}</span></li>
+              <li>Password: the temporary password below (shown once)</li>
+              <li>Change the password on first sign-in</li>
+            </ol>
+          </div>
+
           {createdTenant.temp_password && (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
               <p className="text-xs font-semibold text-amber-900">

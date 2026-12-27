@@ -204,6 +204,7 @@ export default function ImpersonationPage() {
         </div>
       )}
 
+      {!activeSession && (
       <Card className="p-6 max-w-2xl">
         <h2 className="text-subheading text-slate-900 mb-1">Start Audited Support Session</h2>
         <p className="text-xs text-slate-600 mb-4">Maximum duration is 60 minutes. Sessions auto-expire when time runs out.</p>
@@ -254,6 +255,7 @@ export default function ImpersonationPage() {
           </Button>
         </form>
       </Card>
+      )}
 
       <Card padded={false}>
         <div className="px-5 py-3.5">

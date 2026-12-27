@@ -26,6 +26,7 @@ type WizardErrors = Partial<Record<WizardField, string>>;
 
 interface CreatedTenant {
   tenantId: string;
+  subdomain?: string;
   schoolName: string;
   adminEmail: string;
   tempPassword: string;
@@ -221,6 +222,7 @@ export const SaaSAdminDesk: React.FC = () => {
         setCopiedPwd(false);
         setCreatedTenant({
           tenantId: created.tenant_id,
+          subdomain: created.subdomain || subdomain,
           schoolName: created.school_name || schoolName,
           adminEmail: created.admin_email || adminEmail,
           tempPassword: created.temp_password || "",
@@ -796,6 +798,23 @@ export const SaaSAdminDesk: React.FC = () => {
         {createdTenant && (
           <div className="space-y-4 text-sm">
             <p className="text-slate-700 font-medium">{createdTenant.schoolName}</p>
+            {createdTenant.subdomain && (
+              <div>
+                <span className="block text-xs font-semibold text-slate-600 mb-1">Sign-in URL</span>
+                <div className="font-mono text-slate-900 break-all">
+                  https://{createdTenant.subdomain}.termly.co.ke
+                </div>
+              </div>
+            )}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs text-slate-700">
+              <p className="font-semibold text-slate-700">How the school admin signs in</p>
+              <ol className="list-decimal list-inside space-y-0.5">
+                <li>Open the sign-in URL above</li>
+                <li>Username / email: {createdTenant.adminEmail}</li>
+                <li>Password: the temporary password below (shown once)</li>
+                <li>Change the password on first sign-in</li>
+              </ol>
+            </div>
             <div>
               <span className="block text-xs font-semibold text-slate-600 mb-1">{t("saas_desk.administrator")}</span>
               <div className="font-mono text-slate-900">{createdTenant.adminEmail}</div>

@@ -302,6 +302,7 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 	h.auditPlatform(c, tenantID, "PLATFORM_TENANT_CREATED", map[string]any{"subdomain": subdomain})
 	c.JSON(http.StatusCreated, gin.H{
 		"tenant_id":     tenantID,
+		"subdomain":     subdomain,
 		"user_id":       userID,
 		"created_by":    adminUserID,
 		"temp_password": req.AdminPassword,
