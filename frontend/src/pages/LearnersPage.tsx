@@ -641,7 +641,24 @@ export default function LearnersPage() {
     try {
       if (isEditMode && editingLearner) {
         await api.patch(`/learners/${editingLearner.learner_id}`, payload);
-        toast("Learner updated", { type: "success" });
+        // Persist any fee-option changes made while editing.
+        let savedOpts = 0;
+        for (const [categoryId, checked] of Object.entries(feeChecks)) {
+          if (!checked) continue;
+          const structure = structureForCategory(categoryId);
+          if (!structure) continue;
+          try {
+            await api.post(`/finance/learners/${editingLearner.learner_id}/fee-options`, {
+              category_id: categoryId,
+              structure_id: structure.structure_id,
+              opted_in: true,
+            });
+            savedOpts++;
+          } catch {
+            /* ignore */
+          }
+        }
+        toast(savedOpts ? `Learner updated with ${savedOpts} fee option(s)` : "Learner updated", { type: "success" });
       } else {
         const res = await api.post("/learners", payload);
         const learnerId = res?.data?.learner_id;
@@ -763,6 +780,23 @@ export default function LearnersPage() {
     setGuardianLinks([]);
     setGuardianResults([]);
     setGuardianQuery("");
+    // Auto-fetch the learner's existing fee options so the wizard reflects
+    // what is already opted in instead of resetting to defaults.
+    setFeeChecks({});
+    api.get(`/finance/learners/${l.learner_id}/fee-options`)
+      .then((r) => {
+        const opts = Array.isArray(r.data) ? r.data : [];
+        const next: Record<string, boolean> = {};
+        opts.forEach((o: any) => {
+          if (o?.category_id) next[o.category_id] = Boolean(o.opted_in);
+        });
+        // Keep categories with no saved option at their tuition default.
+        categories.forEach((c) => {
+          if (!(c.category_id in next)) next[c.category_id] = Boolean(c.is_tuition);
+        });
+        setFeeChecks(next);
+      })
+      .catch(() => undefined);
     refreshGuardianLinks(l.learner_id).catch(() => undefined);
     setOpen(true);
   };

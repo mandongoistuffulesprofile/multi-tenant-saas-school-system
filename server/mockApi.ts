@@ -2893,6 +2893,7 @@ export function createMockApiRouter() {
       adjustments: adjs,
     });
   });
+  api.get("/finance/learners/:id/fee-options", requireAuth, (req, res) => res.json([]));
   api.post("/finance/learners/:id/fee-options", requireAuth, (req, res) => res.json({ saved: true, ...req.body }));
 
   // --- Holding Tank & Kitchen ---
