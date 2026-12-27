@@ -252,9 +252,9 @@ ledger. The school context matters:
 ## Residual gaps and manual staging checks
 
 1. **Run migrations** `0089_school_payment_methods.sql`,
-   `0090_refund_workflow.sql`, `0091_mpesa_inbox_unmatched_status.sql` and
-   `0092_staff_status_column_fix.sql`, apply the regenerated demo seed, then
-   start the API and web app.
+   `0090_refund_workflow.sql`, `0091_mpesa_inbox_unmatched_status.sql`,
+   `0092_staff_status_column_fix.sql` and `0093_school_payment_methods_grant.sql`,
+   apply the regenerated demo seed, then start the API and web app.
 2. **Billing**: create an `ALL` grade fee structure for TUITION, a grade-specific
    structure for another category, and check the preview and generated invoice
    lines for a learner with an optional category (no opt-in) and one with an
