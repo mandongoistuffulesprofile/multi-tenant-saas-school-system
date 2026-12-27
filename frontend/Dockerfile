@@ -23,15 +23,15 @@ ENV VITE_PLATFORM_DOMAIN=$VITE_PLATFORM_DOMAIN
 ENV VITE_API_BASE=$VITE_API_BASE
 RUN npm run build
 
-# nginx-mod-http-brotli serves the precompressed .br/.gz variants Vite emits,
-# skipping per-request CPU on every response.
+# The SPA ships precompressed .gz variants that nginx serves with gzip_static.
+# Do not install Alpine's nginx-mod-http-brotli here: it pins nginx to Alpine's
+# exact package build (1.30.9-r0), which conflicts with the newer nginx package
+# in the official image and makes the image build fail.
 FROM nginx:1.31-alpine
 # The published tags freeze Alpine's package snapshot, and the image scan found
 # 80 fixable advisories (3 critical) in it: curl, busybox, c-ares, brotli. Take
 # the repository's patched builds at build time instead of shipping the snapshot.
-# The nginx version stays 1.27 so the brotli module keeps matching its ABI.
-RUN apk --no-cache upgrade \
- && apk --no-cache add nginx-mod-http-brotli
+RUN apk --no-cache upgrade
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
