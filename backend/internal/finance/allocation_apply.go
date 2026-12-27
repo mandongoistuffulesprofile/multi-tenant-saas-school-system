@@ -219,16 +219,6 @@ func lockOpenInvoices(ctx context.Context, q allocQueryer, tenantID, learnerID, 
 // invoice-level payment (which has no line) shrinks the pool rather than being
 // paid twice.
 func loadOpenLines(ctx context.Context, q allocQueryer, tenantID string, invoices map[string]*lockedInvoice) ([]LineState, error) {
-	type lineRow struct {
-		state       LineState
-		remaining   string
-		invoiceID   string
-		termStart   time.Time
-		lineStatus  string
-		lineAmount  string
-		allocatedAt string
-	}
-
 	all := make([]LineState, 0, 16)
 	for _, invoiceID := range sortedInvoiceIDs(invoices) {
 		invoice := invoices[invoiceID]
@@ -314,7 +304,6 @@ func capToPool(lines []LineState, pool money.Decimal, invoiceID string, termStar
 			}
 			if lines[i].Outstanding.GreaterThan(trim) {
 				lines[i].Outstanding = lines[i].Outstanding.Sub(trim)
-				trim = money.Zero()
 				break
 			}
 			trim = trim.Sub(lines[i].Outstanding)

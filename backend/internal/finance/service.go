@@ -1387,7 +1387,7 @@ func (s *Service) CreateAdjustment(ctx context.Context, tenantID string, a Adjus
 	}
 
 	// Choose the invoice status that matches the new balance.
-	newStatus := status
+	var newStatus string
 	if newOutstanding.LessThanOrEqual(money.Zero()) {
 		if a.AdjustmentType == "WAIVER" {
 			newStatus = string(InvoiceWaived)

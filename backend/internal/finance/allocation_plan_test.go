@@ -22,14 +22,6 @@ func termStart(month time.Month) time.Time {
 	return time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC)
 }
 
-func sumCents(allocations []LineAllocation) int64 {
-	var total int64
-	for _, a := range allocations {
-		total += money.ToCents(a.Amount)
-	}
-	return total
-}
-
 // TestPlanAllocationProperties is the accounting guarantee behind every receipt
 // path: whatever the mix of terms, voteheads and amounts, the plan places
 // exactly the receipt (or the whole debt) and never overpays a line.

@@ -204,11 +204,8 @@ func postAdjustmentJournal(ctx context.Context, q ledger.Queryer, tenantID, user
 		return err
 	}
 	amount := delta
-	lines := []ledger.Line{
-		{AccountCode: "4090", StudentID: learnerID, Debit: amount},
-		{AccountCode: "FEE_RECEIVABLE", StudentID: learnerID, Credit: amount},
-	}
-	memo := "Fee adjustment"
+	var lines []ledger.Line
+	var memo string
 	if delta.IsNegative() {
 		amount = delta.Neg()
 		lines = []ledger.Line{

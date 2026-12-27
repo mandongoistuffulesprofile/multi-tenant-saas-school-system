@@ -71,6 +71,10 @@ var repairedChecksums = map[string][]string{
 	"seed/0001_demo.sql": {
 		"964785c6ba0356eb2a3b48672987df088dad9d23c19e11003ab327883118dad5",
 		"a6f04bd0cb2f053118348b8eb5eaed13c27eb37a33f0d1c27e9e60b8bb7d6bec",
+		// Before the payment-allocation seed switched to ON CONFLICT DO NOTHING
+		// after 0087 replaced the (payment_id, invoice_id) unique index with
+		// partial indexes. Adopt databases seeded with that version.
+		"8d8ded1fb00e20e5c6667ba71f01eaf44f200967857683541425ab8a1174c378",
 	},
 }
 

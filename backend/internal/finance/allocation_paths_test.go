@@ -85,7 +85,7 @@ func seedTenant(t *testing.T, database *db.DB) *seeded {
 		for _, code := range []string{"TUITION", "BOARDING"} {
 			var voteheadID, categoryID string
 			if err := tx.QueryRow(`INSERT INTO voteheads (tenant_id, code, name) VALUES ($1,$2,$3)
-				RETURNING id::text`, s.tenantID, code, strings.Title(strings.ToLower(code))).Scan(&voteheadID); err != nil {
+				RETURNING id::text`, s.tenantID, code, strings.ToUpper(code[:1])+strings.ToLower(code[1:])).Scan(&voteheadID); err != nil {
 				return err
 			}
 			if err := tx.QueryRow(`INSERT INTO fee_categories (tenant_id, code, name, votehead_id)
