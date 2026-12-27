@@ -148,6 +148,19 @@ const BAND_META: { key: LevelBand; label: string; shortLabel: string }[] = [
   { key: "JUNIOR_SCHOOL", label: "Junior School (G7–G9)", shortLabel: "G7–G9" },
 ];
 
+// grades.level_band in the database uses EYE (PP1–PP2) and JSS (G7–G9).
+// Normalise those to the wizard's band keys so presets and fee columns match
+// the selected grades instead of hiding the amount inputs.
+const normalizeBand = (raw?: string): LevelBand => {
+  const value = String(raw || "").trim().toUpperCase();
+  if (value === "ECDE" || value === "EYE" || value === "PRE_PRIMARY" || value === "PRE-PRIMARY") {
+    return "ECDE";
+  }
+  if (value === "JUNIOR_SCHOOL" || value === "JSS") return "JUNIOR_SCHOOL";
+  if (value === "LOWER_PRIMARY") return "LOWER_PRIMARY";
+  return "UPPER_PRIMARY";
+};
+
 const GRADING_MODES = [
   { value: "AUTO", label: "KICD Auto (4-level PP1–G3 · 8-level G4–G9)" },
   { value: "EIGHT_POINT", label: "8-Point Rubric (EE1–BE2 across all grades)" },
@@ -534,6 +547,7 @@ export default function TenantSetupPage() {
           categories?: { code?: string; name?: string; is_mandatory?: boolean }[];
           structures?: { category_code?: string; grade_id?: string; amount?: unknown }[];
           channels?: { channel_type?: string; shortcode_or_account?: string }[];
+          grade_ids?: unknown[];
         }
       | undefined;
     if (fin && typeof fin === "object") {
@@ -545,7 +559,7 @@ export default function TenantSetupPage() {
 
       const bandByGrade = new Map<string, LevelBand>();
       for (const g of gradeList) {
-        if (g.grade_id && g.level_band) bandByGrade.set(g.grade_id, g.level_band as LevelBand);
+        if (g.grade_id && g.level_band) bandByGrade.set(g.grade_id, normalizeBand(g.level_band));
       }
 
       const items: FeeLineItem[] =
@@ -575,9 +589,12 @@ export default function TenantSetupPage() {
             })
           : defaultFinanceItems();
 
+      const savedGradeIds = Array.isArray(fin.grade_ids)
+        ? (fin.grade_ids.filter((id): id is string => typeof id === "string" && id.length > 0) as string[])
+        : (Array.from(new Set(structures.map((s) => s.grade_id).filter(Boolean))) as string[]);
       setFinance({
         items,
-        grade_ids: Array.from(new Set(structures.map((s) => s.grade_id).filter(Boolean))) as string[],
+        grade_ids: savedGradeIds,
         paybill: paybill?.shortcode_or_account || "",
         till: till?.shortcode_or_account || "",
       });
@@ -938,7 +955,7 @@ export default function TenantSetupPage() {
   };
 
   const applyGradePreset = (bands: LevelBand[]) => {
-    const targetGrades = grades.filter((g) => bands.includes(g.level_band as LevelBand));
+    const targetGrades = grades.filter((g) => bands.includes(normalizeBand(g.level_band)));
     const next: Record<string, string[]> = {};
     for (const g of targetGrades) {
       next[g.grade_id] = [...streams];
@@ -1098,6 +1115,11 @@ export default function TenantSetupPage() {
       setStepErrors((e) => ({ ...e, finance: "Till number should be digits only (5–10 digits)" }));
       return;
     }
+    const codes = validItems.map((it) => it.code.trim().toUpperCase());
+    if (new Set(codes).size !== codes.length) {
+      setStepErrors((e) => ({ ...e, finance: "Each fee category needs a unique code" }));
+      return;
+    }
 
     const gradeMap = new Map(grades.map((g) => [g.grade_id, g]));
     const structures: { grade_id: string; category_code: string; amount: number }[] = [];
@@ -1105,7 +1127,7 @@ export default function TenantSetupPage() {
       const code = item.code.trim().toUpperCase();
       for (const gradeId of financeGradeIds) {
         const gradeObj = gradeMap.get(gradeId);
-        const band = (gradeObj?.level_band as LevelBand) || "UPPER_PRIMARY";
+        const band = normalizeBand(gradeObj?.level_band);
         const raw = item.amounts[band] ?? "";
         const amount = Number(raw);
         if (Number.isFinite(amount) && amount > 0) {
@@ -1117,7 +1139,7 @@ export default function TenantSetupPage() {
     if (structures.length === 0) {
       setStepErrors((e) => ({
         ...e,
-        finance: "Enter at least one non-zero fee amount across your active grade bands",
+        finance: "Enter at least one fee amount above zero for the selected grades",
       }));
       return;
     }
@@ -1148,6 +1170,7 @@ export default function TenantSetupPage() {
         })),
         structures,
         channels,
+        grade_ids: financeGradeIds,
       });
     });
     if (ok) nextStep();
@@ -1697,8 +1720,9 @@ export default function TenantSetupPage() {
         const activeBands = Array.from(
           new Set(
             financeGradeIds
-              .map((gid) => grades.find((g) => g.grade_id === gid)?.level_band as LevelBand | undefined)
-              .filter(Boolean) as LevelBand[],
+              .map((gid) => grades.find((g) => g.grade_id === gid))
+              .filter((g): g is Grade => !!g)
+              .map((g) => normalizeBand(g.level_band)),
           ),
         );
         const visibleBands = BAND_META.filter(

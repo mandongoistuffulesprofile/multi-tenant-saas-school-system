@@ -317,8 +317,76 @@ func TestApplyFinanceIsIdempotent(t *testing.T) {
 		t.Fatalf("fee structures after editing the amount = %d, want 2", got)
 	}
 	if got := setupCount(t, h, tenantID,
-		`SELECT count(*) FROM fee_structures WHERE tenant_id=$1 AND amount_per_term=9000 AND amount_per_year=9000`, tenantID); got != 2 {
+		`SELECT count(*) FROM fee_structures WHERE tenant_id=$1 AND amount_per_term=9000 AND amount_per_year=27000`, tenantID); got != 2 {
 		t.Fatalf("fee structures with the edited amount = %d, want 2", got)
+	}
+}
+
+// Each structure must land on the category it names, optional categories must
+// stay optional, and clearing a row in the wizard must remove the old amount.
+func TestApplyFinanceMapsCategoriesAndDropsStaleRows(t *testing.T) {
+	h, tenantID := setupTestHandler(t)
+
+	inSetupTenant(t, h, tenantID, func(tx *sql.Tx) error {
+		_, err := h.applyCalendar(context.Background(), tx, tenantID, setupCalendarRequest{
+			YearLabel:  "2034",
+			StartDate:  "2034-01-05",
+			EndDate:    "2034-11-30",
+			SetCurrent: true,
+			Terms: []setupTerm{
+				{TermName: "Term 1", StartDate: "2034-01-05", EndDate: "2034-04-10"},
+			},
+		})
+		return err
+	})
+
+	req := setupFinanceRequest{
+		Categories: []setupFinanceCategory{
+			{Name: "Tuition", Code: "TUITION", IsMandatory: true},
+			{Name: "Lunch", Code: "LUNCH", IsMandatory: false},
+		},
+		Structures: []setupFinanceStructure{
+			{GradeID: "G1", CategoryCode: "TUITION", Amount: 10000},
+			{GradeID: "G1", CategoryCode: "LUNCH", Amount: 5000},
+			{GradeID: "G2", CategoryCode: "TUITION", Amount: 10000},
+		},
+	}
+	apply := func(r setupFinanceRequest) {
+		t.Helper()
+		inSetupTenant(t, h, tenantID, func(tx *sql.Tx) error {
+			return h.applyFinance(context.Background(), tx, tenantID, r)
+		})
+	}
+
+	apply(req)
+
+	if got := setupCount(t, h, tenantID,
+		`SELECT count(*) FROM fee_structures fs JOIN fee_categories fc ON fc.category_id=fs.category_id
+		 WHERE fs.tenant_id=$1 AND fc.code='LUNCH' AND fs.amount_per_term=5000 AND fs.is_mandatory=false`, tenantID); got != 1 {
+		t.Fatalf("optional lunch structure = %d, want 1", got)
+	}
+	if got := setupCount(t, h, tenantID,
+		`SELECT count(*) FROM fee_structures fs JOIN fee_categories fc ON fc.category_id=fs.category_id
+		 WHERE fs.tenant_id=$1 AND fc.code='TUITION' AND fs.amount_per_term=10000 AND fs.is_mandatory=true`, tenantID); got != 2 {
+		t.Fatalf("mandatory tuition structures = %d, want 2", got)
+	}
+	if got := setupCount(t, h, tenantID,
+		`SELECT count(*) FROM fee_categories WHERE tenant_id=$1 AND code='LUNCH' AND is_optional=true`, tenantID); got != 1 {
+		t.Fatalf("lunch category is_optional rows = %d, want 1", got)
+	}
+
+	// Remove the lunch row and G2 tuition; both must disappear on re-save.
+	req.Structures = []setupFinanceStructure{
+		{GradeID: "G1", CategoryCode: "TUITION", Amount: 12000},
+	}
+	apply(req)
+
+	if got := setupCount(t, h, tenantID, `SELECT count(*) FROM fee_structures WHERE tenant_id=$1`, tenantID); got != 1 {
+		t.Fatalf("fee structures after narrowing the schedule = %d, want 1", got)
+	}
+	if got := setupCount(t, h, tenantID,
+		`SELECT count(*) FROM fee_structures WHERE tenant_id=$1 AND grade_id='G1' AND amount_per_term=12000`, tenantID); got != 1 {
+		t.Fatalf("updated G1 tuition rows = %d, want 1", got)
 	}
 }
 

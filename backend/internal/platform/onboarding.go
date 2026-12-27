@@ -599,8 +599,10 @@ type setupClassGroup struct {
 }
 
 type setupStructureRequest struct {
-	Streams     []string          `json:"streams"`
-	ClassGroups []setupClassGroup `json:"class_groups"`
+	Streams             []string          `json:"streams"`
+	ClassGroups         []setupClassGroup `json:"class_groups"`
+	CurriculumVersionID string            `json:"curriculum_version_id"`
+	GradingMode         string            `json:"grading_mode"`
 }
 
 type setupFinanceCategory struct {
@@ -611,10 +613,11 @@ type setupFinanceCategory struct {
 }
 
 type setupFinanceStructure struct {
-	GradeID string  `json:"grade_id" binding:"required"`
-	YearID  string  `json:"year_id"`
-	Amount  float64 `json:"amount" binding:"required"`
-	Term    string  `json:"term"`
+	GradeID      string  `json:"grade_id" binding:"required"`
+	CategoryCode string  `json:"category_code"`
+	YearID       string  `json:"year_id"`
+	Amount       float64 `json:"amount" binding:"required"`
+	Term         string  `json:"term"`
 }
 
 type setupFinanceChannel struct {
@@ -630,8 +633,16 @@ type setupFinanceRequest struct {
 	Categories      []setupFinanceCategory  `json:"categories"`
 	Structures      []setupFinanceStructure `json:"structures"`
 	Channels        []setupFinanceChannel   `json:"channels"`
+	GradeIDs        []string                `json:"grade_ids"`
 	FinanceSettings map[string]any          `json:"finance_settings"`
 }
+
+var (
+	errFeeYearRequired      = errors.New("create the current academic year before saving the fee schedule")
+	errFeeUnknownCategory   = errors.New("unknown fee category")
+	errFeeMissingGrade      = errors.New("fee structure has no grade")
+	errFeeNonPositiveAmount = errors.New("fee amount must be greater than zero")
+)
 
 // applyCalendar creates or updates one academic year and its terms. Re-saving
 // the same year updates dates and labels in place instead of appending a second
@@ -728,47 +739,94 @@ func (h *Handler) applyFinance(ctx context.Context, tx *sql.Tx, tenantID string,
 	if err := seedBaselineChartOfAccounts(ctx, tx, tenantID); err != nil {
 		return err
 	}
+	type feeCategoryRef struct {
+		id        string
+		mandatory bool
+	}
+	categoryByCode := map[string]feeCategoryRef{}
+	firstCode := ""
 	for _, cat := range req.Categories {
+		code := strings.ToUpper(strings.TrimSpace(cat.Code))
+		name := strings.TrimSpace(cat.Name)
+		if code == "" || name == "" {
+			continue
+		}
+		if firstCode == "" {
+			firstCode = code
+		}
+		isTuition := code == "TUITION"
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO fee_categories (tenant_id, code, name, description, is_tuition, is_optional, requires_consent, is_active)
-			 VALUES ($1,$2,$3,$4,false,false,$5,true)
+			 VALUES ($1,$2,$3,$4,$5,$6,false,true)
 			 ON CONFLICT (tenant_id, (upper(code))) WHERE tenant_id IS NOT NULL
 			 DO UPDATE SET
 			   name = EXCLUDED.name,
 			   description = EXCLUDED.description,
+			   is_tuition = EXCLUDED.is_tuition,
+			   is_optional = EXCLUDED.is_optional,
 			   requires_consent = EXCLUDED.requires_consent,
 			   is_active = true`,
-			tenantID, strings.ToUpper(cat.Code), cat.Name, nullableString(cat.Description), cat.IsMandatory); err != nil {
+			tenantID, code, name, nullableString(cat.Description), isTuition, !cat.IsMandatory); err != nil {
 			return err
 		}
+		categoryByCode[code] = feeCategoryRef{mandatory: cat.IsMandatory}
+	}
+	for code, ref := range categoryByCode {
+		if err := tx.QueryRowContext(ctx,
+			`SELECT category_id FROM fee_categories WHERE tenant_id=$1 AND upper(code)=upper($2)`,
+			tenantID, code).Scan(&ref.id); err != nil {
+			return err
+		}
+		categoryByCode[code] = ref
 	}
 	var defaultYear string
 	_ = tx.QueryRowContext(ctx, `SELECT year_id FROM academic_years WHERE tenant_id=$1 AND is_current=true ORDER BY created_at DESC LIMIT 1`, tenantID).Scan(&defaultYear)
-	// category_id is a UUID FK. Prefer the first category just inserted by the
-	// caller; fall back to the global TUITION reference category.
-	var defaultCatID string
-	if len(req.Categories) > 0 {
+	// category_id is a UUID FK. Use the category the structure names; fall back
+	// to the global TUITION reference when the caller sent no categories.
+	var fallbackCatID string
+	if firstCode == "" {
 		if e := tx.QueryRowContext(ctx,
-			`SELECT category_id FROM fee_categories WHERE tenant_id=$1 AND upper(code)=upper($2)`,
-			tenantID, req.Categories[0].Code).Scan(&defaultCatID); e != nil {
+			`SELECT category_id FROM fee_categories WHERE tenant_id IS NULL AND code='TUITION'`).Scan(&fallbackCatID); e != nil {
 			return e
 		}
-	} else if e := tx.QueryRowContext(ctx,
-		`SELECT category_id FROM fee_categories WHERE tenant_id IS NULL AND code='TUITION'`).Scan(&defaultCatID); e != nil {
-		return e
+	} else {
+		fallbackCatID = categoryByCode[firstCode].id
 	}
+	if len(req.Structures) > 0 && defaultYear == "" {
+		return errFeeYearRequired
+	}
+	kept := map[string]bool{}
 	for _, fs := range req.Structures {
+		if fs.GradeID == "" {
+			return errFeeMissingGrade
+		}
+		if fs.Amount <= 0 {
+			return fmt.Errorf("%w (%s)", errFeeNonPositiveAmount, fs.GradeID)
+		}
+		code := strings.ToUpper(strings.TrimSpace(fs.CategoryCode))
+		catID := fallbackCatID
+		mandatory := true
+		if code != "" {
+			ref, ok := categoryByCode[code]
+			if !ok {
+				return fmt.Errorf("%w %q", errFeeUnknownCategory, code)
+			}
+			catID = ref.id
+			mandatory = ref.mandatory
+		}
 		yid := fs.YearID
 		if yid == "" {
 			yid = defaultYear
 		}
 		if yid == "" {
-			return fmt.Errorf("year_id required for fee structure")
+			return errFeeYearRequired
 		}
+		// The wizard captures a per-term amount. A Kenyan year has three terms.
+		annual := fs.Amount * 3
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO fee_structures (tenant_id, academic_year_id, grade_id, category_id,
 			 amount_per_term, amount_per_year, currency, is_mandatory, payment_frequency, due_day)
-			 VALUES ($1,$2,$3,$4,$5,$6,'KES',true,'PER_TERM',5)
+			 VALUES ($1,$2,$3,$4,$5,$6,'KES',$7,'PER_TERM',5)
 			 ON CONFLICT (tenant_id, academic_year_id, grade_id, category_id) DO UPDATE SET
 			   amount_per_term = EXCLUDED.amount_per_term,
 			   amount_per_year = EXCLUDED.amount_per_year,
@@ -777,8 +835,43 @@ func (h *Handler) applyFinance(ctx context.Context, tx *sql.Tx, tenantID string,
 			   payment_frequency = EXCLUDED.payment_frequency,
 			   due_day = EXCLUDED.due_day,
 			   updated_at = CURRENT_TIMESTAMP`,
-			tenantID, yid, fs.GradeID, defaultCatID, fs.Amount, fs.Amount); err != nil {
+			tenantID, yid, fs.GradeID, catID, fs.Amount, annual, mandatory); err != nil {
 			return err
+		}
+		if yid == defaultYear {
+			kept[fs.GradeID+"|"+catID] = true
+		}
+	}
+	// Re-saving the baseline replaces the current year's rows: amounts cleared
+	// to zero or categories removed in the wizard must not keep billing.
+	if defaultYear != "" {
+		rows, err := tx.QueryContext(ctx,
+			`SELECT structure_id::text, grade_id, category_id::text FROM fee_structures
+			 WHERE tenant_id=$1 AND academic_year_id=$2`, tenantID, defaultYear)
+		if err != nil {
+			return err
+		}
+		stale := []string{}
+		for rows.Next() {
+			var id, gradeID, catID string
+			if err := rows.Scan(&id, &gradeID, &catID); err != nil {
+				rows.Close()
+				return err
+			}
+			if !kept[gradeID+"|"+catID] {
+				stale = append(stale, id)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+		for _, id := range stale {
+			if _, err := tx.ExecContext(ctx,
+				`DELETE FROM fee_structures WHERE tenant_id=$1 AND structure_id=$2`, tenantID, id); err != nil {
+				return err
+			}
 		}
 	}
 	for _, ch := range req.Channels {
@@ -890,6 +983,11 @@ func (h *Handler) SetupFinance(c *gin.Context) {
 		return h.applyFinance(c.Request.Context(), tx, tenantID, req)
 	})
 	if err != nil {
+		if errors.Is(err, errFeeYearRequired) || errors.Is(err, errFeeUnknownCategory) ||
+			errors.Is(err, errFeeMissingGrade) || errors.Is(err, errFeeNonPositiveAmount) {
+			validation.BadRequest(c, err.Error(), nil)
+			return
+		}
 		validation.DBError(c, err)
 		return
 	}
