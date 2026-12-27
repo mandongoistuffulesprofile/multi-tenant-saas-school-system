@@ -67,6 +67,11 @@ func Run() error {
 	}
 	defer func() { _ = database.Close() }()
 
+	// A Render/container deploy starts only /api, so apply pending schema and
+	// honour an explicit bootstrap login before serving traffic. Both steps log
+	// failures and continue, so an existing deployment keeps serving.
+	runStartupProvisioning(database)
+
 	// Redis — required for rate limiting across multiple instances.
 	redisClient, err := middleware.NewRedisClient(cfg.RedisURL)
 	if err != nil {
