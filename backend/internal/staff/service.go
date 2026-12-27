@@ -63,7 +63,8 @@ func (h *Handler) ListStaff(c *gin.Context) {
 		`SELECT tm.membership_id, tm.user_id, u.email, u.phone_number, tm.role, tm.status,
 			tm.cross_school_allowed,
 			sp.tsc_number, sp.national_id, sp.subjects, sp.employment_date,
-			sp.first_name, sp.last_name, COALESCE(sp.staff_status, 'ACTIVE')
+			sp.first_name, sp.last_name,
+			COALESCE(sp.employment_status, 'TSC'), COALESCE(sp.staff_status, 'ACTIVE')
 		 FROM tenant_memberships tm
 		 JOIN users u ON tm.user_id = u.user_id
 		 LEFT JOIN staff_profiles sp ON sp.membership_id = tm.membership_id
@@ -91,6 +92,7 @@ func (h *Handler) ListStaff(c *gin.Context) {
 		FirstName          string   `json:"first_name,omitempty"`
 		LastName           string   `json:"last_name,omitempty"`
 		EmploymentStatus   string   `json:"employment_status"`
+		StaffStatus        string   `json:"staff_status"`
 	}
 	// Initialise as an empty slice so an empty result serialises to [] not null.
 	staff := make([]StaffRow, 0)
@@ -102,7 +104,7 @@ func (h *Handler) ListStaff(c *gin.Context) {
 		var subjects []byte
 		if err := rows.Scan(&s.MembershipID, &s.UserID, &email, &phone,
 			&s.Role, &s.Status, &s.CrossSchoolAllowed, &tsc, &nationalID, &subjects, &employmentDate,
-			&firstName, &lastName, &s.EmploymentStatus); err != nil {
+			&firstName, &lastName, &s.EmploymentStatus, &s.StaffStatus); err != nil {
 			validation.DBError(c, err)
 			return
 		}
@@ -129,6 +131,8 @@ func (h *Handler) ListStaff(c *gin.Context) {
 
 func (h *Handler) CreateStaff(c *gin.Context) {
 	type CreateRequest struct {
+		FirstName      string   `json:"first_name"`
+		LastName       string   `json:"last_name"`
 		Email          string   `json:"email" binding:"required"`
 		PhoneNumber    string   `json:"phone_number" binding:"required"`
 		Role           string   `json:"role" binding:"required"` // HEAD, DEPUTY, BURSAR, CLERK, TEACHER
@@ -192,9 +196,10 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 			return
 		}
 		err = tx.QueryRow(
-			`INSERT INTO users (email, phone_number, password_hash, status)
-			 VALUES ($1, $2, $3, 'INVITE_PENDING') RETURNING user_id`,
-			req.Email, req.PhoneNumber, inviteHash,
+			`INSERT INTO users (email, email_norm, phone_number, password_hash, status, first_name, last_name)
+			 VALUES ($1::citext, LOWER($1::text), $2, $3, 'INVITE_PENDING', $4, $5)
+			 RETURNING user_id`,
+			req.Email, req.PhoneNumber, inviteHash, nullIfEmpty(strings.TrimSpace(req.FirstName)), nullIfEmpty(strings.TrimSpace(req.LastName)),
 		).Scan(&userIDExists)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to create user"})
@@ -208,8 +213,13 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 			return
 		}
 		_, err = tx.Exec(
-			`UPDATE users SET password_hash = $1, status = 'INVITE_PENDING' WHERE user_id = $2`,
-			inviteHash, userIDExists,
+			`UPDATE users
+			    SET password_hash = $1, status = 'INVITE_PENDING',
+			        email_norm = COALESCE(NULLIF(email_norm, ''), LOWER(email::text)),
+			        first_name = COALESCE(NULLIF(first_name, ''), $3),
+			        last_name = COALESCE(NULLIF(last_name, ''), $4)
+			  WHERE user_id = $2`,
+			inviteHash, userIDExists, nullIfEmpty(strings.TrimSpace(req.FirstName)), nullIfEmpty(strings.TrimSpace(req.LastName)),
 		)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to reissue invite"})
@@ -244,9 +254,10 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 	_, err = tx.Exec(
 		// tenant_id is what RLS scopes the profile by; the membership alone does
 		// not carry it into the row.
-		`INSERT INTO staff_profiles (tenant_id, membership_id, tsc_number, subjects, employment_date)
-		 VALUES ($1, $2, $3, $4, $5)`,
+		`INSERT INTO staff_profiles (tenant_id, membership_id, tsc_number, subjects, employment_date, first_name, last_name)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 		tenantID, membershipID, nullIfEmpty(req.TSCNumber), string(subjectsJSON), nullIfEmpty(req.EmploymentDate),
+		nullIfEmpty(strings.TrimSpace(req.FirstName)), nullIfEmpty(strings.TrimSpace(req.LastName)),
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to create staff profile"})
@@ -329,6 +340,10 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 
 	var req struct {
+		FirstName      *string  `json:"first_name"`
+		LastName       *string  `json:"last_name"`
+		Email          *string  `json:"email"`
+		PhoneNumber    *string  `json:"phone_number"`
 		Role           string   `json:"role"`
 		TSCNumber      string   `json:"tsc_number"`
 		Subjects       []string `json:"subjects"`
@@ -343,12 +358,13 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 		return
 	}
 
-	// Check membership exists and belongs to this tenant
-	var exists bool
+	// Check membership exists and belongs to this tenant, and keep its user id
+	// for contact and name updates on the login account.
+	var userID string
 	err := tx.QueryRow(
-		`SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE membership_id = $1 AND tenant_id = $2)`,
-		membershipID, tenantID).Scan(&exists)
-	if err != nil || !exists {
+		`SELECT user_id FROM tenant_memberships WHERE membership_id = $1 AND tenant_id = $2`,
+		membershipID, tenantID).Scan(&userID)
+	if err != nil {
 		validation.NotFound(c, "Staff member not found")
 		return
 	}
@@ -363,21 +379,59 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 			return
 		}
 	}
+	if req.Status != "" && req.Status != "ACTIVE" && req.Status != "INACTIVE" && req.Status != "SUSPENDED" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "status", Code: "INVALID_VALUE", Message: "status must be ACTIVE, INACTIVE or SUSPENDED"},
+		})
+		return
+	}
 
-	// Build dynamic update query
-	setParts := []string{}
-	args := []interface{}{}
-	argIndex := 1
+	// Account fields (name, email, phone) live on users, where login and the
+	// staff load screens read them. The profile keeps its own copy of the name
+	// for the staff list. Update both in one transaction so they cannot drift.
+	userParts := []string{}
+	userArgs := []interface{}{}
+	userIndex := 1
+	if req.FirstName != nil {
+		userParts = append(userParts, fmt.Sprintf("first_name = $%d", userIndex))
+		userArgs = append(userArgs, nullIfEmpty(strings.TrimSpace(*req.FirstName)))
+		userIndex++
+	}
+	if req.LastName != nil {
+		userParts = append(userParts, fmt.Sprintf("last_name = $%d", userIndex))
+		userArgs = append(userArgs, nullIfEmpty(strings.TrimSpace(*req.LastName)))
+		userIndex++
+	}
+	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
+		userParts = append(userParts,
+			fmt.Sprintf("email = $%d::citext", userIndex),
+			fmt.Sprintf("email_norm = LOWER($%d::text)", userIndex))
+		userArgs = append(userArgs, strings.TrimSpace(*req.Email))
+		userIndex++
+	}
+	if req.PhoneNumber != nil && strings.TrimSpace(*req.PhoneNumber) != "" {
+		userParts = append(userParts, fmt.Sprintf("phone_number = $%d", userIndex))
+		userArgs = append(userArgs, strings.TrimSpace(*req.PhoneNumber))
+		userIndex++
+	}
 
-	if req.Role != "" {
-		setParts = append(setParts, fmt.Sprintf("role = $%d", argIndex))
-		args = append(args, req.Role)
-		argIndex++
+	profileParts := []string{}
+	profileArgs := []interface{}{}
+	profileIndex := 1
+	if req.FirstName != nil {
+		profileParts = append(profileParts, fmt.Sprintf("first_name = $%d", profileIndex))
+		profileArgs = append(profileArgs, nullIfEmpty(strings.TrimSpace(*req.FirstName)))
+		profileIndex++
+	}
+	if req.LastName != nil {
+		profileParts = append(profileParts, fmt.Sprintf("last_name = $%d", profileIndex))
+		profileArgs = append(profileArgs, nullIfEmpty(strings.TrimSpace(*req.LastName)))
+		profileIndex++
 	}
 	if req.TSCNumber != "" {
-		setParts = append(setParts, fmt.Sprintf("tsc_number = $%d", argIndex))
-		args = append(args, req.TSCNumber)
-		argIndex++
+		profileParts = append(profileParts, fmt.Sprintf("tsc_number = $%d", profileIndex))
+		profileArgs = append(profileArgs, req.TSCNumber)
+		profileIndex++
 	}
 	if req.Subjects != nil {
 		subjectsJSON, err := json.Marshal(req.Subjects)
@@ -385,47 +439,67 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"code": "SERVER_ERROR", "message": "Failed to encode subjects"})
 			return
 		}
-		setParts = append(setParts, fmt.Sprintf("subjects = $%d", argIndex))
-		args = append(args, string(subjectsJSON))
-		argIndex++
+		profileParts = append(profileParts, fmt.Sprintf("subjects = $%d", profileIndex))
+		profileArgs = append(profileArgs, string(subjectsJSON))
+		profileIndex++
 	}
 	if req.EmploymentDate != "" {
-		setParts = append(setParts, fmt.Sprintf("employment_date = $%d", argIndex))
-		args = append(args, req.EmploymentDate)
-		argIndex++
-	}
-	if req.Status != "" {
-		setParts = append(setParts, fmt.Sprintf("status = $%d", argIndex))
-		args = append(args, req.Status)
-		argIndex++
+		profileParts = append(profileParts, fmt.Sprintf("employment_date = $%d", profileIndex))
+		profileArgs = append(profileArgs, req.EmploymentDate)
+		profileIndex++
 	}
 
-	if len(setParts) == 0 {
+	if len(userParts)+len(profileParts) == 0 && req.Role == "" && req.AllowShared == nil && req.Status == "" {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
 			{Field: "body", Code: "REQUIRED", Message: "provide at least one field to update"},
 		})
 		return
 	}
 
-	setParts = append(setParts, "updated_at = now()")
-	args = append(args, membershipID, tenantID)
-
-	query := fmt.Sprintf(
-		`UPDATE staff_profiles SET %s WHERE membership_id = $%d AND tenant_id = $%d`,
-		strings.Join(setParts, ", "), argIndex, argIndex+1,
-	)
-
-	if _, err := tx.Exec(query, args...); err != nil {
-		validation.DBError(c, err)
-		return
+	if len(userParts) > 0 {
+		query := fmt.Sprintf(
+			`UPDATE users SET %s, updated_at = now() WHERE user_id = $%d`,
+			strings.Join(userParts, ", "), userIndex,
+		)
+		if _, err := tx.Exec(query, append(userArgs, userID)...); err != nil {
+			var pqErr *pq.Error
+			if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+				validation.Conflict(c, "That email or phone number already belongs to another user")
+				return
+			}
+			validation.DBError(c, err)
+			return
+		}
 	}
 
-	// If role or the shared-staff flag changed, also update tenant_memberships.
-	// The two rows have to agree, so a failure here must fail the request rather
-	// than leave them divergent.
+	if len(profileParts) > 0 {
+		// Create the profile row if an older staff member has none yet, then
+		// apply the edit. RLS scopes the insert by tenant_id.
+		if _, err := tx.Exec(
+			`INSERT INTO staff_profiles (tenant_id, membership_id) VALUES ($1, $2)
+			 ON CONFLICT (membership_id) DO NOTHING`,
+			tenantID, membershipID,
+		); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		profileArgs = append(profileArgs, membershipID, tenantID)
+		query := fmt.Sprintf(
+			`UPDATE staff_profiles SET %s, updated_at = now()
+			  WHERE membership_id = $%d AND tenant_id = $%d`,
+			strings.Join(profileParts, ", "), profileIndex, profileIndex+1,
+		)
+		if _, err := tx.Exec(query, profileArgs...); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+	}
+
+	// Membership fields: role, shared-staff consent and account status.
 	if req.Role != "" {
 		if _, err := tx.Exec(
-			`UPDATE tenant_memberships SET role = $1 WHERE membership_id = $2 AND tenant_id = $3`,
+			`UPDATE tenant_memberships SET role = $1, updated_at = now()
+			 WHERE membership_id = $2 AND tenant_id = $3`,
 			req.Role, membershipID, tenantID,
 		); err != nil {
 			if respondMembershipError(c, err) {
@@ -444,6 +518,16 @@ func (h *Handler) UpdateStaff(c *gin.Context) {
 			if respondMembershipError(c, err) {
 				return
 			}
+			validation.DBError(c, err)
+			return
+		}
+	}
+	if req.Status != "" {
+		if _, err := tx.Exec(
+			`UPDATE tenant_memberships SET status = $1, updated_at = now()
+			 WHERE membership_id = $2 AND tenant_id = $3`,
+			req.Status, membershipID, tenantID,
+		); err != nil {
 			validation.DBError(c, err)
 			return
 		}
