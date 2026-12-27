@@ -781,8 +781,8 @@ export default function LearnersPage() {
     setGuardianResults([]);
     setGuardianQuery("");
     // Auto-fetch the learner's existing fee options so the wizard reflects
-    // what is already opted in instead of resetting to defaults.
-    setFeeChecks({});
+    // what is already opted in instead of resetting to defaults. Keep the
+    // previous feeChecks on failure so a flaky fetch does not wipe selections.
     api.get(`/finance/learners/${l.learner_id}/fee-options`)
       .then((r) => {
         const opts = Array.isArray(r.data) ? r.data : [];
