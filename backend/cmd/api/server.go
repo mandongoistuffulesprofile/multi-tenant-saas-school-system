@@ -1240,7 +1240,7 @@ func Run() error {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "database", "error": "migrations table unavailable"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied})
+		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied, "app_base_url": config.AppBaseURL()})
 	})
 
 	server := &http.Server{

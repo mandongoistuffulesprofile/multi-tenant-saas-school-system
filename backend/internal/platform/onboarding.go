@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/audit"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/config"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/ledger"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
@@ -1040,11 +1040,7 @@ var (
 // setupAppBaseURL mirrors the SPA origin convention used by staff invitations
 // and password resets: APP_BASE_URL when deployed, the Vite dev server locally.
 func setupAppBaseURL() string {
-	base := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/")
-	if base == "" {
-		base = "http://localhost:5173"
-	}
-	return base
+	return config.AppBaseURL()
 }
 
 func inviteAcceptURL(token string) string {

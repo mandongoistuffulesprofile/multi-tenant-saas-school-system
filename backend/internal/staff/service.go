@@ -10,12 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/config"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/entitlements"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
@@ -590,9 +590,5 @@ func respondMembershipError(c *gin.Context, err error) bool {
 // deployed environments; the Vite dev server is the local default, matching the
 // password-reset link convention in the auth package.
 func appBaseURL() string {
-	base := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/")
-	if base == "" {
-		base = "http://localhost:5173"
-	}
-	return base
+	return config.AppBaseURL()
 }

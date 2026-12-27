@@ -4,11 +4,11 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/config"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -126,11 +126,7 @@ func sendResetEmail(to, token string) error {
 }
 
 func appBaseURL() string {
-	base := os.Getenv("APP_BASE_URL")
-	if base == "" {
-		base = "http://localhost:5173"
-	}
-	return base
+	return config.AppBaseURL()
 }
 
 var _ = sql.ErrNoRows

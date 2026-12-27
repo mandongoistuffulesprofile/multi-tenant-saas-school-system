@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 	"strconv"
 )
 
@@ -78,6 +79,23 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// AppBaseURL returns the public origin the SPA is served from. It is used to
+// build invite and password-reset links. APP_BASE_URL wins when it is set;
+// otherwise the value is derived from DOMAIN (or PLATFORM_DOMAIN) so a missing
+// variable cannot silently point links at localhost in a deployed environment.
+func AppBaseURL() string {
+	if v := strings.TrimRight(os.Getenv("APP_BASE_URL"), "/"); v != "" {
+		return v
+	}
+	if d := strings.TrimSpace(os.Getenv("DOMAIN")); d != "" {
+		return "https://" + d
+	}
+	if d := strings.TrimSpace(os.Getenv("PLATFORM_DOMAIN")); d != "" {
+		return "https://" + d
+	}
+	return "http://localhost:5173"
 }
 
 func envInt(key string, fallback int) int {
