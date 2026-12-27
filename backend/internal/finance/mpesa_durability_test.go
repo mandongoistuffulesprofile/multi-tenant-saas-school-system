@@ -633,6 +633,44 @@ func mustPrepareDB(t *testing.T) (*sql.DB, func()) {
 		)`); err != nil {
 		t.Fatalf("create invoices: %v", err)
 	}
+	// The resolver posts the receipt journal in the same transaction. These
+	// fixture tables mirror the ledger schema so EnsureBaseline and ledger.Post
+	// work without touching the public tables (whose learner FKs do not know
+	// about fixture learners).
+	for _, stmt := range []string{
+		`CREATE TABLE ledger_accounts (
+			id uuid DEFAULT gen_random_uuid(),
+			tenant_id character varying(50) NOT NULL,
+			code character varying(40) NOT NULL,
+			name character varying(100) NOT NULL,
+			type character varying(20) NOT NULL,
+			is_active boolean DEFAULT true,
+			UNIQUE (tenant_id, code)
+		)`,
+		`CREATE TABLE journal_entries (
+			id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+			tenant_id character varying(50) NOT NULL,
+			entry_date timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			source_type character varying(50),
+			source_id uuid,
+			memo text,
+			created_by uuid,
+			created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+		)`,
+		`CREATE TABLE journal_lines (
+			id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+			tenant_id character varying(50) NOT NULL,
+			entry_id uuid NOT NULL,
+			account_id uuid NOT NULL,
+			student_id uuid,
+			debit numeric(12,2) DEFAULT 0 NOT NULL,
+			credit numeric(12,2) DEFAULT 0 NOT NULL
+		)`,
+	} {
+		if _, err := db.ExecContext(context.Background(), stmt); err != nil {
+			t.Fatalf("create ledger fixture: %v", err)
+		}
+	}
 	if _, err := db.ExecContext(context.Background(), `
 		CREATE TABLE mpesa_stk_requests (
 			stk_id uuid DEFAULT gen_random_uuid(),
