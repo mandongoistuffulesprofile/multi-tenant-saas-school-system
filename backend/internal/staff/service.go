@@ -63,7 +63,7 @@ func (h *Handler) ListStaff(c *gin.Context) {
 		`SELECT tm.membership_id, tm.user_id, u.email, u.phone_number, tm.role, tm.status,
 			tm.cross_school_allowed,
 			sp.tsc_number, sp.national_id, sp.subjects, sp.employment_date,
-			sp.first_name, sp.last_name, COALESCE(sp.employment_status, 'ACTIVE')
+			sp.first_name, sp.last_name, COALESCE(sp.staff_status, 'ACTIVE')
 		 FROM tenant_memberships tm
 		 JOIN users u ON tm.user_id = u.user_id
 		 LEFT JOIN staff_profiles sp ON sp.membership_id = tm.membership_id

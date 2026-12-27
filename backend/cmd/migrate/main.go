@@ -57,6 +57,13 @@ var repairedChecksums = map[string][]string{
 	"0062_staff_profiles_tenant_scope.sql": {
 		"0757890ada53940a277c13564a298a352abfe9262d9896e95250a0526a45e1b3",
 	},
+	// 0088 first reused staff_profiles.employment_status (TSC/BOM from 0068)
+	// for the ACTIVE/SUSPENDED/LEFT staff status. 0092 moves that state to
+	// staff_status and restores the TSC/BOM constraint, so a database that
+	// recorded the old 0088 checksum is adopted and repaired by 0092.
+	"0088_staff_compensation_profiles.sql": {
+		"b443d64bd52d99756faef48da57241465ecd3214f0a30245b25c0eba73c3f6fa",
+	},
 	// The demo seed's chart of accounts moved out into the generated
 	// seed/0002_ledger_accounts.sql. These are the two earlier versions of
 	// 0001_demo.sql that seeded a database: the one before the accounts were

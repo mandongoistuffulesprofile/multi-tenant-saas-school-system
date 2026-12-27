@@ -2,7 +2,9 @@
 --
 -- Phase-0 staff pay foundation. Everything is additive and idempotent:
 --
---   1. staff_profiles gains the person's name and employment status.
+--   1. staff_profiles gains the person's name and a staff status (ACTIVE,
+--      SUSPENDED, LEFT). The existing employment_status column stays TSC/BOM
+--      for the staff load register.
 --   2. staff_compensation_profiles records what the school owes a staff member:
 --      TSC, BOM or SUPPORT, plus the agreed monthly wage. The database refuses
 --      a non-zero wage for TSC teachers (paid by the commission) and refuses a
@@ -13,22 +15,22 @@
 ALTER TABLE public.staff_profiles
     ADD COLUMN IF NOT EXISTS first_name character varying(100),
     ADD COLUMN IF NOT EXISTS last_name character varying(100),
-    ADD COLUMN IF NOT EXISTS employment_status character varying(20) NOT NULL DEFAULT 'ACTIVE';
+    ADD COLUMN IF NOT EXISTS staff_status character varying(20) NOT NULL DEFAULT 'ACTIVE';
 
 DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
         WHERE conrelid = 'public.staff_profiles'::regclass
-          AND conname = 'staff_profiles_employment_status_chk'
+          AND conname = 'staff_profiles_staff_status_chk'
     ) THEN
         ALTER TABLE public.staff_profiles
-            ADD CONSTRAINT staff_profiles_employment_status_chk
-            CHECK (employment_status IN ('ACTIVE', 'SUSPENDED', 'LEFT')) NOT VALID;
+            ADD CONSTRAINT staff_profiles_staff_status_chk
+            CHECK (staff_status IN ('ACTIVE', 'SUSPENDED', 'LEFT')) NOT VALID;
     END IF;
 END $$;
 
-ALTER TABLE public.staff_profiles VALIDATE CONSTRAINT staff_profiles_employment_status_chk;
+ALTER TABLE public.staff_profiles VALIDATE CONSTRAINT staff_profiles_staff_status_chk;
 
 CREATE TABLE IF NOT EXISTS public.staff_compensation_profiles (
     compensation_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

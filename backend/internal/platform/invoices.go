@@ -87,9 +87,9 @@ func EnsureInvoiceForSubscription(db queryer, tenantID string, now time.Time) (b
 	result, err := db.Exec(`
 		INSERT INTO platform_invoices
 			(tenant_id, invoice_number, amount, currency, status, issue_date, due_date)
-		SELECT $1, $2, $3, $4, 'SENT', $5::date, $6::date
+		SELECT $1::varchar, $2::varchar, $3::numeric, $4::varchar, 'SENT', $5::date, $6::date
 		WHERE NOT EXISTS (
-			SELECT 1 FROM platform_invoices WHERE tenant_id = $1 AND invoice_number = $2
+			SELECT 1 FROM platform_invoices WHERE tenant_id = $1::varchar AND invoice_number = $2::varchar
 		)`,
 		tenantID, number, price, currency, now, periodEnd)
 	if err != nil {
@@ -167,9 +167,9 @@ func GenerateCycleInvoices(ctx context.Context, db *sql.DB, now time.Time) (int,
 		result, err := tx.ExecContext(ctx, `
 			INSERT INTO platform_invoices
 				(tenant_id, invoice_number, amount, currency, status, issue_date, due_date)
-			SELECT $1, $2, $3, $4, 'SENT', $5::date, $6::date
+			SELECT $1::varchar, $2::varchar, $3::numeric, $4::varchar, 'SENT', $5::date, $6::date
 			WHERE NOT EXISTS (
-				SELECT 1 FROM platform_invoices WHERE tenant_id = $1 AND invoice_number = $2
+				SELECT 1 FROM platform_invoices WHERE tenant_id = $1::varchar AND invoice_number = $2::varchar
 			)`,
 			s.tenantID, number, s.price, s.currency, now, s.periodEnd)
 		if err != nil {

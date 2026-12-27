@@ -126,25 +126,25 @@ func SnapshotTenant(ctx context.Context, tx *sqlx.Tx, tenantID string, months in
 				$1::varchar, $2::varchar,
 				(SELECT count(*) FROM learners l
 				  WHERE l.tenant_id = $1::varchar
-				    AND COALESCE(l.admitted_on::timestamp, l.created_at) < $3::timestamptz
+				    AND COALESCE(l.admitted_on::timestamp, l.created_at) < $4::timestamptz
 				    AND NOT EXISTS (
 				      SELECT 1 FROM learner_status_history h
 				      WHERE h.learner_id = l.learner_id
 				        AND lower(h.new_status) IN ('inactive', 'left', 'transferred', 'graduated')
-				        AND h.changed_at < $3::timestamptz
+				        AND h.changed_at < $4::timestamptz
 				    )),
 				(SELECT count(*) FROM tenant_memberships m
-				  WHERE m.tenant_id = $1::varchar AND m.status = 'ACTIVE' AND m.created_at < $3::timestamptz),
+				  WHERE m.tenant_id = $1::varchar AND m.status = 'ACTIVE' AND m.created_at < $4::timestamptz),
 				(SELECT count(*) FROM outbound_messages
-				  WHERE tenant_id = $1::varchar AND channel = 'SMS' AND created_at >= $2::timestamptz AND created_at < $3::timestamptz),
+				  WHERE tenant_id = $1::varchar AND channel = 'SMS' AND created_at >= $3::timestamptz AND created_at < $4::timestamptz),
 				(SELECT count(*) FROM report_runs
-				  WHERE tenant_id = $1::varchar AND created_at >= $2::timestamptz AND created_at < $3::timestamptz),
+				  WHERE tenant_id = $1::varchar AND created_at >= $3::timestamptz AND created_at < $4::timestamptz),
 				(SELECT count(*) FROM assessment_results
-				  WHERE tenant_id = $1::varchar AND server_ts >= $2::timestamptz AND server_ts < $3::timestamptz),
+				  WHERE tenant_id = $1::varchar AND server_ts >= $3::timestamptz AND server_ts < $4::timestamptz),
 				(SELECT count(*) FROM payments
-				  WHERE tenant_id = $1::varchar AND status = 'COMPLETED' AND created_at >= $2::timestamptz AND created_at < $3::timestamptz),
+				  WHERE tenant_id = $1::varchar AND status = 'COMPLETED' AND created_at >= $3::timestamptz AND created_at < $4::timestamptz),
 				(SELECT count(*) FROM gate_events
-				  WHERE tenant_id = $1::varchar AND event_ts >= $2::timestamptz AND event_ts < $3::timestamptz),
+				  WHERE tenant_id = $1::varchar AND event_ts >= $3::timestamptz AND event_ts < $4::timestamptz),
 				0
 			)
 			ON CONFLICT (tenant_id, period_month) DO UPDATE SET
@@ -156,7 +156,7 @@ func SnapshotTenant(ctx context.Context, tx *sqlx.Tx, tenantID string, months in
 				payments_processed = EXCLUDED.payments_processed,
 				gate_taps = EXCLUDED.gate_taps,
 				updated_at = CURRENT_TIMESTAMP`,
-			tenantID, start.Format("2006-01"), end); err != nil {
+			tenantID, start.Format("2006-01"), start, end); err != nil {
 			return fmt.Errorf("snapshot %s: %w", start.Format("2006-01"), err)
 		}
 	}
