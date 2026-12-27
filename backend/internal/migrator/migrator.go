@@ -149,7 +149,7 @@ func Apply(ctx context.Context, db *sql.DB, files []File, opts Options) (int, er
 				if cerr := tx.Commit(); cerr != nil {
 					return applied, fmt.Errorf("commit %s: %w", file.Name, cerr)
 				}
-				fmt.Fprintf(out, "adopted repaired checksum: %s\n", file.Name)
+				_, _ = fmt.Fprintf(out, "adopted repaired checksum: %s\n", file.Name)
 				continue
 			}
 			rollback()
@@ -161,7 +161,7 @@ func Apply(ctx context.Context, db *sql.DB, files []File, opts Options) (int, er
 
 		if opts.DryRun {
 			rollback()
-			fmt.Fprintf(out, "pending: %s\n", file.Name)
+			_, _ = fmt.Fprintf(out, "pending: %s\n", file.Name)
 			continue
 		}
 
@@ -177,7 +177,7 @@ func Apply(ctx context.Context, db *sql.DB, files []File, opts Options) (int, er
 		if err := tx.Commit(); err != nil {
 			return applied, fmt.Errorf("commit %s: %w", file.Name, err)
 		}
-		fmt.Fprintf(out, "applied: %s\n", file.Name)
+		_, _ = fmt.Fprintf(out, "applied: %s\n", file.Name)
 		applied++
 	}
 	return applied, nil
