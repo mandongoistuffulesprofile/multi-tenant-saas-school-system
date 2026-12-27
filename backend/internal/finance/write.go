@@ -1086,7 +1086,19 @@ func (h *Handler) CreateCapitationReceipt(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	userID := c.GetString("user_id")
 
+	if req.LearnerCount < 0 || req.AmountPerLearner.IsNegative() {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "amount_per_learner", Code: "OUT_OF_RANGE", Message: "learner_count and amount_per_learner must not be negative"},
+		})
+		return
+	}
 	total := money.New(req.LearnerCount).Mul(req.AmountPerLearner)
+	if !total.IsPositive() {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{
+			{Field: "total_amount", Code: "REQUIRED", Message: "capitation receipt total must be greater than zero"},
+		})
+		return
+	}
 	var receiptID string
 	err := tx.QueryRow(
 		`INSERT INTO capitation_receipts
@@ -1096,6 +1108,12 @@ func (h *Handler) CreateCapitationReceipt(c *gin.Context) {
 		req.AmountPerLearner.StringFixed(2), total.StringFixed(2), nullableString(req.ReceivedAt), nullableString(req.Reference),
 		nullableString(userID)).Scan(&receiptID)
 	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	// Post the grant once: debit bank, credit capitation income. The receipt id
+	// makes a retried write idempotent.
+	if err := postCapitationJournal(c.Request.Context(), tx, tenantID, userID, receiptID, req.ReceiptNumber, total); err != nil {
 		validation.DBError(c, err)
 		return
 	}
@@ -1382,10 +1400,6 @@ func (h *Handler) ReversePayment(c *gin.Context) {
 	}
 	if err := ReverseReceipt(c.Request.Context(), tx, c.GetString("tenant_id"), c.GetString("user_id"), paymentID, req.Reason); err != nil {
 		validation.Conflict(c, err.Error())
-		return
-	}
-	if err := reversePaymentJournal(c.Request.Context(), tx, c.GetString("tenant_id"), c.GetString("user_id"), paymentID, "Payment reversed: "+strings.TrimSpace(req.Reason)); err != nil {
-		validation.DBError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"payment_id": paymentID, "status": "REVERSED"})

@@ -257,6 +257,33 @@ func postRefundJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, 
 	return err
 }
 
+// postCapitationJournal records a government capitation grant received into
+// the school bank account: debit bank, credit capitation income.
+func postCapitationJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, receiptID, receiptNumber string, amount money.Decimal) error {
+	if !amount.IsPositive() {
+		return nil
+	}
+	if err := ledger.EnsureBaseline(ctx, q, tenantID); err != nil {
+		return err
+	}
+	memo := "Capitation receipt"
+	if strings.TrimSpace(receiptNumber) != "" {
+		memo += " " + strings.TrimSpace(receiptNumber)
+	}
+	_, err := ledger.Post(ctx, q, tenantID, ledger.Entry{
+		Date:       time.Now(),
+		SourceType: "CAPITATION",
+		SourceID:   receiptID,
+		Memo:       memo,
+		CreatedBy:  userID,
+		Lines: []ledger.Line{
+			{AccountCode: "1010", Debit: amount},
+			{AccountCode: "4080", Credit: amount},
+		},
+	})
+	return err
+}
+
 // reversePaymentJournal posts the mirror of a receipt when the bursar voids it.
 func reversePaymentJournal(ctx context.Context, q ledger.Queryer, tenantID, userID, paymentID, memo string) error {
 	_, err := ledger.ReverseEntry(ctx, q, tenantID, userID, "PAYMENT", paymentID, "PAYMENT_REVERSAL", memo)

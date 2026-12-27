@@ -26,6 +26,7 @@ func TestPaymentAssetAccount(t *testing.T) {
 	cases := map[string]string{
 		"CASH": "1000", "BANK": "1010", "CHEQUE": "1010",
 		"MPESA": "1020", "CREDIT": "4900",
+		"IN_KIND_PRODUCE": "INV_FOOD", "IN_KIND": "INV_FOOD",
 	}
 	for source, want := range cases {
 		if got := PaymentAssetAccount(source); got != want {

@@ -1884,8 +1884,9 @@ func (s *Service) ListCapitationReceipts(ctx context.Context, tenantID string) (
 	q := middleware.TxFromContext(ctx)
 	rows, err := q.Query(
 		`SELECT receipt_id, tenant_id, receipt_number, capitation_period, learner_count,
-			amount_per_learner, total_amount, currency, received_at, reference,
-			status, created_by, created_at, updated_at
+			amount_per_learner, total_amount, COALESCE(currency, 'KES'),
+			COALESCE(received_at::text, ''), COALESCE(reference, ''),
+			status, COALESCE(created_by::text, ''), created_at, updated_at
 		 FROM capitation_receipts WHERE tenant_id = $1 ORDER BY created_at DESC`,
 		tenantID,
 	)

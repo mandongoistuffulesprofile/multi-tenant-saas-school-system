@@ -38,16 +38,14 @@ func DisableMpesaUnmatched() {
 	mpesaUnmatchedEnabled = false
 }
 
-// tenantQueryer is the slice of *sqlx.DB and *sqlx.Tx these paths use. Both
+// unmatchedQueryer is the slice of *sqlx.DB and *sqlx.Tx these paths use. Both
 // unmatched functions must run inside the caller's tenant transaction: the
 // tables are RLS-forced, so a write on the bare pool has no tenant context and
-// is rejected by the policy.
-type tenantQueryer interface {
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
+// is rejected by the policy. It matches allocQueryer so the shared receipt
+// allocator can run in the same transaction.
+type unmatchedQueryer = allocQueryer
 
-func serviceQuery(ctx context.Context, database tenantQueryer) tenantQueryer {
+func serviceQuery(ctx context.Context, database unmatchedQueryer) unmatchedQueryer {
 	if tx := middleware.TxFromContext(ctx); tx != nil {
 		return tx
 	}
@@ -177,6 +175,20 @@ func (s *Service) ResolveMpesaUnmatched(ctx context.Context, tenantID, eventID, 
 		return gin.H{"payment_id": paymentID, "already_reconciled": true}, nil
 	}
 	if err != nil {
+		return nil, err
+	}
+
+	// Settle the receipt through the shared allocator so the invoice balance,
+	// prepayment credit and double-entry journal all move together.
+	if _, err := ApplyReceipt(ctx, q, ReceiptApplication{
+		TenantID:  tenantID,
+		UserID:    userID,
+		PaymentID: paymentID,
+		LearnerID: learnerID,
+		Amount:    amount,
+		Rule:      AllocationPriority,
+		Reference: reference,
+	}); err != nil {
 		return nil, err
 	}
 

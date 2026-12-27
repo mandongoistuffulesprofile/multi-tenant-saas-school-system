@@ -572,6 +572,17 @@ func ReverseReceipt(ctx context.Context, q allocQueryer, tenantID, userID, payme
 		   AND status IN ('UNAPPLIED', 'PARTIALLY_APPLIED')`, tenantID, paymentID); err != nil {
 		return err
 	}
+
+	// Reverse the receipt journal in the same transaction as the allocations
+	// and invoice balances, so every caller of ReverseReceipt keeps the books
+	// in step with the subledger. The reversal is idempotent per payment.
+	memo := "Payment reversed"
+	if strings.TrimSpace(reason) != "" {
+		memo += ": " + strings.TrimSpace(reason)
+	}
+	if err := reversePaymentJournal(ctx, q, tenantID, userID, paymentID, memo); err != nil {
+		return err
+	}
 	return nil
 }
 

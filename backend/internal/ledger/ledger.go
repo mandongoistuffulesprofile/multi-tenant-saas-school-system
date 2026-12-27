@@ -265,6 +265,9 @@ func PaymentAssetAccount(source string) string {
 		return "1020"
 	case "CREDIT":
 		return "4900"
+	case "IN_KIND_PRODUCE", "IN_KIND":
+		// In-kind produce is food inventory, not cash on hand.
+		return "INV_FOOD"
 	default:
 		return "1000"
 	}
