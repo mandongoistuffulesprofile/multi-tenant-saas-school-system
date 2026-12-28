@@ -57,9 +57,11 @@ export default function PWAInstallCard({
     };
   }, [canInstall]);
 
-  const suppressed = SUPPRESSED_PREFIXES.some((prefix) =>
-    location.pathname.startsWith(prefix),
-  );
+  // The root path is the public cover page for logged-out visitors; do not
+  // cover it with an install card.
+  const suppressed =
+    location.pathname === "/" ||
+    SUPPRESSED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix));
 
   if (suppressed || dismissed || state.kind !== "ready") {
     return null;

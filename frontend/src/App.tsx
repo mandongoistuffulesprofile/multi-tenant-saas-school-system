@@ -5,6 +5,7 @@ import { PublicSealedDocument } from "./features/sealed/PublicSealedDocument";
 import { getActiveTenantSubdomain, getSchoolHostLabel } from "./utils/tenantResolver";
 import { api } from "./lib/api";
 import { platformDomain } from "./lib/platformDomain";
+import LandingPage from "./pages/LandingPage";
 
 function useInstallPrompt() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -199,6 +200,21 @@ function HomeRedirect() {
   return <Navigate to="/dashboard" replace />;
 }
 
+// The platform home is the public cover page for logged-out visitors. A
+// signed-in user goes to their role landing; a school address keeps its locked
+// sign-in at the root.
+function RootRoute() {
+  const hydrated = useAuthStore((state) => state.hydrated);
+  const userId = useAuthStore((state) => state.userId);
+  const [schoolLabel] = useState(() => getActiveTenantSubdomain());
+  if (!hydrated) {
+    return <div className="p-4 text-sm text-slate-600">Loading session...</div>;
+  }
+  if (userId) return <HomeRedirect />;
+  if (schoolLabel) return <Navigate to="/login" replace />;
+  return <LandingPage />;
+}
+
 const SAAS_ROLES = ["SAAS_ADMIN", "SUPER_ADMIN"];
 const PARENT_ROLES: string[] = [Role.Parent, Role.Guardian];
 
@@ -283,6 +299,7 @@ export default function App() {
         <SchoolHostGate>
         <Routes>
           {/* Public */}
+        <Route path="/" element={<RootRoute />} />
         <Route path="/login" element={page(LoginPage)} />
         <Route path="/forgot-password" element={page(ForgotPasswordPage)} />
         <Route path="/auth/otp" element={page(OtpLoginPage)} />
@@ -299,7 +316,6 @@ export default function App() {
           <Route path="/select-school" element={<SelectSchoolRoute />} />
 
           <Route element={<Layout />}>
-            <Route path="/" element={<HomeRedirect />} />
             <Route path="/dashboard" element={page(DashboardPage)} />
             <Route path="/profile" element={page(ProfilePage)} />
             <Route path="/school" element={guard(SCHOOL_ADMIN_ROLES, page(SchoolProfilePage))} />
