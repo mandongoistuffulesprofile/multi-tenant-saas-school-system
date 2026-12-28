@@ -2,9 +2,11 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"os"
-	"strings"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -96,6 +98,63 @@ func AppBaseURL() string {
 		return "https://" + d
 	}
 	return "http://localhost:5173"
+}
+
+// PlatformDomain returns the domain school subdomains hang off, in lower case
+// and without a leading dot. PLATFORM_DOMAIN wins. When it is unset the host of
+// APP_BASE_URL (or DOMAIN) is used, with a leading "app." or "www." label
+// removed, so a deployment that only sets APP_BASE_URL still enforces hosts.
+func PlatformDomain() string {
+	if d := normalizeDomain(os.Getenv("PLATFORM_DOMAIN")); d != "" {
+		return d
+	}
+	if v := strings.TrimSpace(os.Getenv("APP_BASE_URL")); v != "" {
+		if u, err := url.Parse(v); err == nil {
+			if d := platformDomainFromHost(u.Hostname()); d != "" {
+				return d
+			}
+		}
+	}
+	return platformDomainFromHost(os.Getenv("DOMAIN"))
+}
+
+func normalizeDomain(raw string) string {
+	d := strings.ToLower(strings.TrimSpace(raw))
+	d = strings.TrimPrefix(d, ".")
+	if host, _, err := net.SplitHostPort(d); err == nil {
+		d = host
+	}
+	return d
+}
+
+func platformDomainFromHost(raw string) string {
+	h := normalizeDomain(raw)
+	if h == "" {
+		return ""
+	}
+	first := h
+	if i := strings.Index(h, "."); i > 0 {
+		first = h[:i]
+	}
+	if (first == "app" || first == "www") && strings.Count(h, ".") >= 2 {
+		return h[len(first)+1:]
+	}
+	return h
+}
+
+// SchoolBaseURL returns the origin a school's pages and links live on:
+// https://<subdomain>.<platform domain>. It falls back to AppBaseURL when the
+// platform domain is unknown, the subdomain is empty, or the tenant is the
+// internal platform tenant.
+func SchoolBaseURL(subdomain string) string {
+	sub := strings.ToLower(strings.TrimSpace(subdomain))
+	if sub == "" || sub == "platform-ops" || sub == "platform" {
+		return AppBaseURL()
+	}
+	if d := PlatformDomain(); d != "" {
+		return "https://" + sub + "." + d
+	}
+	return AppBaseURL()
 }
 
 func envInt(key string, fallback int) int {

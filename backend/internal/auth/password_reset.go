@@ -1,14 +1,15 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/config"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -85,9 +86,19 @@ func (h *Handler) RequestPasswordReset(c *gin.Context) {
 			userID, tokenHash, prefix, expiresAt, ip, ua, requestID,
 		)
 
+		// The reset link belongs on the school's own address. Use the school host
+		// the request came from, or the user's first active school. A platform
+		// account stays on the platform address.
+		resetBaseURL := config.AppBaseURL()
+		if hostCode := requestSchoolCode(c); hostCode != "" {
+			resetBaseURL = config.SchoolBaseURL(hostCode)
+		} else if subdomain := h.firstSchoolSubdomain(ctx, userID); subdomain != "" {
+			resetBaseURL = config.SchoolBaseURL(subdomain)
+		}
+
 		// Send email (non-blocking)
 		go func() {
-			_ = sendResetEmail(email, token)
+			_ = sendResetEmail(email, token, resetBaseURL)
 		}()
 	}
 
@@ -111,8 +122,8 @@ func normalizeEmail(email string) string {
 	return string(norm)
 }
 
-func sendResetEmail(to, token string) error {
-	resetURL := fmt.Sprintf("%s/auth/reset?token=%s", appBaseURL(), token)
+func sendResetEmail(to, token, baseURL string) error {
+	resetURL := fmt.Sprintf("%s/auth/reset?token=%s", baseURL, token)
 	body := fmt.Sprintf(
 		`<div style="font-family: sans-serif; max-width: 600px; margin: 24px auto;">
 			<h2 style="color: #b91c1c;">Password Reset Request</h2>
@@ -125,8 +136,31 @@ func sendResetEmail(to, token string) error {
 	return email.Default.Send(to, "Termly — Password Reset", body)
 }
 
-func appBaseURL() string {
-	return config.AppBaseURL()
+// firstSchoolSubdomain returns the subdomain of the user's first active school
+// membership. A platform membership wins, so a platform operator's reset link
+// stays on the platform address.
+func (h *Handler) firstSchoolSubdomain(ctx context.Context, userID string) string {
+	tx, err := h.database.BeginTxx(ctx, nil)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`SELECT set_config('app.current_user_id', $1, true)`, userID); err != nil {
+		return ""
+	}
+	var subdomain string
+	_ = tx.QueryRowxContext(ctx,
+		`SELECT s.subdomain
+		   FROM tenant_memberships tm
+		   JOIN schools s ON s.tenant_id = tm.tenant_id
+		  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status = 'ACTIVE'
+		    AND COALESCE(s.subdomain, '') <> ''
+		  ORDER BY (tm.role IN ('SAAS_ADMIN', 'SUPER_ADMIN') OR s.subdomain IN ('platform-ops', 'platform')) DESC,
+		           tm.created_at
+		  LIMIT 1`,
+		userID,
+	).Scan(&subdomain)
+	return subdomain
 }
 
 var _ = sql.ErrNoRows

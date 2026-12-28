@@ -49,6 +49,42 @@ func isInternalPlatformSubdomain(subdomain string) bool {
 	return s == "platform-ops" || s == "platform"
 }
 
+// reservedSubdomains are platform service labels and the internal tenant. A
+// school may not take one, because those hosts belong to the platform itself.
+var reservedSubdomains = map[string]bool{
+	"www":          true,
+	"app":          true,
+	"api":          true,
+	"admin":        true,
+	"platform":     true,
+	"static":       true,
+	"platform-ops": true,
+}
+
+// validateSubdomain enforces the labels that can be a DNS subdomain and a
+// school host: 3 to 30 lower-case letters, digits or hyphens, no hyphen at
+// either end, and no platform service name. It returns an empty string when the
+// subdomain is valid.
+func validateSubdomain(subdomain string) string {
+	if len(subdomain) < 3 || len(subdomain) > 30 {
+		return "Subdomain must be 3 to 30 characters"
+	}
+	if subdomain[0] == '-' || subdomain[len(subdomain)-1] == '-' {
+		return "Subdomain cannot start or end with a hyphen"
+	}
+	for i := 0; i < len(subdomain); i++ {
+		ch := subdomain[i]
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-' {
+			continue
+		}
+		return "Subdomain can only use lowercase letters, numbers and hyphens"
+	}
+	if reservedSubdomains[subdomain] {
+		return "That subdomain is reserved by the platform"
+	}
+	return ""
+}
+
 func (h *Handler) ListTenants(c *gin.Context) {
 	rows, err := h.q(c).Query(
 		`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
@@ -134,6 +170,10 @@ func (h *Handler) CreateTenant(c *gin.Context) {
 	tenantID := subdomain
 	if tenantID == "" {
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{{Field: "subdomain", Code: "REQUIRED", Message: "subdomain is required"}})
+		return
+	}
+	if msg := validateSubdomain(subdomain); msg != "" {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{{Field: "subdomain", Code: "INVALID_VALUE", Message: msg}})
 		return
 	}
 

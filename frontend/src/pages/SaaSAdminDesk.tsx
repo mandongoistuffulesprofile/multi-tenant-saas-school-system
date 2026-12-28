@@ -183,7 +183,8 @@ export const SaaSAdminDesk: React.FC = () => {
     const nextErrors: WizardErrors = {};
     if (!schoolName) nextErrors.name = t("saas_desk.err_name");
     if (!subdomain) nextErrors.slug = t("saas_desk.err_slug");
-    else if (subdomain.length > 50) nextErrors.slug = t("saas_desk.err_slug_long");
+    else if (subdomain.length < 3 || subdomain.length > 30)
+      nextErrors.slug = t("saas_desk.err_slug_long");
     if (!adminEmail) nextErrors.email = t("saas_desk.err_email");
     else if (!EMAIL_PATTERN.test(adminEmail)) nextErrors.email = t("saas_desk.err_email_invalid");
     if (!adminPhone) nextErrors.phone = t("saas_desk.err_phone");

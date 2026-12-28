@@ -22,6 +22,35 @@ domain `termly.co.ke`, a school such as `mandongoi` is served from
 carries the wildcard record), and `DOMAIN` to the address the platform itself
 answers on, for example `app.termly.co.ke`.
 
+The API resolves the school from the request host. `X-Forwarded-Host` wins when
+present; `Host` is used otherwise. `PLATFORM_DOMAIN` is the canonical setting.
+When it is unset the API uses the host of `APP_BASE_URL` (or `DOMAIN`) with a
+leading `app.` or `www.` removed. `/health/ready` reports the effective value as
+`platform_domain`. If none of these gives a domain, school sign-in on a
+non-local host answers 503 `PLATFORM_DOMAIN_NOT_CONFIGURED`.
+
+Host rules enforced by the API and the SPA:
+
+- A school host (`<school>.<PLATFORM_DOMAIN>`) only signs in to that school and
+  only lists that school's membership. An unknown school host answers 404
+  `SCHOOL_NOT_FOUND`; the SPA shows "School not found".
+- A platform host (the apex, or `www`, `app`, `api`, `admin`, `platform`,
+  `static`) only opens platform sessions (`SAAS_ADMIN`/`SUPER_ADMIN` or the
+  internal `platform-ops` tenant). A school account is sent to its school host
+  with 403 `USE_SCHOOL_ADDRESS`.
+- Invite and password-reset links use `https://<school>.<PLATFORM_DOMAIN>`.
+- School subdomains created through the platform console are 3 to 30 lower-case
+  letters, digits or hyphens, no hyphen at either end, and never a reserved
+  label or `platform-ops`.
+
+Live deployment uses Cloudflare in front of Render: Cloudflare Pages serves the
+SPA on `termly.co.ke` and the wildcard `*.termly.co.ke`; the Cloudflare Worker
+sends `/api/*` on any host to `https://api.termly.co.ke` with the public host in
+`X-Forwarded-Host`; Render runs the Go API. The Worker source is
+`infrastructure/cloudflare/worker.js`.
+
+#### VPS + Caddy deployment
+
 1. DNS: `A` record for `DOMAIN` and a wildcard `A` record `*.<PLATFORM_DOMAIN>`
 to the same address. One wildcard record covers every school, including schools
 created later. For `termly.co.ke`, the production values are:

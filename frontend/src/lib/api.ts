@@ -88,6 +88,7 @@ const PUBLIC_PATHS = [
   "/auth/recovery/questions",
   "/auth/parent/activate",
   "/auth/invite/accept",
+  "/auth/school-host",
 ];
 
 function isPublicPath(url?: string) {

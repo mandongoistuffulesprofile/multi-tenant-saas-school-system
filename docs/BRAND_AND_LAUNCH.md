@@ -123,9 +123,14 @@ Examples of school hosts: `mandongoi.termly.co.ke`,
 - Browser CORS: production accepts `https://app.termly.co.ke` and one label
   below `termly.co.ke` (`https://*.termly.co.ke`), so a new school host does not
   need an API change.
-- Session stays on the school's host. Staff who work in more than one school
-  sign in on `app.termly.co.ke` and pick the school after sign-in
-  (`/select-school`).
+- Session stays on the school's host. A school account that tries to sign in
+  at the platform address is sent to its school's address. Staff who work in
+  more than one school sign in at each school's own address.
+- Invite and password-reset links are built on the school's address
+  (`https://<school>.termly.co.ke/...`). An unknown school subdomain shows
+  "School not found" instead of a sign-in screen.
+- Subdomains are validated on create: 3 to 30 lower-case letters, digits or
+  hyphens, no hyphen at either end, and not a reserved platform label.
 
 ### School subdomain naming rules
 

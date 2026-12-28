@@ -94,18 +94,18 @@ type ReadinessCheck struct {
 // SetupSchool is the school-profile slice the setup wizard edits and echoes
 // back in its header and review step.
 type SetupSchool struct {
-	SchoolName   string `json:"school_name"`
-	Subdomain    string `json:"subdomain"`
-	SchoolType   string `json:"school_type"`
-	FundingMode  string `json:"funding_mode"`
-	County       string `json:"county"`
-	SubCounty    string `json:"sub_county"`
-	Address      string `json:"address"`
-	NemisCode    string `json:"nemis_code"`
-	KemisCode    string `json:"kemis_code"`
-	KnecCode     string `json:"knec_code"`
-	Status       string `json:"status"`
-	HostsJunior  bool   `json:"hosts_junior"`
+	SchoolName  string `json:"school_name"`
+	Subdomain   string `json:"subdomain"`
+	SchoolType  string `json:"school_type"`
+	FundingMode string `json:"funding_mode"`
+	County      string `json:"county"`
+	SubCounty   string `json:"sub_county"`
+	Address     string `json:"address"`
+	NemisCode   string `json:"nemis_code"`
+	KemisCode   string `json:"kemis_code"`
+	KnecCode    string `json:"knec_code"`
+	Status      string `json:"status"`
+	HostsJunior bool   `json:"hosts_junior"`
 }
 
 // SetupGrade is a row of the global grades reference table. The structure and
@@ -1037,14 +1037,22 @@ var (
 	errSetupStaffProtected = errors.New("protected staff account cannot be removed here")
 )
 
-// setupAppBaseURL mirrors the SPA origin convention used by staff invitations
-// and password resets: APP_BASE_URL when deployed, the Vite dev server locally.
-func setupAppBaseURL() string {
-	return config.AppBaseURL()
+// schoolBaseForTenant is the origin the school's pages live on, so an invite
+// link opens on the school address rather than the platform address. The school
+// row is read inside the caller's tenant transaction; the tenant id is the
+// fallback because a school's tenant id is its subdomain.
+func schoolBaseForTenant(ctx context.Context, tx *sql.Tx, tenantID string) string {
+	var subdomain string
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(subdomain, '') FROM schools WHERE tenant_id = $1`, tenantID,
+	).Scan(&subdomain); err != nil || strings.TrimSpace(subdomain) == "" {
+		subdomain = tenantID
+	}
+	return config.SchoolBaseURL(subdomain)
 }
 
-func inviteAcceptURL(token string) string {
-	return fmt.Sprintf("%s/invite/accept?token=%s", setupAppBaseURL(), token)
+func inviteAcceptURL(ctx context.Context, tx *sql.Tx, tenantID, token string) string {
+	return fmt.Sprintf("%s/invite/accept?token=%s", schoolBaseForTenant(ctx, tx, tenantID), token)
 }
 
 func hashSetupInviteToken(token string) string {
@@ -1170,7 +1178,7 @@ func (h *Handler) SetupSeeds(c *gin.Context) {
 					if err != nil {
 						return err
 					}
-					entry.InviteURL = inviteAcceptURL(token)
+					entry.InviteURL = inviteAcceptURL(c.Request.Context(), tx, tenantID, token)
 				}
 			}
 			seededStaff = append(seededStaff, entry)
@@ -1251,7 +1259,7 @@ func (h *Handler) SetupStaffInvite(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		inviteURL = inviteAcceptURL(token)
+		inviteURL = inviteAcceptURL(c.Request.Context(), tx, tenantID, token)
 		return nil
 	})
 	switch {

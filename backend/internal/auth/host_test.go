@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"testing"
 
@@ -38,8 +39,103 @@ func TestSchoolCodeFromHost(t *testing.T) {
 
 func TestSchoolCodeFromHostWithoutPlatformDomain(t *testing.T) {
 	t.Setenv("PLATFORM_DOMAIN", "")
+	t.Setenv("APP_BASE_URL", "")
+	t.Setenv("DOMAIN", "")
 	if got := schoolCodeFromHost("mandongoi.termly.co.ke"); got != "" {
 		t.Fatalf("schoolCodeFromHost with no platform domain = %q, want empty", got)
+	}
+}
+
+func TestSchoolCodeFromHostFallsBackToAppBaseURL(t *testing.T) {
+	t.Setenv("PLATFORM_DOMAIN", "")
+	t.Setenv("APP_BASE_URL", "https://termly.co.ke")
+	t.Setenv("DOMAIN", "")
+	if got := schoolCodeFromHost("mandongoi.termly.co.ke"); got != "mandongoi" {
+		t.Fatalf("schoolCodeFromHost with APP_BASE_URL fallback = %q, want mandongoi", got)
+	}
+}
+
+func TestIsPlatformHost(t *testing.T) {
+	t.Setenv("PLATFORM_DOMAIN", "termly.co.ke")
+	t.Setenv("APP_BASE_URL", "")
+	t.Setenv("DOMAIN", "")
+
+	for _, host := range []string{
+		"termly.co.ke",
+		"app.termly.co.ke",
+		"www.termly.co.ke",
+		"api.termly.co.ke",
+		"admin.termly.co.ke:443",
+		"platform.termly.co.ke",
+		"static.termly.co.ke",
+	} {
+		if !isPlatformHost(host) {
+			t.Errorf("isPlatformHost(%q) = false, want true", host)
+		}
+	}
+	for _, host := range []string{
+		"mandongoi.termly.co.ke",
+		"a.mandongoi.termly.co.ke",
+		"mandongoi.other.example",
+		"localhost:8080",
+		"",
+	} {
+		if isPlatformHost(host) {
+			t.Errorf("isPlatformHost(%q) = true, want false", host)
+		}
+	}
+}
+
+func TestRespondSchoolAddress(t *testing.T) {
+	t.Setenv("PLATFORM_DOMAIN", "termly.co.ke")
+	t.Setenv("APP_BASE_URL", "https://termly.co.ke")
+	t.Setenv("DOMAIN", "")
+	gin.SetMode(gin.TestMode)
+
+	one := []loginMembership{{TenantID: "mandongoi", SchoolName: "Mandongoi", Subdomain: "mandongoi", Role: "TEACHER"}}
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	respondSchoolAddress(c, one)
+	if rec.Code != 403 {
+		t.Fatalf("single school status = %d, want 403", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body["code"] != "USE_SCHOOL_ADDRESS" {
+		t.Fatalf("code = %v, want USE_SCHOOL_ADDRESS", body["code"])
+	}
+	if body["redirect_url"] != "https://mandongoi.termly.co.ke/login" {
+		t.Fatalf("redirect_url = %v", body["redirect_url"])
+	}
+
+	many := append(one, loginMembership{TenantID: "kitui", SchoolName: "Kitui", Subdomain: "kitui"})
+	rec2 := httptest.NewRecorder()
+	c2, _ := gin.CreateTestContext(rec2)
+	respondSchoolAddress(c2, many)
+	body = nil
+	if err := json.Unmarshal(rec2.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if _, ok := body["redirect_url"]; ok {
+		t.Fatal("multi-school response must list schools, not redirect to one")
+	}
+	schools, _ := body["schools"].([]any)
+	if len(schools) != 2 {
+		t.Fatalf("schools len = %d, want 2", len(schools))
+	}
+}
+
+func TestIsPlatformTenant(t *testing.T) {
+	if !isPlatformTenant("platform-ops", nil) {
+		t.Fatal("platform-ops must allow a platform session")
+	}
+	if !isPlatformTenant("mandongoi", []string{"SCHOOL_ADMIN", "SAAS_ADMIN"}) {
+		t.Fatal("SAAS_ADMIN must allow a platform session")
+	}
+	if isPlatformTenant("mandongoi", []string{"SCHOOL_ADMIN", "TEACHER"}) {
+		t.Fatal("school roles must not allow a platform session")
 	}
 }
 

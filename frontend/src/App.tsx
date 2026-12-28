@@ -2,7 +2,9 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { onInstallPromptReady, requestInstall, watchInstallPrompt } from "./lib/installPrompt";
 import { PublicSealedDocument } from "./features/sealed/PublicSealedDocument";
-import { getActiveTenantSubdomain } from "./utils/tenantResolver";
+import { getActiveTenantSubdomain, getSchoolHostLabel } from "./utils/tenantResolver";
+import { api } from "./lib/api";
+import { platformDomain } from "./lib/platformDomain";
 
 function useInstallPrompt() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -200,6 +202,74 @@ function HomeRedirect() {
 const SAAS_ROLES = ["SAAS_ADMIN", "SUPER_ADMIN"];
 const PARENT_ROLES: string[] = [Role.Parent, Role.Guardian];
 
+// A school address must point at a real, active school. The API check runs
+// before any route renders, so an unknown subdomain shows "School not found"
+// instead of a login screen for a school that does not exist.
+function SchoolHostGate({ children }: { children: React.ReactNode }) {
+  const [hostedSchool] = useState(() => getSchoolHostLabel());
+  const [state, setState] = useState<"ok" | "checking" | "not_found" | "suspended" | "error">(
+    hostedSchool ? "checking" : "ok",
+  );
+
+  useEffect(() => {
+    if (!hostedSchool) return;
+    let alive = true;
+    api
+      .get("/auth/school-host")
+      .then(() => {
+        if (alive) setState("ok");
+      })
+      .catch((err: any) => {
+        if (!alive) return;
+        const status = err?.response?.status;
+        if (status === 404) setState("not_found");
+        else if (status === 403) setState("suspended");
+        else setState("error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [hostedSchool]);
+
+  if (state === "ok") return <>{children}</>;
+  if (state === "checking") {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">
+        Checking school address...
+      </div>
+    );
+  }
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3 shadow-card">
+        <h1 className="text-xl font-semibold text-brand-800">
+          {state === "not_found"
+            ? "School not found"
+            : state === "suspended"
+              ? "School unavailable"
+              : "Could not check this school address"}
+        </h1>
+        <p className="text-sm text-slate-600">
+          {state === "not_found"
+            ? "No school uses this address. Check the link, or sign in at the platform address."
+            : state === "suspended"
+              ? "This school's account is suspended. Contact your school administrator."
+              : "Check your connection and reload the page."}
+        </p>
+        {state === "error" ? (
+          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        ) : (
+          <a className="btn-secondary inline-flex" href={`https://${platformDomain}/login`}>
+            Go to {platformDomain}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const canInstall = useInstallPrompt();
   return (
@@ -210,6 +280,7 @@ export default function App() {
       <PWAUpdateBanner />
       <PWAOfflineSyncBanner />
       <ErrorBoundary>
+        <SchoolHostGate>
         <Routes>
           {/* Public */}
         <Route path="/login" element={page(LoginPage)} />
@@ -370,7 +441,8 @@ export default function App() {
         </Route>
 
 
-      </Routes>
+              </Routes>
+        </SchoolHostGate>
       </ErrorBoundary>
     </>
   );

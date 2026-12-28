@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/config"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/redis/go-redis/v9"
 )
@@ -40,6 +41,14 @@ type loginRequest struct {
 	// more than one school.
 	Subdomain  string `json:"subdomain"`
 	TenantCode string `json:"tenant_code"`
+}
+
+// loginMembership is the membership row read during sign-in.
+type loginMembership struct {
+	TenantID   string `db:"tenant_id"`
+	SchoolName string `db:"school_name"`
+	Subdomain  string `db:"subdomain"`
+	Role       string `db:"role"`
 }
 
 // Membership represents a user's membership in a school.
@@ -94,6 +103,15 @@ func (h *Handler) Login(c *gin.Context) {
 		tenantCode = strings.TrimSpace(req.TenantCode)
 	}
 
+	// A school address must point at a real, active school before any password is
+	// checked, so an unknown subdomain answers "School not found" instead of
+	// looking like a wrong password.
+	if hostCode := requestSchoolCode(c); hostCode != "" {
+		if !h.ensureSchoolHostActive(c, hostCode) {
+			return
+		}
+	}
+
 	var (
 		userID       string
 		passwordHash string
@@ -136,16 +154,25 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 	// A school address only signs users in to that school. The host wins over
 	// any tenant code the client sent, so a school host cannot open another
 	// school's session.
-	if hostCode := requestSchoolCode(c); hostCode != "" {
+	hostCode := requestSchoolCode(c)
+	host := requestHost(c)
+	if hostCode != "" {
 		tenantCode = hostCode
+		if !h.ensureSchoolHostActive(c, hostCode) {
+			return
+		}
+	} else if config.PlatformDomain() == "" && !isLocalHostname(host) {
+		// Without a platform domain the API cannot tell a school address from the
+		// platform address. Refuse instead of quietly allowing school sign-in on
+		// the platform host.
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"code":    "PLATFORM_DOMAIN_NOT_CONFIGURED",
+			"message": "School sign-in is not configured for this address. Set PLATFORM_DOMAIN on the API.",
+		})
+		return
 	}
+	platformHost := hostCode == "" && isPlatformHost(host)
 	// Resolve the membership(s) that may mint a session for this user.
-	type membership struct {
-		TenantID   string `db:"tenant_id"`
-		SchoolName string `db:"school_name"`
-		Subdomain  string `db:"subdomain"`
-		Role       string `db:"role"`
-	}
 	// tenant_memberships is FORCE-RLS protected. Read the user's memberships in
 	// a short transaction scoped to that user: the self-select policy allows it
 	// and no other tenant's rows become visible during login.
@@ -165,7 +192,7 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 	// Resolve membership and school in one query. The school row is visible
 	// through schools_member_select because app.current_user_id is set above;
 	// filtering here also avoids a pre-auth schools lookup that RLS denied.
-	var memberships []membership
+	var memberships []loginMembership
 	if err := tx2.Select(
 		&memberships,
 		`SELECT tm.tenant_id, s.school_name, s.subdomain, tm.role
@@ -197,15 +224,31 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 				return
 			}
 		}
-		if hostCode := requestSchoolCode(c); hostCode != "" {
+		if hostCode != "" {
 			c.JSON(http.StatusForbidden, gin.H{
 				"code":    "NO_ACTIVE_SCHOOL",
-				"message": "This account is not a member of this school. Sign in at the platform address instead.",
+				"message": "This account is not a member of this school. Sign in at your school's own address.",
 			})
 			return
 		}
 		c.JSON(http.StatusForbidden, gin.H{"code": "NO_ACTIVE_SCHOOL", "message": "No active school membership"})
 		return
+	}
+	// The platform address opens only platform sessions. A school membership
+	// found there is sent to that school's own address instead of minting a
+	// school session on the platform host.
+	if platformHost {
+		platformOnly := make([]loginMembership, 0, len(memberships))
+		for _, m := range memberships {
+			if isPlatformTenantSubdomain(m.Subdomain) || isPlatformRole(m.Role) {
+				platformOnly = append(platformOnly, m)
+			}
+		}
+		if len(platformOnly) == 0 {
+			respondSchoolAddress(c, memberships)
+			return
+		}
+		memberships = platformOnly
 	}
 	// A user can hold several roles in the same school, and every one of those
 	// rows matches a requested school code. Keep one entry so the client does
@@ -275,4 +318,39 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 		"user_id":                   userID,
 		"requires_tenant_selection": true,
 	})
+}
+
+// respondSchoolAddress refuses a school sign-in on the platform address and
+// names the school address(es) the account can use. It redirects automatically
+// when the account has one school.
+func respondSchoolAddress(c *gin.Context, memberships []loginMembership) {
+	type schoolLink struct {
+		SchoolName string `json:"school_name"`
+		Subdomain  string `json:"subdomain"`
+		URL        string `json:"url,omitempty"`
+	}
+	seen := map[string]bool{}
+	links := make([]schoolLink, 0, len(memberships))
+	for _, m := range memberships {
+		sub := strings.ToLower(strings.TrimSpace(m.Subdomain))
+		if sub == "" || seen[sub] || isPlatformTenantSubdomain(sub) {
+			continue
+		}
+		seen[sub] = true
+		link := schoolLink{SchoolName: m.SchoolName, Subdomain: sub}
+		if config.PlatformDomain() != "" {
+			link.URL = config.SchoolBaseURL(sub) + "/login"
+		}
+		links = append(links, link)
+	}
+	resp := gin.H{
+		"code":    "USE_SCHOOL_ADDRESS",
+		"message": "School accounts sign in at their school address, not at the platform address.",
+		"schools": links,
+	}
+	if len(links) == 1 && links[0].URL != "" {
+		resp["redirect_url"] = links[0].URL
+		resp["message"] = "School accounts sign in at their school address. Redirecting to " + links[0].URL + "."
+	}
+	c.JSON(http.StatusForbidden, resp)
 }

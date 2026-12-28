@@ -25,6 +25,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
   const [schools, setSchools] = useState<Membership[]>([]);
+  const [schoolLinks, setSchoolLinks] = useState<
+    { school_name?: string; subdomain: string; url?: string }[]
+  >([]);
   const [error, setError] = useState("");
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -66,6 +69,7 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setSchoolLinks([]);
     try {
       const payload: Record<string, string> = {
         identifier: username.trim() || tenantCode.trim(),
@@ -117,7 +121,7 @@ export default function LoginPage() {
             clearAuth();
             setStage("login");
             setError(
-              "This account is not a member of this school. Sign in at the platform address instead.",
+              "This account is not a member of this school. Sign in at your school's own address.",
             );
             return;
           }
@@ -133,8 +137,18 @@ export default function LoginPage() {
         );
       }
     } catch (err: any) {
+      const data = err.response?.data;
+      // School accounts belong on their own school address. Follow the redirect
+      // when there is one school; otherwise list the schools it can use.
+      if (data?.code === "USE_SCHOOL_ADDRESS") {
+        if (data.redirect_url) {
+          window.location.assign(data.redirect_url);
+          return;
+        }
+        setSchoolLinks(Array.isArray(data.schools) ? data.schools : []);
+      }
       const message =
-        err.response?.data?.message || t("errors.network_error");
+        data?.message || t("errors.network_error");
       setError(message);
       toast(message, { type: "error", title: t("error") });
     } finally {
@@ -283,7 +297,22 @@ export default function LoginPage() {
 
           {error && (
             <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
-              {error}
+              <p>{error}</p>
+              {schoolLinks.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {schoolLinks.map((school) => (
+                    <li key={school.subdomain}>
+                      {school.url ? (
+                        <a className="font-medium underline" href={school.url}>
+                          {school.school_name || school.subdomain}
+                        </a>
+                      ) : (
+                        <span>{school.school_name || school.subdomain}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 

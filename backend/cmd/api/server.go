@@ -600,6 +600,7 @@ func Run() error {
 		authGroup.Use(middleware.RedisRateLimitMiddleware(authLimiter, func(c *gin.Context) string {
 			return c.ClientIP()
 		}))
+		authGroup.GET("/school-host", authHandler.SchoolHost)
 		authGroup.POST("/login", authHandler.Login)
 		authGroup.POST("/otp/request", authHandler.RequestOTP)
 		authGroup.POST("/otp/verify", authHandler.VerifyOTP)
@@ -1240,7 +1241,7 @@ func Run() error {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "unready", "dependency": "database", "error": "migrations table unavailable"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied, "app_base_url": config.AppBaseURL()})
+		c.JSON(http.StatusOK, gin.H{"status": "ready", "migrations_applied": migrationsApplied, "app_base_url": config.AppBaseURL(), "platform_domain": config.PlatformDomain()})
 	})
 
 	server := &http.Server{

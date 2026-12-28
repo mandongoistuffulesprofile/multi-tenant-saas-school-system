@@ -65,6 +65,10 @@ export default function InviteAcceptPage() {
       navigate("/dashboard", { replace: true });
     } catch (err: any) {
       const code = err?.response?.data?.code;
+      if (code === "USE_SCHOOL_ADDRESS" && err?.response?.data?.redirect_url) {
+        window.location.assign(err.response.data.redirect_url);
+        return;
+      }
       if (code === "INVALID_INVITE" || code === "INVITE_EXPIRED") {
         setExpired(true);
       } else if (code === "NO_ACTIVE_MEMBERSHIP") {

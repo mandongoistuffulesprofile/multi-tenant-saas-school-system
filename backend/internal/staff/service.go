@@ -287,7 +287,12 @@ func (h *Handler) CreateStaff(c *gin.Context) {
 	// The link is the usable part: a code with no page to type it into is how
 	// this workflow was broken before the SPA had /invite/accept. The code stays
 	// in the message as a fallback when a phone cannot open the link.
-	inviteLink := fmt.Sprintf("%s/invite/accept?token=%s", appBaseURL(), inviteToken)
+	// The invite link opens on the school's own address, not the platform one.
+	var schoolSubdomain string
+	if err := tx.QueryRow(`SELECT COALESCE(subdomain, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolSubdomain); err != nil || strings.TrimSpace(schoolSubdomain) == "" {
+		schoolSubdomain = tenantID
+	}
+	inviteLink := fmt.Sprintf("%s/invite/accept?token=%s", config.SchoolBaseURL(schoolSubdomain), inviteToken)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -584,11 +589,4 @@ func respondMembershipError(c *gin.Context, err error) bool {
 		"message": "This person already belongs to another school. Tick \"Allow shared staff\" only if you allow them to belong to this school too.",
 	})
 	return true
-}
-
-// appBaseURL is the public origin the SPA is served from. APP_BASE_URL is set in
-// deployed environments; the Vite dev server is the local default, matching the
-// password-reset link convention in the auth package.
-func appBaseURL() string {
-	return config.AppBaseURL()
 }

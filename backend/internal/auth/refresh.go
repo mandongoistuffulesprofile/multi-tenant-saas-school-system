@@ -5,10 +5,13 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/config"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 )
 
@@ -85,6 +88,33 @@ func (h *Handler) Refresh(c *gin.Context) {
 		return
 	}
 
+	// A school address only renews sessions for its own school, and the platform
+	// address never renews a school session.
+	hostCode := requestSchoolCode(c)
+	host := requestHost(c)
+	if hostCode != "" {
+		rec, err := h.lookupSchoolHost(c.Request.Context(), hostCode)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Database error"})
+			return
+		}
+		if rec == nil {
+			c.JSON(http.StatusNotFound, gin.H{"code": "SCHOOL_NOT_FOUND", "message": "This school address does not exist."})
+			return
+		}
+		if !strings.EqualFold(rec.TenantID, claims.TenantID) {
+			c.JSON(http.StatusForbidden, gin.H{"code": "SCHOOL_HOST_LOCKED", "message": "This school address only opens its own school."})
+			return
+		}
+	} else if config.PlatformDomain() == "" && !isLocalHostname(host) {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"code":    "PLATFORM_DOMAIN_NOT_CONFIGURED",
+			"message": "School sign-in is not configured for this address. Set PLATFORM_DOMAIN on the API.",
+		})
+		return
+	}
+	platformHost := hostCode == "" && isPlatformHost(host)
+
 	// Check refresh token in DB (not revoked, not expired, matches user)
 	var tokenHash string
 	var expiresAt time.Time
@@ -148,6 +178,13 @@ func (h *Handler) Refresh(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"code": "NO_MEMBERSHIP", "message": "User has no active school membership"})
 		return
 	}
+	if platformHost && !isPlatformTenant("", roles) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    "USE_SCHOOL_ADDRESS",
+			"message": "School accounts sign in at their school address, not at the platform address.",
+		})
+		return
+	}
 
 	// Issue both tokens and persist the refresh token that is actually returned
 	// to the client. Creating a separate refresh token here was the source of a
@@ -193,6 +230,17 @@ func (h *Handler) TenantSwitch(c *gin.Context) {
 
 	userID := c.GetString("user_id")
 
+	hostCode := requestSchoolCode(c)
+	host := requestHost(c)
+	if hostCode == "" && config.PlatformDomain() == "" && !isLocalHostname(host) {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"code":    "PLATFORM_DOMAIN_NOT_CONFIGURED",
+			"message": "School sign-in is not configured for this address. Set PLATFORM_DOMAIN on the API.",
+		})
+		return
+	}
+	platformHost := hostCode == "" && isPlatformHost(host)
+
 	// tenant_memberships is FORCE-RLS protected. Verify the membership and read
 	// the roles in a transaction scoped to this user, exactly like login; the
 	// self-select policy exposes only their own active memberships.
@@ -209,7 +257,15 @@ func (h *Handler) TenantSwitch(c *gin.Context) {
 		return
 	}
 
-	hostCode := requestSchoolCode(c)
+	var targetSubdomain string
+	_ = tx.QueryRow(
+		`SELECT COALESCE(s.subdomain, '')
+		   FROM tenant_memberships tm
+		   JOIN schools s ON s.tenant_id = tm.tenant_id
+		  WHERE tm.user_id = $1 AND tm.tenant_id = $2 AND tm.status = 'ACTIVE'
+		  LIMIT 1`,
+		userID, req.TenantID,
+	).Scan(&targetSubdomain)
 	var count int
 	err = tx.QueryRow(
 		`SELECT COUNT(*)
@@ -247,6 +303,13 @@ func (h *Handler) TenantSwitch(c *gin.Context) {
 		userID, req.TenantID,
 	); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to load roles"})
+		return
+	}
+	if platformHost && !isPlatformTenant(targetSubdomain, roles) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    "USE_SCHOOL_ADDRESS",
+			"message": "School accounts sign in at their school address, not at the platform address.",
+		})
 		return
 	}
 	if err := tx.Commit(); err != nil {
@@ -288,7 +351,7 @@ func (h *Handler) GetMyMemberships(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to load memberships"})
 		return
 	}
-	memberships = filterMembershipsForHost(memberships, requestSchoolCode(c))
+	memberships = filterMembershipsForRequest(c, memberships)
 
 	c.JSON(http.StatusOK, gin.H{"memberships": memberships})
 }
@@ -318,7 +381,7 @@ func (h *Handler) GetMe(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to load memberships"})
 		return
 	}
-	memberships = filterMembershipsForHost(memberships, requestSchoolCode(c))
+	memberships = filterMembershipsForRequest(c, memberships)
 
 	c.JSON(http.StatusOK, gin.H{
 		"user_id":     userID,
@@ -510,6 +573,19 @@ func (h *Handler) InviteAccept(c *gin.Context) {
 		return
 	}
 
+	// An invite link belongs on the school's own address. Refuse to open a school
+	// session on the platform host before the token is consumed.
+	hostCode := requestSchoolCode(c)
+	host := requestHost(c)
+	if hostCode == "" && config.PlatformDomain() == "" && !isLocalHostname(host) {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"code":    "PLATFORM_DOMAIN_NOT_CONFIGURED",
+			"message": "School sign-in is not configured for this address. Set PLATFORM_DOMAIN on the API.",
+		})
+		return
+	}
+	platformHost := hostCode == "" && isPlatformHost(host)
+
 	passwordHash, err := HashPassword(req.NewPassword)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -557,6 +633,35 @@ func (h *Handler) InviteAccept(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"code":    "INVITE_EXPIRED",
 			"message": "Invite token has expired. Ask your school administrator for a new invitation.",
+		})
+		return
+	}
+
+	school, err := h.lookupSchoolByTenantID(ctx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if school == nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": "SCHOOL_NOT_FOUND", "message": "This school address does not exist."})
+		return
+	}
+	if hostCode != "" && !strings.EqualFold(strings.TrimSpace(school.Subdomain), hostCode) {
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":    "SCHOOL_HOST_LOCKED",
+			"message": "This invitation belongs to another school. Open it at that school's address.",
+		})
+		return
+	}
+	if platformHost && !isPlatformTenantSubdomain(school.Subdomain) {
+		redirectURL := ""
+		if config.PlatformDomain() != "" && school.Subdomain != "" {
+			redirectURL = config.SchoolBaseURL(school.Subdomain) + "/invite/accept?token=" + url.QueryEscape(req.InviteToken)
+		}
+		c.JSON(http.StatusForbidden, gin.H{
+			"code":         "USE_SCHOOL_ADDRESS",
+			"message":      "Staff invitations open at the school's own address.",
+			"redirect_url": redirectURL,
 		})
 		return
 	}

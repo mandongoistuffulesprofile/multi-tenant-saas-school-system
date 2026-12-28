@@ -30,3 +30,18 @@ export function getActiveTenantSubdomain(
   if (!label || label.includes(".") || RESERVED_LABELS.has(label)) return "";
   return label;
 }
+
+/**
+ * The school label when the page is on a real school subdomain. Localhost
+ * keeps returning nothing even with ?tenant=, because that is a development
+ * switch, not a school address the API can check.
+ */
+export function getSchoolHostLabel(
+  hostname: string = typeof window === "undefined" ? "" : window.location.hostname,
+): string {
+  const host = hostname.trim().toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]") {
+    return "";
+  }
+  return getActiveTenantSubdomain(host, "");
+}

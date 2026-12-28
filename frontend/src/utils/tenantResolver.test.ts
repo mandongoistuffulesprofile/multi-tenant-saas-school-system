@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getActiveTenantSubdomain } from "./tenantResolver";
+import { getActiveTenantSubdomain, getSchoolHostLabel } from "./tenantResolver";
 
 // A school opens its own subdomain; the sign-in screen should already know the
 // school code. Anything that is not a school host must return nothing, so the
@@ -25,6 +25,12 @@ describe("getActiveTenantSubdomain", () => {
   it("ignores deeper hosts and other domains", () => {
     expect(getActiveTenantSubdomain("a.mandongoi.termly.co.ke", "")).toBe("");
     expect(getActiveTenantSubdomain("mandongoi.other.example", "")).toBe("");
+  });
+
+  it("getSchoolHostLabel ignores localhost even with ?tenant=", () => {
+    expect(getSchoolHostLabel("localhost")).toBe("");
+    expect(getSchoolHostLabel("mandongoi.termly.co.ke")).toBe("mandongoi");
+    expect(getSchoolHostLabel("termly.co.ke")).toBe("");
   });
 
   it("uses ?tenant= on localhost", () => {

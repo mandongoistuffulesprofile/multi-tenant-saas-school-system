@@ -197,7 +197,7 @@ func TestCreateTenantSubscribesToTheChosenPlan(t *testing.T) {
 func TestCreateTenantRejectsAnUnknownPlan(t *testing.T) {
 	h := newOnboardingHandler(t)
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
-	tenantID := "dup-plan-unknown-" + token
+	tenantID := "dup-unk-" + token
 	email := "admin-unknown-" + token + "@dup-test.example"
 	cleanupTenant(t, h, tenantID, email)
 
@@ -324,7 +324,7 @@ func TestCreateTenantStoresTheAdministratorName(t *testing.T) {
 func TestCreateTenantRequiresAPlan(t *testing.T) {
 	h := newOnboardingHandler(t)
 	token := fmt.Sprintf("%d", time.Now().UnixNano())
-	tenantID := "dup-no-plan-" + token
+	tenantID := "dup-noplan-" + token
 	email := "admin-no-plan-" + token + "@dup-test.example"
 	cleanupTenant(t, h, tenantID, email)
 

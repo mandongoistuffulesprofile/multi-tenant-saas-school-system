@@ -32,6 +32,7 @@ var publicRoutes = map[string]string{
 	"GET /health/ready": "load-balancer readiness probe",
 	"GET /metrics":      "Prometheus scrape; the handler checks METRICS_TOKEN",
 
+	"GET /school-host":             "resolves a school subdomain before the sign-in screen is shown",
 	"POST /login":                  "sign-in runs before a session exists",
 	"POST /otp/request":            "sign-in step",
 	"POST /otp/verify":             "sign-in step",

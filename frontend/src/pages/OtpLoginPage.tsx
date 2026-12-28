@@ -140,6 +140,11 @@ export default function OtpLoginPage() {
       );
       routeByRole(Array.isArray(data.roles) ? data.roles : [data.roles]);
     } catch (err: any) {
+      const data = err?.response?.data;
+      if (data?.code === "USE_SCHOOL_ADDRESS" && data?.redirect_url) {
+        window.location.assign(data.redirect_url);
+        return;
+      }
       setError(describeError(err, "errors.network_error"));
     } finally {
       setLoading(false);
