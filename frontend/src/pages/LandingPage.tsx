@@ -1,18 +1,25 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   BookOpen,
+  CalendarDays,
   Check,
+  ChevronDown,
+  CircleCheck,
   ClipboardCheck,
   FileText,
+  GraduationCap,
+  Heart,
   Languages,
   Lock,
   Menu,
   QrCode,
   Receipt,
   ShieldCheck,
+  Smartphone,
   Users,
   Wallet,
   WifiOff,
@@ -25,10 +32,10 @@ const RESERVED_CODES = new Set(["www", "app", "api", "admin", "platform", "stati
 const SCHOOL_CODE_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 
 const NAV_LINKS = [
-  { href: "#system", key: "nav_system" },
-  { href: "#roles", key: "nav_roles" },
-  { href: "#how", key: "nav_how" },
-  { href: "#questions", key: "nav_questions" },
+  { id: "features", key: "nav_features" },
+  { id: "roles", key: "nav_roles" },
+  { id: "how", key: "nav_how" },
+  { id: "questions", key: "nav_faq" },
 ];
 
 /** Turn "https://MandongoI.termly.co.ke/login" or " mandongoi " into "mandongoi". */
@@ -42,18 +49,11 @@ function normalizeSchoolCode(raw: string): string {
 }
 
 function LanguageToggle() {
-  const { i18n } = useTranslation();
-  const [lang, setLang] = useState(() => {
-    try {
-      return localStorage.getItem("app_lang") || i18n.language || "en";
-    } catch {
-      return "en";
-    }
-  });
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.startsWith("sw") ? "sw" : "en";
 
   const toggle = () => {
     const next = lang === "en" ? "sw" : "en";
-    setLang(next);
     try {
       localStorage.setItem("app_lang", next);
     } catch {
@@ -66,7 +66,7 @@ function LanguageToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label={lang === "en" ? "Switch to Kiswahili" : "Switch to English"}
+      aria-label={lang === "en" ? t("landing.switch_to_sw") : t("landing.switch_to_en")}
       className="inline-flex min-h-11 items-center rounded-lg border border-white/20 px-3 text-xs font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
     >
       {lang === "en" ? "EN / SW" : "SW / EN"}
@@ -83,592 +83,1233 @@ function Wordmark({ className = "" }: { className?: string }) {
   );
 }
 
+function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
+  return (
+    <p
+      className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] ${
+        light ? "text-accent-400" : "text-accent-700"
+      }`}
+    >
+      <span aria-hidden="true" className={`h-px w-6 ${light ? "bg-accent-400" : "bg-accent-500"}`} />
+      {children}
+    </p>
+  );
+}
+
+/** Gently reveals a block on scroll. Content is never hidden for long or for reduced-motion users. */
+function Reveal({
+  children,
+  className = "",
+  delay = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -32px 0px", threshold: 0.06 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      style={shown && delay ? { transitionDelay: `${delay}ms` } : undefined}
+      className={`${className} ${
+        shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+      } transition-all duration-700 ease-out motion-reduce:translate-y-0 motion-reduce:opacity-100`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function useActiveSection(): string {
+  const [active, setActive] = useState("");
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const sections = NAV_LINKS.map((link) => document.getElementById(link.id)).filter(
+      (section): section is HTMLElement => Boolean(section),
+    );
+    if (sections.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) setActive(visible.target.id);
+      },
+      { rootMargin: "-35% 0px -55% 0px", threshold: [0, 0.1, 0.25] },
+    );
+    const onScroll = () => {
+      if (window.scrollY < 200) setActive("");
+    };
+    sections.forEach((section) => observer.observe(section));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  return active;
+}
+
+function useScrollProgress(): number {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const root = document.documentElement;
+      const max = root.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return progress;
+}
+
+function HeroDashboard() {
+  const { t } = useTranslation();
+  const learners = [
+    { initials: "AO", name: "Amani Otieno", status: "present" as const },
+    { initials: "ZK", name: "Zawadi Kamau", status: "present" as const },
+    { initials: "BM", name: "Baraka Mutua", status: "absent" as const },
+  ];
+
+  return (
+    <div
+      aria-hidden="true"
+      className="overflow-hidden rounded-2xl bg-white shadow-2xl shadow-brand-900/50 ring-1 ring-white/15"
+    >
+      <div className="flex items-center gap-2.5 border-b border-slate-200 bg-slate-100 px-3 py-2.5 sm:px-4 sm:py-3">
+        <span className="flex shrink-0 gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-slate-300" />
+          <span className="h-2 w-2 rounded-full bg-slate-300" />
+          <span className="h-2 w-2 rounded-full bg-slate-300" />
+        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-[10px] text-slate-500 ring-1 ring-slate-200 sm:text-[11px]">
+          <Lock className="h-3 w-3 shrink-0 text-success" />
+          <span className="truncate">{t("landing.preview_address")}</span>
+        </div>
+      </div>
+
+      <div className="bg-slate-50 p-3.5 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-[10px] font-bold text-white">
+              MP
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-brand-900 sm:text-sm">
+                {t("landing.hero_dashboard_school")}
+              </p>
+              <p className="text-[10px] text-slate-500 sm:text-[11px]">
+                {t("landing.hero_dashboard_greeting")}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-accent-50 px-2.5 py-1 text-[10px] font-semibold text-accent-700">
+            {t("landing.hero_dashboard_term")}
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3">
+            <div className="flex items-center gap-1.5 text-brand-700">
+              <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
+              <p className="truncate text-[9px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[10px]">
+                {t("landing.hero_roll_label")}
+              </p>
+            </div>
+            <p className="mt-2 text-sm font-bold leading-tight text-brand-900 sm:text-base">
+              {t("landing.hero_roll_value")}
+            </p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full w-[93%] rounded-full bg-success" />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3">
+            <div className="flex items-center gap-1.5">
+              <Wallet className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+              <p className="truncate text-[9px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[10px]">
+                {t("landing.hero_fees_label")}
+              </p>
+            </div>
+            <p className="mt-2 text-sm font-bold leading-tight text-brand-900 sm:text-base">
+              {t("landing.hero_fees_value")}
+            </p>
+            <p className="mt-1.5 flex items-start gap-1 text-[9px] leading-snug text-success sm:text-[10px]">
+              <Check className="mt-px h-3 w-3 shrink-0" />
+              <span>{t("landing.hero_fees_note")}</span>
+            </p>
+          </div>
+
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-2.5 sm:col-span-1 sm:p-3">
+            <div className="flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-brand-700" />
+              <p className="truncate text-[9px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[10px]">
+                {t("landing.hero_cards_label")}
+              </p>
+            </div>
+            <p className="mt-2 text-sm font-bold leading-tight text-brand-900 sm:text-base">
+              {t("landing.hero_cards_value")}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] font-semibold text-brand-900 sm:text-[11px]">
+              {t("landing.feat_attendance_visual_label")}
+            </p>
+            <p className="text-[9px] text-slate-500 sm:text-[10px]">
+              {t("landing.feat_attendance_visual_grade")}
+            </p>
+          </div>
+          <div className="mt-2 space-y-1.5">
+            {learners.map((learner) => (
+              <div key={learner.initials} className="flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[9px] font-bold text-brand-800">
+                  {learner.initials}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-brand-900 sm:text-[11px]">
+                  {learner.name}
+                </span>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold sm:text-[10px] ${
+                    learner.status === "present"
+                      ? "bg-success-50 text-success"
+                      : "bg-danger-50 text-danger"
+                  }`}
+                >
+                  {learner.status === "present"
+                    ? t("landing.feat_attendance_visual_present")
+                    : t("landing.feat_attendance_visual_absent")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HeroPhone() {
+  const { t } = useTranslation();
+  return (
+    <div
+      aria-hidden="true"
+      className="overflow-hidden rounded-[1.5rem] border-[5px] border-brand-900 bg-white shadow-2xl ring-1 ring-white/20 sm:rounded-[1.75rem]"
+    >
+      <div className="bg-brand-800 px-3 pb-3 pt-4 text-white">
+        <p className="text-[9px] font-medium uppercase tracking-wider text-brand-100/75">
+          {t("landing.hero_phone_school")}
+        </p>
+        <p className="mt-0.5 text-xs font-semibold">{t("landing.hero_phone_title")}</p>
+      </div>
+      <div className="space-y-2 bg-slate-50 p-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-white p-2 ring-1 ring-slate-100">
+          <span className="text-[10px] text-slate-600">{t("landing.hero_phone_attendance_label")}</span>
+          <span className="text-[11px] font-bold text-brand-900">
+            {t("landing.hero_phone_attendance_value")}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-white p-2 ring-1 ring-slate-100">
+          <span className="text-[10px] text-slate-600">{t("landing.hero_phone_balance_label")}</span>
+          <span className="text-[11px] font-bold text-brand-900">
+            {t("landing.hero_phone_balance_value")}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-lg bg-success-50 p-2 text-[10px] font-semibold leading-snug text-success">
+          <CircleCheck className="h-3 w-3 shrink-0" />
+          <span>{t("landing.hero_phone_report")}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HeroMpesa() {
+  const { t } = useTranslation();
+  return (
+    <div
+      aria-hidden="true"
+      className="rounded-xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-900/5 sm:p-3"
+    >
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success sm:h-8 sm:w-8">
+          <Check className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold leading-tight text-brand-900 sm:text-[11px]">
+            {t("landing.hero_mpesa_title")}
+          </p>
+          <p className="mt-0.5 text-xs font-bold text-brand-900 sm:text-sm">
+            {t("landing.hero_mpesa_amount")}
+          </p>
+          <p className="mt-0.5 text-[9px] leading-snug text-slate-500 sm:text-[10px]">
+            {t("landing.hero_mpesa_note")}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AttendanceMock() {
+  const { t } = useTranslation();
+  const learners = [
+    { initials: "AO", name: "Amani Otieno", status: "present" as const },
+    { initials: "ZK", name: "Zawadi Kamau", status: "late" as const },
+    { initials: "BM", name: "Baraka Mutua", status: "absent" as const },
+  ];
+  const statusClass = {
+    present: "bg-success-50 text-success",
+    late: "bg-warning-50 text-warning-700",
+    absent: "bg-danger-50 text-danger",
+  };
+  const statusLabel = {
+    present: t("landing.feat_attendance_visual_present"),
+    late: t("landing.feat_attendance_visual_late"),
+    absent: t("landing.feat_attendance_visual_absent"),
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-brand-900">
+          {t("landing.feat_attendance_visual_label")}
+        </p>
+        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700">
+          {t("landing.feat_attendance_visual_grade")}
+        </span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {learners.map((learner) => (
+          <div
+            key={learner.initials}
+            className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2"
+          >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-800">
+              {learner.initials}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-brand-900">
+              {learner.name}
+            </span>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusClass[learner.status]}`}
+            >
+              {statusLabel[learner.status]}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <p className="text-[10px] text-slate-500">{t("landing.hero_roll_value")}</p>
+        <span className="rounded-lg bg-brand-800 px-3 py-1.5 text-[10px] font-semibold text-white">
+          {t("landing.feat_attendance_visual_save")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function FeesMock() {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded-xl bg-brand-900 p-4 text-white shadow-lg sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-brand-100">{t("landing.feat_finance_visual_invoice")}</p>
+        <span className="inline-flex items-center gap-1 rounded-full bg-status-live/15 px-2 py-0.5 text-[10px] font-semibold text-status-live">
+          <Check className="h-3 w-3" />
+          {t("landing.feat_finance_visual_paid")}
+        </span>
+      </div>
+      <p className="mt-3 text-2xl font-bold tracking-tight text-white">
+        {t("landing.feat_finance_visual_amount")}
+      </p>
+      <div className="mt-4 border-t border-dashed border-white/15 pt-3">
+        <div className="flex items-start gap-2">
+          <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-accent-400" />
+          <p className="text-[11px] leading-snug text-brand-100">
+            {t("landing.feat_finance_visual_receipt")}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReportCardMock() {
+  const { t } = useTranslation();
+  const rows = [
+    { label: t("landing.feat_cbc_visual_line_1"), level: t("landing.feat_cbc_visual_level_1"), high: true },
+    { label: t("landing.feat_cbc_visual_line_2"), level: t("landing.feat_cbc_visual_level_2"), high: false },
+    { label: t("landing.feat_cbc_visual_line_3"), level: t("landing.feat_cbc_visual_level_3"), high: false },
+  ];
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+        <p className="text-xs font-semibold text-brand-900">{t("landing.feat_cbc_visual_title")}</p>
+        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700">
+          {t("landing.feat_cbc_visual_grade")}
+        </span>
+      </div>
+      <div className="mt-2.5 space-y-2">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-2">
+            <span className="truncate text-[11px] font-medium text-brand-900">{row.label}</span>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                row.high ? "bg-success-50 text-success" : "bg-brand-50 text-brand-700"
+              }`}
+            >
+              {row.level}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 flex items-start gap-1.5 border-t border-slate-100 pt-2.5 text-[10px] leading-snug text-slate-500">
+        <Check className="mt-px h-3 w-3 shrink-0 text-success" />
+        <span>{t("landing.feat_cbc_visual_footer")}</span>
+      </p>
+    </div>
+  );
+}
+
+function ParentMessagesMock() {
+  const { t } = useTranslation();
+  const messages = [
+    { icon: CalendarDays, text: t("landing.feat_parents_visual_message_1") },
+    { icon: FileText, text: t("landing.feat_parents_visual_message_2") },
+    { icon: CircleCheck, text: t("landing.feat_parents_visual_message_3") },
+  ];
+  return (
+    <div className="rounded-xl bg-white p-3.5 shadow-xl sm:p-4">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+            <Smartphone className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-brand-900">
+              {t("landing.hero_phone_title")}
+            </p>
+            <p className="text-[10px] text-slate-500">{t("landing.hero_phone_school")}</p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-full bg-success-50 px-2 py-0.5 text-[10px] font-semibold text-success">
+          {t("landing.hero_phone_attendance_value")}
+        </span>
+      </div>
+      <ul className="mt-3 space-y-2">
+        {messages.map((message, index) => (
+          <li key={index} className="flex items-start gap-2.5 rounded-lg bg-slate-50 px-2.5 py-2">
+            <span className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-brand-700 ring-1 ring-slate-200">
+              <message.icon className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-[11px] leading-snug text-slate-700">{message.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [code, setCode] = useState("");
-  const [findError, setFindError] = useState("");
+  const [findErrorKey, setFindErrorKey] = useState<"" | "find_error" | "find_error_reserved">("");
+  const activeSection = useActiveSection();
+  const progress = useScrollProgress();
 
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [menuOpen]);
 
   const handleFind = (event: FormEvent) => {
     event.preventDefault();
     const value = normalizeSchoolCode(code);
     const valid = SCHOOL_CODE_RE.test(value) && value.length >= 3 && value.length <= 30;
-    if (!valid || RESERVED_CODES.has(value)) {
-      setFindError(t("landing.find_error"));
+    if (!valid) {
+      setFindErrorKey("find_error");
       return;
     }
-    setFindError("");
+    if (RESERVED_CODES.has(value)) {
+      setFindErrorKey("find_error_reserved");
+      return;
+    }
+    setFindErrorKey("");
     window.location.assign(`https://${schoolHost(value)}/login`);
   };
 
-  const modules = [
-    { icon: ClipboardCheck, title: t("landing.module_attendance_title"), body: t("landing.module_attendance_body") },
-    { icon: BookOpen, title: t("landing.module_cbc_title"), body: t("landing.module_cbc_body") },
-    { icon: Wallet, title: t("landing.module_finance_title"), body: t("landing.module_finance_body") },
-    { icon: Users, title: t("landing.module_parents_title"), body: t("landing.module_parents_body") },
-    { icon: QrCode, title: t("landing.module_gate_title"), body: t("landing.module_gate_body") },
-    { icon: ShieldCheck, title: t("landing.module_records_title"), body: t("landing.module_records_body") },
-  ];
-
-  const trust = [
+  const trustItems = [
     { icon: Lock, text: t("landing.trust_1") },
     { icon: Receipt, text: t("landing.trust_2") },
-    { icon: Languages, text: t("landing.trust_3") },
-    { icon: WifiOff, text: t("landing.trust_4") },
+    { icon: WifiOff, text: t("landing.trust_3") },
+    { icon: Languages, text: t("landing.trust_4") },
   ];
 
   const roles = [
-    { name: t("landing.role_head_title"), quote: t("landing.role_head_quote") },
-    { name: t("landing.role_bursar_title"), quote: t("landing.role_bursar_quote") },
-    { name: t("landing.role_teacher_title"), quote: t("landing.role_teacher_quote") },
-    { name: t("landing.role_parent_title"), quote: t("landing.role_parent_quote") },
+    { icon: GraduationCap, title: t("landing.role_head_title"), body: t("landing.role_head_quote") },
+    { icon: Wallet, title: t("landing.role_bursar_title"), body: t("landing.role_bursar_quote") },
+    { icon: BookOpen, title: t("landing.role_teacher_title"), body: t("landing.role_teacher_quote") },
+    { icon: Heart, title: t("landing.role_parent_title"), body: t("landing.role_parent_quote") },
   ];
 
   const steps = [
-    { n: "01", title: t("landing.how_step_1_title"), body: t("landing.how_step_1_body") },
-    { n: "02", title: t("landing.how_step_2_title"), body: t("landing.how_step_2_body") },
-    { n: "03", title: t("landing.how_step_3_title"), body: t("landing.how_step_3_body") },
+    { title: t("landing.how_step_1_title"), body: t("landing.how_step_1_body") },
+    { title: t("landing.how_step_2_title"), body: t("landing.how_step_2_body") },
+    { title: t("landing.how_step_3_title"), body: t("landing.how_step_3_body") },
   ];
 
-  const faqs = [
-    { q: t("landing.faq_1_q"), a: t("landing.faq_1_a") },
-    { q: t("landing.faq_2_q"), a: t("landing.faq_2_a") },
-    { q: t("landing.faq_3_q"), a: t("landing.faq_3_a") },
-    { q: t("landing.faq_4_q"), a: t("landing.faq_4_a") },
-    { q: t("landing.faq_5_q"), a: t("landing.faq_5_a") },
-    { q: t("landing.faq_6_q"), a: t("landing.faq_6_a") },
-  ];
+  const faqs = [1, 2, 3, 4, 5, 6].map((number) => ({
+    question: t(`landing.faq_${number}_q`),
+    answer: t(`landing.faq_${number}_a`),
+  }));
 
   return (
     <div className="min-h-screen bg-white font-sans text-slate-900">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-900"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-900"
       >
         {t("landing.skip_link")}
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-brand-900/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-brand-900">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <a
             href="#top"
-            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
             aria-label="Termly"
+            className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <Wordmark />
           </a>
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Page sections" className="hidden items-center gap-1 lg:flex">
             {NAV_LINKS.map((link) => (
               <a
-                key={link.href}
-                href={link.href}
-                className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-brand-100 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                key={link.id}
+                href={`#${link.id}`}
+                aria-current={activeSection === link.id ? "location" : undefined}
+                className={`relative rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                  activeSection === link.id
+                    ? "text-white"
+                    : "text-brand-100/80 hover:text-white"
+                }`}
               >
                 {t(`landing.${link.key}`)}
+                {activeSection === link.id && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-3 -bottom-[9px] h-0.5 rounded-full bg-accent-400"
+                  />
+                )}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <LanguageToggle />
-            <Link
-              to="/login"
-              className="hidden min-h-11 items-center gap-1.5 rounded-lg bg-white px-4 text-sm font-semibold text-brand-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 sm:inline-flex"
+            <a
+              href="#find-school"
+              className="hidden min-h-11 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-brand-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 sm:inline-flex"
             >
-              {t("landing.sign_in")}
-            </Link>
+              {t("landing.header_cta")}
+              <ArrowDown className="h-4 w-4" />
+            </a>
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
-              aria-controls="landing-mobile-menu"
+              aria-controls="mobile-menu"
               aria-label={menuOpen ? t("landing.close_menu") : t("landing.open_menu")}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/20 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 md:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/20 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:hidden"
             >
-              {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-white/10">
+          <div className="h-full bg-accent-400" style={{ width: `${progress}%` }} />
+        </div>
 
         {menuOpen && (
-          <div id="landing-mobile-menu" className="border-t border-white/10 bg-brand-900 px-4 pb-4 md:hidden">
-            <nav aria-label="Mobile" className="flex flex-col pt-2">
+          <div
+            id="mobile-menu"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-brand-900 px-4 pb-6 pt-3 shadow-2xl lg:hidden"
+          >
+            <nav aria-label="Page sections" className="flex flex-col">
               {NAV_LINKS.map((link) => (
                 <a
-                  key={link.href}
-                  href={link.href}
+                  key={link.id}
+                  href={`#${link.id}`}
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-brand-100 hover:bg-white/10 hover:text-white"
+                  className="flex min-h-12 items-center border-b border-white/10 text-base font-medium text-brand-100 transition-colors hover:text-white"
                 >
                   {t(`landing.${link.key}`)}
                 </a>
               ))}
-              <Link
-                to="/login"
-                className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 text-sm font-semibold text-brand-900"
-              >
-                {t("landing.sign_in")}
-              </Link>
             </nav>
+            <a
+              href="#find-school"
+              onClick={() => setMenuOpen(false)}
+              className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-brand-900 transition-colors hover:bg-brand-50"
+            >
+              {t("landing.header_cta")}
+              <ArrowDown className="h-4 w-4" />
+            </a>
           </div>
         )}
       </header>
 
-      <main id="main">
-        {/* Hero */}
+      <main id="main" tabIndex={-1} className="focus:outline-none">
         <section id="top" className="relative overflow-hidden bg-brand-900 text-white">
-          <svg
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            preserveAspectRatio="none"
-          >
-            <defs>
-              <pattern id="landing-grid" width="64" height="64" patternUnits="userSpaceOnUse">
-                <path d="M 64 0 L 0 0 0 64" fill="none" stroke="#FFFFFF" strokeOpacity="0.05" strokeWidth="1" />
-              </pattern>
-              <radialGradient id="landing-glow" cx="78%" cy="12%" r="65%">
-                <stop offset="0%" stopColor="#274764" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#0F1F2E" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#landing-glow)" />
-            <rect width="100%" height="100%" fill="url(#landing-grid)" />
-          </svg>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="absolute -right-32 -top-40 h-[34rem] w-[34rem] rounded-full bg-accent-500/20 blur-3xl" />
+            <div className="absolute -left-48 bottom-0 h-96 w-96 rounded-full bg-brand-600/40 blur-3xl" />
+            <svg className="absolute inset-0 h-full w-full opacity-[0.13]">
+              <defs>
+                <pattern id="landing-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+                  <path d="M 48 0 L 0 0 0 48" fill="none" stroke="white" strokeWidth="0.7" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#landing-grid)" />
+            </svg>
+            <svg
+              className="absolute -right-24 top-24 hidden h-[30rem] w-[30rem] text-accent-400/20 lg:block"
+              viewBox="0 0 400 400"
+              fill="none"
+            >
+              <circle cx="200" cy="200" r="120" stroke="currentColor" strokeWidth="1.2" />
+              <circle
+                cx="200"
+                cy="200"
+                r="170"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeDasharray="4 10"
+              />
+              <circle cx="200" cy="200" r="60" stroke="currentColor" strokeWidth="1" />
+            </svg>
+          </div>
 
-          <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-14 lg:px-8 lg:py-24">
+          <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pb-24 pt-12 sm:px-6 sm:pb-28 sm:pt-16 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-10 lg:px-8 lg:pb-32 lg:pt-20">
             <div>
-              <p className="flex items-center gap-2.5 text-sm font-semibold text-accent-400">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-400" />
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-brand-100">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-400" />
                 {t("landing.eyebrow")}
               </p>
-              <h1 className="mt-5 font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
+              <h1 className="mt-5 max-w-xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.55rem]">
                 {t("landing.hero_title")}
               </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100 sm:text-lg">
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 sm:text-lg">
                 {t("landing.hero_body")}
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to="/login"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-brand-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
-                >
-                  {t("landing.hero_cta_signin")}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <a
                   href="#find-school"
-                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-brand-900 shadow-lg shadow-brand-900/30 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
                 >
-                  {t("landing.hero_cta_find")}
+                  {t("landing.hero_cta_primary")}
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <a
+                  href="#features"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  {t("landing.hero_cta_secondary")}
+                  <ArrowDown className="h-4 w-4" />
                 </a>
               </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-brand-100">
-                <Lock className="h-4 w-4 text-accent-400" aria-hidden="true" />
-                <span>{t("landing.hero_address_label")}</span>
-                <code className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[13px] text-white">
-                  {t("landing.preview_address")}
-                </code>
+              <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-brand-100/85 sm:text-sm">
+                {["hero_note_1", "hero_note_2", "hero_note_3"].map((key) => (
+                  <li key={key} className="inline-flex items-center gap-1.5">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-status-live" />
+                    {t(`landing.${key}`)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <figure className="relative mx-auto mt-2 w-full max-w-[520px] lg:mx-0 lg:mt-0 lg:max-w-none">
+              <div
+                aria-hidden="true"
+                className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-gradient-to-br from-white/10 via-white/5 to-transparent blur-2xl"
+              />
+              <div className="relative">
+                <HeroDashboard />
+                <div className="relative z-10 mt-4 flex items-end gap-3 sm:mt-0 sm:block">
+                  <div className="w-[47%] max-w-[170px] shrink-0 sm:absolute sm:-bottom-10 sm:-left-4 sm:w-[178px] sm:max-w-none">
+                    <HeroPhone />
+                  </div>
+                  <div className="min-w-0 flex-1 sm:absolute sm:-right-4 sm:-top-6 sm:w-[200px] sm:flex-none">
+                    <HeroMpesa />
+                  </div>
+                </div>
               </div>
-            </div>
-
-            {/* Product preview: illustrative panel built from the app's own tokens. */}
-            <div className="relative mx-auto w-full max-w-lg lg:max-w-none">
-              <div aria-hidden="true" className="absolute -inset-6 rounded-[2rem] bg-accent-500/15 blur-3xl" />
-              <figure className="relative overflow-hidden rounded-2xl border border-white/15 bg-white shadow-2xl">
-                <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-100 px-4 py-3">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                  <span className="ml-2 inline-flex min-w-0 items-center gap-1.5 truncate rounded-md bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
-                    <Lock className="h-3 w-3 shrink-0 text-success" aria-hidden="true" />
-                    <span className="truncate">{t("landing.preview_address")}</span>
-                  </span>
-                </div>
-
-                <div className="space-y-3 bg-slate-50 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="font-display text-sm font-semibold text-brand-900">
-                      {t("landing.preview_title")}
-                    </p>
-                    <span className="shrink-0 rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-medium text-brand-800">
-                      {t("landing.preview_term")}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-left">
-                      <p className="text-[11px] font-medium text-slate-500">
-                        {t("landing.preview_roll_label")}
-                      </p>
-                      <p className="mt-1 font-display text-[17px] font-semibold leading-snug tracking-tight text-brand-900">
-                        {t("landing.preview_roll_value")}
-                      </p>
-                      <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-                        <span className="h-full rounded-full bg-brand-800" style={{ width: "93%" }} />
-                        <span className="h-full rounded-full bg-danger" style={{ width: "4.5%" }} />
-                        <span className="h-full rounded-full bg-accent-500" style={{ width: "2.5%" }} />
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] text-slate-500">
-                        <span className="inline-flex items-center gap-1">
-                          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-800" />
-                          {t("landing.preview_roll_present")}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-danger" />
-                          {t("landing.preview_roll_absent")}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-500" />
-                          {t("landing.preview_roll_late")}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-left">
-                      <p className="text-[11px] font-medium text-slate-500">
-                        {t("landing.preview_fees_label")}
-                      </p>
-                      <p className="mt-1 font-display text-[17px] font-semibold leading-snug tracking-tight text-brand-900 tnum">
-                        {t("landing.preview_fees_value")}
-                      </p>
-                      <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-success">
-                        <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{t("landing.preview_fees_note")}</span>
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-left">
-                      <p className="text-[11px] font-medium text-slate-500">
-                        {t("landing.preview_cbc_label")}
-                      </p>
-                      <p className="mt-1 font-display text-[17px] font-semibold leading-snug tracking-tight text-brand-900">
-                        {t("landing.preview_cbc_value")}
-                      </p>
-                      <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-slate-500">
-                        <BookOpen className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{t("landing.preview_cbc_note")}</span>
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-left">
-                      <p className="text-[11px] font-medium text-slate-500">
-                        {t("landing.preview_card_label")}
-                      </p>
-                      <p className="mt-1 font-display text-[17px] font-semibold leading-snug tracking-tight text-success">
-                        {t("landing.preview_card_value")}
-                      </p>
-                      <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-slate-500">
-                        <FileText className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{t("landing.preview_card_note")}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-800">
-                      <Users className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 text-left">
-                      <p className="text-xs font-semibold text-brand-900">
-                        {t("landing.preview_parents_label")}
-                      </p>
-                      <p className="text-[11px] text-slate-500">{t("landing.preview_parents_note")}</p>
-                    </div>
-                    <Check className="ml-auto h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  </div>
-                </div>
-                <figcaption className="sr-only">{t("landing.preview_label")}</figcaption>
-              </figure>
-              <p className="mt-3 text-center text-[11px] text-slate-400">{t("landing.preview_label")}</p>
-            </div>
+              <figcaption className="mt-4 text-center text-xs text-brand-100/70 sm:mt-14 sm:text-right">
+                {t("landing.hero_visual_caption")}
+              </figcaption>
+            </figure>
           </div>
         </section>
 
-        {/* Trust strip */}
-        <section aria-label={t("landing.trust_1")} className="border-b border-slate-200 bg-white">
-          <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-5 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
-            {trust.map((item) => (
-              <div key={item.text} className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-800">
-                  <item.icon className="h-4 w-4" aria-hidden="true" />
+        <section className="relative z-10 -mt-10 px-4 sm:-mt-12 sm:px-6 lg:px-8">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-brand-900/10 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 lg:gap-4">
+            {trustItems.map((item) => (
+              <div key={item.text} className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                  <item.icon className="h-4 w-4" />
                 </span>
-                <p className="pt-1.5 text-sm leading-snug text-slate-700">{item.text}</p>
+                <p className="text-xs font-medium leading-snug text-brand-900 sm:text-sm">
+                  {item.text}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* What it covers */}
-        <section id="system" className="scroll-mt-24 bg-white py-16 sm:py-24">
+        <section id="features" className="bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-sm font-semibold text-accent-700">{t("landing.system_eyebrow")}</p>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
-                {t("landing.system_title")}
+            <Reveal className="max-w-3xl">
+              <Eyebrow>{t("landing.features_eyebrow")}</Eyebrow>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
+                {t("landing.features_title")}
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-                {t("landing.system_body")}
+                {t("landing.features_body")}
               </p>
-            </div>
+              <p className="mt-2 text-xs text-slate-500">{t("landing.features_illustrative")}</p>
+            </Reveal>
 
-            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {modules.map((mod) => (
-                <article
-                  key={mod.title}
-                  className="rounded-xl border border-slate-200 bg-white p-6 transition-colors hover:border-brand-600/50"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-800">
-                    <mod.icon className="h-5 w-5" aria-hidden="true" />
+            <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-6 lg:gap-6">
+              <Reveal className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-brand-900/5 sm:p-7 lg:col-span-4">
+                <div className="grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+                  <div>
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
+                      <ClipboardCheck className="h-5 w-5" />
+                    </span>
+                    <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
+                      {t("landing.feat_attendance_title")}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                      {t("landing.feat_attendance_body")}
+                    </p>
+                  </div>
+                  <div aria-hidden="true" className="rounded-xl bg-brand-50 p-3 sm:p-4">
+                    <AttendanceMock />
+                  </div>
+                </div>
+              </Reveal>
+
+              <Reveal
+                delay={80}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-7 lg:col-span-2"
+              >
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
+                  <Wallet className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
+                  {t("landing.feat_finance_title")}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                  {t("landing.feat_finance_body")}
+                </p>
+                <div aria-hidden="true" className="mt-5">
+                  <FeesMock />
+                </div>
+              </Reveal>
+
+              <Reveal
+                delay={120}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-7 lg:col-span-2"
+              >
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
+                  <BookOpen className="h-5 w-5" />
+                </span>
+                <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
+                  {t("landing.feat_cbc_title")}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                  {t("landing.feat_cbc_body")}
+                </p>
+                <div aria-hidden="true" className="mt-5">
+                  <ReportCardMock />
+                </div>
+              </Reveal>
+
+              <Reveal
+                delay={160}
+                className="rounded-2xl border border-brand-700 bg-brand-800 p-5 text-white sm:p-7 lg:col-span-4"
+              >
+                <div className="grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+                  <div>
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <h3 className="mt-4 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                      {t("landing.feat_parents_title")}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-brand-100/90 sm:text-base">
+                      {t("landing.feat_parents_body")}
+                    </p>
+                  </div>
+                  <div aria-hidden="true">
+                    <ParentMessagesMock />
+                  </div>
+                </div>
+              </Reveal>
+
+              <Reveal
+                delay={200}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-7 lg:col-span-3"
+              >
+                <div className="flex items-start gap-4">
+                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-800 text-white">
+                    <QrCode className="h-5 w-5" />
                   </span>
-                  <h3 className="mt-4 font-display text-lg font-semibold tracking-tight text-brand-900">
-                    {mod.title}
-                  </h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{mod.body}</p>
-                </article>
-              ))}
+                  <div>
+                    <h3 className="text-lg font-semibold tracking-tight text-brand-900 sm:text-xl">
+                      {t("landing.feat_gate_title")}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                      {t("landing.feat_gate_body")}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="mt-5 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
+                    <QrCode className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-brand-900">
+                      {t("landing.feat_gate_badge_title")}
+                    </p>
+                    <p className="text-[11px] text-slate-500">{t("landing.feat_gate_badge_note")}</p>
+                  </div>
+                  <span className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </Reveal>
+
+              <Reveal
+                delay={240}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-7 lg:col-span-3"
+              >
+                <div className="flex items-start gap-4">
+                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-800 text-white">
+                    <ShieldCheck className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-semibold tracking-tight text-brand-900 sm:text-xl">
+                      {t("landing.feat_records_title")}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                      {t("landing.feat_records_body")}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {["feat_records_chip_1", "feat_records_chip_2", "feat_records_chip_3"].map((key) => (
+                    <span
+                      key={key}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-brand-800"
+                    >
+                      <Check className="h-3 w-3 shrink-0 text-success" />
+                      {t(`landing.${key}`)}
+                    </span>
+                  ))}
+                </div>
+              </Reveal>
             </div>
           </div>
         </section>
 
-        {/* Roles */}
-        <section id="roles" className="scroll-mt-24 border-y border-slate-200 bg-slate-50 py-16 sm:py-24">
+        <section id="roles" className="bg-brand-50 py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-sm font-semibold text-accent-700">{t("landing.roles_eyebrow")}</p>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <Eyebrow>{t("landing.roles_eyebrow")}</Eyebrow>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.roles_title")}
               </h2>
-            </div>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
+                {t("landing.roles_body")}
+              </p>
+            </Reveal>
 
-            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {roles.map((role) => (
-                <article key={role.name} className="rounded-xl border border-slate-200 bg-white p-6">
-                  <span aria-hidden="true" className="block h-1 w-8 rounded-full bg-accent-500" />
-                  <h3 className="mt-4 text-sm font-semibold text-brand-900">{role.name}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{role.quote}</p>
-                </article>
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+              {roles.map((role, index) => (
+                <Reveal
+                  key={role.title}
+                  delay={index * 70}
+                  className="rounded-2xl border border-brand-100 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-900/5"
+                >
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
+                    <role.icon className="h-5 w-5" />
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold tracking-tight text-brand-900">
+                    {role.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{role.body}</p>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
-        {/* How it works */}
-        <section id="how" className="scroll-mt-24 bg-white py-16 sm:py-24">
+        <section id="how" className="bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-sm font-semibold text-accent-700">{t("landing.how_eyebrow")}</p>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <Eyebrow>{t("landing.how_eyebrow")}</Eyebrow>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.how_title")}
               </h2>
-            </div>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
+                {t("landing.how_body")}
+              </p>
+            </Reveal>
 
-            <ol className="mt-12 grid gap-8 md:grid-cols-3 md:gap-6">
-              {steps.map((step) => (
-                <li key={step.n} className="border-t-2 border-brand-800 pt-5">
-                  <span className="font-display text-sm font-bold tracking-tight text-accent-700">
-                    {step.n}
+            <div className="relative mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
+              <div
+                aria-hidden="true"
+                className="absolute left-[16.6%] right-[16.6%] top-11 hidden h-px bg-gradient-to-r from-brand-100 via-accent-400/60 to-brand-100 md:block"
+              />
+              {steps.map((step, index) => (
+                <Reveal
+                  key={step.title}
+                  delay={index * 90}
+                  className="relative rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-7"
+                >
+                  <span className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-900 text-sm font-bold text-white ring-4 ring-white">
+                    {index + 1}
                   </span>
-                  <h3 className="mt-2 font-display text-lg font-semibold tracking-tight text-brand-900">
+                  <h3 className="mt-5 text-lg font-semibold tracking-tight text-brand-900">
                     {step.title}
                   </h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{step.body}</p>
-                </li>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                    {step.body}
+                  </p>
+                </Reveal>
               ))}
-            </ol>
+            </div>
+
+            <Reveal className="mt-9 text-center" delay={120}>
+              <a
+                href="#find-school"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+              >
+                {t("landing.hero_cta_primary")}
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            </Reveal>
           </div>
         </section>
 
-        {/* Find your school */}
-        <section id="find-school" className="scroll-mt-24 bg-white pb-16 sm:pb-24">
+        <section id="find-school" className="bg-white pb-16 sm:pb-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="relative overflow-hidden rounded-2xl bg-brand-800 px-6 py-10 sm:px-10 sm:py-12 lg:px-14">
-              <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-accent-500" />
-              <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-12">
+            <Reveal className="relative overflow-hidden rounded-3xl bg-brand-900 px-5 py-10 text-white shadow-xl shadow-brand-900/15 sm:px-10 sm:py-14 lg:px-14">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="absolute -right-24 -top-28 h-80 w-80 rounded-full bg-accent-500/20 blur-3xl" />
+                <svg
+                  className="absolute -bottom-28 -right-20 h-80 w-80 text-accent-400/15"
+                  viewBox="0 0 320 320"
+                  fill="none"
+                >
+                  <circle cx="160" cy="160" r="90" stroke="currentColor" strokeWidth="1.2" />
+                  <circle
+                    cx="160"
+                    cy="160"
+                    r="130"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    strokeDasharray="4 10"
+                  />
+                  <circle cx="160" cy="160" r="50" stroke="currentColor" strokeWidth="1" />
+                </svg>
+              </div>
+
+              <div className="relative grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-12">
                 <div>
-                  <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  <Eyebrow light>{t("landing.find_eyebrow")}</Eyebrow>
+                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                     {t("landing.find_title")}
                   </h2>
-                  <p className="mt-3 text-base leading-relaxed text-brand-100">
+                  <p className="mt-4 max-w-md text-base leading-relaxed text-brand-100/90">
                     {t("landing.find_body")}
+                  </p>
+                  <p className="mt-4 flex max-w-md items-start gap-2.5 text-sm leading-relaxed text-brand-100/80">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent-400" />
+                    <span>{t("landing.find_help")}</span>
                   </p>
                 </div>
 
-                <form onSubmit={handleFind} noValidate className="space-y-3">
-                  <label htmlFor="school-code" className="block text-sm font-medium text-brand-100">
+                <form onSubmit={handleFind} noValidate className="rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
+                  <label
+                    htmlFor="school-code"
+                    className="block text-xs font-semibold uppercase tracking-wide text-brand-700"
+                  >
                     {t("landing.find_label")}
                   </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      id="school-code"
-                      type="text"
-                      value={code}
-                      onChange={(event) => {
-                        setCode(event.target.value);
-                        if (findError) setFindError("");
-                      }}
-                      placeholder={t("landing.find_placeholder")}
-                      autoComplete="organization"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      aria-invalid={findError ? true : undefined}
-                      aria-describedby={findError ? "school-code-error" : undefined}
-                      className="min-h-12 w-full flex-1 rounded-lg border border-white/25 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800"
-                    />
+                  <div className="mt-2 flex flex-col gap-2.5 sm:flex-row">
+                    <div className="flex min-h-12 min-w-0 flex-1 items-center rounded-xl border border-slate-300 bg-white px-3 transition-colors focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/20">
+                      <input
+                        id="school-code"
+                        name="school-code"
+                        type="text"
+                        inputMode="url"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={code}
+                        onChange={(event) => {
+                          setCode(event.target.value);
+                          if (findErrorKey) setFindErrorKey("");
+                        }}
+                        placeholder={t("landing.find_placeholder")}
+                        aria-invalid={findErrorKey ? true : undefined}
+                        aria-describedby={findErrorKey ? "school-code-error" : "school-code-note"}
+                        className="min-h-12 w-full min-w-0 bg-transparent py-2 text-base text-brand-900 placeholder:text-slate-400 focus:outline-none"
+                      />
+                      <span className="hidden shrink-0 pl-1 text-sm text-slate-500 sm:inline">
+                        .{platformDomain}
+                      </span>
+                    </div>
                     <button
                       type="submit"
-                      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-brand-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800"
+                      className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
                     >
                       {t("landing.find_button")}
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
-                  {findError && (
-                    <p id="school-code-error" role="alert" className="text-sm text-red-200">
-                      {findError}
+
+                  {findErrorKey && (
+                    <p
+                      id="school-code-error"
+                      role="alert"
+                      className="mt-3 rounded-lg bg-danger-50 px-3 py-2 text-sm leading-snug text-danger"
+                    >
+                      {t(`landing.${findErrorKey}`)}
                     </p>
                   )}
-                  <p className="text-xs text-brand-100">{t("landing.find_note")}</p>
-                  <p className="text-sm text-brand-100">
-                    {t("landing.find_platform_note")}{" "}
-                    <Link
-                      to="/login"
-                      className="font-medium text-white underline underline-offset-4 hover:text-accent-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800 rounded"
-                    >
-                      {t("landing.find_platform_link")}
-                    </Link>
+                  <p id="school-code-note" className="mt-3 text-xs text-slate-500">
+                    {t("landing.find_note", { example: `mandongoi.${platformDomain}` })}
                   </p>
                 </form>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
 
-        {/* Questions */}
-        <section id="questions" className="scroll-mt-24 border-t border-slate-200 bg-slate-50 py-16 sm:py-24">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-            <h2 className="font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
-              {t("landing.faq_title")}
-            </h2>
-            <div className="mt-8 space-y-3">
-              {faqs.map((faq) => (
-                <details
-                  key={faq.q}
-                  className="group rounded-xl border border-slate-200 bg-white px-5 py-4"
-                >
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-lg text-[15px] font-semibold text-brand-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
-                    {faq.q}
-                    <span
+        <section id="questions" className="bg-slate-50 py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <Eyebrow>{t("landing.faq_eyebrow")}</Eyebrow>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
+                {t("landing.faq_title")}
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
+                {t("landing.faq_sub")}
+              </p>
+            </Reveal>
+
+            <Reveal className="mx-auto mt-9 max-w-3xl divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              {faqs.map((faq, index) => (
+                <details key={faq.question} className="group" open={index === 0}>
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-brand-900 transition-colors hover:bg-slate-50 sm:px-6 sm:text-base [&::-webkit-details-marker]:hidden">
+                    <span>{faq.question}</span>
+                    <ChevronDown
                       aria-hidden="true"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-transform group-open:rotate-45"
-                    >
-                      +
-                    </span>
+                      className="h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
+                    />
                   </summary>
-                  <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{faq.a}</p>
+                  <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600 sm:px-6 sm:pb-6 sm:text-base">
+                    {faq.answer}
+                  </p>
                 </details>
               ))}
-            </div>
+            </Reveal>
           </div>
         </section>
 
-        {/* Closing call to action */}
-        <section className="bg-brand-900 py-16 sm:py-20">
-          <div className="mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
-            <span aria-hidden="true" className="mx-auto block h-1 w-10 rounded-full bg-accent-400" />
-            <h2 className="mt-6 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              {t("landing.cta_title")}
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-brand-100 sm:text-lg">
-              {t("landing.cta_body")}
-            </p>
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                to="/login"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-brand-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
-              >
-                {t("landing.cta_button")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <a
-                href="#find-school"
-                className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
-              >
-                {t("landing.hero_cta_find")}
-              </a>
-            </div>
+        <section className="bg-white pb-16 pt-16 sm:pb-24 sm:pt-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <Reveal className="relative overflow-hidden rounded-3xl border border-brand-100 bg-brand-50 px-6 py-12 text-center sm:px-10 sm:py-16">
+              <div
+                aria-hidden="true"
+                className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent-500/10 blur-2xl"
+              />
+              <div className="relative">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent-700">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-500" />
+                  {t("landing.eyebrow")}
+                </p>
+                <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
+                  {t("landing.cta_title")}
+                </h2>
+                <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+                  {t("landing.cta_body")}
+                </p>
+                <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+                  <a
+                    href="#find-school"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                  >
+                    {t("landing.cta_button")}
+                    <ArrowRight className="h-4 w-4" />
+                  </a>
+                  <a
+                    href="#features"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-brand-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                  >
+                    {t("landing.cta_secondary")}
+                  </a>
+                </div>
+                <p className="mx-auto mt-5 max-w-md text-xs leading-relaxed text-slate-500">
+                  {t("landing.cta_note")}
+                </p>
+              </div>
+            </Reveal>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-white/10 bg-brand-900 pb-10 pt-12 text-brand-100">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="lg:col-span-2">
+      <footer className="bg-brand-900 text-brand-100">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+            <div>
               <Wordmark />
-              <p className="mt-3 max-w-xs text-sm leading-relaxed text-brand-100">
+              <p className="mt-4 max-w-xs text-sm leading-relaxed text-brand-100/80">
                 {t("landing.footer_tagline")}
               </p>
             </div>
+
             <div>
-              <h2 className="text-sm font-semibold text-white">{t("landing.footer_use_title")}</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-accent-400">
+                {t("landing.footer_use_title")}
+              </h2>
               <ul className="mt-3 space-y-1">
-                <li>
-                  <Link
-                    to="/login"
-                    className="inline-flex min-h-11 items-center text-sm text-brand-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
-                  >
-                    {t("landing.sign_in")}
-                  </Link>
-                </li>
                 <li>
                   <a
                     href="#find-school"
-                    className="inline-flex min-h-11 items-center text-sm text-brand-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
+                    className="inline-flex min-h-11 items-center text-sm text-brand-100/85 transition-colors hover:text-white"
                   >
-                    {t("landing.hero_cta_find")}
+                    {t("landing.footer_find")}
                   </a>
                 </li>
                 <li>
-                  <Link
-                    to="/parent/activate"
-                    className="inline-flex min-h-11 items-center text-sm text-brand-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
+                  <a
+                    href="#features"
+                    className="inline-flex min-h-11 items-center text-sm text-brand-100/85 transition-colors hover:text-white"
                   >
-                    {t("landing.footer_parent_link")}
-                  </Link>
+                    {t("landing.footer_features")}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#roles"
+                    className="inline-flex min-h-11 items-center text-sm text-brand-100/85 transition-colors hover:text-white"
+                  >
+                    {t("landing.footer_roles")}
+                  </a>
                 </li>
               </ul>
             </div>
+
             <div>
-              <h2 className="text-sm font-semibold text-white">{t("landing.footer_system_title")}</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-accent-400">
+                {t("landing.footer_school_title")}
+              </h2>
               <ul className="mt-3 space-y-1">
-                {NAV_LINKS.map((link) => (
-                  <li key={link.href}>
-                    <a
-                      href={link.href}
-                      className="inline-flex min-h-11 items-center text-sm text-brand-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
-                    >
-                      {t(`landing.${link.key}`)}
-                    </a>
-                  </li>
-                ))}
+                <li>
+                  <a
+                    href="#how"
+                    className="inline-flex min-h-11 items-center text-sm text-brand-100/85 transition-colors hover:text-white"
+                  >
+                    {t("landing.footer_how")}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#questions"
+                    className="inline-flex min-h-11 items-center text-sm text-brand-100/85 transition-colors hover:text-white"
+                  >
+                    {t("landing.footer_faq")}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#top"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm text-brand-100/85 transition-colors hover:text-white"
+                  >
+                    {t("landing.footer_back_top")}
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </a>
+                </li>
               </ul>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} {t("landing.footer_rights", { domain: platformDomain })}</p>
+          <div className="mt-10 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-brand-100/75 sm:flex-row sm:items-center sm:justify-between">
+            <p>{t("landing.footer_rights", { domain: platformDomain })}</p>
             <p>{t("landing.footer_note")}</p>
           </div>
         </div>
