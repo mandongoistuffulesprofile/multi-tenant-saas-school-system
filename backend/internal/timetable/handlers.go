@@ -506,7 +506,7 @@ func (h *Handler) ListTeacherAvailability(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, rows)
+	c.JSON(http.StatusOK, validation.List(rows))
 }
 
 func (h *Handler) SetTeacherAvailability(c *gin.Context) {
