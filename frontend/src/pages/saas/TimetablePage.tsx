@@ -19,6 +19,7 @@ type LessonCard = {
   weekly_freq: number;
   double_period: boolean;
   preferred_room: string;
+  staff_membership_id?: string | null;
 };
 
 export default function TimetablePage() {
@@ -35,6 +36,8 @@ export default function TimetablePage() {
   const [savedTimetables, setSavedTimetables] = useState<any[]>([]);
   const [saveName, setSaveName] = useState("");
   const [selectedSavedId, setSelectedSavedId] = useState<string>("");
+  const [selectedStaff, setSelectedStaff] = useState<string>("");
+  const [availability, setAvailability] = useState<Record<string, boolean>>({});
   const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -72,6 +75,25 @@ export default function TimetablePage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!selectedStaff) {
+      setAvailability({});
+      return;
+    }
+    api
+      .get<any[]>("/timetable/availability", { params: { staff_membership_id: selectedStaff } })
+      .then((res) => {
+        const next: Record<string, boolean> = {};
+        (Array.isArray(res.data) ? res.data : []).forEach((row: any) => {
+          const p = periods.find((x) => x.period_id === row.period_id);
+          if (!p) return;
+          next[`${row.day_of_week}-${p.period_num}`] = !!row.available;
+        });
+        setAvailability(next);
+      })
+      .catch(() => setAvailability({}));
+  }, [selectedStaff, periods]);
+
   const savePeriod = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -108,6 +130,24 @@ export default function TimetablePage() {
       toast("Timetable generated", { type: "success" });
     } catch (err) {
       toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not generate", { type: "error" });
+    }
+  };
+
+  const toggleAvailability = async (day: number, period: Period) => {
+    if (!selectedStaff) return;
+    const key = `${day}-${period.period_num}`;
+    const nextValue = !(availability[key] ?? true);
+    setAvailability((prev) => ({ ...prev, [key]: nextValue }));
+    try {
+      await api.post("/timetable/availability", {
+        staff_membership_id: selectedStaff,
+        day_of_week: day,
+        period_id: period.period_id,
+        available: nextValue,
+      });
+    } catch (err) {
+      setAvailability((prev) => ({ ...prev, [key]: !nextValue }));
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not save availability", { type: "error" });
     }
   };
 
@@ -443,6 +483,68 @@ export default function TimetablePage() {
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-semibold mb-4">Teacher availability</h2>
+        <div className="flex gap-2 mb-4 items-center">
+          <select
+            value={selectedStaff}
+            onChange={(e) => setSelectedStaff(e.target.value)}
+            className="border rounded p-2 flex-1"
+          >
+            <option value="">Select teacher</option>
+            {Array.from(new Set(cards.map((c) => c.staff_membership_id).filter(Boolean))).map((id) => (
+              <option key={id as string} value={id as string}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </div>
+        {selectedStaff ? (
+          <div className="overflow-x-auto">
+            <table className="min-w-full border-collapse border">
+              <thead>
+                <tr>
+                  <th className="border p-2">Day</th>
+                  {periods
+                    .filter((p) => !p.is_break)
+                    .map((p) => (
+                      <th key={p.period_id} className="border p-2">
+                        P{p.period_num}
+                      </th>
+                    ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: days }, (_, day) => (
+                  <tr key={day}>
+                    <td className="border p-2">Day {day + 1}</td>
+                    {periods
+                      .filter((p) => !p.is_break)
+                      .map((p) => {
+                        const key = `${day}-${p.period_num}`;
+                        const available = availability[key] ?? true;
+                        return (
+                          <td key={p.period_id} className="border p-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => void toggleAvailability(day, p)}
+                              className={`rounded px-2 py-1 text-xs font-semibold ${
+                                available ? "bg-success-50 text-success" : "bg-danger-50 text-danger"
+                              }`}
+                            >
+                              {available ? "Free" : "Busy"}
+                            </button>
+                          </td>
+                        );
+                      })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </Card>
     </div>
   );
