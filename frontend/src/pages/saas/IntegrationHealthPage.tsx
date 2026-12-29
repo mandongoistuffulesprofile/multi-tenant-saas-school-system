@@ -66,6 +66,7 @@ export default function IntegrationHealthPage() {
 
   const healthyCount = integrations.filter((i) => i.status === "healthy").length;
   const issueCount = integrations.filter((i) => i.status === "degraded" || i.status === "down").length;
+  const configuredCount = integrations.filter((i) => i.status === "configured").length;
   const unconfiguredCount = integrations.filter((i) => i.status === "unconfigured").length;
 
   return (
@@ -74,7 +75,7 @@ export default function IntegrationHealthPage() {
         <div>
           <h1 className="text-display">{t("saas.integrations")}</h1>
           <p className="text-caption mt-1">
-            Connectivity for payment, messaging, and reporting gateways.
+            What the platform can verify from its configuration and database. Provider APIs are not polled.
           </p>
         </div>
         <Button size="sm" variant="secondary" onClick={() => void load(false)}>
@@ -82,7 +83,7 @@ export default function IntegrationHealthPage() {
         </Button>
       </div>
 
-      <KPIStrip columns={3}>
+      <KPIStrip columns={4}>
         <KPIStatCard
           bare
           title="Healthy"
@@ -110,6 +111,13 @@ export default function IntegrationHealthPage() {
         />
         <KPIStatCard
           bare
+          title="Configured"
+          value={configuredCount}
+          footnote="credentials or channels set; not live-checked"
+          icon={CheckCircle2}
+        />
+        <KPIStatCard
+          bare
           title="Not configured"
           value={unconfiguredCount}
           footnote={`of ${integrations.length} total`}
@@ -125,7 +133,16 @@ export default function IntegrationHealthPage() {
           embedded
           data={integrations}
           columns={[
-            { key: "name", header: t("name") },
+            {
+              key: "name",
+              header: t("name"),
+              render: (row: IntegrationHealth) => (
+                <div>
+                  <div>{row.name}</div>
+                  {row.detail && <div className="text-xs text-slate-500">{row.detail}</div>}
+                </div>
+              ),
+            },
             { key: "channel", header: t("saas.channel"), render: (row: IntegrationHealth) => row.channel || "—" },
             {
               key: "status",
@@ -160,7 +177,7 @@ export default function IntegrationHealthPage() {
                   size="sm"
                   variant="secondary"
                   loading={pinging === row.name}
-                  disabled={row.status === "unconfigured"}
+                  disabled={row.status === "unconfigured" || row.status === "manual"}
                   onClick={() => void pingGateway(row.name)}
                 >
                   Test Ping

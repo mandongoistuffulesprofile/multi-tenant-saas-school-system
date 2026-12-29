@@ -3,9 +3,12 @@ package platform
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/gin-gonic/gin"
@@ -309,23 +312,68 @@ func (h *Handler) ListExports(c *gin.Context) {
 	c.JSON(http.StatusOK, validation.List(exports))
 }
 
-// ListIntegrationHealth reports integration status derived from real data.
-// The Go API does not yet run M-Pesa/KEMIS/NEMIS workers; providers are
-// reported as unconfigured unless a configured channel row exists.
+// ListIntegrationHealth reports what the platform can verify from its own
+// data: configured payment channels, gateway credentials in the environment,
+// and the SMS outbox. It never marks a provider healthy because the API does
+// not call provider health endpoints.
 func (h *Handler) ListIntegrationHealth(c *gin.Context) {
 	type item struct {
 		Name        string      `json:"name"`
 		Channel     string      `json:"channel"`
 		Status      string      `json:"status"`
+		Detail      string      `json:"detail"`
 		SuccessRate interface{} `json:"success_rate"`
 		CallbackLag interface{} `json:"callback_lag"`
 		QueueDepth  interface{} `json:"queue_depth"`
 	}
+
+	var activeChannels, c2bRegistered int
+	if err := h.q(c).QueryRow(
+		`SELECT count(*) FILTER (WHERE status = 'ACTIVE'),
+		        count(*) FILTER (WHERE status = 'ACTIVE' AND c2b_registered)
+		   FROM school_payment_channels`,
+	).Scan(&activeChannels, &c2bRegistered); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	var queuedSMS int
+	_ = h.q(c).QueryRow(
+		`SELECT count(*) FROM outbound_messages WHERE channel = 'SMS' AND status = 'QUEUED'`,
+	).Scan(&queuedSMS)
+
+	mpesaStatus := "unconfigured"
+	mpesaDetail := "No active school payment channel is configured."
+	if activeChannels > 0 {
+		mpesaStatus = "configured"
+		mpesaDetail = fmt.Sprintf("%d active school payment channel(s) configured.", activeChannels)
+	}
+
+	c2bDetail := "C2B has no active school payment channel to receive."
+	if activeChannels > 0 {
+		c2bDetail = fmt.Sprintf("%d of %d active channel(s) marked C2B registered.", c2bRegistered, activeChannels)
+	}
+
+	smsStatus := "unconfigured"
+	smsDetail := "Set AT_USERNAME and AT_API_KEY to enable sending."
+	if strings.TrimSpace(os.Getenv("AT_USERNAME")) != "" && strings.TrimSpace(os.Getenv("AT_API_KEY")) != "" {
+		smsStatus = "configured"
+		smsDetail = "Africa's Talking credentials are set. Delivery is not polled here."
+	}
+
+	emailStatus := "unconfigured"
+	emailDetail := "Set SMTP_USER and SMTP_PASS to enable sending."
+	if strings.TrimSpace(os.Getenv("SMTP_USER")) != "" && strings.TrimSpace(os.Getenv("SMTP_PASS")) != "" {
+		emailStatus = "configured"
+		emailDetail = "SMTP credentials are set. Delivery is not polled here."
+	}
+
 	rows := []item{
-		{Name: "M-Pesa STK Push", Channel: "Daraja C2B", Status: "unconfigured", SuccessRate: nil, CallbackLag: "—", QueueDepth: 0},
-		{Name: "M-Pesa C2B Callback", Channel: "Daraja C2B", Status: "unconfigured", SuccessRate: nil, CallbackLag: "—", QueueDepth: 0},
-		{Name: "NEMIS Sync", Channel: "NEMIS", Status: "unconfigured", SuccessRate: nil, CallbackLag: "—", QueueDepth: 0},
-		{Name: "KEMIS Sync", Channel: "KEMIS", Status: "unconfigured", SuccessRate: nil, CallbackLag: "—", QueueDepth: 0},
+		{Name: "M-Pesa STK Push", Channel: "Daraja STK", Status: mpesaStatus, Detail: mpesaDetail, SuccessRate: nil, CallbackLag: "—", QueueDepth: nil},
+		{Name: "M-Pesa C2B Callback", Channel: "Daraja C2B", Status: mpesaStatus, Detail: c2bDetail, SuccessRate: nil, CallbackLag: "—", QueueDepth: nil},
+		{Name: "SMS", Channel: "Africa's Talking", Status: smsStatus, Detail: smsDetail, SuccessRate: nil, CallbackLag: "—", QueueDepth: queuedSMS},
+		{Name: "Email", Channel: "SMTP", Status: emailStatus, Detail: emailDetail, SuccessRate: nil, CallbackLag: "—", QueueDepth: nil},
+		{Name: "NEMIS / KEMIS export", Channel: "File export", Status: "manual", Detail: "Schools export files for upload. No direct sync worker runs.", SuccessRate: nil, CallbackLag: "—", QueueDepth: nil},
 	}
 	c.JSON(http.StatusOK, validation.List(rows))
 }

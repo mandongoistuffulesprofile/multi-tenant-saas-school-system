@@ -1135,7 +1135,8 @@ export interface TenantUsage {
 export interface IntegrationHealth {
   name: string;
   channel?: string;
-  status: string; // healthy, degraded, down, unconfigured
+  status: string; // healthy, degraded, down, configured, unconfigured, manual
+  detail?: string;
   success_rate: number | null;
   callback_lag: string | null;
   queue_depth?: number | null;
