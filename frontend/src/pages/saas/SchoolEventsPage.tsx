@@ -97,39 +97,49 @@ export default function SchoolEventsPage() {
       <Card>
         <h2 className="text-lg font-semibold mb-4">Post school event</h2>
         <form onSubmit={(e) => void submit(e)} className="space-y-3">
-          <input
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            className="border rounded p-2 w-full"
-            placeholder="Event title"
-            required
-          />
-          <textarea
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className="border rounded p-2 w-full"
-            placeholder="Description (optional)"
-            rows={3}
-          />
-          <input
-            type="datetime-local"
-            value={form.event_date}
-            onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-            className="border rounded p-2 w-full"
-            required
-          />
-          <input
-            value={form.image_url}
-            onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-            className="border rounded p-2 w-full"
-            placeholder="Image URL (optional)"
-          />
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="border rounded p-2 w-full"
-          />
+          <label className="block text-sm font-medium">Title
+            <input
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="border rounded p-2 w-full"
+              placeholder="Event title"
+              required
+            />
+          </label>
+          <label className="block text-sm font-medium">Description
+            <textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="border rounded p-2 w-full"
+              placeholder="Description (optional)"
+              rows={3}
+            />
+          </label>
+          <label className="block text-sm font-medium">Date and time
+            <input
+              type="datetime-local"
+              value={form.event_date}
+              onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+              className="border rounded p-2 w-full"
+              required
+            />
+          </label>
+          <label className="block text-sm font-medium">Image URL
+            <input
+              value={form.image_url}
+              onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+              className="border rounded p-2 w-full"
+              placeholder="Image URL (optional)"
+            />
+          </label>
+          <label className="block text-sm font-medium">Image file
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              className="border rounded p-2 w-full"
+            />
+          </label>
           <Button type="submit">Post event</Button>
         </form>
       </Card>
