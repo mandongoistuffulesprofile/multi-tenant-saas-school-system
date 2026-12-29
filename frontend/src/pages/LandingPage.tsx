@@ -33,6 +33,7 @@ import { platformDomain, schoolHost } from "../lib/platformDomain";
 import { mailtoHref, siteContact, whatsappHref } from "../lib/siteContact";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { onInstallPromptReady, requestInstall } from "../lib/installPrompt";
+import LottiePlayer from "../components/LottiePlayer";
 
 // Labels that never belong to a school; keep in step with tenantResolver.ts.
 const RESERVED_CODES = new Set(["www", "app", "api", "admin", "platform", "static"]);
@@ -969,6 +970,13 @@ export default function LandingPage() {
                 </div>
                 <div className="w-full sm:justify-self-end">
                   <HeroMpesa />
+                  <LottiePlayer
+                    src="https://assets5.lottiefiles.com/packages/lf20_kcvsr3vl.json"
+                    autoplay
+                    loop
+                    style={{ width: "180px", height: "180px", margin: "0 auto" }}
+                    title="M-Pesa payment prompt"
+                  />
                 </div>
               </div>
               <figcaption className="mt-4 text-center text-xs text-brand-100/80 sm:text-right">
