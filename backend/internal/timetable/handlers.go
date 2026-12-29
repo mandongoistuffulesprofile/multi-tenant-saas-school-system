@@ -284,6 +284,61 @@ func loadLessonCards(tx *sqlx.Tx, tenantID string) ([]LessonCard, error) {
 	return out, rows.Err()
 }
 
+func periodAllowed(card LessonCard, p Period) bool {
+	var cons map[string]any
+	if len(card.Constraints) > 0 {
+		_ = json.Unmarshal(card.Constraints, &cons)
+	}
+	if cons == nil {
+		cons = map[string]any{}
+	}
+	// no labs/lessons after 2 pm
+	if b, ok := cons["no_after_lunch"].(bool); ok && b {
+		// start_time format HH:MM
+		if len(p.StartTime) >= 5 {
+			if p.StartTime[:2] >= "14" {
+				return false
+			}
+		}
+	}
+	if b, ok := cons["no_after_2pm"].(bool); ok && b {
+		if len(p.StartTime) >= 5 && p.StartTime[:2] >= "14" {
+			return false
+		}
+	}
+	// allowed_periods list
+	if raw, ok := cons["allowed_periods"]; ok {
+		allowed := map[int]bool{}
+		switch v := raw.(type) {
+		case []interface{}:
+			for _, x := range v {
+				if n, ok := x.(float64); ok {
+					allowed[int(n)] = true
+				}
+			}
+		}
+		if len(allowed) > 0 && !allowed[p.PeriodNum] {
+			return false
+		}
+	}
+	// teacher available periods
+	if raw, ok := cons["teacher_available_periods"]; ok {
+		allowed := map[int]bool{}
+		switch v := raw.(type) {
+		case []interface{}:
+			for _, x := range v {
+				if n, ok := x.(float64); ok {
+					allowed[int(n)] = true
+				}
+			}
+		}
+		if len(allowed) > 0 && !allowed[p.PeriodNum] {
+			return false
+		}
+	}
+	return true
+}
+
 func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, int) {
 	dayLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
 	teaching := make([]Period, 0)
@@ -333,12 +388,19 @@ func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, in
 			for d := 0; d < 5; d++ {
 				for pi := 0; pi < len(teaching); pi++ {
 					p := teaching[pi]
+					// Constraint toggles.
+					if !periodAllowed(card, p) {
+						continue
+					}
 					if card.DoublePeriod {
 						if pi+1 >= len(teaching) {
 							continue
 						}
 						p2 := teaching[pi+1]
 						if p2.PeriodNum != p.PeriodNum+1 {
+							continue
+						}
+						if !periodAllowed(card, p2) {
 							continue
 						}
 						// conflict checks for both periods
