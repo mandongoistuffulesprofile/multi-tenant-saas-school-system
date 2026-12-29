@@ -287,8 +287,10 @@ func periodAllowed(card LessonCard, p Period) bool {
 }
 
 type UnplacedItem struct {
-	SubjectName string `json:"subject_name"`
-	Reason      string `json:"reason"`
+	SubjectName       string  `json:"subject_name"`
+	Reason            string  `json:"reason"`
+	StaffMembershipID *string `json:"staff_membership_id,omitempty"`
+	ClassGroupID      *string `json:"class_group_id,omitempty"`
 }
 
 func generateSchedule(periods []Period, cards []LessonCard, days int) ([]ScheduledSlot, []UnplacedItem) {
@@ -445,7 +447,12 @@ func generateSchedule(periods []Period, cards []LessonCard, days int) ([]Schedul
 			}
 		}
 		for i := 0; i < remaining; i++ {
-			unplaced = append(unplaced, UnplacedItem{SubjectName: card.SubjectName, Reason: "No available slot"})
+			unplaced = append(unplaced, UnplacedItem{
+				SubjectName:       card.SubjectName,
+				Reason:            "No available slot",
+				StaffMembershipID: card.StaffMembershipID,
+				ClassGroupID:      card.ClassGroupID,
+			})
 		}
 	}
 

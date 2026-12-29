@@ -308,7 +308,11 @@ export default function TimetablePage() {
         {unplacedDetails.length > 0 && (
           <ul className="text-xs text-amber-700 mb-2 list-disc pl-5">
             {unplacedDetails.map((u, i) => (
-              <li key={i}>{u.subject_name}: {u.reason}</li>
+              <li key={i}>
+                {u.subject_name}: {u.reason}
+                {u.staff_membership_id ? ` (teacher ${u.staff_membership_id})` : ""}
+                {u.class_group_id ? ` (class ${u.class_group_id})` : ""}
+              </li>
             ))}
           </ul>
         )}
