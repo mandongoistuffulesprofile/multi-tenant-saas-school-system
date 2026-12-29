@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"net/http"
 	"strings"
 	"sort"
@@ -293,7 +294,7 @@ type UnplacedItem struct {
 	ClassGroupID      *string `json:"class_group_id,omitempty"`
 }
 
-func generateSchedule(periods []Period, cards []LessonCard, days int) ([]ScheduledSlot, []UnplacedItem) {
+func generateSchedule(periods []Period, cards []LessonCard, days int, unavailable map[string]bool) ([]ScheduledSlot, []UnplacedItem) {
 	if days < 1 || days > 7 {
 		days = 5
 	}
@@ -361,6 +362,11 @@ func generateSchedule(periods []Period, cards []LessonCard, days int) ([]Schedul
 						if !periodAllowed(card, p2) {
 							continue
 						}
+						if card.StaffMembershipID != nil {
+							if unavailable[*card.StaffMembershipID+"|"+strconv.Itoa(d)+"|"+strconv.Itoa(p.PeriodNum)] || unavailable[*card.StaffMembershipID+"|"+strconv.Itoa(d)+"|"+strconv.Itoa(p2.PeriodNum)] {
+								continue
+							}
+						}
 						// conflict checks for both periods
 						ok := true
 						if card.StaffMembershipID != nil {
@@ -406,6 +412,11 @@ func generateSchedule(periods []Period, cards []LessonCard, days int) ([]Schedul
 						placed = true
 						break outer
 					} else {
+						if card.StaffMembershipID != nil {
+							if unavailable[*card.StaffMembershipID+"|"+strconv.Itoa(d)+"|"+strconv.Itoa(p.PeriodNum)] {
+								continue
+							}
+						}
 						ok := true
 						if card.StaffMembershipID != nil {
 							ensure(teacherBusy, *card.StaffMembershipID)
@@ -459,6 +470,84 @@ func generateSchedule(periods []Period, cards []LessonCard, days int) ([]Schedul
 	return schedule, unplaced
 }
 
+type TeacherAvailability struct {
+	TenantID          string `db:"tenant_id" json:"tenant_id"`
+	StaffMembershipID string `db:"staff_membership_id" json:"staff_membership_id"`
+	DayOfWeek         int    `db:"day_of_week" json:"day_of_week"`
+	PeriodID          string `db:"period_id" json:"period_id"`
+	Available         bool   `db:"available" json:"available"`
+}
+
+type SetTeacherAvailabilityRequest struct {
+	StaffMembershipID string `json:"staff_membership_id" binding:"required"`
+	DayOfWeek         int    `json:"day_of_week" binding:"required"`
+	PeriodID           string `json:"period_id" binding:"required"`
+	Available         bool   `json:"available"`
+}
+
+func (h *Handler) ListTeacherAvailability(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	staffID := c.Query("staff_membership_id")
+	query := `SELECT tenant_id, staff_membership_id, day_of_week, period_id, available
+		FROM teacher_availability WHERE tenant_id=$1`
+	args := []interface{}{tenantID}
+	if staffID != "" {
+		query += ` AND staff_membership_id=$2`
+		args = append(args, staffID)
+	}
+	var rows []TeacherAvailability
+	if err := tx.Select(&rows, query, args...); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, rows)
+}
+
+func (h *Handler) SetTeacherAvailability(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	var req SetTeacherAvailabilityRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	_, err := tx.Exec(
+		`INSERT INTO teacher_availability (tenant_id, staff_membership_id, day_of_week, period_id, available)
+		 VALUES ($1,$2,$3,$4,$5)
+		 ON CONFLICT (tenant_id, staff_membership_id, day_of_week, period_id)
+		 DO UPDATE SET available=$5, updated_at=NOW()`,
+		tenantID, req.StaffMembershipID, req.DayOfWeek, req.PeriodID, req.Available,
+	)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"updated": true})
+}
+
+func loadTeacherUnavailability(tx *sqlx.Tx, tenantID string, periods []Period) map[string]bool {
+	periodNumByID := map[string]int{}
+	for _, p := range periods {
+		periodNumByID[p.PeriodID] = p.PeriodNum
+	}
+	var rows []TeacherAvailability
+	_ = tx.Select(&rows, `SELECT tenant_id, staff_membership_id, day_of_week, period_id, available FROM teacher_availability WHERE tenant_id=$1 AND available=FALSE`, tenantID)
+	out := map[string]bool{}
+	for _, r := range rows {
+		if pn, ok := periodNumByID[r.PeriodID]; ok {
+			out[r.StaffMembershipID+"|"+strconv.Itoa(r.DayOfWeek)+"|"+strconv.Itoa(pn)] = true
+		}
+	}
+	return out
+}
+
 func sortPeriods(periods []Period) {
 	sort.Slice(periods, func(i, j int) bool { return periods[i].PeriodNum < periods[j].PeriodNum })
 }
@@ -479,7 +568,8 @@ func (h *Handler) GenerateTimetable(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, unplaced := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
+	unavail := loadTeacherUnavailability(tx, tenantID, periods)
+	schedule, unplaced := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	c.JSON(http.StatusOK, gin.H{
 		"periods":          periods,
 		"schedule":         schedule,
@@ -504,7 +594,8 @@ func (h *Handler) ExportTimetable(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
+	unavail := loadTeacherUnavailability(tx, tenantID, periods)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	var schoolName, primaryColor string
 	_ = tx.QueryRow(`SELECT COALESCE(school_name, ''), COALESCE(primary_color, '#16283A') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName, &primaryColor)
 	pdf := TimetablePDF{SchoolName: schoolName, PrimaryColor: primaryColor, Schedule: schedule, Periods: periods}
@@ -708,7 +799,8 @@ func (h *Handler) ExportTimetableCSV(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
+	unavail := loadTeacherUnavailability(tx, tenantID, periods)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	var b strings.Builder
 	b.WriteString("Day,Period,Start,End,Subject,Room\n")
 	for _, s := range schedule {
@@ -735,7 +827,8 @@ func (h *Handler) ExportTimetableICS(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
+	unavail := loadTeacherUnavailability(tx, tenantID, periods)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	// base Monday
 	base := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
 	var b strings.Builder
