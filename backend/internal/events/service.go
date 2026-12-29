@@ -2,7 +2,11 @@ package events
 
 import (
 	"database/sql"
+	"encoding/base64"
+	"fmt"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
@@ -96,11 +100,22 @@ func (h *Handler) CreateEvent(c *gin.Context) {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}
+	parsedDate, err := time.Parse(time.RFC3339, req.EventDate)
+	if err != nil {
+		validation.BadRequest(c, "Invalid request", []validation.FieldError{{Field: "event_date", Code: "INVALID_DATE", Message: "event_date must be RFC3339"}})
+		return
+	}
+	if req.ImageURL != "" {
+		if err := validateEventImage(req.ImageURL); err != nil {
+			validation.BadRequest(c, "Invalid request", []validation.FieldError{{Field: "image_url", Code: "INVALID_IMAGE", Message: err.Error()}})
+			return
+		}
+	}
 	var eventID string
-	err := tx.QueryRow(
+	err = tx.QueryRow(
 		`INSERT INTO school_events (tenant_id, title, description, event_date, image_url)
 		 VALUES ($1, $2, $3, $4, $5) RETURNING event_id`,
-		tenantID, req.Title, nullString(req.Description), req.EventDate, nullString(req.ImageURL),
+		tenantID, req.Title, nullString(req.Description), parsedDate.UTC().Format(time.RFC3339), nullString(req.ImageURL),
 	).Scan(&eventID)
 	if err != nil {
 		validation.DBError(c, err)
@@ -127,6 +142,44 @@ func (h *Handler) DeleteEvent(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func validateEventImage(raw string) error {
+	const maxBytes = 2 * 1024 * 1024
+	if !strings.HasPrefix(raw, "data:") {
+		// Accept ordinary URLs; length guard only.
+		if len(raw) > 2048 {
+			return fmt.Errorf("image URL is too long")
+		}
+		return nil
+	}
+	parts := strings.SplitN(raw, ",", 2)
+	if len(parts) != 2 {
+		return fmt.Errorf("invalid data URL")
+	}
+	header := parts[0]
+	if !strings.HasPrefix(header, "data:image/") {
+		return fmt.Errorf("image must be an image type")
+	}
+	allowed := map[string]bool{
+		"data:image/jpeg": true,
+		"data:image/png":  true,
+		"data:image/webp": true,
+		"data:image/gif":  true,
+	}
+	// header may include ;base64
+	baseHeader := strings.SplitN(header, ";", 2)[0]
+	if !allowed[baseHeader] {
+		return fmt.Errorf("image type must be jpeg, png, webp or gif")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(parts[1])
+	if err != nil {
+		return fmt.Errorf("invalid base64 image")
+	}
+	if len(decoded) > maxBytes {
+		return fmt.Errorf("image must be 2 MB or smaller")
+	}
+	return nil
 }
 
 func nullString(s string) any {

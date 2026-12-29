@@ -45,6 +45,20 @@ export default function SchoolEventsPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        toast("Image must be an image file", { type: "error" });
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        toast("Image must be 2 MB or smaller", { type: "error" });
+        return;
+      }
+    }
+    if (Number.isNaN(new Date(form.event_date).getTime())) {
+      toast("Event date is invalid", { type: "error" });
+      return;
+    }
     try {
       let imageUrl = form.image_url.trim() || undefined;
       if (file) {
