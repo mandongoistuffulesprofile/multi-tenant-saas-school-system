@@ -11,7 +11,10 @@ import (
 )
 
 func TestPaymentsAndAllocationsTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
+	if url == "" {
+		url = os.Getenv("TEST_DATABASE_URL")
+	}
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
@@ -118,7 +121,10 @@ func TestPaymentsAndAllocationsTenantIsolation(t *testing.T) {
 }
 
 func TestOutboundMessagesAndSyncConflictsTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
+	if url == "" {
+		url = os.Getenv("TEST_DATABASE_URL")
+	}
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
 	}

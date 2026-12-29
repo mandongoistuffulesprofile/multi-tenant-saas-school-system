@@ -11,7 +11,10 @@ import (
 )
 
 func TestInvoicesTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
+	if url == "" {
+		url = os.Getenv("TEST_DATABASE_URL")
+	}
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
