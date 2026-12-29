@@ -32,6 +32,8 @@ export default function TimetablePage() {
   const [history, setHistory] = useState<any[][]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [savedTimetables, setSavedTimetables] = useState<any[]>([]);
+  const [saveName, setSaveName] = useState("");
   const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -129,6 +131,52 @@ export default function TimetablePage() {
     setHistory([...trimmed, next]);
     setHistoryIndex(trimmed.length);
   };
+
+  const loadSaved = async () => {
+    try {
+      const res = await api.get<any[]>("/timetable/timetables");
+      setSavedTimetables(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not load saved timetables", { type: "error" });
+    }
+  };
+
+  const saveCurrent = async () => {
+    try {
+      await api.post("/timetable/timetables", { name: saveName || "Timetable", schedule });
+      toast("Timetable saved", { type: "success" });
+      setSaveName("");
+      await loadSaved();
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not save timetable", { type: "error" });
+    }
+  };
+
+  const loadSavedTimetable = async (id: string) => {
+    try {
+      const res = await api.get<any>(`/timetable/timetables/${id}`);
+      if (Array.isArray(res.data.schedule)) {
+        setSchedule(res.data.schedule);
+      }
+      toast("Timetable loaded", { type: "success" });
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not load timetable", { type: "error" });
+    }
+  };
+
+  const deleteSavedTimetable = async (id: string) => {
+    try {
+      await api.delete(`/timetable/timetables/${id}`);
+      toast("Timetable deleted", { type: "success" });
+      await loadSaved();
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not delete timetable", { type: "error" });
+    }
+  };
+
+  useEffect(() => {
+    void loadSaved();
+  }, []);
 
   const exportPdf = async () => {
     try {
@@ -347,6 +395,30 @@ export default function TimetablePage() {
             </div>
           </div>
         )}
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-semibold mb-4">Saved timetables</h2>
+        <div className="flex gap-2 mb-4 items-center">
+          <input
+            value={saveName}
+            onChange={(e) => setSaveName(e.target.value)}
+            className="border rounded p-2 flex-1"
+            placeholder="Timetable name"
+          />
+          <Button onClick={() => void saveCurrent()}>Save current</Button>
+        </div>
+        <ul className="space-y-2">
+          {savedTimetables.map((t) => (
+            <li key={t.timetable_id} className="flex justify-between items-center border rounded p-2">
+              <span>{t.name}</span>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => void loadSavedTimetable(t.timetable_id)}>Load</Button>
+                <Button variant="secondary" onClick={() => void deleteSavedTimetable(t.timetable_id)}>Delete</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
       </Card>
     </div>
   );
