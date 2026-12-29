@@ -501,6 +501,21 @@ export default function SchoolProfilePage() {
                     Preview
                   </span>
                 </div>
+                {/^#[0-9a-fA-F]{6}$/.test(form.primary_color || "") &&
+                  (() => {
+                    const hex = (form.primary_color || "").replace("#", "");
+                    const channel = (off: number) => {
+                      const v = parseInt(hex.slice(off, off + 2), 16) / 255;
+                      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+                    };
+                    const lum = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+                    const contrast = 1.05 / (lum + 0.05);
+                    return contrast < 4.5 ? (
+                      <p className="mt-2 text-xs text-red-600">
+                        This colour is too light: it has {contrast.toFixed(1)}:1 contrast with white, below the 4.5:1 minimum. Choose a darker colour.
+                      </p>
+                    ) : null;
+                  })()}
               </FormField>
             </div>
 
