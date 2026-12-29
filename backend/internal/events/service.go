@@ -1,7 +1,6 @@
 package events
 
 import (
-	"context"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
@@ -116,7 +115,7 @@ func (h *Handler) ListPublicEvents(c *gin.Context) {
 		return
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(context.Background(), `SET LOCAL app.tenant_id = $1`, tenantID); err != nil {
+	if _, err := tx.ExecContext(c.Request.Context(), `SET LOCAL app.tenant_id = $1`, tenantID); err != nil {
 		validation.DBError(c, err)
 		return
 	}
