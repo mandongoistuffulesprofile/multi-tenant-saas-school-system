@@ -430,6 +430,19 @@ export default function TimetablePage() {
                             onDragOver={(e) => e.preventDefault()}
                             onDrop={() => {
                               if (dragIndex === null) return;
+                              const dragged = schedule[dragIndex];
+                              const conflict = schedule.some((s, idx) => {
+                                if (idx === dragIndex) return false;
+                                if (s.day !== d || s.period_num !== p.period_num) return false;
+                                if (dragged?.staff_membership_id && s.staff_membership_id === dragged.staff_membership_id) return true;
+                                if (dragged?.class_group_id && s.class_group_id === dragged.class_group_id) return true;
+                                return false;
+                              });
+                              if (conflict) {
+                                toast("That slot conflicts with an existing booking", { type: "error" });
+                                setDragIndex(null);
+                                return;
+                              }
                               const period = periods.find((pp) => pp.period_num === p.period_num);
                               const next = schedule.map((s, idx) =>
                                 idx === dragIndex
