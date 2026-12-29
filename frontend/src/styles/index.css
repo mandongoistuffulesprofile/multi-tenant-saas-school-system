@@ -68,6 +68,24 @@
     --lh-body: 1.45;
   }
 
+  .dark {
+    --color-bg: #0F172A;
+    --color-surface: #1E293B;
+    --color-border: #334155;
+    --color-text-primary: #F1F5F9;
+    --color-text-secondary: #CBD5E1;
+    --color-text-muted: #94A3B8;
+  }
+  .dark body {
+    @apply bg-slate-900 text-slate-100;
+  }
+  .dark .card {
+    @apply bg-slate-800 border-slate-700;
+  }
+  .dark .btn-secondary {
+    @apply bg-slate-800 text-slate-100 border-slate-600;
+  }
+
   html {
     /* The public product has one light palette. Declaring it stops mobile
        browsers from auto-darkening form controls and backgrounds. */

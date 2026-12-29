@@ -54,6 +54,7 @@ import TenantSwitcher, { formatTermDates, type TenantMembership } from "../molec
 import { getActiveTenantSubdomain } from "../../utils/tenantResolver";
 import { toast } from "../../lib/toast";
 import { hasRoleCapability, useCustomizationsStore, type RoleCapabilityKey } from "../../lib/customizations";
+import { useTheme } from "../../lib/theme";
 import OnboardingTour from "./OnboardingTour";
 import SkipLink from "../atoms/SkipLink";
 
@@ -319,10 +320,12 @@ export default function Layout({ children }: LayoutProps) {
   const [badges, setBadges] = useState<Record<string, number | string | null>>({});
   const [moduleFlags, setModuleFlags] = useState<Record<string, boolean>>({});
   const [showRecoveryHint, setShowRecoveryHint] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
   const setAuth = useAuthStore((s) => s.setAuth);
   const rolePermissions = useCustomizationsStore((s) => s.data.role_permissions);
   const loadCustomizations = useCustomizationsStore((s) => s.load);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -695,6 +698,15 @@ export default function Layout({ children }: LayoutProps) {
               >
                 {lang === "en" ? "EN / SW" : "SW / EN"}
               </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+                title="Toggle dark mode"
+                aria-label="Toggle dark mode"
+              >
+                {theme === "dark" ? "Light" : "Dark"}
+              </button>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 {t("sign_out")}
               </Button>
@@ -884,6 +896,23 @@ export default function Layout({ children }: LayoutProps) {
           <React.Fragment key={tenantId || "default"}>{children ?? <Outlet />}</React.Fragment>
           <OnboardingTour />
         </main>
+      </div>
+      <div className="fixed bottom-6 right-6 z-50 print:hidden">
+        {fabOpen && (
+          <div className="mb-3 flex flex-col items-end gap-2">
+            <NavLink to="/events" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">New Event</NavLink>
+            <NavLink to="/learners" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">Add Learner</NavLink>
+            <NavLink to="/attendance" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">Take Attendance</NavLink>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setFabOpen((v) => !v)}
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-800 text-white shadow-lg hover:bg-brand-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+          aria-label="Quick actions"
+        >
+          +
+        </button>
       </div>
     </div>
   );

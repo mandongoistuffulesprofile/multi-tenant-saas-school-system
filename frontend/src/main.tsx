@@ -7,6 +7,7 @@ import i18n from "./i18n";
 import "./styles/index.css";
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import { ToastProvider } from "./components/toast/ToastProvider";
+import { ThemeProvider } from "./lib/theme";
 import { installSyncHooks, registerBackgroundSync } from "./lib/sync";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
 import { maybeStartSessionBootstrap } from "./lib/sessionStartup";
@@ -28,11 +29,13 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <I18nextProvider i18n={i18n}>
       <BrowserRouter>
+        <ThemeProvider>
         <ToastProvider>
           <ErrorBoundary>
             <App />
           </ErrorBoundary>
         </ToastProvider>
+        </ThemeProvider>
       </BrowserRouter>
     </I18nextProvider>
   </React.StrictMode>,
