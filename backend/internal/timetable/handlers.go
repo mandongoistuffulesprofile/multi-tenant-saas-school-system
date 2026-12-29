@@ -554,9 +554,9 @@ func (h *Handler) ExportTimetable(c *gin.Context) {
 		return
 	}
 	schedule, _ := generateSchedule(periods, cards)
-	var schoolName string
-	_ = tx.QueryRow(`SELECT COALESCE(school_name, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName)
-	pdf := TimetablePDF{SchoolName: schoolName, Schedule: schedule, Periods: periods}
+	var schoolName, primaryColor string
+	_ = tx.QueryRow(`SELECT COALESCE(school_name, ''), COALESCE(primary_color, '#16283A') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName, &primaryColor)
+	pdf := TimetablePDF{SchoolName: schoolName, PrimaryColor: primaryColor, Schedule: schedule, Periods: periods}
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", `inline; filename="timetable.pdf"`)
 	c.Header("Cache-Control", "private, no-store")
