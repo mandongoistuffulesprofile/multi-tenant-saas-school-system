@@ -31,6 +31,7 @@ export default function TimetablePage() {
   const [days, setDays] = useState(5);
   const [history, setHistory] = useState<any[][]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -310,9 +311,32 @@ export default function TimetablePage() {
                           }
                           return true;
                         });
+                        const slotIndex = slot ? schedule.indexOf(slot) : -1;
                         return (
-                          <td key={d} className="border p-1">
-                            {slot ? `${slot.subject_name}${slot.room ? ` (${slot.room})` : ""}` : ""}
+                          <td
+                            key={d}
+                            className="border p-1 min-h-[2rem]"
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => {
+                              if (dragIndex === null) return;
+                              const period = periods.find((pp) => pp.period_num === p.period_num);
+                              const next = schedule.map((s, idx) =>
+                                idx === dragIndex
+                                  ? { ...s, day: d, day_label: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][d], period_num: p.period_num, start_time: period?.start_time ?? s.start_time, end_time: period?.end_time ?? s.end_time }
+                                  : s
+                              );
+                              setSchedule(next);
+                              const trimmed = history.slice(0, historyIndex + 1);
+                              setHistory([...trimmed, next]);
+                              setHistoryIndex(trimmed.length);
+                              setDragIndex(null);
+                            }}
+                          >
+                            {slot ? (
+                              <span draggable onDragStart={() => setDragIndex(slotIndex)} className="cursor-move">
+                                {slot.subject_name}{slot.room ? ` (${slot.room})` : ""}
+                              </span>
+                            ) : ""}
                           </td>
                         );
                       })}
