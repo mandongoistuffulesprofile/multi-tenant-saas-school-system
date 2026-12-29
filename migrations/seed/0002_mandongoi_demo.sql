@@ -15,6 +15,7 @@
 
 -- RLS-aware tables require app.current_tenant_id to be set before writes.
 SELECT set_config('app.current_tenant_id', 'mandongoi', true);
+SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true);
 
 INSERT INTO schools (tenant_id, school_name, subdomain, school_type, funding_mode, status, license_tier)
 VALUES ('mandongoi', 'Mandongoi Junior School', 'mandongoi', 'PRIMARY', 'PRIVATE', 'ACTIVE', 'STANDARD')
