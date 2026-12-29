@@ -158,6 +158,7 @@ const PlatformExportsPage = lazy(() => import("./pages/saas/PlatformExportsPage"
 const PlatformReferenceDataPage = lazy(() => import("./pages/saas/PlatformReferenceDataPage"));
 const TimetablePage = lazy(() => import("./pages/saas/TimetablePage"));
 const SchoolEventsPage = lazy(() => import("./pages/saas/SchoolEventsPage"));
+const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import PWAInstallCard from "./components/PWAInstallCard";
@@ -402,6 +403,7 @@ export default function App() {
         <Route path="/data-protection" element={page(DataProtectionPage)} />
         <Route path="/dpa" element={page(DpaPage)} />
         <Route path="/login" element={page(LoginPage)} />
+        <Route path="/events/public" element={page(PublicEventsPage)} />
         <Route path="/forgot-password" element={page(ForgotPasswordPage)} />
         <Route path="/auth/otp" element={page(OtpLoginPage)} />
         <Route path="/auth/reset" element={page(ResetPasswordPage)} />

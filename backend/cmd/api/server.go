@@ -774,6 +774,9 @@ func Run() error {
 		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.AssignSubstitution)
 	}
 
+	// Public school events (no auth, tenant from host)
+	apiV1.GET("/events/public", eventsHandler.ListPublicEvents)
+
 	// Events (school events posted by admins)
 	eventsGroup := apiV1.Group("/events")
 	eventsGroup.Use(middleware.RequireAuthGin(jwtManager))

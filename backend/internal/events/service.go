@@ -1,12 +1,15 @@
 package events
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
@@ -85,6 +88,62 @@ func (h *Handler) ListEvents(c *gin.Context) {
 		e.ImageURL = img.String
 		e.CreatedBy = createdBy.String
 		out = append(out, e)
+	}
+	c.JSON(http.StatusOK, validation.List(out))
+}
+
+func (h *Handler) ListPublicEvents(c *gin.Context) {
+	subdomain := auth.SchoolCodeFromHost(c.Request.Host)
+	if subdomain == "" {
+		if fwd := c.GetHeader("X-Forwarded-Host"); fwd != "" {
+			subdomain = auth.SchoolCodeFromHost(strings.TrimSpace(strings.Split(fwd, ",")[0]))
+		}
+	}
+	if subdomain == "" {
+		c.JSON(http.StatusNotFound, gin.H{"code": "SCHOOL_NOT_FOUND", "message": "School not found"})
+		return
+	}
+	var tenantID string
+	err := h.service.database.QueryRowContext(c.Request.Context(),
+		`SELECT tenant_id FROM public_school_by_subdomain($1)`, subdomain).Scan(&tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	tx, err := h.service.database.BeginTxx(c.Request.Context(), nil)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(context.Background(), `SET LOCAL app.tenant_id = $1`, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	rows, err := tx.QueryContext(c.Request.Context(),
+		`SELECT event_id, tenant_id, title, description, event_date, image_url, created_by, created_at
+		 FROM school_events WHERE tenant_id = $1 ORDER BY event_date DESC`, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+	var out []SchoolEvent
+	for rows.Next() {
+		var e SchoolEvent
+		var desc, img, createdBy sql.NullString
+		if err := rows.Scan(&e.EventID, &e.TenantID, &e.Title, &desc, &e.EventDate, &img, &createdBy, &e.CreatedAt); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		e.Description = desc.String
+		e.ImageURL = img.String
+		e.CreatedBy = createdBy.String
+		out = append(out, e)
+	}
+	if err := tx.Commit(); err != nil {
+		validation.DBError(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, validation.List(out))
 }
