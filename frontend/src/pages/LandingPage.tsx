@@ -215,7 +215,7 @@ function HeroDashboard() {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden rounded-2xl bg-white shadow-2xl shadow-brand-900/50 ring-1 ring-white/15"
+      className="overflow-hidden rounded-2xl bg-white shadow-lg shadow-brand-900/30 ring-1 ring-white/15"
     >
       <div className="flex items-center gap-2.5 border-b border-slate-200 bg-slate-100 px-3 py-2.5 sm:px-4 sm:py-3">
         <span className="flex shrink-0 gap-1.5">
@@ -337,7 +337,7 @@ function HeroPhone() {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden rounded-[1.5rem] border-[5px] border-brand-900 bg-white shadow-2xl ring-1 ring-white/20 sm:rounded-[1.75rem]"
+      className="overflow-hidden rounded-[1.5rem] border-[5px] border-brand-900 bg-white shadow-lg ring-1 ring-white/20 sm:rounded-[1.75rem]"
     >
       <div className="bg-brand-800 px-3 pb-3 pt-4 text-white">
         <p className="text-[9px] font-medium uppercase tracking-wider text-brand-100/75">
@@ -372,7 +372,7 @@ function HeroMpesa() {
   return (
     <div
       aria-hidden="true"
-      className="rounded-xl bg-white p-2.5 shadow-2xl ring-1 ring-slate-900/5 sm:p-3"
+      className="rounded-xl bg-white p-2.5 shadow-lg ring-1 ring-slate-900/10 sm:p-3"
     >
       <div className="flex items-start gap-2.5">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success sm:h-8 sm:w-8">
@@ -687,7 +687,7 @@ export default function LandingPage() {
         {menuOpen && (
           <div
             id="mobile-menu"
-            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-brand-900 px-4 pb-6 pt-3 shadow-2xl lg:hidden"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 bg-brand-900 px-4 pb-6 pt-3 shadow-lg lg:hidden"
           >
             <nav aria-label="Page sections" className="flex flex-col">
               {NAV_LINKS.map((link) => (
@@ -716,31 +716,13 @@ export default function LandingPage() {
       <main id="main" tabIndex={-1} className="focus:outline-none">
         <section id="top" className="relative overflow-hidden bg-brand-900 text-white">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="absolute -right-32 -top-40 h-[34rem] w-[34rem] rounded-full bg-accent-500/20 blur-3xl" />
-            <div className="absolute -left-48 bottom-0 h-96 w-96 rounded-full bg-brand-600/40 blur-3xl" />
-            <svg className="absolute inset-0 h-full w-full opacity-[0.13]">
+            <svg className="absolute inset-0 h-full w-full opacity-[0.07]">
               <defs>
                 <pattern id="landing-grid" width="48" height="48" patternUnits="userSpaceOnUse">
                   <path d="M 48 0 L 0 0 0 48" fill="none" stroke="white" strokeWidth="0.7" />
                 </pattern>
               </defs>
               <rect width="100%" height="100%" fill="url(#landing-grid)" />
-            </svg>
-            <svg
-              className="absolute -right-24 top-24 hidden h-[30rem] w-[30rem] text-accent-400/20 lg:block"
-              viewBox="0 0 400 400"
-              fill="none"
-            >
-              <circle cx="200" cy="200" r="120" stroke="currentColor" strokeWidth="1.2" />
-              <circle
-                cx="200"
-                cy="200"
-                r="170"
-                stroke="currentColor"
-                strokeWidth="1"
-                strokeDasharray="4 10"
-              />
-              <circle cx="200" cy="200" r="60" stroke="currentColor" strokeWidth="1" />
             </svg>
           </div>
 
@@ -785,10 +767,6 @@ export default function LandingPage() {
             </div>
 
             <figure className="relative mx-auto mt-2 w-full max-w-[520px] lg:mx-0 lg:mt-0 lg:max-w-none">
-              <div
-                aria-hidden="true"
-                className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-gradient-to-br from-white/10 via-white/5 to-transparent blur-2xl"
-              />
               <div className="relative">
                 <HeroDashboard />
                 <div className="relative z-10 mt-4 flex items-end gap-3 sm:mt-0 sm:block">
@@ -1029,7 +1007,7 @@ export default function LandingPage() {
             <div className="relative mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
               <div
                 aria-hidden="true"
-                className="absolute left-[16.6%] right-[16.6%] top-11 hidden h-px bg-gradient-to-r from-brand-100 via-accent-400/60 to-brand-100 md:block"
+                className="absolute left-[16.6%] right-[16.6%] top-11 hidden h-px bg-slate-200 md:block"
               />
               {steps.map((step, index) => (
                 <Reveal
@@ -1064,27 +1042,7 @@ export default function LandingPage() {
 
         <section id="find-school" className="bg-white pb-16 sm:pb-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="relative overflow-hidden rounded-3xl bg-brand-900 px-5 py-10 text-white shadow-xl shadow-brand-900/15 sm:px-10 sm:py-14 lg:px-14">
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-                <div className="absolute -right-24 -top-28 h-80 w-80 rounded-full bg-accent-500/20 blur-3xl" />
-                <svg
-                  className="absolute -bottom-28 -right-20 h-80 w-80 text-accent-400/15"
-                  viewBox="0 0 320 320"
-                  fill="none"
-                >
-                  <circle cx="160" cy="160" r="90" stroke="currentColor" strokeWidth="1.2" />
-                  <circle
-                    cx="160"
-                    cy="160"
-                    r="130"
-                    stroke="currentColor"
-                    strokeWidth="1"
-                    strokeDasharray="4 10"
-                  />
-                  <circle cx="160" cy="160" r="50" stroke="currentColor" strokeWidth="1" />
-                </svg>
-              </div>
-
+            <Reveal className="relative overflow-hidden rounded-2xl border border-brand-800 bg-brand-900 px-5 py-10 text-white shadow-lg shadow-brand-900/15 sm:px-10 sm:py-14 lg:px-14">
               <div className="relative grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-12">
                 <div>
                   <Eyebrow light>{t("landing.find_eyebrow")}</Eyebrow>
@@ -1100,7 +1058,7 @@ export default function LandingPage() {
                   </p>
                 </div>
 
-                <form onSubmit={handleFind} noValidate className="rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
+                <form onSubmit={handleFind} noValidate className="rounded-xl border border-slate-200 bg-white p-4 shadow-md sm:p-5">
                   <label
                     htmlFor="school-code"
                     className="block text-xs font-semibold uppercase tracking-wide text-brand-700"
@@ -1192,11 +1150,7 @@ export default function LandingPage() {
 
         <section className="bg-white pb-16 pt-16 sm:pb-24 sm:pt-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="relative overflow-hidden rounded-3xl border border-brand-100 bg-brand-50 px-6 py-12 text-center sm:px-10 sm:py-16">
-              <div
-                aria-hidden="true"
-                className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent-500/10 blur-2xl"
-              />
+            <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 bg-brand-50 px-6 py-12 text-center sm:px-10 sm:py-16">
               <div className="relative">
                 <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent-700">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-500" />

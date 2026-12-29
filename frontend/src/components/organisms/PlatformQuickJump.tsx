@@ -63,7 +63,7 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-24 px-4"
+      className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
       onClick={onClose}
     >
       <div

@@ -111,35 +111,35 @@ export default function FinanceReceiptSequencesPage() {
             />
           )}
           <Dialog open={modalOpen} onClose={() => { setModalOpen(false); setEditing(null); setForm(formInit()); }} title={editing ? "Edit Sequence" : "Create Sequence"} className="max-w-md">
-            <form onSubmit={handleSave}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Prefix<HelpTip text="Prefix for generated receipt numbers (e.g., RCP, RCT)." /></span>
+            <form onSubmit={handleSave} className="space-y-4">
+              <label className="block">
+                <span className="label">Prefix<HelpTip text="Prefix for generated receipt numbers (e.g., RCP, RCT)." /></span>
                 <input
                   type="text"
                   required
                   maxLength={10}
                   value={form.prefix}
                   onChange={(e) => setForm({ ...form, prefix: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Last Number<HelpTip text="The last number used. Next receipt will be Last Number + 1." /></span>
+              <label className="block">
+                <span className="label">Last Number<HelpTip text="The last number used. Next receipt will be Last Number + 1." /></span>
                 <input
                   type="number"
                   min="0"
                   required
                   value={form.last_number}
                   onChange={(e) => setForm({ ...form, last_number: parseInt(e.target.value, 10) || 0 })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reset Frequency</span>
+              <label className="block">
+                <span className="label">Reset Frequency</span>
                 <select
                   value={form.reset_frequency}
                   onChange={(e) => setForm({ ...form, reset_frequency: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 >
                   <option value="YEARLY">Yearly</option>
                   <option value="MONTHLY">Monthly</option>
@@ -147,19 +147,19 @@ export default function FinanceReceiptSequencesPage() {
                   <option value="NEVER">Never</option>
                 </select>
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Current Period<HelpTip text="The period this sequence applies to (e.g., 2024, 2024-01, 2024-T1)." /></span>
+              <label className="block">
+                <span className="label">Current Period<HelpTip text="The period this sequence applies to (e.g., 2024, 2024-01, 2024-T1)." /></span>
                 <input
                   type="text"
                   required
                   value={form.current_period}
                   onChange={(e) => setForm({ ...form, current_period: e.target.value })}
                   placeholder="e.g. 2024"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => { setModalOpen(false); setEditing(null); setForm(formInit()); }} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
+              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+                <button type="button" onClick={() => { setModalOpen(false); setEditing(null); setForm(formInit()); }} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary" disabled={saving}>
                   {saving ? "Saving…" : editing ? "Update" : "Create"}
                 </button>

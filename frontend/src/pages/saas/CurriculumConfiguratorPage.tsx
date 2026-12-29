@@ -138,6 +138,7 @@ export default function SaaSCurriculumPage() {
         </div>
         <DataTable
           embedded
+          pageSize={25}
           data={versions}
           columns={[
             { key: "version_label", header: t("version") },

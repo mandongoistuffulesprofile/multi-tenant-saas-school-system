@@ -153,18 +153,41 @@ async function startServer() {
   }
 
   // A health answer that only means "a port opened" is worse than none: a
-  // wrong database or password would still look green. /healthz therefore
-  // reports what the Go API's /health/ready says, because that endpoint logs
-  // into Postgres and pings Redis.
-  app.get("/healthz", apiReadiness);
+  // wrong database or password would still look green. In production (or when
+  // API_ORIGIN is explicitly configured), /healthz therefore reports what the
+  // Go API's /health/ready says, because that endpoint logs into Postgres and
+  // pings Redis. In local demo mode without API_ORIGIN, avoid calling the
+  // default localhost:8080 origin (which proxies back to this server in
+  // preview environments).
+  const hasExplicitApiOrigin = Boolean(process.env.API_ORIGIN?.trim());
+  const mockReadiness = (_req: Request, res: Response) =>
+    res.status(200).json({
+      status: "ok",
+      ready: true,
+      mode: "demo",
+      source: "in-memory-mock",
+      readiness: { status: "ready", mode: "in-memory-mock" },
+    });
+
+  app.get("/healthz", !isProd && !hasExplicitApiOrigin ? mockReadiness : apiReadiness);
   if (!isProd) {
     // In development the proxy is not mounted, so answer here as well.
-    app.get("/health/ready", apiReadiness);
+    app.get("/health/ready", !hasExplicitApiOrigin ? mockReadiness : apiReadiness);
   }
 
   if (!isProd) {
+    if (!hasExplicitApiOrigin) {
+      // Stop unmocked API/webhook paths from falling through to Vite's
+      // localhost:8080 dev proxy and recursing back into this server.
+      app.use(["/api", "/webhooks"], (req, res) => {
+        res.status(501).json({
+          code: "NOT_MOCKED",
+          message: `No mock handler for ${req.method} ${req.originalUrl}`,
+        });
+      });
+    }
     // Resolve Vite from the frontend workspace so it works under both hoisted
-    // npm workspaces and isolated layouts (e.g. bun's node_modules/.bun).
+    // npm workspaces and isolated layouts.
     const frontendRequire = createRequire(path.join(frontendDir, "package.json"));
     const viteEntry = frontendRequire.resolve("vite");
     const { createServer: createViteServer } = await import(
@@ -176,6 +199,7 @@ async function startServer() {
       server: {
         middlewareMode: true,
         hmr: false,
+        ...(hasExplicitApiOrigin ? {} : { proxy: undefined }),
       },
       appType: "spa",
     });
@@ -196,7 +220,7 @@ async function startServer() {
     const backend = isProd
       ? `built SPA, API at ${API_ORIGIN}`
       : "Vite + mock API (in-memory demo data)";
-    console.log(`Shule Yetu preview on http://${HOST}:${PORT} (${backend})`);
+    console.log(`Termly preview on http://${HOST}:${PORT} (${backend})`);
     if (isProd) {
       console.warn(
         "Preview only: this single process is not the production stack. Production is Caddy + web + api in infrastructure/docker/docker-compose.prod.yml.",

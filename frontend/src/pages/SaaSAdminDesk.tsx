@@ -350,6 +350,12 @@ export const SaaSAdminDesk: React.FC = () => {
             + {t("saas_desk.onboard")}
           </Button>
           <Link
+            to="/platform/operations"
+            className="inline-flex items-center px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+          >
+            Operations &amp; health
+          </Link>
+          <Link
             to="/platform/onboard"
             className="inline-flex items-center px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
           >
@@ -422,7 +428,7 @@ export const SaaSAdminDesk: React.FC = () => {
       {licenseConflict && (
         <div
           role="status"
-          className="p-4 bg-amber-50 border border-amber-300 text-amber-950 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
+          className="p-4 bg-warning-50 border border-warning/30 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
         >
           <p>
             <strong className="font-semibold">{licenseConflict.name}</strong> — {licenseConflict.message}
@@ -799,7 +805,7 @@ export const SaaSAdminDesk: React.FC = () => {
         {createdTenant && (
           <div className="space-y-4 text-sm">
             <p className="text-slate-700 font-medium">{createdTenant.schoolName}</p>
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-lg border border-warning/30 bg-warning-50 p-3 text-xs text-warning-700">
               The temporary password below is shown only once. Copy it now and share it privately with the school
               administrator; it cannot be retrieved again.
             </div>
@@ -807,7 +813,7 @@ export const SaaSAdminDesk: React.FC = () => {
               <div>
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Sign-in URL</span>
                 <div className="font-mono text-slate-900 break-all">
-                  https://{createdTenant.subdomain}.termly.co.ke
+                  https://{schoolHost(createdTenant.subdomain)}
                 </div>
               </div>
             )}
@@ -827,7 +833,7 @@ export const SaaSAdminDesk: React.FC = () => {
             <div>
               <span className="block text-xs font-semibold text-slate-600 mb-1">{t("saas_desk.temp_password_label")}</span>
               <div className="flex items-center gap-2">
-                <div className="flex-1 font-mono text-base font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3 select-all">
+                <div className="flex-1 font-mono text-base font-semibold text-success bg-success-50 border border-success/30 rounded-lg p-3 select-all">
                   {createdTenant.tempPassword || "—"}
                 </div>
                 {createdTenant.tempPassword && (
@@ -845,7 +851,7 @@ export const SaaSAdminDesk: React.FC = () => {
                       }
                     }}
                   >
-                    {copiedPwd ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedPwd ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedPwd ? "Copied" : "Copy"}
                   </Button>
                 )}

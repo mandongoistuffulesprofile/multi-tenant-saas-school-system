@@ -6,6 +6,7 @@ import Input from "../../components/atoms/Input";
 import Button from "../../components/atoms/Button";
 import Badge from "../../components/atoms/Badge";
 import ViewState from "../../components/organisms/ViewState";
+import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 import { api } from "../../lib/api";
 import { useBreadcrumbLabel } from "../../lib/breadcrumbLabels";
 import { KENYA_COUNTY_NAMES, subCountiesFor } from "../../data/kenyaLocations";
@@ -364,14 +365,14 @@ function DateField({
     <div>
       <label className="label">{label}</label>
       <input
-        className={`input-field ${invalid || error ? "border-red-500" : ""}`}
+        className={`input-field ${invalid || error ? "border-danger" : ""}`}
         inputMode="numeric"
         placeholder="dd/mm/yyyy"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
       {(invalid || error) && (
-        <p className="mt-1 text-xs text-red-600">{error || "Use dd/mm/yyyy, e.g. 06/01/2027"}</p>
+        <p className="mt-1 text-xs text-danger">{error || "Use dd/mm/yyyy, e.g. 06/01/2027"}</p>
       )}
     </div>
   );
@@ -379,10 +380,10 @@ function DateField({
 
 function SaveHint({ savedAt, dirty }: { savedAt?: string; dirty?: boolean }) {
   if (savedAt && dirty) {
-    return <span className="text-[13px] font-medium text-amber-700">Unsaved changes</span>;
+    return <span className="text-[13px] font-medium text-warning-700">Unsaved changes</span>;
   }
   if (savedAt) {
-    return <span className="text-[13px] font-medium text-green-700">Saved ✓ {savedAt}</span>;
+    return <span className="text-[13px] font-medium text-success">Saved ✓ {savedAt}</span>;
   }
   return <span className="text-[13px] text-slate-500">Not saved yet</span>;
 }
@@ -463,6 +464,7 @@ export default function TenantSetupPage() {
   const [handoffAck, setHandoffAck] = useState(false);
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
   const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
+  const [confirmRevoke, setConfirmRevoke] = useState<{ userId: string; name: string } | null>(null);
   const [copiedInvite, setCopiedInvite] = useState<string | null>(null);
   const [manualInvite, setManualInvite] = useState<{ userId: string; url: string } | null>(null);
 
@@ -726,9 +728,9 @@ export default function TenantSetupPage() {
   const stateColor = (state: ReturnType<typeof stepState>) => {
     switch (state) {
       case "done":
-        return "text-emerald-700";
+        return "text-success";
       case "blocked":
-        return "text-red-700";
+        return "text-danger";
       default:
         return "text-slate-400";
     }
@@ -1237,14 +1239,20 @@ export default function TenantSetupPage() {
     }
   };
 
-  const revokeStaff = async (userId: string, name: string) => {
-    if (!window.confirm(`Remove ${name || "this staff member"} from this school? They will no longer be able to sign in.`)) return;
+  const revokeStaff = (userId: string, name: string) => {
+    setConfirmRevoke({ userId, name });
+  };
+
+  const performRevokeStaff = async () => {
+    if (!confirmRevoke) return;
+    const { userId } = confirmRevoke;
     setRevokeBusy(userId);
     setError(null);
     try {
       await api.delete(
         `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(userId)}`
       );
+      setConfirmRevoke(null);
       await load();
     } catch (e) {
       const err = e as { response?: { data?: { message?: string } }; message?: string };
@@ -1659,7 +1667,7 @@ export default function TenantSetupPage() {
                     <button
                       type="button"
                       aria-label={`Remove stream ${stream}`}
-                      className="text-slate-500 hover:text-red-700"
+                      className="text-slate-500 hover:text-danger"
                       onClick={() => removeStream(stream)}
                     >
                       ×
@@ -1747,7 +1755,7 @@ export default function TenantSetupPage() {
                             );
                           })}
                           {(gradeStreams[gradeId] || []).length === 0 && (
-                            <span className="text-[13px] text-amber-700">No stream selected — one unstreamed class</span>
+                            <span className="text-[13px] text-warning-700">No stream selected — one unstreamed class</span>
                           )}
                         </>
                       )}
@@ -1806,7 +1814,7 @@ export default function TenantSetupPage() {
             <p className="text-sm font-medium text-slate-800">
               Enter the fee amount in KES for each grade band below. At least one non-zero value is required.
             </p>
-            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-red-400 bg-red-50/30" : "border-slate-200"}`}>
+            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-danger bg-danger-50/40" : "border-slate-200"}`}>
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
                   <tr>
@@ -1864,7 +1872,7 @@ export default function TenantSetupPage() {
                           className={`rounded-md border px-2 py-1 text-xs font-medium ${
                             item.is_mandatory
                               ? "border-slate-300 bg-slate-100 text-slate-800"
-                              : "border-amber-200 bg-amber-50 text-amber-800"
+                              : "border-warning/30 bg-warning-50 text-warning-700"
                           }`}
                         >
                           {item.is_mandatory ? "Mandatory" : "Optional"}
@@ -1896,7 +1904,7 @@ export default function TenantSetupPage() {
                           <button
                             type="button"
                             aria-label={`Remove ${item.name || "category"}`}
-                            className="text-xs text-slate-500 hover:text-red-700 px-1.5 py-1"
+                            className="text-xs text-slate-500 hover:text-danger px-1.5 py-1"
                             onClick={() => {
                               setFinance({
                                 ...finance,
@@ -2023,8 +2031,8 @@ export default function TenantSetupPage() {
       case "seeds":
         return (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-              <p className="text-[13px] text-amber-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning-50 px-3 py-2.5">
+              <p className="text-[13px] text-warning-700">
                 Optional. Skip this and the school starts empty — everything here can be added after handoff.
               </p>
               <Badge variant="warning">Optional</Badge>
@@ -2122,7 +2130,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove staff row ${index + 1}`}
-                        className="justify-self-start text-sm text-slate-500 hover:text-red-700 sm:justify-self-auto"
+                        className="justify-self-start text-sm text-slate-500 hover:text-danger sm:justify-self-auto"
                         onClick={() => {
                           setStaffRows(staffRows.length === 1 ? [emptyStaffRow()] : staffRows.filter((r) => r.id !== row.id));
                           touch("seeds");
@@ -2132,7 +2140,7 @@ export default function TenantSetupPage() {
                       </button>
                     </div>
                     {showErrors && (
-                      <ul className="mt-2 space-y-0.5 text-[13px] text-red-700">
+                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger">
                         {errs.map((err) => (
                           <li key={err}>{err}</li>
                         ))}
@@ -2212,7 +2220,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove learner row ${index + 1}`}
-                        className="justify-self-start text-sm text-slate-500 hover:text-red-700 sm:justify-self-auto"
+                        className="justify-self-start text-sm text-slate-500 hover:text-danger sm:justify-self-auto"
                         onClick={() => {
                           setLearnerRows(
                             learnerRows.length === 1 ? [emptyLearnerRow()] : learnerRows.filter((r) => r.id !== row.id)
@@ -2224,7 +2232,7 @@ export default function TenantSetupPage() {
                       </button>
                     </div>
                     {showErrors && (
-                      <ul className="mt-2 space-y-0.5 text-[13px] text-red-700">
+                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger">
                         {errs.map((err) => (
                           <li key={err}>{err}</li>
                         ))}
@@ -2324,8 +2332,8 @@ export default function TenantSetupPage() {
               )}
 
               {manualInvite && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                  <p className="text-[13px] text-amber-900">
+                <div className="rounded-xl border border-warning/30 bg-warning-50 p-3">
+                  <p className="text-[13px] text-warning-700">
                     Copy this link and send it to the staff member. It is not stored and cannot be shown again.
                   </p>
                   <input
@@ -2350,8 +2358,8 @@ export default function TenantSetupPage() {
             : "No terms saved";
         return (
           <div className="space-y-5">
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
-              <p className="text-[13px] text-blue-900">
+            <div className="rounded-xl border border-brand-600/20 bg-brand-50 p-3">
+              <p className="text-[13px] text-brand-900">
                 <span className="font-semibold">Your Super Admin account stays platform-only.</span> It never becomes a
                 member of this school. After handoff, the School Admin signs in and customizes school data; use the
                 audited impersonation flow only for verification.
@@ -2359,12 +2367,12 @@ export default function TenantSetupPage() {
             </div>
 
             {onboardingStatus === "READY_FOR_HANDOFF" && (
-              <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-[13px] text-green-900">
+              <div className="rounded-xl border border-success/30 bg-success-50 p-3 text-[13px] text-success">
                 Marked ready for handoff. Tick the confirmation below, then mark the school handed off.
               </div>
             )}
             {handedOff && (
-              <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-[13px] text-green-900">
+              <div className="rounded-xl border border-success/30 bg-success-50 p-3 text-[13px] text-success">
                 Handed off{data?.onboarding?.handed_off_at ? ` on ${String(data.onboarding.handed_off_at).slice(0, 10)}` : ""}.
                 The school is now the owner of this tenant. The school admin finishes the rest of the setup: admissions and learner enrolment, fee structures and payment channels, staff assignments and roles, and parent/guardian linkage.
               </div>
@@ -2533,7 +2541,7 @@ export default function TenantSetupPage() {
       </header>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+        <div className="mt-4 rounded-xl border border-danger/30 bg-danger-50 px-3 py-2 text-sm text-danger" role="alert">
           {error}
         </div>
       )}
@@ -2615,7 +2623,7 @@ export default function TenantSetupPage() {
             </ol>
             <div className="mt-3 border-t border-slate-200 px-3 pt-3 text-[13px] text-slate-600">
               School admin:{" "}
-              <span className={adminOk ? "font-medium text-emerald-700 inline-flex items-center gap-1" : "font-medium text-red-700 inline-flex items-center gap-1"}>
+              <span className={adminOk ? "font-medium text-success inline-flex items-center gap-1" : "font-medium text-danger inline-flex items-center gap-1"}>
                 {adminOk ? (
                   <>assigned <Check className="h-3.5 w-3.5" aria-hidden="true" /></>
                 ) : (
@@ -2647,10 +2655,10 @@ export default function TenantSetupPage() {
             <div className="mt-5">
               {stepErrors[active] && (
                 <div
-                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-danger/50 bg-danger-50 px-4 py-3 text-sm font-medium text-danger"
                   role="alert"
                 >
-                  <span className="mt-0.5 text-lg font-bold text-red-600">!</span>
+                  <span className="mt-0.5 text-lg font-bold text-danger">!</span>
                   <span>{stepErrors[active]}</span>
                 </div>
               )}
@@ -2729,9 +2737,9 @@ export default function TenantSetupPage() {
                   key={step.key}
                   className={`h-1.5 w-10 rounded-full ${
                     stepState(step.key) === "done"
-                      ? "bg-emerald-600"
+                      ? "bg-success"
                       : stepState(step.key) === "blocked"
-                        ? "bg-red-600"
+                        ? "bg-danger"
                         : "bg-slate-200"
                   }`}
                 />
@@ -2741,7 +2749,7 @@ export default function TenantSetupPage() {
               )}
             </div>
             {!canMarkReady && !handedOff && (
-              <p className="mt-1 max-w-xl text-[13px] text-amber-700">
+              <p className="mt-1 max-w-xl text-[13px] text-warning-700">
                 {missing.length > 0 ? `Still needed: ${Array.from(new Set(missing)).join("; ")}` : "Ready when you are."}
               </p>
             )}
@@ -2764,6 +2772,17 @@ export default function TenantSetupPage() {
         </div>
       </div>
 
+      <ConfirmDialog
+        open={confirmRevoke !== null}
+        onClose={() => setConfirmRevoke(null)}
+        onConfirm={performRevokeStaff}
+        title="Remove staff member"
+        description={`Remove ${confirmRevoke?.name || "this staff member"} from this school?`}
+        consequence="They will immediately lose access and will no longer be able to sign in to this school workspace."
+        confirmLabel="Remove staff"
+        variant="danger"
+        loading={revokeBusy !== null}
+      />
     </div>
   );
 }
@@ -2778,10 +2797,10 @@ function SummaryRow({
   body: ReactNode;
 }) {
   const styles: Record<typeof state, string> = {
-    done: "text-emerald-700",
+    done: "text-success",
     pending: "text-slate-400",
     optional: "text-slate-400",
-    blocked: "text-red-700",
+    blocked: "text-danger",
   };
   return (
     <div className="flex items-start gap-3 px-3 py-3">

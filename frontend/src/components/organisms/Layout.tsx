@@ -90,11 +90,18 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/finance/fee-structures", label: "fee_structures" },
       { path: "/finance/capitation", label: "capitation" },
       { path: "/finance/reconciliation", label: "reconciliation" },
+      { path: "/finance/holding-tank", label: "Holding Tank" },
       { path: "/finance/value-ledger", label: "value_ledger" },
       { path: "/finance/receipt-sequences", label: "receipt_sequences" },
+    ],
+  },
+  {
+    id: "operations",
+    label: "nav_operations",
+    items: [
       { path: "/finance/in-kind", label: "in_kind_intake" },
       { path: "/finance/kitchen", label: "kitchen_requisitions" },
-      { path: "/kitchen/burn-down", label: "Kitchen burn-down" },
+      { path: "/kitchen/burn-down", label: "Kitchen Burn-Down" },
     ],
   },
   {
@@ -154,6 +161,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/finance/fee-structures": FINANCE_ROLES,
   "/finance/capitation": FINANCE_ROLES,
   "/finance/reconciliation": FINANCE_ROLES,
+  "/finance/holding-tank": FINANCE_ROLES,
   "/finance/value-ledger": FINANCE_ROLES,
   "/finance/receipt-sequences": FINANCE_ROLES,
   "/finance/in-kind": FINANCE_ROLES,
@@ -192,6 +200,7 @@ const ITEM_CAPABILITIES: Partial<Record<string, RoleCapabilityKey>> = {
   "/finance/fee-structures": "manage_fees_and_invoices",
   "/finance/capitation": "manage_fees_and_invoices",
   "/finance/reconciliation": "manage_fees_and_invoices",
+  "/finance/holding-tank": "manage_fees_and_invoices",
   "/finance/value-ledger": "manage_fees_and_invoices",
   "/finance/receipt-sequences": "manage_fees_and_invoices",
   "/finance/in-kind": "manage_fees_and_invoices",
@@ -224,6 +233,7 @@ function isKey(label: string) {
 const SECTION_LABELS: Record<string, string> = {
   people: "People",
   finance: "Finance",
+  operations: "Operations & Feeding",
   academics: "Academics",
   outreach: "Outreach & Compliance",
   system: "System",
@@ -232,6 +242,7 @@ const SECTION_LABELS: Record<string, string> = {
 const SECTION_LABELS_SW: Record<string, string> = {
   people: "Watu",
   finance: "Fedha",
+  operations: "Uendeshaji na Chakula",
   academics: "Elimu na Masomo",
   outreach: "Ushirikiano na Ufuatiliaji",
   system: "Mfumo",
@@ -261,11 +272,12 @@ const NAV_PAGES: { keys: string; label: string; path: string }[] = [
   { keys: "fee structures matrix", label: "Fee Structures", path: "/finance/fee-structures" },
   { keys: "capitation government grants receipts", label: "Capitation", path: "/finance/capitation" },
   { keys: "reconciliation matching", label: "Reconciliation", path: "/finance/reconciliation" },
+  { keys: "holding tank suspense unmatched allocation", label: "Holding Tank", path: "/finance/holding-tank" },
   { keys: "receipt sequences numbering", label: "Receipt Sequences", path: "/finance/receipt-sequences" },
   { keys: "value ledger revenue expenses surplus net position inventory", label: "Value Ledger", path: "/finance/value-ledger" },
   { keys: "in-kind intake produce maize kitchen inventory", label: "In-Kind Intake", path: "/finance/in-kind" },
   { keys: "kitchen requisitions store recipe meals", label: "Kitchen Requisitions", path: "/finance/kitchen" },
-  { keys: "kitchen burn down food", label: "Kitchen burn-down", path: "/kitchen/burn-down" },
+  { keys: "kitchen burn down food", label: "Kitchen Burn-Down", path: "/kitchen/burn-down" },
   { keys: "calendar terms year", label: "Academic Calendar", path: "/calendar" },
   { keys: "curriculum cbc areas", label: "Curriculum", path: "/curriculum" },
   { keys: "assessment exams events", label: "Assessment", path: "/assessment" },
@@ -488,7 +500,7 @@ export default function Layout({ children }: LayoutProps) {
       <SkipLink />
       {palette.open && (
         <div
-          className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-24 px-4"
+          className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
           onClick={() => setPalette({ open: false, query: "" })}
         >
           <div
@@ -594,7 +606,7 @@ export default function Layout({ children }: LayoutProps) {
                           <span className="font-medium text-slate-900 truncate">
                             {isCur ? `Active: ${m.school_name}` : `Switch to ${m.school_name}`}
                           </span>
-                          <span className="text-xs text-emerald-700 font-medium whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="text-xs text-success font-medium whitespace-nowrap shrink-0 tabular-nums">
                             {termTxt}{winTxt ? ` · ${winTxt}` : ""}
                           </span>
                         </button>
@@ -644,11 +656,8 @@ export default function Layout({ children }: LayoutProps) {
         center={
           <div className="flex items-center gap-3">
             {isSaasAdmin ? (
-              <span className="text-xs text-slate-600 whitespace-nowrap">
-                {t("tenant_id")}:{" "}
-                <span className="font-medium text-slate-900 font-mono">
-                  {tenantId || "Platform"}
-                </span>
+              <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
+                Platform View
               </span>
             ) : (
               <TenantSwitcher />
@@ -846,7 +855,7 @@ export default function Layout({ children }: LayoutProps) {
             <div
               role="status"
               aria-live="polite"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 print:hidden"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-50 px-4 py-3 text-sm text-warning-700 print:hidden"
             >
               <div>
                 <strong>Protect your account.</strong> Add three security questions so you can
@@ -859,7 +868,7 @@ export default function Layout({ children }: LayoutProps) {
                 <button
                   type="button"
                   onClick={dismissRecoveryHint}
-                  className="text-xs font-medium text-amber-900 underline"
+                  className="text-xs font-medium text-warning-700 underline hover:opacity-80"
                 >
                   Dismiss
                 </button>
@@ -895,6 +904,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "/finance/stk": Smartphone,
   "/finance/statement": Receipt,
   "/finance/reconciliation": Scale,
+  "/finance/holding-tank": Scale,
   "/finance/value-ledger": TrendingUp,
   "/finance/in-kind": Utensils,
   "/finance/kitchen": Utensils,

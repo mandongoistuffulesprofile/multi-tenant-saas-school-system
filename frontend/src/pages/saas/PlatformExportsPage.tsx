@@ -173,6 +173,7 @@ export default function PlatformExportsPage() {
         </div>
         <DataTable
           embedded
+          pageSize={25}
           data={filtered}
           columns={[
             {

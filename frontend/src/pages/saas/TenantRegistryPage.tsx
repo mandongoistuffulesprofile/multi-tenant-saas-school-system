@@ -234,6 +234,7 @@ export default function TenantRegistryPage() {
 
         <DataTable
           embedded
+          pageSize={25}
           data={filtered}
           columns={[
             {

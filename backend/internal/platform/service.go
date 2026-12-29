@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"net/http"
+	"strconv"
 	"sync"
 
 	"github.com/gin-gonic/gin"
@@ -333,15 +334,47 @@ func (h *Handler) ListIntegrationHealth(c *gin.Context) {
 // platform console. Reads go through the request transaction so the platform
 // admin bypass RLS policy applies.
 func (h *Handler) ListPlatformAudit(c *gin.Context) {
-	rows, err := h.q(c).Query(
-		`SELECT e.audit_id, e.tenant_id, COALESCE(s.subdomain, e.tenant_id, ''),
-		        COALESCE(e.user_id::text, ''), e.action, e.table_name,
-		        COALESCE(e.record_id::text, ''), COALESCE(host(e.ip_address), ''),
-		        e.created_at
-		   FROM audit_events e
-		   LEFT JOIN schools s ON s.tenant_id = e.tenant_id
-		  ORDER BY e.created_at DESC
-		  LIMIT 200`)
+	limit := 200
+	if raw := c.Query("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			if n > 1000 {
+				n = 1000
+			}
+			limit = n
+		}
+	}
+	offset := 0
+	if raw := c.Query("offset"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+	tenantFilter := c.Query("tenant_id")
+
+	var rows *sql.Rows
+	var err error
+	if tenantFilter != "" {
+		rows, err = h.q(c).Query(
+			`SELECT e.audit_id, e.tenant_id, COALESCE(s.subdomain, e.tenant_id, ''),
+			        COALESCE(e.user_id::text, ''), e.action, e.table_name,
+			        COALESCE(e.record_id::text, ''), COALESCE(host(e.ip_address), ''),
+			        e.created_at
+			   FROM audit_events e
+			   LEFT JOIN schools s ON s.tenant_id = e.tenant_id
+			  WHERE e.tenant_id = $1
+			  ORDER BY e.created_at DESC
+			  LIMIT $2 OFFSET $3`, tenantFilter, limit, offset)
+	} else {
+		rows, err = h.q(c).Query(
+			`SELECT e.audit_id, e.tenant_id, COALESCE(s.subdomain, e.tenant_id, ''),
+			        COALESCE(e.user_id::text, ''), e.action, e.table_name,
+			        COALESCE(e.record_id::text, ''), COALESCE(host(e.ip_address), ''),
+			        e.created_at
+			   FROM audit_events e
+			   LEFT JOIN schools s ON s.tenant_id = e.tenant_id
+			  ORDER BY e.created_at DESC
+			  LIMIT $1 OFFSET $2`, limit, offset)
+	}
 	if err != nil {
 		validation.DBError(c, err)
 		return

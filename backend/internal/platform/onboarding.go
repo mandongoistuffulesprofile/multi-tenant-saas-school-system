@@ -184,8 +184,18 @@ func (h *Handler) updateOnboarding(ctx context.Context, tenantID, status, step, 
 		`INSERT INTO platform_tenant_onboarding (tenant_id, status, current_step, steps, draft, updated_by)
 		 VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, NULLIF($6,'')::uuid)
 		 ON CONFLICT (tenant_id) DO UPDATE SET
-		   status = EXCLUDED.status,
-		   current_step = EXCLUDED.current_step,
+		   status = CASE
+		     WHEN platform_tenant_onboarding.status IN ('READY_FOR_HANDOFF','HANDED_OFF','LEGACY_COMPLETE')
+		       AND EXCLUDED.status = 'IN_PROGRESS'
+		     THEN platform_tenant_onboarding.status
+		     ELSE EXCLUDED.status
+		   END,
+		   current_step = CASE
+		     WHEN platform_tenant_onboarding.status IN ('READY_FOR_HANDOFF','HANDED_OFF','LEGACY_COMPLETE')
+		       AND EXCLUDED.status = 'IN_PROGRESS'
+		     THEN platform_tenant_onboarding.current_step
+		     ELSE EXCLUDED.current_step
+		   END,
 		   steps = COALESCE(platform_tenant_onboarding.steps,'{}'::jsonb) || EXCLUDED.steps,
 		   draft = COALESCE(platform_tenant_onboarding.draft,'{}'::jsonb) || EXCLUDED.draft,
 		   updated_by = NULLIF($6,'')::uuid,

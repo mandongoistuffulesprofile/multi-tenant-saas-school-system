@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import DataTable from "../components/organisms/DataTable";
 import Dialog from "../components/dialog/Dialog";
+import Button from "../components/atoms/Button";
 import HelpTip from "../components/atoms/HelpTip";
 import Skeleton from "../components/atoms/Skeleton";
 import ViewState from "../components/organisms/ViewState";
@@ -380,7 +381,7 @@ export default function FinancePaymentsPage() {
                       {r.status === "COMPLETED" && (
                         <button
                           type="button"
-                          className="text-sm font-medium text-kenyan-red hover:underline"
+                          className="text-sm font-medium text-danger hover:underline"
                           onClick={() => {
                             setReverseTarget(r);
                             setReverseReason("");
@@ -427,15 +428,17 @@ export default function FinancePaymentsPage() {
             title={t("finance.payments.record", { defaultValue: "Record Payment" })}
             className="max-w-md"
           >
-                <form onSubmit={handleRecordPayment}>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>      {t("finance.payments.learner", { defaultValue: "Learner" })}
-      <HelpTip
-        text={t("finance.payments.learner_help", {
-          defaultValue:
-            "Only active learners in this school are listed. The receipt is posted against this learner's account.",
-        })}
-      /></span>
+                <form onSubmit={handleRecordPayment} className="space-y-4">
+                  <label className="block">
+                    <span className="label">
+                      {t("finance.payments.learner", { defaultValue: "Learner" })}
+                      <HelpTip
+                        text={t("finance.payments.learner_help", {
+                          defaultValue:
+                            "Only active learners in this school are listed. The receipt is posted against this learner's account.",
+                        })}
+                      />
+                    </span>
                     <select
                       required
                       value={payForm.learner_id}
@@ -444,7 +447,7 @@ export default function FinancePaymentsPage() {
                         const owed = learners.find((l) => l.id === id)?.outstanding || 0;
                         setPayForm({ ...payForm, learner_id: id, amount: id && owed > 0 ? String(owed) : "" });
                       }}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                      className="input-field"
                     >
                       <option value="">{t("finance.payments.select_learner", { defaultValue: "Select learner…" })}</option>
                       {learners.map((l) => (
@@ -457,14 +460,16 @@ export default function FinancePaymentsPage() {
                       <p className="text-xs text-danger mt-1">Outstanding balance: KES {formatMoney(selectedLearner.outstanding)}</p>
                     )}
                   </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>      {t("finance.payments.amount", { defaultValue: "Amount (KES)" })}
-      <HelpTip
-        text={t("finance.payments.amount_help", {
-          defaultValue:
-            "The payment is allocated to this learner's oldest unpaid invoice. Any excess is saved as learner credit and can be refunded through the approval workflow.",
-        })}
-      /></span>
+                  <label className="block">
+                    <span className="label">
+                      {t("finance.payments.amount", { defaultValue: "Amount (KES)" })}
+                      <HelpTip
+                        text={t("finance.payments.amount_help", {
+                          defaultValue:
+                            "The payment is allocated to this learner's oldest unpaid invoice. Any excess is saved as learner credit and can be refunded through the approval workflow.",
+                        })}
+                      />
+                    </span>
                     <input
                       type="number"
                       min="1"
@@ -473,15 +478,15 @@ export default function FinancePaymentsPage() {
                       value={payForm.amount}
                       onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
                       placeholder={outstanding > 0 ? `e.g. ${formatMoney(outstanding)}` : "e.g. 500.00"}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                      className="input-field"
                     />
                   </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>{t("finance.payments.method", { defaultValue: "Method" })}</span>
+                  <label className="block">
+                    <span className="label">{t("finance.payments.method", { defaultValue: "Method" })}</span>
                     <select
                       value={payForm.payment_method}
                       onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                      className="input-field"
                     >
                       {activeMethods.length === 0 && <option value="">No active payment methods</option>}
                       {activeMethods.map((m) => (
@@ -492,27 +497,29 @@ export default function FinancePaymentsPage() {
                       <p className="text-xs text-slate-600 mt-1">{selectedMethodConfig.instructions}</p>
                     )}
                   </label>
-                  <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                    <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>      {t("finance.payments.reference", { defaultValue: selectedMethodConfig?.requires_reference ? "Reference (required)" : "Reference (optional)" })}
-      <HelpTip
-        text={t("finance.payments.reference_help", {
-          defaultValue:
-            "Use the M-Pesa code, bank slip or receipt number. Unique M-Pesa transaction IDs are protected against duplicate posting.",
-        })}
-      /></span>
+                  <label className="block">
+                    <span className="label">
+                      {t("finance.payments.reference", { defaultValue: selectedMethodConfig?.requires_reference ? "Reference (required)" : "Reference (optional)" })}
+                      <HelpTip
+                        text={t("finance.payments.reference_help", {
+                          defaultValue:
+                            "Use the M-Pesa code, bank slip or receipt number. Unique M-Pesa transaction IDs are protected against duplicate posting.",
+                        })}
+                      />
+                    </span>
                     <input
                       type="text"
                       required={Boolean(selectedMethodConfig?.requires_reference)}
                       value={payForm.reference}
                       onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
                       placeholder={t("finance.payments.reference_placeholder", { defaultValue: "e.g. receipt no. or M-Pesa code" })}
-                      style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                      className="input-field"
                     />
                   </label>
                   {invoiceBusy && (
                     <div
                       role="status"
-                      className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
+                      className="rounded-lg border border-warning/30 bg-warning-50 p-3 text-xs text-warning-700 flex flex-wrap items-center justify-between gap-2"
                     >
                       <p className="font-medium">{invoiceBusy}</p>
                       <div className="flex items-center gap-2">
@@ -536,8 +543,8 @@ export default function FinancePaymentsPage() {
                       </div>
                     </div>
                   )}
-                  <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                    <button type="button" onClick={() => setPayModal(false)} style={{ padding: "0.5rem 1rem" }}>
+                  <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+                    <button type="button" onClick={() => setPayModal(false)} className="btn-secondary">
                       {t("finance.payments.cancel", { defaultValue: "Cancel" })}
                     </button>
                     <button type="submit" className="btn-primary" disabled={recording}>
@@ -623,39 +630,39 @@ export default function FinancePaymentsPage() {
             title="Reverse receipt"
             className="max-w-md"
           >
-            <p style={{ fontSize: "0.9rem", color: "#374151", marginBottom: "0.75rem" }}>
+            <p className="mb-3 text-sm text-slate-700">
               This voids the receipt
               {reverseTarget?.payment_reference ? ` ${reverseTarget.payment_reference}` : ""} and
               restores the fee lines it settled. Nothing is deleted: a reversing entry is posted
               against each allocation, and the learner's arrears reappear.
             </p>
-            <p style={{ fontSize: "0.8rem", color: "#6b7280", marginBottom: "0.75rem" }}>
+            <p className="mb-3 text-xs text-slate-500">
               If part of this receipt was held as prepayment and has since been spent on other
               lines, the reversal is refused — reverse those applications first.
             </p>
-            <label style={{ display: "block", marginBottom: "0.75rem" }}>
-              <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reason</span>
+            <label className="mb-3 block">
+              <span className="label">Reason</span>
               <textarea
                 required
                 rows={3}
                 value={reverseReason}
                 onChange={(e) => setReverseReason(e.target.value)}
                 placeholder="e.g. cheque returned unpaid"
-                style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                className="input-field"
               />
             </label>
-            <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
-              <button type="button" onClick={() => setReverseTarget(null)} style={{ padding: "0.5rem 1rem" }}>
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <Button variant="secondary" onClick={() => setReverseTarget(null)}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                className="px-4 py-2 rounded-lg bg-kenyan-red text-white text-sm font-medium disabled:opacity-60"
+              </Button>
+              <Button
+                variant="danger"
                 onClick={handleReverse}
                 disabled={reversing}
+                loading={reversing}
               >
                 {reversing ? "Reversing…" : "Reverse receipt"}
-              </button>
+              </Button>
             </div>
           </Dialog>
         </div>

@@ -177,7 +177,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               aria-label={menuOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={menuOpen}
               aria-controls="platform-nav"
-              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
@@ -239,16 +239,16 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
       <div className="flex flex-1">
         {menuOpen && (
           <div
-            className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
+            className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
             aria-hidden="true"
             onClick={() => setMenuOpen(false)}
           />
         )}
         <aside
           id="platform-nav"
-          className={`${menuOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 md:static md:z-auto md:flex`}
+          className={`${menuOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-50 w-64 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 lg:static lg:z-auto lg:flex`}
         >
-          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 md:hidden">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 lg:hidden">
             <span className="font-display text-sm font-semibold text-white">Platform Console</span>
             <button
               type="button"
@@ -281,7 +281,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
                     <span className="truncate">{t(tab.labelKey)}</span>
                     {tab.path === "/platform/operations" && pendingHelp > 0 && (
                       <span
-                        className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded bg-amber-600 px-1.5 text-xs font-semibold text-white tabular-nums"
+                        className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded bg-warning px-1.5 text-xs font-semibold text-white tabular-nums"
                         aria-label={`${pendingHelp} password help requests pending`}
                       >
                         {pendingHelp}

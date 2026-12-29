@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Theater } from "lucide-react";
 import { api } from "../../lib/api";
+import { useAuthStore } from "../../lib/authStore";
 import { beginImpersonation, finishImpersonation } from "../../lib/impersonationSession";
 import { schoolHost } from "../../lib/platformDomain";
 import {
@@ -24,6 +25,7 @@ import ConfirmDialog from "../../components/dialog/ConfirmDialog";
 interface ImpersonationRecord {
   session_id: string;
   sessionId?: string;
+  admin_user_id?: string;
   tenant_id: string;
   school_name?: string;
   reason: string;
@@ -50,6 +52,7 @@ export default function ImpersonationPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const currentUserId = useAuthStore((s) => s.userId);
   const [searchParams] = useSearchParams();
   const requestedTenantId = searchParams.get("tenant_id") || "";
 
@@ -88,7 +91,11 @@ export default function ImpersonationPage() {
             ? requestedTenantId
             : tList[0]?.tenant_id || "",
       );
-      const live = sList.find((item: ImpersonationRecord) => item.status === "ACTIVE");
+      const live = sList.find(
+        (item: ImpersonationRecord) =>
+          item.status === "ACTIVE" &&
+          (!item.admin_user_id || !currentUserId || item.admin_user_id === currentUserId),
+      );
       setActiveSession(live ?? null);
       setView("content");
     } catch (err) {
@@ -96,7 +103,7 @@ export default function ImpersonationPage() {
       setView(status === 401 || status === 403 ? "forbidden" : "error");
       toastRef.current("Could not load school list or active support sessions.", { type: "error" });
     }
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     void loadData();
@@ -263,6 +270,7 @@ export default function ImpersonationPage() {
         </div>
         <DataTable
           embedded
+          pageSize={25}
           data={sessions}
           columns={[
             {

@@ -58,18 +58,18 @@ export default function ConfirmDialog({
   const iconCfg =
     variant === "danger"
       ? {
-          wrap: "bg-red-50 text-red-700 border-red-200",
+          wrap: "bg-danger-50 text-danger border-danger/30",
           Icon: ShieldAlert,
-          consequenceWrap: "bg-red-50/70 border-red-200 text-red-900",
+          consequenceWrap: "bg-danger-50/70 border-danger/25 text-danger",
         }
       : variant === "warning"
         ? {
-            wrap: "bg-amber-50 text-amber-700 border-amber-200",
+            wrap: "bg-warning-50 text-warning-700 border-warning/30",
             Icon: AlertTriangle,
-            consequenceWrap: "bg-amber-50/80 border-amber-200 text-amber-950",
+            consequenceWrap: "bg-warning-50 border-warning/25 text-warning-700",
           }
         : {
-            wrap: "bg-brand-50 text-brand-800 border-brand-200",
+            wrap: "bg-brand-50 text-brand-800 border-brand-600/20",
             Icon: Info,
             consequenceWrap: "bg-slate-50 border-slate-200 text-slate-800",
           };

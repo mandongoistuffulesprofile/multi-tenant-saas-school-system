@@ -72,7 +72,16 @@ export default function TenantDetailPage() {
       const subs = Array.isArray(sRes.data) ? sRes.data : [];
       const plans = Array.isArray(pRes.data) ? pRes.data : [];
       const audits = Array.isArray(aRes.data) ? aRes.data : [];
-      const sub = subs.find((s) => s.tenant_id === tenantId) ?? null;
+      const tenantSubs = subs.filter((s) => s.tenant_id === tenantId);
+      const subDate = (s: Subscription) =>
+        new Date(s.updated_at || s.ends_at || s.started_at || s.created_at || 0).getTime();
+      const activeOrLatest = [...tenantSubs].sort((a, b) => {
+        const aCancelled = String(a.status || "").toUpperCase() === "CANCELLED" ? 1 : 0;
+        const bCancelled = String(b.status || "").toUpperCase() === "CANCELLED" ? 1 : 0;
+        if (aCancelled !== bCancelled) return aCancelled - bCancelled;
+        return subDate(b) - subDate(a);
+      });
+      const sub = activeOrLatest[0] ?? null;
       const matchedPlan = sub ? plans.find((p) => p.plan_id === sub.plan_id) ?? null : null;
 
       setTenant(found);

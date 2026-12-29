@@ -251,9 +251,17 @@ export default function OperationsCentrePage() {
             Gateway health, platform usage, and staff password assistance.
           </p>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/platform/desk"
+            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            Tenant registry
+          </Link>
+          <Button size="sm" variant="secondary" onClick={() => void loadAll()}>
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {stale && (

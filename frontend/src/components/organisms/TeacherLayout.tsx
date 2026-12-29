@@ -188,7 +188,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
       {menuOpen && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs"
+            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm"
             aria-hidden="true"
             onClick={() => setMenuOpen(false)}
           />

@@ -105,42 +105,42 @@ export default function FinanceCapitationPage() {
             </>
           )}
           <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Record Capitation Receipt" className="max-w-md">
-            <form onSubmit={handleCreateReceipt}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Receipt Number<HelpTip text="Unique receipt identifier from the Ministry." /></span>
+            <form onSubmit={handleCreateReceipt} className="space-y-4">
+              <label className="block">
+                <span className="label">Receipt Number<HelpTip text="Unique receipt identifier from the Ministry." /></span>
                 <input
                   type="text"
                   required
                   value={receiptForm.receipt_number}
                   onChange={(e) => setReceiptForm({ ...receiptForm, receipt_number: e.target.value })}
                   placeholder="e.g. CAP-2024-001"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Capitation Period<HelpTip text="Period this capitation covers (e.g., 2024-Term1, 2024-Term2, 2024-Term3)." /></span>
+              <label className="block">
+                <span className="label">Capitation Period<HelpTip text="Period this capitation covers (e.g., 2024-Term1, 2024-Term2, 2024-Term3)." /></span>
                 <input
                   type="text"
                   required
                   value={receiptForm.capitation_period}
                   onChange={(e) => setReceiptForm({ ...receiptForm, capitation_period: e.target.value })}
                   placeholder="e.g. 2024-Term1"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Learner Count<HelpTip text="Number of learners this capitation covers." /></span>
+              <label className="block">
+                <span className="label">Learner Count<HelpTip text="Number of learners this capitation covers." /></span>
                 <input
                   type="number"
                   min="1"
                   required
                   value={receiptForm.learner_count}
                   onChange={(e) => setReceiptForm({ ...receiptForm, learner_count: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Amount Per Learner (KES)<HelpTip text="Capitation amount per learner." /></span>
+              <label className="block">
+                <span className="label">Amount Per Learner (KES)<HelpTip text="Capitation amount per learner." /></span>
                 <input
                   type="number"
                   min="0.01"
@@ -148,30 +148,30 @@ export default function FinanceCapitationPage() {
                   required
                   value={receiptForm.amount_per_learner}
                   onChange={(e) => setReceiptForm({ ...receiptForm, amount_per_learner: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Received Date (optional)</span>
+              <label className="block">
+                <span className="label">Received Date (optional)</span>
                 <input
                   type="date"
                   value={receiptForm.received_at}
                   onChange={(e) => setReceiptForm({ ...receiptForm, received_at: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reference (optional)<HelpTip text="Bank reference or document number." /></span>
+              <label className="block">
+                <span className="label">Reference (optional)<HelpTip text="Bank reference or document number." /></span>
                 <input
                   type="text"
                   value={receiptForm.reference}
                   onChange={(e) => setReceiptForm({ ...receiptForm, reference: e.target.value })}
                   placeholder="e.g. bank slip number"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => setModalOpen(false)} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
+              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary" disabled={creating}>
                   {creating ? "Recording…" : "Record"}
                 </button>

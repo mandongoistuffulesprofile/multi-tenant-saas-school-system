@@ -239,8 +239,8 @@ export default function FinanceReconciliationPage() {
 
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900">Allocation Integrity</h3>
-              <span className="text-xs text-gray-500">
+              <h3 className="text-sm font-semibold text-slate-900">Allocation Integrity</h3>
+              <span className="text-xs text-slate-500">
                 Checked nightly. A finding means receipts, credits or line balances do not agree.
               </span>
             </div>
@@ -259,7 +259,7 @@ export default function FinanceReconciliationPage() {
                     render: (f) => {
                       const delta = Number(f.delta || 0);
                       return (
-                        <span className={Math.abs(delta) > 0 ? "font-medium text-kenyan-red" : "text-gray-500"}>
+                        <span className={Math.abs(delta) > 0 ? "font-medium text-danger" : "text-slate-500"}>
                           {delta.toFixed(2)}
                         </span>
                       );
@@ -271,7 +271,7 @@ export default function FinanceReconciliationPage() {
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">{t("reconciliation_page.runs")}</h3>
+            <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("reconciliation_page.runs")}</h3>
             {loading ? <Skeleton rows={3} columns={6} /> : (
               <DataTable
                 data={runs}

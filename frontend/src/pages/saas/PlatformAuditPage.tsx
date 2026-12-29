@@ -35,10 +35,22 @@ export default function PlatformAuditPage() {
     return () => { alive = false; };
   }, [reloadKey]);
 
-  const filtered = logs.filter((l) =>
-    formatAuditNarrative(l).toLowerCase().includes(search.toLowerCase()) ||
-    (l.tenant_id || "").toString().toLowerCase().includes(search.toLowerCase())
-  );
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? logs.filter((l) =>
+        [
+          formatAuditNarrative(l),
+          l.tenant_id,
+          l.action,
+          l.user_id,
+          l.ip_address,
+          l.resource_type,
+          l.resource_id,
+        ]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(q)),
+      )
+    : logs;
 
   // EventsLog owns its own fetching, polling and error state; the page only has
   // to hand it the same endpoint this page already reads.
@@ -114,6 +126,7 @@ export default function PlatformAuditPage() {
               </div>
               <DataTable
                 embedded
+                pageSize={25}
                 data={filtered}
                 columns={[
                   {

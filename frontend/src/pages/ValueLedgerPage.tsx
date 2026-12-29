@@ -246,7 +246,7 @@ export default function ValueLedgerPage() {
       label: "Net position",
       value: money(metrics?.net_position),
       hint: surplus ? "Surplus for the period" : "Deficit for the period",
-      tone: surplus ? "text-green-700" : "text-kenyan-red",
+      tone: surplus ? "text-success" : "text-danger",
     },
     { label: "Outstanding fees", value: money(metrics?.outstanding_fees), hint: "Open balances on unpaid invoices" },
     { label: "Inventory value", value: money(metrics?.inventory_value), hint: "Remaining stock at its recorded unit cost" },
@@ -255,7 +255,7 @@ export default function ValueLedgerPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
+      <div className="min-h-screen bg-slate-50 p-4">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-heading">Value Ledger</h2>
@@ -263,7 +263,7 @@ export default function ValueLedgerPage() {
               Refresh
             </Button>
           </div>
-          <p className="text-sm text-gray-500 mb-6">
+          <p className="text-sm text-slate-500 mb-6">
             What the school has earned, spent and is still owed. Figures cover this school only
             and are taken from posted entries up to today.
           </p>
@@ -271,9 +271,9 @@ export default function ValueLedgerPage() {
           {loading && <Skeleton rows={3} columns={3} />}
 
           {!loading && error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-4">
-              <p className="text-sm font-medium text-kenyan-red">{error}</p>
-              <p className="text-xs text-gray-600 mt-1">
+            <div className="rounded-lg border border-danger/25 bg-danger-50 p-4">
+              <p className="text-sm font-medium text-danger">{error}</p>
+              <p className="text-xs text-slate-600 mt-1">
                 The ledger could not be read. Nothing is shown rather than showing zeros.
               </p>
               <div className="mt-3">
@@ -573,39 +573,39 @@ export default function ValueLedgerPage() {
                     points={trend}
                     format={(v) => money(v)}
                     series={[
-                      { key: "revenue", label: "Revenue", color: "#2563eb" },
-                      { key: "expenses", label: "Expenses", color: "#d97706" },
-                      { key: "net", label: "Net", color: "#15803d" },
+                      { key: "revenue", label: "Revenue", color: "#16283A" },
+                      { key: "expenses", label: "Expenses", color: "#A67C52" },
+                      { key: "net", label: "Net", color: "#2E6B57" },
                     ]}
                   />
                 ) : (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-slate-500">
                     No posted ledger entries in the last {months} months yet, so there is no trend to draw.
                   </p>
                 )}
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-3 text-xs text-slate-500">
                   Paid and void invoices are excluded from outstanding fees, and prepayments are not netted off.
                 </p>
               </section>
 
-              <section className="mt-4 bg-white rounded-lg border border-gray-200 p-5">
+              <section className="mt-4 bg-white rounded-xl border border-slate-200 p-5 shadow-card">
                 <div className="mb-4">
-                  <h3 className="text-sm font-semibold text-gray-900">
+                  <h3 className="text-sm font-semibold text-slate-900">
                     Monthly activity{currentLearners ? ` — ${currentLearners.toLocaleString("en-KE")} learners on the roll` : ""}
                   </h3>
-                  <span className="text-xs text-gray-500">SMS sent and completed payments, last {months} months</span>
+                  <span className="text-xs text-slate-500">SMS sent and completed payments, last {months} months</span>
                 </div>
                 {hasUsage ? (
                   <LineTrend
                     points={trend}
                     format={(v) => String(Math.round(v))}
                     series={[
-                      { key: "sms_sent", label: "SMS sent", color: "#7c3aed" },
-                      { key: "payments_processed", label: "Payments", color: "#0891b2" },
+                      { key: "sms_sent", label: "SMS sent", color: "#274764" },
+                      { key: "payments_processed", label: "Payments", color: "#8F5A17" },
                     ]}
                   />
                 ) : (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-slate-500">
                     No monthly usage snapshot covers these months yet. The snapshot runs daily and writes once per month.
                   </p>
                 )}

@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
+  const [requiresPreAuthSelection, setRequiresPreAuthSelection] = useState(false);
   const [schools, setSchools] = useState<Membership[]>([]);
   const [schoolLinks, setSchoolLinks] = useState<
     { school_name?: string; subdomain: string; url?: string }[]
@@ -84,7 +85,26 @@ export default function LoginPage() {
       }
 
       const response = await api.post("/auth/login", payload);
-      const { token_pair, user_id, tenant_id, roles: loginRoles } = response.data;
+      const {
+        token_pair,
+        user_id,
+        tenant_id,
+        roles: loginRoles,
+        memberships: preAuthMemberships,
+        requires_tenant_selection,
+      } = response.data;
+
+      if (!token_pair?.access_token) {
+        if (requires_tenant_selection && Array.isArray(preAuthMemberships) && preAuthMemberships.length > 0) {
+          setRequiresPreAuthSelection(true);
+          setSchools(preAuthMemberships);
+          setStage("pick-school");
+          return;
+        }
+        throw new Error("Sign-in response did not include a session token.");
+      }
+
+      setRequiresPreAuthSelection(false);
       setAuth(
         token_pair.access_token,
         token_pair.refresh_token,
@@ -159,6 +179,31 @@ export default function LoginPage() {
   const handleSelect = async (tenantId: string) => {
     setSwitching(tenantId);
     try {
+      if (requiresPreAuthSelection) {
+        const chosen = schools.find((s) => s.tenant_id === tenantId);
+        const code = chosen?.subdomain || tenantId;
+        const { data } = await api.post("/auth/login", {
+          identifier: username.trim() || tenantCode.trim(),
+          password,
+          tenant_code: code,
+          subdomain: code,
+        });
+        const pair = data?.token_pair;
+        if (!pair?.access_token) throw new Error("missing token pair");
+        setRequiresPreAuthSelection(false);
+        setAuth(
+          pair.access_token,
+          pair.refresh_token,
+          data.user_id,
+          data.tenant_id,
+          data.roles ?? [],
+        );
+        const roleList: string[] = Array.isArray(data.roles)
+          ? data.roles
+          : [data.roles];
+        routeByRole(roleList);
+        return;
+      }
       const { data } = await api.post("/auth/tenant/switch", {
         tenant_id: tenantId,
       });

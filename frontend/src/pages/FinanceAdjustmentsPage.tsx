@@ -107,14 +107,14 @@ export default function FinanceAdjustmentsPage() {
             />
           )}
           <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Create Adjustment" className="max-w-md">
-            <form onSubmit={handleCreateAdjustment}>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Invoice<HelpTip text="Select an invoice with outstanding balance to adjust." /></span>
+            <form onSubmit={handleCreateAdjustment} className="space-y-4">
+              <label className="block">
+                <span className="label">Invoice<HelpTip text="Select an invoice with outstanding balance to adjust." /></span>
                 <select
                   required
                   value={adjustmentForm.invoice_id}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, invoice_id: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 >
                   <option value="">Select invoice…</option>
                   {invoices.map((inv) => (
@@ -124,12 +124,12 @@ export default function FinanceAdjustmentsPage() {
                   ))}
                 </select>
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Type</span>
+              <label className="block">
+                <span className="label">Type</span>
                 <select
                   value={adjustmentForm.adjustment_type}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, adjustment_type: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 >
                   <option value="DISCOUNT">Discount</option>
                   <option value="SURCHARGE">Surcharge</option>
@@ -137,8 +137,8 @@ export default function FinanceAdjustmentsPage() {
                   <option value="CORRECTION">Correction</option>
                 </select>
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Amount (KES)<HelpTip text="DISCOUNT or WAIVER cannot exceed the amount owed. SURCHARGE and CORRECTION increase the amount owed." /></span>
+              <label className="block">
+                <span className="label">Amount (KES)<HelpTip text="DISCOUNT or WAIVER cannot exceed the amount owed. SURCHARGE and CORRECTION increase the amount owed." /></span>
                 <input
                   type="number"
                   min="0.01"
@@ -146,22 +146,22 @@ export default function FinanceAdjustmentsPage() {
                   required
                   value={adjustmentForm.amount}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, amount: e.target.value })}
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <label style={{ display: "block", marginBottom: "0.75rem" }}>
-                <span style={{ display: "block", fontSize: "0.85rem", marginBottom: "0.25rem" }}>Reason<HelpTip text="Reason for the adjustment." /></span>
+              <label className="block">
+                <span className="label">Reason<HelpTip text="Reason for the adjustment." /></span>
                 <input
                   type="text"
                   required
                   value={adjustmentForm.reason}
                   onChange={(e) => setAdjustmentForm({ ...adjustmentForm, reason: e.target.value })}
                   placeholder="e.g. Early payment discount, fee correction"
-                  style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
+                  className="input-field"
                 />
               </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
-                <button type="button" onClick={() => setModalOpen(false)} style={{ padding: "0.5rem 1rem" }}>Cancel</button>
+              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary" disabled={creating}>
                   {creating ? "Creating…" : "Create"}
                 </button>

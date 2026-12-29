@@ -286,6 +286,7 @@ export default function PlatformReferenceDataPage() {
           </div>
           <DataTable
             embedded
+            pageSize={25}
             data={profiles}
             columns={[
               { key: "name", header: "Name" },
@@ -341,6 +342,7 @@ export default function PlatformReferenceDataPage() {
           </div>
           <DataTable
             embedded
+            pageSize={25}
             data={tools}
             columns={[
               {

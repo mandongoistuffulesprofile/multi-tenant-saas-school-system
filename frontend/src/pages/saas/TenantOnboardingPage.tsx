@@ -277,14 +277,14 @@ export default function TenantOnboardingPage() {
       <div className="max-w-xl mx-auto py-6 space-y-5">
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900"
+          className="flex items-start gap-3 rounded-xl border border-success/30 bg-success-50 p-4 text-success"
         >
-          <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <p className="font-semibold text-sm">
               {t("saas.tenant_created", { defaultValue: "School created successfully" })}
             </p>
-            <p className="text-xs text-emerald-800 mt-0.5">
+            <p className="text-xs text-success/90 mt-0.5">
               Complete the setup wizard to add academic dates, classes, and fee structures before handoff.
             </p>
           </div>
@@ -322,18 +322,18 @@ export default function TenantOnboardingPage() {
           </div>
 
           {createdTenant.temp_password && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
-              <p className="text-xs font-semibold text-amber-900">
+            <div className="p-4 bg-warning-50 border border-warning/30 rounded-xl space-y-2">
+              <p className="text-xs font-semibold text-warning-700">
                 Temporary admin password (shown once)
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <code className="flex-1 min-w-[160px] bg-white px-3 py-2 rounded-lg border border-amber-300 font-mono text-base font-semibold text-slate-900 select-all">
+                <code className="flex-1 min-w-[160px] bg-white px-3 py-2 rounded-lg border border-warning/40 font-mono text-base font-semibold text-slate-900 select-all">
                   {createdTenant.temp_password}
                 </code>
                 <Button type="button" variant="secondary" size="sm" onClick={handleCopyPassword}>
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                      <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
                       Copied
                     </>
                   ) : (
@@ -344,7 +344,7 @@ export default function TenantOnboardingPage() {
                   )}
                 </Button>
               </div>
-              <p className="text-xs text-amber-800">
+              <p className="text-xs text-warning-700">
                 Share this privately with the school administrator. They will be asked to change it after handoff.
               </p>
             </div>
@@ -395,10 +395,10 @@ export default function TenantOnboardingPage() {
 
       {error && (
         <div
-          className="flex items-start gap-2.5 p-3.5 bg-red-50 text-red-900 text-sm rounded-xl border border-red-200"
+          className="flex items-start gap-2.5 p-3.5 bg-danger-50 text-danger text-sm rounded-xl border border-danger/30"
           role="alert"
         >
-          <AlertTriangle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertTriangle className="h-4 w-4 text-danger shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -666,7 +666,7 @@ export default function TenantOnboardingPage() {
                       </div>
                       <p className="text-xl font-bold text-slate-900 tabular-nums">
                         {plan.priceTermly === 0 ? (
-                          <span className="text-emerald-700">Free</span>
+                          <span className="text-success">Free</span>
                         ) : (
                           <>
                             {formatKESCompact(plan.priceTermly)}
@@ -682,7 +682,7 @@ export default function TenantOnboardingPage() {
                           {plan.features.map((feature, idx) => (
                             <li key={idx} className="flex items-start gap-2">
                               <Check
-                                className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5"
+                                className="w-3.5 h-3.5 text-success shrink-0 mt-0.5"
                                 aria-hidden="true"
                               />
                               <span>{feature}</span>

@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/auth"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/money"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
 	"github.com/shopspring/decimal"
@@ -42,6 +43,7 @@ type Tenant struct {
 	LastActivity       string  `json:"last_activity"`
 	OnboardingStatus   string  `json:"onboarding_status,omitempty"`
 	OnboardingStep     string  `json:"onboarding_step,omitempty"`
+	LicenseTier        string  `json:"license_tier,omitempty"`
 }
 
 func isInternalPlatformSubdomain(subdomain string) bool {
@@ -96,7 +98,8 @@ func (h *Handler) ListTenants(c *gin.Context) {
 			COALESCE((SELECT p.price_termly::float8 FROM subscriptions sub JOIN plans p ON p.plan_id = sub.plan_id WHERE sub.tenant_id = s.tenant_id AND sub.status <> 'CANCELLED' ORDER BY sub.created_at DESC LIMIT 1), 0),
 			COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 			COALESCE(o.status, ''),
-			COALESCE(o.current_step, '')
+			COALESCE(o.current_step, ''),
+			COALESCE(s.license_tier, '')
 		 FROM schools s
 		 LEFT JOIN platform_tenant_onboarding o ON o.tenant_id = s.tenant_id
 		 ORDER BY s.school_name`)
@@ -107,7 +110,8 @@ func (h *Handler) ListTenants(c *gin.Context) {
 				(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
 				0, '', '', 0,
 				COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
-				'', ''
+				'', '',
+				COALESCE(s.license_tier, '')
 			 FROM schools s ORDER BY s.school_name`)
 	}
 	if err != nil {
@@ -122,7 +126,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 		if err := rows.Scan(&t.TenantID, &t.SchoolName, &t.Subdomain, &t.SchoolType,
 			&t.FundingMode, &t.Status, &t.County, &t.Learners, &t.StaffCount,
 			&t.PlanCode, &t.PlanName, &t.PriceTermly, &t.LastActivity,
-			&t.OnboardingStatus, &t.OnboardingStep); err != nil {
+			&t.OnboardingStatus, &t.OnboardingStep, &t.LicenseTier); err != nil {
 			validation.DBError(c, err)
 			return
 		}
@@ -486,14 +490,32 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "status": status})
 }
 
-// PurgeTenant permanently deletes an archived tenant and all of its data.
-// It refuses to run unless the school is already ARCHIVED, so a live or
-// suspended school cannot be removed by accident. Cascades handle the child
-// rows; the administrator accounts are left in place.
+// PurgeTenant permanently deletes an archived tenant, all mutable tenant-scoped
+// rows (including tables without a foreign key to schools), and user accounts
+// that belong exclusively to this tenant. Tenants with immutable financial or
+// sealed academic records are refused so forensic history cannot be destroyed.
+// audit_events and its partitions are always preserved.
 func (h *Handler) PurgeTenant(c *gin.Context) {
 	tenantID := c.Param("id")
+	var q queryer = h.q(c)
+	var localTx *sql.Tx
+	if middleware.TxFromGin(c) == nil {
+		tx, err := h.service.database.BeginTx(c.Request.Context(), nil)
+		if err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		defer func() {
+			if localTx != nil {
+				_ = localTx.Rollback()
+			}
+		}()
+		localTx = tx
+		q = tx
+	}
+
 	var current string
-	err := h.q(c).QueryRow(`SELECT status FROM schools WHERE tenant_id = $1`, tenantID).Scan(&current)
+	err := q.QueryRow(`SELECT status FROM schools WHERE tenant_id = $1 FOR UPDATE`, tenantID).Scan(&current)
 	if err == sql.ErrNoRows {
 		validation.NotFound(c, "Tenant not found")
 		return
@@ -506,11 +528,201 @@ func (h *Handler) PurgeTenant(c *gin.Context) {
 		validation.Conflict(c, "Tenant must be ARCHIVED before it can be purged")
 		return
 	}
-	if _, err := h.q(c).Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID); err != nil {
+
+	immutableTables := []string{
+		"payment_ledger",
+		"state_transition_logs",
+		"issued_documents",
+		"report_card_revisions",
+	}
+	for _, tbl := range immutableTables {
+		var exists bool
+		if err := q.QueryRow(
+			`SELECT EXISTS (
+				SELECT 1 FROM information_schema.columns c
+				JOIN information_schema.tables t
+				  ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+				WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+				  AND c.table_name = $1 AND c.column_name = 'tenant_id'
+			)`, tbl).Scan(&exists); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if !exists {
+			continue
+		}
+		var hasRows bool
+		if err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM `+pq.QuoteIdentifier(tbl)+` WHERE tenant_id = $1)`, tenantID).Scan(&hasRows); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if hasRows {
+			validation.Conflict(c, "Tenant has immutable financial or sealed academic records and cannot be purged; keep it archived")
+			return
+		}
+	}
+
+	// Capture non-platform users belonging exclusively to this tenant before
+	// tenant_memberships rows are removed.
+	userRows, err := q.Query(
+		`SELECT DISTINCT tm.user_id::text
+		   FROM tenant_memberships tm
+		  WHERE tm.tenant_id = $1
+		    AND tm.role NOT IN ('SAAS_ADMIN', 'SUPER_ADMIN')
+		    AND NOT EXISTS (
+		      SELECT 1 FROM tenant_memberships other
+		       WHERE other.user_id = tm.user_id
+		         AND other.tenant_id <> $1
+		    )`, tenantID)
+	if err != nil {
 		validation.DBError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "purged": true})
+	var exclusiveUserIDs []string
+	for userRows.Next() {
+		var uid string
+		if err := userRows.Scan(&uid); err != nil {
+			_ = userRows.Close()
+			validation.DBError(c, err)
+			return
+		}
+		exclusiveUserIDs = append(exclusiveUserIDs, uid)
+	}
+	if err := userRows.Close(); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	// Discover every mutable base table carrying tenant_id so orphaned rows
+	// without foreign keys to schools cannot survive a purge.
+	tblRows, err := q.Query(
+		`SELECT c.table_name
+		   FROM information_schema.columns c
+		   JOIN information_schema.tables t
+		     ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+		  WHERE c.table_schema = 'public'
+		    AND t.table_type = 'BASE TABLE'
+		    AND c.column_name = 'tenant_id'
+		    AND c.table_name NOT IN ('schools', 'payment_ledger', 'state_transition_logs', 'issued_documents', 'report_card_revisions')
+		    AND c.table_name NOT LIKE 'audit_events%'
+		  ORDER BY c.table_name`)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	var tables []string
+	for tblRows.Next() {
+		var tbl string
+		if err := tblRows.Scan(&tbl); err != nil {
+			_ = tblRows.Close()
+			validation.DBError(c, err)
+			return
+		}
+		tables = append(tables, tbl)
+	}
+	if err := tblRows.Close(); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	// Remove impersonation sessions referencing this tenant via target_tenant_id.
+	if _, err := q.Exec(`SAVEPOINT purge_imp_sp`); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	if _, err := q.Exec(`DELETE FROM impersonation_sessions WHERE target_tenant_id = $1`, tenantID); err != nil {
+		_, _ = q.Exec(`ROLLBACK TO SAVEPOINT purge_imp_sp`)
+		_, _ = q.Exec(`RELEASE SAVEPOINT purge_imp_sp`)
+	} else {
+		_, _ = q.Exec(`RELEASE SAVEPOINT purge_imp_sp`)
+	}
+
+	// Delete child tables in dependency-safe passes using savepoints so FK
+	// order resolves without aborting the transaction.
+	pending := tables
+	deletedTables := 0
+	var lastErr error
+	for len(pending) > 0 {
+		var nextPending []string
+		progress := false
+		for _, tbl := range pending {
+			if _, err := q.Exec(`SAVEPOINT purge_tbl_sp`); err != nil {
+				validation.DBError(c, err)
+				return
+			}
+			_, err := q.Exec(`DELETE FROM `+pq.QuoteIdentifier(tbl)+` WHERE tenant_id = $1`, tenantID)
+			if err != nil {
+				lastErr = err
+				_, _ = q.Exec(`ROLLBACK TO SAVEPOINT purge_tbl_sp`)
+				_, _ = q.Exec(`RELEASE SAVEPOINT purge_tbl_sp`)
+				nextPending = append(nextPending, tbl)
+				continue
+			}
+			if _, err := q.Exec(`RELEASE SAVEPOINT purge_tbl_sp`); err != nil {
+				validation.DBError(c, err)
+				return
+			}
+			deletedTables++
+			progress = true
+		}
+		if !progress {
+			slog.Error("purge tenant left dependent tables", "tenant_id", tenantID, "tables", nextPending, "error", lastErr)
+			validation.Conflict(c, "Tenant could not be purged cleanly because dependent records remain")
+			return
+		}
+		pending = nextPending
+	}
+
+	if _, err := q.Exec(`DELETE FROM schools WHERE tenant_id = $1`, tenantID); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+
+	usersDeleted := 0
+	usersRetained := 0
+	for _, uid := range exclusiveUserIDs {
+		var remaining int
+		if err := q.QueryRow(`SELECT COUNT(*) FROM tenant_memberships WHERE user_id = $1`, uid).Scan(&remaining); err != nil || remaining > 0 {
+			usersRetained++
+			continue
+		}
+		if _, err := q.Exec(`SAVEPOINT purge_user_sp`); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if _, err := q.Exec(`DELETE FROM users WHERE user_id = $1`, uid); err != nil {
+			_, _ = q.Exec(`ROLLBACK TO SAVEPOINT purge_user_sp`)
+			_, _ = q.Exec(`RELEASE SAVEPOINT purge_user_sp`)
+			usersRetained++
+			continue
+		}
+		if _, err := q.Exec(`RELEASE SAVEPOINT purge_user_sp`); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		usersDeleted++
+	}
+
+	if localTx != nil {
+		if err := localTx.Commit(); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		localTx = nil
+	}
+
+	h.auditPlatform(c, tenantID, "PLATFORM_TENANT_PURGED", map[string]any{
+		"tables_cleared": deletedTables,
+		"users_deleted":  usersDeleted,
+		"users_retained": usersRetained,
+	})
+	c.JSON(http.StatusOK, gin.H{
+		"tenant_id":      tenantID,
+		"purged":         true,
+		"tables_cleared": deletedTables,
+		"users_deleted":  usersDeleted,
+		"users_retained": usersRetained,
+	})
 }
 
 // CreateImpersonation starts a time-boxed support session.
@@ -676,30 +888,92 @@ func (h *Handler) GetImpersonationToken(c *gin.Context) {
 	})
 }
 
-// EndImpersonation revokes a support session.
+func callerIsSuperAdmin(c *gin.Context) bool {
+	if rolesVal, ok := c.Get(middleware.ContextRoles); ok {
+		if roles, ok := rolesVal.([]string); ok {
+			for _, role := range roles {
+				if strings.EqualFold(role, middleware.RoleSuperAdmin) {
+					return true
+				}
+			}
+		}
+	}
+	if role, _ := c.Get(middleware.ContextRole); role != nil {
+		if roleStr, ok := role.(string); ok && strings.EqualFold(roleStr, middleware.RoleSuperAdmin) {
+			return true
+		}
+	}
+	return false
+}
+
+// EndImpersonation revokes a support session owned by the caller (or any
+// session when invoked by a SUPER_ADMIN).
 func (h *Handler) EndImpersonation(c *gin.Context) {
 	sessionID := c.Param("id")
-	result, err := h.q(c).Exec(
-		`UPDATE impersonation_sessions SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`, sessionID)
+	callerID := c.GetString("user_id")
+	var result sql.Result
+	var err error
+	if callerIsSuperAdmin(c) {
+		result, err = h.q(c).Exec(
+			`UPDATE impersonation_sessions SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`,
+			sessionID)
+	} else {
+		result, err = h.q(c).Exec(
+			`UPDATE impersonation_sessions SET revoked_at = now() WHERE session_id = $1 AND admin_user_id = $2 AND revoked_at IS NULL`,
+			sessionID, callerID)
+	}
 	if err != nil {
 		validation.DBError(c, err)
 		return
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
-		validation.NotFound(c, "Impersonation session not found or already ended")
+		validation.NotFound(c, "Impersonation session not found, not owned by you, or already ended")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"session_id": sessionID, "revoked": true})
 }
 
-// ListImpersonations shows active support sessions.
+// ListImpersonations shows support sessions for the calling operator (or all
+// sessions when a SUPER_ADMIN passes ?scope=all). Supports limit/offset paging.
 func (h *Handler) ListImpersonations(c *gin.Context) {
-	rows, err := h.q(c).Query(
-		`SELECT is2.session_id, is2.admin_user_id, is2.target_user_id, is2.target_tenant_id,
-		        COALESCE(s.school_name, ''), is2.reason, is2.expires_at, is2.revoked_at, is2.created_at
-		 FROM impersonation_sessions is2
-		 LEFT JOIN schools s ON s.tenant_id = is2.target_tenant_id
-		 ORDER BY is2.created_at DESC LIMIT 100`)
+	limit := 100
+	if raw := c.Query("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			if n > 500 {
+				n = 500
+			}
+			limit = n
+		}
+	}
+	offset := 0
+	if raw := c.Query("offset"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+
+	callerID := c.GetString("user_id")
+	showAll := callerIsSuperAdmin(c) && strings.EqualFold(c.Query("scope"), "all")
+	var rows *sql.Rows
+	var err error
+	if showAll {
+		rows, err = h.q(c).Query(
+			`SELECT is2.session_id, is2.admin_user_id, is2.target_user_id, is2.target_tenant_id,
+			        COALESCE(s.school_name, ''), is2.reason, is2.expires_at, is2.revoked_at, is2.created_at
+			 FROM impersonation_sessions is2
+			 LEFT JOIN schools s ON s.tenant_id = is2.target_tenant_id
+			 ORDER BY is2.created_at DESC
+			 LIMIT $1 OFFSET $2`, limit, offset)
+	} else {
+		rows, err = h.q(c).Query(
+			`SELECT is2.session_id, is2.admin_user_id, is2.target_user_id, is2.target_tenant_id,
+			        COALESCE(s.school_name, ''), is2.reason, is2.expires_at, is2.revoked_at, is2.created_at
+			 FROM impersonation_sessions is2
+			 LEFT JOIN schools s ON s.tenant_id = is2.target_tenant_id
+			 WHERE is2.admin_user_id = $1
+			 ORDER BY is2.created_at DESC
+			 LIMIT $2 OFFSET $3`, callerID, limit, offset)
+	}
 	if err != nil {
 		validation.DBError(c, err)
 		return

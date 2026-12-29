@@ -481,9 +481,9 @@ export async function fetchPlatformEvents(
   params: { limit: number; offset: number; signal: AbortSignal },
   api: Pick<AxiosInstance, "get">
 ): Promise<EventRow[]> {
-  const res = await api.get<EventRow[]>("/platform/audit", { signal: params.signal });
-  const all = Array.isArray(res.data) ? res.data : [];
-  // The endpoint returns the full set; paginate client-side until it accepts
-  // limit/offset (see the implementation notes).
-  return all.slice(params.offset, params.offset + params.limit);
+  const res = await api.get<EventRow[]>(
+    `/platform/audit?limit=${encodeURIComponent(params.limit)}&offset=${encodeURIComponent(params.offset)}`,
+    { signal: params.signal },
+  );
+  return Array.isArray(res.data) ? res.data : [];
 }

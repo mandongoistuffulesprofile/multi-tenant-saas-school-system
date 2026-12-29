@@ -463,6 +463,7 @@ export default function SubscriptionsPage() {
 
         <DataTable
           embedded
+          pageSize={25}
           data={filteredSubs}
           columns={[
             {
@@ -559,6 +560,7 @@ export default function SubscriptionsPage() {
         </div>
         <DataTable
           embedded
+          pageSize={25}
           data={invoices}
           columns={[
             { key: "invoice_number", header: "Invoice" },

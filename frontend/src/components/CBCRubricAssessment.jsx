@@ -2,10 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { saveAssessmentOffline, getPendingAssessments, markAssessmentsSynced } from '../services/assessmentDb';
 
 const CBC_LEVELS = [
-  { code: 'EE', label: 'Exceeding Expectations', score: 4, color: '#16a34a' },
-  { code: 'ME', label: 'Meeting Expectations', score: 3, color: '#2563eb' },
-  { code: 'AE', label: 'Approaching Expectations', score: 2, color: '#d97706' },
-  { code: 'BE', label: 'Below Expectations', score: 1, color: '#dc2626' }
+  { code: 'EE', label: 'Exceeding Expectations', score: 4, activeClass: 'border-success bg-success text-white', idleHover: 'hover:border-success/60 hover:text-success' },
+  { code: 'ME', label: 'Meeting Expectations', score: 3, activeClass: 'border-brand-700 bg-brand-700 text-white', idleHover: 'hover:border-brand-700/60 hover:text-brand-800' },
+  { code: 'AE', label: 'Approaching Expectations', score: 2, activeClass: 'border-warning bg-warning text-white', idleHover: 'hover:border-warning/60 hover:text-warning-700' },
+  { code: 'BE', label: 'Below Expectations', score: 1, activeClass: 'border-danger bg-danger text-white', idleHover: 'hover:border-danger/60 hover:text-danger' }
 ];
 
 export default function CBCRubricAssessment({ tenantId, subStrand, learners = [] }) {
@@ -75,27 +75,25 @@ export default function CBCRubricAssessment({ tenantId, subStrand, learners = []
   };
 
   return (
-    <div style={{ maxWidth: '960px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+    <div className="mx-auto max-w-5xl space-y-5 font-sans">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <h3 style={{ margin: 0 }}>CBC 4-Level Assessment Screen</h3>
-          <p style={{ color: '#4b5563', margin: '4px 0 0', fontSize: '14px' }}>
-            Sub-Strand: <strong>{subStrand?.name || 'General Competency'}</strong>
+          <h3 className="text-lg font-bold text-slate-900">CBC 4-Level Assessment Screen</h3>
+          <p className="mt-1 text-sm text-slate-600">
+            Sub-Strand: <strong className="font-semibold text-slate-900">{subStrand?.name || 'General Competency'}</strong>
           </p>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <span style={{
-            display: 'inline-block',
-            padding: '4px 10px',
-            borderRadius: '999px',
-            fontSize: '12px',
-            fontWeight: 600,
-            background: isOnline ? '#dcfce7' : '#fee2e2',
-            color: isOnline ? '#15803d' : '#b91c1c'
-          }}>
+        <div className="text-right">
+          <span
+            className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold ${
+              isOnline
+                ? 'bg-success-50 text-success border border-success/20'
+                : 'bg-danger-50 text-danger border border-danger/20'
+            }`}
+          >
             {isOnline ? '● Online' : '○ Offline Mode'}
           </span>
-          <div style={{ fontSize: '13px', marginTop: '6px' }}>
+          <div className="mt-1.5 text-xs">
             {pendingCount > 0 ? (
               <div>
                 <button
@@ -103,16 +101,16 @@ export default function CBCRubricAssessment({ tenantId, subStrand, learners = []
                   onClick={triggerSync}
                   disabled={syncing}
                   title="Online sync is not available yet; changes stay saved on this device."
-                  style={{ cursor: 'pointer', padding: '4px 10px', borderRadius: '4px', border: '1px solid var(--color-border)', background: '#f8fafc' }}
+                  className="cursor-pointer rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                 >
                   {pendingCount} change{pendingCount === 1 ? '' : 's'} saved on this device
                 </button>
-                <div style={{ fontSize: '11px', color: '#b45309', marginTop: '4px' }}>
+                <div className="mt-1 text-[11px] font-medium text-warning-700">
                   Online sync not available yet
                 </div>
               </div>
             ) : (
-              <span style={{ color: '#16a34a' }}>✓ All changes saved</span>
+              <span className="font-medium text-success">✓ All changes saved</span>
             )}
           </div>
         </div>
@@ -121,69 +119,58 @@ export default function CBCRubricAssessment({ tenantId, subStrand, learners = []
       {syncNotice && (
         <div
           role="status"
-          style={{
-            margin: '0 0 16px',
-            padding: '10px 12px',
-            borderRadius: '8px',
-            border: '1px solid #fcd34d',
-            background: '#fffbeb',
-            color: '#92400e',
-            fontSize: '13px',
-          }}
+          className="rounded-lg border border-warning/30 bg-warning-50 px-3.5 py-2.5 text-xs leading-relaxed text-warning-700"
         >
           {syncNotice}
         </div>
       )}
 
-      <table style={{ width: '100%', borderCollapse: 'collapse', border: '1px solid #e5e7eb' }}>
-        <thead>
-          <tr style={{ background: '#f9fafb', textAlign: 'left' }}>
-            <th style={{ padding: '12px', borderBottom: '1px solid #e5e7eb' }}>Admission / Student</th>
-            {CBC_LEVELS.map((lvl) => (
-              <th key={lvl.code} style={{ padding: '12px', borderBottom: '1px solid #e5e7eb', textAlign: 'center' }}>
-                {lvl.code}
-                <div style={{ fontSize: '11px', fontWeight: 'normal', color: '#6b7280' }}>({lvl.score})</div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {learners.map((learner) => {
-            const currentSelected = assessments[learner.id] || learner.initialScoreCode;
-            return (
-              <tr key={learner.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                <td style={{ padding: '12px' }}>
-                  <strong>{learner.name}</strong>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Adm: {learner.admissionNumber}</div>
-                </td>
-                {CBC_LEVELS.map((lvl) => {
-                  const isChecked = currentSelected === lvl.code;
-                  return (
-                    <td key={lvl.code} style={{ textAlign: 'center', padding: '12px' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleScoreChange(learner.id, lvl)}
-                        style={{
-                          width: '42px',
-                          height: '42px',
-                          borderRadius: '8px',
-                          border: isChecked ? `2px solid ${lvl.color}` : '1px solid var(--color-border)',
-                          background: isChecked ? lvl.color : '#fff',
-                          color: isChecked ? '#fff' : '#374151',
-                          fontWeight: 'bold',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {lvl.code}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600">
+              <th className="px-4 py-3">Admission / Student</th>
+              {CBC_LEVELS.map((lvl) => (
+                <th key={lvl.code} className="px-3 py-3 text-center">
+                  {lvl.code}
+                  <div className="font-normal text-slate-500">({lvl.score})</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {learners.map((learner) => {
+              const currentSelected = assessments[learner.id] || learner.initialScoreCode;
+              return (
+                <tr key={learner.id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3">
+                    <strong className="font-semibold text-slate-900">{learner.name}</strong>
+                    <div className="text-xs text-slate-500">Adm: {learner.admissionNumber}</div>
+                  </td>
+                  {CBC_LEVELS.map((lvl) => {
+                    const isChecked = currentSelected === lvl.code;
+                    return (
+                      <td key={lvl.code} className="px-3 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleScoreChange(learner.id, lvl)}
+                          className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 ${
+                            isChecked
+                              ? `border-2 ${lvl.activeClass}`
+                              : `border-slate-300 bg-white text-slate-700 ${lvl.idleHover}`
+                          }`}
+                        >
+                          {lvl.code}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
