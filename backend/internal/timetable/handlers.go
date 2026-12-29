@@ -493,6 +493,139 @@ func (h *Handler) ExportTimetable(c *gin.Context) {
 	c.Data(http.StatusOK, "application/pdf", pdf.Render())
 }
 
+// GeneratedTimetable is a saved generated schedule.
+type GeneratedTimetable struct {
+	TimetableID string          `json:"timetable_id"`
+	TenantID    string          `json:"tenant_id"`
+	Name        string          `json:"name"`
+	Schedule    json.RawMessage `json:"schedule"`
+	CreatedAt   string          `json:"created_at"`
+	UpdatedAt   string          `json:"updated_at"`
+}
+
+type CreateGeneratedTimetableRequest struct {
+	Name     string          `json:"name"`
+	Schedule json.RawMessage `json:"schedule" binding:"required"`
+}
+
+func (h *Handler) ListGeneratedTimetables(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	rows, err := tx.Query(
+		`SELECT timetable_id, tenant_id, name, schedule, created_at::text, updated_at::text
+		   FROM generated_timetables WHERE tenant_id = $1 ORDER BY created_at DESC`,
+		tenantID,
+	)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+	out := make([]GeneratedTimetable, 0)
+	for rows.Next() {
+		var g GeneratedTimetable
+		var sched []byte
+		if err := rows.Scan(&g.TimetableID, &g.TenantID, &g.Name, &sched, &g.CreatedAt, &g.UpdatedAt); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if len(sched) == 0 {
+			g.Schedule = json.RawMessage("[]")
+		} else {
+			g.Schedule = json.RawMessage(sched)
+		}
+		out = append(out, g)
+	}
+	if err := rows.Err(); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, validation.List(out))
+}
+
+func (h *Handler) CreateGeneratedTimetable(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	var req CreateGeneratedTimetableRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if len(req.Schedule) == 0 {
+		req.Schedule = json.RawMessage("[]")
+	}
+	name := req.Name
+	if name == "" {
+		name = "Timetable"
+	}
+	var id string
+	err := tx.QueryRow(
+		`INSERT INTO generated_timetables (tenant_id, name, schedule)
+		 VALUES ($1, $2, $3) RETURNING timetable_id`,
+		tenantID, name, req.Schedule,
+	).Scan(&id)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"timetable_id": id})
+}
+
+func (h *Handler) GetGeneratedTimetable(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	id := c.Param("id")
+	var g GeneratedTimetable
+	var sched []byte
+	err := tx.QueryRow(
+		`SELECT timetable_id, tenant_id, name, schedule, created_at::text, updated_at::text
+		   FROM generated_timetables WHERE tenant_id = $1 AND timetable_id = $2`,
+		tenantID, id,
+	).Scan(&g.TimetableID, &g.TenantID, &g.Name, &sched, &g.CreatedAt, &g.UpdatedAt)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": "NOT_FOUND", "message": "Timetable not found"})
+		return
+	}
+	if len(sched) == 0 {
+		g.Schedule = json.RawMessage("[]")
+	} else {
+		g.Schedule = json.RawMessage(sched)
+	}
+	c.JSON(http.StatusOK, g)
+}
+
+func (h *Handler) DeleteGeneratedTimetable(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	id := c.Param("id")
+	res, err := tx.Exec(
+		`DELETE FROM generated_timetables WHERE tenant_id = $1 AND timetable_id = $2`,
+		tenantID, id,
+	)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"code": "NOT_FOUND", "message": "Timetable not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"deleted": true})
+}
+
 // avoid unused import
 var _ = uuid.New
 var _ = sql.ErrNoRows
