@@ -440,7 +440,7 @@ func Run() error {
 		// has its own token check, and a Redis outage must not make the service
 		// look dead or drop M-Pesa callbacks.
 		path := c.Request.URL.Path
-		if path == "/health" || path == "/health/ready" || path == "/metrics" || strings.HasPrefix(path, "/webhooks/") {
+		if path == "/health" || path == "/health/ready" || path == "/healthz" || path == "/metrics" || strings.HasPrefix(path, "/webhooks/") {
 			c.Next()
 			return
 		}
@@ -1266,6 +1266,36 @@ func Run() error {
 			"status":  "healthy",
 			"version": os.Getenv("APP_VERSION"),
 		})
+	})
+
+	// Healthz: liveness + dependency + RLS policy check for monitoring tools.
+	router.GET("/healthz", func(c *gin.Context) {
+		checks := gin.H{}
+		status := http.StatusOK
+		if err := database.PingContext(c); err != nil {
+			checks["database"] = "unreachable"
+			status = http.StatusServiceUnavailable
+		} else {
+			checks["database"] = "ok"
+		}
+		if err := redisClient.Client.Ping(c.Request.Context()).Err(); err != nil {
+			checks["redis"] = "unreachable"
+			status = http.StatusServiceUnavailable
+		} else {
+			checks["redis"] = "ok"
+		}
+		var rlsPolicies int
+		if err := database.DB.QueryRowContext(c.Request.Context(), "SELECT count(*) FROM pg_policies WHERE schemaname='public'").Scan(&rlsPolicies); err != nil {
+			checks["rls"] = "unknown"
+		} else {
+			checks["rls"] = rlsPolicies
+		}
+		c.JSON(status, gin.H{"status": func() string {
+			if status == http.StatusOK {
+				return "ok"
+			}
+			return "degraded"
+		}(), "checks": checks})
 	})
 
 	// Prometheus-format counters. Protect with METRICS_TOKEN in production or
