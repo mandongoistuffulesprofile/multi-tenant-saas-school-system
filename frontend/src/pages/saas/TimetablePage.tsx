@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../../lib/api";
+import Card from "../../components/atoms/Card";
+import Button from "../../components/atoms/Button";
+import { useToast } from "../../components/toast/ToastProvider";
+import ViewState from "../../components/organisms/ViewState";
+
+type Period = {
+  period_id: string;
+  period_num: number;
+  start_time: string;
+  end_time: string;
+  is_break: boolean;
+};
+
+type LessonCard = {
+  lesson_card_id: string;
+  subject_name: string;
+  weekly_freq: number;
+  double_period: boolean;
+  preferred_room: string;
+};
+
+export default function TimetablePage() {
+  const { toast } = useToast();
+  const [periods, setPeriods] = useState<Period[]>([]);
+  const [cards, setCards] = useState<LessonCard[]>([]);
+  const [state, setState] = useState<"loading" | "content" | "error">("loading");
+
+  const [periodForm, setPeriodForm] = useState({
+    period_num: 1,
+    start_time: "08:00",
+    end_time: "08:40",
+    is_break: false,
+  });
+
+  const [cardForm, setCardForm] = useState({
+    subject_name: "",
+    weekly_freq: 1,
+    double_period: false,
+    preferred_room: "",
+  });
+
+  const load = useCallback(async () => {
+    setState("loading");
+    try {
+      const [pRes, cRes] = await Promise.all([
+        api.get<Period[]>("/timetable/periods"),
+        api.get<LessonCard[]>("/timetable/lesson-cards"),
+      ]);
+      setPeriods(Array.isArray(pRes.data) ? pRes.data : []);
+      setCards(Array.isArray(cRes.data) ? cRes.data : []);
+      setState("content");
+    } catch {
+      setState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const savePeriod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post("/timetable/periods", periodForm);
+      toast("Period saved", { type: "success" });
+      await load();
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not save period", { type: "error" });
+    }
+  };
+
+  const saveCard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post("/timetable/lesson-cards", cardForm);
+      toast("Lesson card saved", { type: "success" });
+      setCardForm({ subject_name: "", weekly_freq: 1, double_period: false, preferred_room: "" });
+      await load();
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not save lesson card", { type: "error" });
+    }
+  };
+
+  if (state === "loading") return <ViewState state="loading" />;
+  if (state === "error") return <ViewState state="error" onRetry={() => void load()} />;
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-display">Timetable</h1>
+
+      <Card>
+        <h2 className="text-lg font-semibold mb-4">Periods</h2>
+        <form onSubmit={savePeriod} className="grid gap-3 sm:grid-cols-4 mb-4">
+          <input
+            type="number"
+            min={1}
+            max={8}
+            value={periodForm.period_num}
+            onChange={(e) => setPeriodForm({ ...periodForm, period_num: Number(e.target.value) })}
+            className="border rounded p-2"
+            placeholder="Period"
+          />
+          <input
+            type="time"
+            value={periodForm.start_time}
+            onChange={(e) => setPeriodForm({ ...periodForm, start_time: e.target.value })}
+            className="border rounded p-2"
+          />
+          <input
+            type="time"
+            value={periodForm.end_time}
+            onChange={(e) => setPeriodForm({ ...periodForm, end_time: e.target.value })}
+            className="border rounded p-2"
+          />
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={periodForm.is_break}
+              onChange={(e) => setPeriodForm({ ...periodForm, is_break: e.target.checked })}
+            />
+            Break
+          </label>
+          <div className="sm:col-span-4">
+            <Button type="submit">Save period</Button>
+          </div>
+        </form>
+        <ul className="space-y-2">
+          {periods.map((p) => (
+            <li key={p.period_id} className="flex justify-between border rounded p-2">
+              <span>Period {p.period_num}</span>
+              <span>{p.start_time} - {p.end_time}</span>
+              <span>{p.is_break ? "Break" : "Lesson"}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-semibold mb-4">Lesson cards</h2>
+        <form onSubmit={saveCard} className="grid gap-3 sm:grid-cols-2 mb-4">
+          <input
+            value={cardForm.subject_name}
+            onChange={(e) => setCardForm({ ...cardForm, subject_name: e.target.value })}
+            className="border rounded p-2"
+            placeholder="Subject"
+            required
+          />
+          <input
+            type="number"
+            min={1}
+            value={cardForm.weekly_freq}
+            onChange={(e) => setCardForm({ ...cardForm, weekly_freq: Number(e.target.value) })}
+            className="border rounded p-2"
+            placeholder="Weekly frequency"
+          />
+          <input
+            value={cardForm.preferred_room}
+            onChange={(e) => setCardForm({ ...cardForm, preferred_room: e.target.value })}
+            className="border rounded p-2"
+            placeholder="Preferred room"
+          />
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={cardForm.double_period}
+              onChange={(e) => setCardForm({ ...cardForm, double_period: e.target.checked })}
+            />
+            Double period
+          </label>
+          <div className="sm:col-span-2">
+            <Button type="submit">Save lesson card</Button>
+          </div>
+        </form>
+        <ul className="space-y-2">
+          {cards.map((c) => (
+            <li key={c.lesson_card_id} className="flex justify-between border rounded p-2">
+              <span>{c.subject_name}</span>
+              <span>{c.weekly_freq}x/week</span>
+              <span>{c.preferred_room}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}

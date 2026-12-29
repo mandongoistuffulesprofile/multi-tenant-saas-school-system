@@ -156,6 +156,7 @@ const ImpersonationPage = lazy(() => import("./pages/saas/ImpersonationPage"));
 const PlatformAuditPage = lazy(() => import("./pages/saas/PlatformAuditPage"));
 const PlatformExportsPage = lazy(() => import("./pages/saas/PlatformExportsPage"));
 const PlatformReferenceDataPage = lazy(() => import("./pages/saas/PlatformReferenceDataPage"));
+const TimetablePage = lazy(() => import("./pages/saas/TimetablePage"));
 
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import PWAInstallCard from "./components/PWAInstallCard";
@@ -429,6 +430,7 @@ export default function App() {
             <Route path="/grades-streams" element={guard(SCHOOL_ADMIN_ROLES, page(StructurePage))} />
             <Route path="/structure" element={guard(SCHOOL_ADMIN_ROLES, page(StructurePage))} />
             <Route path="/teaching-allocation" element={guard(SCHOOL_ADMIN_ROLES, page(TeachingAllocationPage))} />
+            <Route path="/timetable" element={guard(ADMIN_ROLES, page(TimetablePage))} />
             <Route path="/curriculum" element={guard(ACADEMIC_ROLES, page(CurriculumPage))} />
             <Route path="/assessment" element={guard(ACADEMIC_ROLES, page(AssessmentPage))} />
             <Route path="/attendance" element={guard(ACADEMIC_ROLES, page(AttendancePage))} />
