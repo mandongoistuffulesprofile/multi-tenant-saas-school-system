@@ -253,6 +253,7 @@ export default function TimetablePage() {
           <Button variant="secondary" onClick={() => void exportPdf()}>Export PDF</Button>
           <Button variant="secondary" onClick={undo} disabled={historyIndex <= 0}>Undo</Button>
           <Button variant="secondary" onClick={redo} disabled={historyIndex >= history.length - 1}>Redo</Button>
+          <Button variant="secondary" onClick={() => window.print()}>Print</Button>
         </div>
         {unplaced > 0 && <p className="text-sm text-amber-600 mb-2">{unplaced} lesson(s) could not be placed.</p>}
         {unplacedDetails.length > 0 && (
