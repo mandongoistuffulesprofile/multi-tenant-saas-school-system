@@ -249,6 +249,16 @@ export default function SchoolProfilePage() {
             <span className="text-xs font-mono text-slate-600 bg-white border border-slate-200 rounded-md px-2.5 py-1">
               {schoolHost(school.subdomain)}
             </span>
+            <button
+              type="button"
+              className="text-xs font-medium text-brand-800 hover:underline"
+              onClick={() => {
+                navigator.clipboard?.writeText(schoolHost(school.subdomain)).catch(() => {});
+              }}
+              aria-label="Copy school code"
+            >
+              Copy
+            </button>
           </div>
         </div>
 

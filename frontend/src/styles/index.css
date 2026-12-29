@@ -96,6 +96,15 @@
     background: var(--accent-400, #b9946d);
   }
 
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+  }
+  button:not(:disabled):active,
+  [role="button"]:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
   body {
     @apply bg-slate-50 text-slate-900 antialiased font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
