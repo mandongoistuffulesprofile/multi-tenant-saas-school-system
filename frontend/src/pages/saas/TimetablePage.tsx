@@ -34,6 +34,7 @@ export default function TimetablePage() {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [savedTimetables, setSavedTimetables] = useState<any[]>([]);
   const [saveName, setSaveName] = useState("");
+  const [selectedSavedId, setSelectedSavedId] = useState<string>("");
   const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -158,9 +159,24 @@ export default function TimetablePage() {
       if (Array.isArray(res.data.schedule)) {
         setSchedule(res.data.schedule);
       }
+      setSelectedSavedId(res.data.timetable_id || id);
       toast("Timetable loaded", { type: "success" });
     } catch (err) {
       toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not load timetable", { type: "error" });
+    }
+  };
+
+  const saveChanges = async () => {
+    if (!selectedSavedId) {
+      toast("Load a saved timetable first", { type: "error" });
+      return;
+    }
+    try {
+      await api.put(`/timetable/timetables/${selectedSavedId}`, { schedule });
+      toast("Changes saved", { type: "success" });
+      await loadSaved();
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not save changes", { type: "error" });
     }
   };
 
@@ -411,6 +427,7 @@ export default function TimetablePage() {
             placeholder="Timetable name"
           />
           <Button onClick={() => void saveCurrent()}>Save current</Button>
+          <Button variant="secondary" onClick={() => void saveChanges()}>Save changes</Button>
         </div>
         <ul className="space-y-2">
           {savedTimetables.map((t) => (

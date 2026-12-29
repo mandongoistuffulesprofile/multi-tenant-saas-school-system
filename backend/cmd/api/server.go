@@ -789,6 +789,7 @@ func Run() error {
 		timetableGroup.POST("/timetables", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreateGeneratedTimetable)
 		timetableGroup.GET("/timetables/:id", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.GetGeneratedTimetable)
 		timetableGroup.DELETE("/timetables/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.DeleteGeneratedTimetable)
+		timetableGroup.PUT("/timetables/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.UpdateGeneratedTimetable)
 	}
 
 	// Guardian directory: the gate tag form picks a person by name, the learner

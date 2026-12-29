@@ -624,6 +624,51 @@ func (h *Handler) GetGeneratedTimetable(c *gin.Context) {
 	c.JSON(http.StatusOK, g)
 }
 
+type UpdateGeneratedTimetableRequest struct {
+	Name     string          `json:"name"`
+	Schedule json.RawMessage `json:"schedule"`
+}
+
+func (h *Handler) UpdateGeneratedTimetable(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	id := c.Param("id")
+	var req UpdateGeneratedTimetableRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	if len(req.Schedule) == 0 {
+		req.Schedule = json.RawMessage("[]")
+	}
+	name := req.Name
+	if name == "" {
+		// keep existing name
+		_ = tx.QueryRow(`SELECT name FROM generated_timetables WHERE tenant_id=$1 AND timetable_id=$2`, tenantID, id).Scan(&name)
+		if name == "" {
+			name = "Timetable"
+		}
+	}
+	res, err := tx.Exec(
+		`UPDATE generated_timetables SET name=$3, schedule=$4, updated_at=NOW()
+		   WHERE tenant_id=$1 AND timetable_id=$2`,
+		tenantID, id, name, req.Schedule,
+	)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"code": "NOT_FOUND", "message": "Timetable not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"updated": true})
+}
+
 func (h *Handler) DeleteGeneratedTimetable(c *gin.Context) {
 	tx, ok := tenantTx(c)
 	if !ok {
