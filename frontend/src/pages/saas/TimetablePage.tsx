@@ -27,6 +27,7 @@ export default function TimetablePage() {
   const [cards, setCards] = useState<LessonCard[]>([]);
   const [schedule, setSchedule] = useState<any[]>([]);
   const [unplaced, setUnplaced] = useState(0);
+  const [unplacedDetails, setUnplacedDetails] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -89,9 +90,10 @@ export default function TimetablePage() {
 
   const generate = async () => {
     try {
-      const res = await api.post<{ schedule: any[]; unplaced: number }>("/timetable/generate", {});
+      const res = await api.post<{ schedule: any[]; unplaced: number; unplaced_details?: any[] }>("/timetable/generate", {});
       setSchedule(Array.isArray(res.data.schedule) ? res.data.schedule : []);
       setUnplaced(res.data.unplaced ?? 0);
+      setUnplacedDetails(Array.isArray(res.data.unplaced_details) ? res.data.unplaced_details : []);
       toast("Timetable generated", { type: "success" });
     } catch (err) {
       toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not generate", { type: "error" });
@@ -220,6 +222,13 @@ export default function TimetablePage() {
           <Button variant="secondary" onClick={() => void exportPdf()}>Export PDF</Button>
         </div>
         {unplaced > 0 && <p className="text-sm text-amber-600 mb-2">{unplaced} lesson(s) could not be placed.</p>}
+        {unplacedDetails.length > 0 && (
+          <ul className="text-xs text-amber-700 mb-2 list-disc pl-5">
+            {unplacedDetails.map((u, i) => (
+              <li key={i}>{u.subject_name}: {u.reason}</li>
+            ))}
+          </ul>
+        )}
         <ul className="space-y-1 text-sm">
           {schedule.map((s, i) => (
             <li key={i}>

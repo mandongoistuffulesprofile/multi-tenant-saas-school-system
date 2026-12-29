@@ -339,7 +339,12 @@ func periodAllowed(card LessonCard, p Period) bool {
 	return true
 }
 
-func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, int) {
+type UnplacedItem struct {
+	SubjectName string `json:"subject_name"`
+	Reason      string `json:"reason"`
+}
+
+func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, []UnplacedItem) {
 	dayLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
 	teaching := make([]Period, 0)
 	for _, p := range periods {
@@ -373,7 +378,7 @@ func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, in
 	}
 
 	var schedule []ScheduledSlot
-	unplaced := 0
+	var unplaced []UnplacedItem
 
 	for _, card := range sortedCards {
 		remaining := card.WeeklyFreq
@@ -488,7 +493,9 @@ func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, in
 				break
 			}
 		}
-		unplaced += remaining
+		for i := 0; i < remaining; i++ {
+			unplaced = append(unplaced, UnplacedItem{SubjectName: card.SubjectName, Reason: "No available slot"})
+		}
 	}
 
 	return schedule, unplaced
@@ -523,9 +530,10 @@ func (h *Handler) GenerateTimetable(c *gin.Context) {
 	}
 	schedule, unplaced := generateSchedule(periods, cards)
 	c.JSON(http.StatusOK, gin.H{
-		"periods":   periods,
-		"schedule":  schedule,
-		"unplaced":  unplaced,
+		"periods":          periods,
+		"schedule":         schedule,
+		"unplaced":         len(unplaced),
+		"unplaced_details": unplaced,
 	})
 }
 
