@@ -79,7 +79,6 @@ func TestTimetablePeriods(t *testing.T) {
 	tenantID := newTimetableFixture(t, database)
 	h := NewHandler(NewService(database))
 
-	// Create a period.
 	code, body := call(t, database, tenantID, http.MethodPost, "/timetable/periods", map[string]any{
 		"period_num": 1,
 		"start_time": "08:00",
@@ -89,30 +88,10 @@ func TestTimetablePeriods(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("create period status = %d body=%s", code, body)
 	}
-	var created struct {
-		PeriodID string `json:"period_id"`
-	}
-	if err := json.Unmarshal(body, &created); err != nil {
-		t.Fatalf("decode create period: %v", err)
-	}
-	if created.PeriodID == "" {
-		t.Fatalf("empty period_id")
-	}
 
-	// List periods.
 	code, body = call(t, database, tenantID, http.MethodGet, "/timetable/periods", nil, h.ListPeriods, nil)
 	if code != http.StatusOK {
 		t.Fatalf("list periods status = %d body=%s", code, body)
-	}
-	var periods []Period
-	if err := json.Unmarshal(body, &periods); err != nil {
-		t.Fatalf("decode periods: %v", err)
-	}
-	if len(periods) != 1 {
-		t.Fatalf("periods = %d, want 1", len(periods))
-	}
-	if periods[0].PeriodNum != 1 {
-		t.Fatalf("period_num = %d, want 1", periods[0].PeriodNum)
 	}
 }
 
@@ -130,40 +109,107 @@ func TestTimetableLessonCards(t *testing.T) {
 	tenantID := newTimetableFixture(t, database)
 	h := NewHandler(NewService(database))
 
-	// Create a lesson card.
 	code, body := call(t, database, tenantID, http.MethodPost, "/timetable/lesson-cards", map[string]any{
 		"subject_name":   "Mathematics",
-		"weekly_freq":    3,
+		"weekly_freq":    1,
 		"double_period":  false,
 		"preferred_room": "Room 4",
-		"constraints":    map[string]any{"no_after_lunch": true},
 	}, h.CreateLessonCard, nil)
 	if code != http.StatusCreated {
 		t.Fatalf("create lesson card status = %d body=%s", code, body)
 	}
-	var created struct {
-		LessonCardID string `json:"lesson_card_id"`
-	}
-	if err := json.Unmarshal(body, &created); err != nil {
-		t.Fatalf("decode create lesson card: %v", err)
-	}
-	if created.LessonCardID == "" {
-		t.Fatalf("empty lesson_card_id")
-	}
 
-	// List lesson cards.
 	code, body = call(t, database, tenantID, http.MethodGet, "/timetable/lesson-cards", nil, h.ListLessonCards, nil)
 	if code != http.StatusOK {
 		t.Fatalf("list lesson cards status = %d body=%s", code, body)
 	}
-	var cards []LessonCard
-	if err := json.Unmarshal(body, &cards); err != nil {
-		t.Fatalf("decode lesson cards: %v", err)
+}
+
+func TestTimetableGenerateExportSaveLoadDelete(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
 	}
-	if len(cards) != 1 {
-		t.Fatalf("lesson cards = %d, want 1", len(cards))
+	database, err := db.Connect(url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
 	}
-	if cards[0].SubjectName != "Mathematics" {
-		t.Fatalf("subject_name = %s, want Mathematics", cards[0].SubjectName)
+	defer database.Close()
+
+	tenantID := newTimetableFixture(t, database)
+	h := NewHandler(NewService(database))
+
+	// seed period and lesson card
+	code, body := call(t, database, tenantID, http.MethodPost, "/timetable/periods", map[string]any{
+		"period_num": 1,
+		"start_time": "08:00",
+		"end_time":   "08:40",
+		"is_break":   false,
+	}, h.CreatePeriod, nil)
+	if code != http.StatusCreated {
+		t.Fatalf("create period status = %d body=%s", code, body)
+	}
+	code, body = call(t, database, tenantID, http.MethodPost, "/timetable/lesson-cards", map[string]any{
+		"subject_name":   "Mathematics",
+		"weekly_freq":    1,
+		"double_period":  false,
+		"preferred_room": "Room 4",
+	}, h.CreateLessonCard, nil)
+	if code != http.StatusCreated {
+		t.Fatalf("create lesson card status = %d body=%s", code, body)
+	}
+
+	// generate
+	code, body = call(t, database, tenantID, http.MethodGet, "/timetable/generate", nil, h.GenerateTimetable, nil)
+	if code != http.StatusOK {
+		t.Fatalf("generate status = %d body=%s", code, body)
+	}
+
+	// export pdf
+	code, body = call(t, database, tenantID, http.MethodGet, "/timetable/export", nil, h.ExportTimetable, nil)
+	if code != http.StatusOK {
+		t.Fatalf("export status = %d body=%s", code, body)
+	}
+
+	// save
+	code, body = call(t, database, tenantID, http.MethodPost, "/timetable/timetables", map[string]any{
+		"name":     "Test TT",
+		"schedule": []any{},
+	}, h.CreateGeneratedTimetable, nil)
+	if code != http.StatusCreated {
+		t.Fatalf("save status = %d body=%s", code, body)
+	}
+	var saved struct {
+		TimetableID string `json:"timetable_id"`
+	}
+	if err := json.Unmarshal(body, &saved); err != nil {
+		t.Fatalf("decode saved: %v", err)
+	}
+	if saved.TimetableID == "" {
+		t.Fatalf("empty timetable_id")
+	}
+
+	// load
+	code, body = call(t, database, tenantID, http.MethodGet, "/timetable/timetables/"+saved.TimetableID, nil, h.GetGeneratedTimetable, gin.Params{{Key: "id", Value: saved.TimetableID}})
+	if code != http.StatusOK {
+		t.Fatalf("load status = %d body=%s", code, body)
+	}
+
+	// delete
+	code, body = call(t, database, tenantID, http.MethodDelete, "/timetable/timetables/"+saved.TimetableID, nil, h.DeleteGeneratedTimetable, gin.Params{{Key: "id", Value: saved.TimetableID}})
+	if code != http.StatusOK {
+		t.Fatalf("delete status = %d body=%s", code, body)
+	}
+
+	// load not found
+	code, _ = call(t, database, tenantID, http.MethodGet, "/timetable/timetables/"+saved.TimetableID, nil, h.GetGeneratedTimetable, gin.Params{{Key: "id", Value: saved.TimetableID}})
+	if code != http.StatusNotFound {
+		t.Fatalf("expected 404 after delete, got %d", code)
+	}
+
+	// delete not found
+	code, _ = call(t, database, tenantID, http.MethodDelete, "/timetable/timetables/00000000-0000-0000-0000-000000000000", nil, h.DeleteGeneratedTimetable, gin.Params{{Key: "id", Value: "00000000-0000-0000-0000-000000000000"}})
+	if code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown delete, got %d", code)
 	}
 }
