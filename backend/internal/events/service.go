@@ -67,7 +67,7 @@ func (h *Handler) ListEvents(c *gin.Context) {
 	tenantID := c.GetString("tenant_id")
 	rows, err := tx.Query(
 		`SELECT event_id, tenant_id, title, description, event_date, image_url, created_by, created_at
-		 FROM school_events WHERE tenant_id = $1 ORDER BY event_date DESC`,
+		 FROM school_events WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY event_date DESC`,
 		tenantID,
 	)
 	if err != nil {
@@ -121,7 +121,7 @@ func (h *Handler) ListPublicEvents(c *gin.Context) {
 	}
 	rows, err := tx.QueryContext(c.Request.Context(),
 		`SELECT event_id, tenant_id, title, description, event_date, image_url, created_by, created_at
-		 FROM school_events WHERE tenant_id = $1 ORDER BY event_date DESC`, tenantID)
+		 FROM school_events WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY event_date DESC`, tenantID)
 	if err != nil {
 		validation.DBError(c, err)
 		return
@@ -189,7 +189,7 @@ func (h *Handler) DeleteEvent(c *gin.Context) {
 	}
 	tenantID := c.GetString("tenant_id")
 	eventID := c.Param("id")
-	res, err := tx.Exec(`DELETE FROM school_events WHERE event_id = $1 AND tenant_id = $2`, eventID, tenantID)
+	res, err := tx.Exec(`UPDATE school_events SET deleted_at = now() WHERE event_id = $1 AND tenant_id = $2 AND deleted_at IS NULL`, eventID, tenantID)
 	if err != nil {
 		validation.DBError(c, err)
 		return
