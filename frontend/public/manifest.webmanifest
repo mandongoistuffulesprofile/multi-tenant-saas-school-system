@@ -96,14 +96,14 @@
   "prefer_related_applications": false,
   "screenshots": [
     {
-      "src": "/screenshots/landing-desktop.png",
+      "src": "/screenshots/landing-desktop.png?v=1",
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
       "label": "Termly landing page on a computer"
     },
     {
-      "src": "/screenshots/landing-mobile.png",
+      "src": "/screenshots/landing-mobile.png?v=1",
       "sizes": "390x844",
       "type": "image/png",
       "form_factor": "narrow",
