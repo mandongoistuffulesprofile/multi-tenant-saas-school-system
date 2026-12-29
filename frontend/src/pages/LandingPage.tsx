@@ -32,6 +32,7 @@ import {
 import { platformDomain, schoolHost } from "../lib/platformDomain";
 import { mailtoHref, siteContact, whatsappHref } from "../lib/siteContact";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { onInstallPromptReady, requestInstall } from "../lib/installPrompt";
 
 // Labels that never belong to a school; keep in step with tenantResolver.ts.
 const RESERVED_CODES = new Set(["www", "app", "api", "admin", "platform", "static"]);
@@ -561,6 +562,132 @@ function ParentMessagesMock() {
         ))}
       </ul>
     </div>
+  );
+}
+
+function InstallSection() {
+  const { t } = useTranslation();
+  const [promptReady, setPromptReady] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const standalone =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(display-mode: standalone)").matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true);
+    if (standalone) setInstalled(true);
+    const unsubscribe = onInstallPromptReady((event) => {
+      if (mounted) setPromptReady(Boolean(event));
+    });
+    const onInstalled = () => {
+      setInstalled(true);
+      setPromptReady(false);
+    };
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      mounted = false;
+      unsubscribe();
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isIOS = /iphone|ipad|ipod/i.test(ua);
+  const benefits = ["install_benefit_offline", "install_benefit_homescreen", "install_benefit_fast"];
+
+  const handleInstall = async () => {
+    if (!promptReady) {
+      setShowHelp(true);
+      return;
+    }
+    const accepted = await requestInstall();
+    if (accepted) setInstalled(true);
+    else setShowHelp(true);
+  };
+
+  return (
+    <section id="install" className="bg-brand-50 py-12 sm:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <Reveal className="grid gap-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div>
+            <Eyebrow>{t("landing.install_eyebrow")}</Eyebrow>
+            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
+              {t("landing.install_title")}
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+              {t("landing.install_body")}
+            </p>
+            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 sm:text-base">
+              {benefits.map((key) => (
+                <li key={key} className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <span>{t(`landing.${key}`)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {installed ? (
+                <p role="status" className="inline-flex items-center gap-2 rounded-xl bg-success-50 px-4 py-3 text-sm font-semibold text-success">
+                  <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                  {t("landing.install_installed")}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleInstall()}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                >
+                  <Smartphone className="h-4 w-4" aria-hidden="true" />
+                  {t("landing.install_button")}
+                </button>
+              )}
+              {!installed && (
+                <button
+                  type="button"
+                  onClick={() => setShowHelp((value) => !value)}
+                  aria-expanded={showHelp || !promptReady || isIOS}
+                  className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-brand-800 underline underline-offset-4 hover:text-brand-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                >
+                  {t("landing.install_how_title")}
+                </button>
+              )}
+            </div>
+            {!installed && (showHelp || !promptReady || isIOS) && (
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+                {!promptReady && <p className="font-medium text-brand-900">{t("landing.install_prompt_unavailable")}</p>}
+                <ul className="mt-2 space-y-1.5">
+                  {(isIOS
+                    ? ["install_how_ios"]
+                    : ["install_how_android", "install_how_desktop"]
+                  ).map((key) => (
+                    <li key={key}>{t(`landing.${key}`)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <div aria-hidden="true" className="hidden rounded-2xl bg-brand-900 p-6 text-white lg:block">
+            <div className="mx-auto w-40 rounded-[1.75rem] border-4 border-brand-700 bg-white p-3 shadow-lg">
+              <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300" />
+              <div className="rounded-xl bg-brand-900 p-3 text-left">
+                <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-accent-400">Termly</p>
+                <p className="mt-1 text-sm font-semibold">Today&apos;s roll</p>
+                <div className="mt-3 space-y-1.5">
+                  <div className="h-2 w-full rounded bg-white/20" />
+                  <div className="h-2 w-4/5 rounded bg-white/20" />
+                  <div className="h-2 w-2/3 rounded bg-white/20" />
+                </div>
+                <div className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[0.6rem] font-semibold text-emerald-200">
+                  <WifiOff className="h-3 w-3" /> Offline ready
+                </div>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
   );
 }
 
@@ -1293,6 +1420,8 @@ export default function LandingPage() {
             </Reveal>
           </div>
         </section>
+
+        <InstallSection />
 
         <section id="demo" className="bg-white pb-12 pt-12 sm:pb-24 sm:pt-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">

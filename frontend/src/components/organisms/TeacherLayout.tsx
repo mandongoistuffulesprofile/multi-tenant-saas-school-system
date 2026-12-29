@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../lib/api";
+import { warnIfPendingOnLogout } from "../../lib/sync";
 import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
 import TenantSwitcher from "../molecules/TenantSwitcher";
@@ -99,6 +100,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   };
 
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     try {
       await api.post("/auth/logout");
     } catch {

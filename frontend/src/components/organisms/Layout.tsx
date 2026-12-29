@@ -3,6 +3,7 @@ import { NavLink, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
+import { warnIfPendingOnLogout } from "../../lib/sync";
 import Button from "../atoms/Button";
 import {
   Layout as LayoutIcon,
@@ -485,6 +486,7 @@ export default function Layout({ children }: LayoutProps) {
   }, [location.pathname]);
 
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     try {
       await api.post("/auth/logout");
     } catch {

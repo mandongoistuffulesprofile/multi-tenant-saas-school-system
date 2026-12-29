@@ -2,6 +2,7 @@ import React, { ReactNode, Suspense, lazy, useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/api";
+import { warnIfPendingOnLogout } from "../../lib/sync";
 import { useAuthStore } from "../../lib/authStore";
 import {
   Users,
@@ -155,6 +156,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
   };
 
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     try {
       await api.post("/auth/logout");
     } catch {

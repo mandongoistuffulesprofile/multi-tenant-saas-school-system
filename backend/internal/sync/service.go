@@ -153,11 +153,13 @@ func (h *Handler) Push(c *gin.Context) {
 			}
 			_, _ = tx.Exec("RELEASE SAVEPOINT sync_item")
 			failed++
+			_, isValidation := err.(*syncError)
 			results = append(results, gin.H{
 				"entity_type": item.EntityType,
 				"client_uuid": item.ClientUUID,
 				"status":      "FAILED",
 				"error":       err.Error(),
+				"retryable":   !isValidation,
 			})
 			continue
 		}

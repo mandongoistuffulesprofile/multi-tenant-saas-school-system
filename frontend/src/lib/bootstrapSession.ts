@@ -42,6 +42,14 @@ export async function bootstrapSession(
   const applyMe = (data: any) => {
     const roles = Array.isArray(data?.roles) ? data.roles : [];
     setAuth("", "", data?.user_id || "", data?.tenant_id || "", roles);
+    // A returning session on the same tenant drains any queued offline work.
+    if (typeof window !== "undefined") {
+      window.setTimeout(() => {
+        void import("./sync")
+          .then((m) => m.syncNow())
+          .catch(() => undefined);
+      }, 0);
+    }
   };
 
   try {

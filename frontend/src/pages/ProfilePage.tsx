@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
+import { warnIfPendingOnLogout } from "../lib/sync";
+import { purgeOfflineTenantData } from "../lib/offline";
+import { onInstallPromptReady, requestInstall } from "../lib/installPrompt";
 import Button from "../components/atoms/Button";
 import Badge from "../components/atoms/Badge";
 import Input from "../components/atoms/Input";
@@ -22,6 +25,7 @@ export default function ProfilePage() {
     () => localStorage.getItem("app_lang") || localStorage.getItem("locale") || i18n.language || "en",
   );
   const [loading, setLoading] = useState(false);
+  const [installReady, setInstallReady] = useState(false);
   const { tenantId, roles, userId, clearAuth } = useAuthStore();
   const [schoolName, setSchoolName] = useState<string>("");
 
@@ -142,7 +146,26 @@ export default function ProfilePage() {
     }
   };
 
+  useEffect(() => {
+    const unsubscribe = onInstallPromptReady((event) => setInstallReady(Boolean(event)));
+    return unsubscribe;
+  }, []);
+
+  const handleInstall = async () => {
+    const accepted = await requestInstall();
+    toast(accepted ? "Termly installed." : "Use your browser menu to install, or Share then Add to Home Screen on iPhone or iPad.", {
+      type: accepted ? "success" : "info",
+    });
+  };
+
+  const handleRemoveOffline = async () => {
+    if (!window.confirm("Remove all offline changes and saved records from this device? Unsaved queued changes will be lost.")) return;
+    await purgeOfflineTenantData(tenantId);
+    toast("Offline data removed from this device", { type: "success" });
+  };
+
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     setLoading(true);
     try {
       await api.post("/auth/logout");
@@ -209,6 +232,33 @@ export default function ProfilePage() {
             </Button>
           </div>
         </form>
+      </div>
+
+            <div className="card p-6 space-y-4" data-section="install">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Install app</h2>
+          <p className="text-sm text-slate-600 mt-1">
+            Install Termly on this device to open it from your home screen and keep working offline.
+          </p>
+        </div>
+        {installReady ? (
+          <Button type="button" variant="secondary" onClick={() => void handleInstall()}>
+            Install Termly
+          </Button>
+        ) : (
+          <p className="text-sm text-slate-600">
+            Open the browser menu and choose &quot;Install app&quot; or &quot;Add to Home screen&quot;. On iPhone or iPad, tap Share, then Add to Home Screen.
+          </p>
+        )}
+        <div className="pt-4 border-t border-slate-200 space-y-2">
+          <h3 className="text-sm font-semibold text-slate-900">Offline data on this device</h3>
+          <p className="text-xs text-slate-500">
+            Shared computer? Remove queued changes and saved records after you finish work on this device.
+          </p>
+          <Button type="button" variant="secondary" onClick={() => void handleRemoveOffline()}>
+            Remove offline data from this device
+          </Button>
+        </div>
       </div>
 
       <div className="card p-6 space-y-4">

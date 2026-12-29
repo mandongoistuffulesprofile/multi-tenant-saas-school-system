@@ -20,10 +20,11 @@ function useInstallPrompt() {
       // unavailable (no service worker, already installed, or not yet fired).
       setReady(event ? true : false);
     };
-    onInstallPromptReady(handleReady);
+    const unsubscribe = onInstallPromptReady(handleReady);
     watchInstallPrompt();
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -41,6 +42,7 @@ import RequireRole from "./components/RequireRole";
 import { PWAOfflineSyncBanner } from "./components/PWAOfflineSyncBanner";
 import AccountBlockScreen from "./components/AccountBlockScreen";
 import PWAUpdateBanner from "./components/PWAUpdateBanner";
+import SessionIdleWarning from "./components/SessionIdleWarning";
 
 // Pages are loaded on demand: the entry bundle carries the shell and the
 // router, not every admin, finance and compliance screen.
@@ -344,6 +346,7 @@ export default function App() {
       <PWAInstallCard canInstall={canInstall} onInstallRequest={requestInstall} />
       <PWAUpdateBanner />
       <PWAOfflineSyncBanner />
+      <SessionIdleWarning />
       <ErrorBoundary>
         <SchoolHostGate>
         <Routes>

@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../lib/api";
+import { warnIfPendingOnLogout } from "../../lib/sync";
 import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
 import TopBar from "../organisms/TopBar";
@@ -91,6 +92,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
   };
 
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     try {
       await api.post("/auth/logout");
     } catch {

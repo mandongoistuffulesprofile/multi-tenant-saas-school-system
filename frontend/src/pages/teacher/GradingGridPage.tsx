@@ -41,6 +41,27 @@ interface GradingCell {
 export default function GradingGridPage() {
   const [syncing, setSyncing] = useState(false);
   const { tenantId } = useAuthStore();
+  const [versionByClientId, setVersionByClientId] = useState<Record<string, number>>({});
+
+  const refreshVersions = useCallback(async () => {
+    if (!tenantId) return;
+    try {
+      const rows = await getAssessmentResults(tenantId);
+      const map: Record<string, number> = {};
+      rows.forEach((row) => {
+        const p = row.payload as any;
+        const key = String(p.client_uuid ?? p.id ?? row.id);
+        if (typeof p.version === "number") map[key] = p.version;
+      });
+      setVersionByClientId(map);
+    } catch {
+      /* offline: keep last known versions */
+    }
+  }, [tenantId]);
+
+  useEffect(() => {
+    void refreshVersions();
+  }, [refreshVersions]);
 
   const handleInstantSync = async () => {
     if (syncing) return;
@@ -90,7 +111,7 @@ export default function GradingGridPage() {
             sub_strand_id: e.sub_strand_id,
             level_code: e.level_code,
             state: "SUBMITTED",
-            version: 1,
+            version: versionByClientId[clientId] ?? 0,
             device_id: getDeviceId(),
             client_ts: new Date().toISOString(),
             teacher_id: roles.includes("TEACHER") ? (useAuthStore.getState().userId || "") : "",
@@ -295,7 +316,7 @@ export default function GradingGridPage() {
       sub_strand_id: selectedSubStrand,
       level_code: level,
       state: "DRAFT",
-      version: 1,
+      version: versionByClientId[clientId] ?? 0,
       device_id: getDeviceId(),
       client_ts: new Date().toISOString(),
       teacher_id: roles.includes("TEACHER") ? (useAuthStore.getState().userId || "") : "",

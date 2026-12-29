@@ -83,17 +83,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     persistSession(userId, tenantId, roles);
     if (tenantId) {
       void attachOfflineTenant(tenantId).catch(() => { /* ignore */ });
+      // Re-login on the same tenant: drain work that was queued offline before
+      // the session ended. The outbox is never deleted on logout/expiry.
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          void import("./sync")
+            .then((m) => m.syncNow())
+            .catch(() => undefined);
+        }, 0);
+      }
     }
     set({ token, refreshToken, userId, tenantId, roles, hydrated: true });
   },
   clearAuth: () => {
     const { tenantId } = get();
     if (tenantId) {
+      // Only readable PII caches are cleared. The outbox and pending records
+      // stay on the device and sync after the next sign-in on this tenant.
       void detachOfflineTenant().catch(() => { /* ignore */ });
       void forgetOfflineTenantStorage().catch(() => { /* ignore */ });
     }
     clearCachedSession();
-    set({ token: null, refreshToken: null, userId: null, tenantId: null, roles: [], hydrated: true });
+    set({ token: null, refreshToken: null, userId: null, tenantId: null, roles: [], hydrated: false });
   },
   setTenant: (tenantId, roles) => {
     const { userId } = get();

@@ -15,6 +15,7 @@ import {
   cacheReference,
   readReference,
 } from "../../lib/offline";
+import { syncNow } from "../../lib/sync";
 import { AttendanceRegister, AttendanceMark, Learner } from "../../lib/types";
 import { useToast } from "../../components/toast/ToastProvider";
 
@@ -35,6 +36,7 @@ export default function AttendanceRegisterPage() {
   const [selected, setSelected] = useState<AttendanceRegister | null>(null);
   const [learners, setLearners] = useState<Learner[]>([]);
   const [marks, setMarks] = useState<Record<string, string>>({}); // learnerId -> mark
+  const [versions, setVersions] = useState<Record<string, number>>({});
   const [source, setSource] = useState<"network" | "cache">("network");
   const [cachedAt, setCachedAt] = useState<string | null>(null);
 
@@ -92,11 +94,16 @@ export default function AttendanceRegisterPage() {
     if (!selected || !tenantId) return;
     getAttendanceMarks(tenantId).then((saved) => {
       const map: Record<string, string> = {};
+      const versionMap: Record<string, number> = {};
       saved.forEach((r) => {
         const p = r.payload as any;
-        if (p.register_id === selected?.register_id) map[p.learner_id] = p.status;
+        if (p.register_id === selected?.register_id) {
+          map[p.learner_id] = p.status;
+          if (typeof p.version === "number") versionMap[p.learner_id] = p.version;
+        }
       });
       setMarks(map);
+      setVersions(versionMap);
     });
   }, [selected, tenantId]);
 
@@ -224,17 +231,30 @@ export default function AttendanceRegisterPage() {
               marked_at: new Date().toISOString(),
               device_id: getDeviceId(),
               client_ts: new Date().toISOString(),
+              version: versions[learner_id] ?? 0,
             };
           });
-          if (entries.length === 0) return;
-          try {
-            await api.post("/attendance/marks/batch", { register_id: selected.register_id, marks: entries.map(({ learner_id, status, register_id, client_uuid, device_id, client_ts }) => ({ learner_id, status, register_id, client_uuid, device_id, client_ts })) });
-            await Promise.all(entries.map((e) => recordOfflineAttendance(tenantId!, e as any, { enqueue: false })));
+          if (entries.length === 0 || !tenantId) return;
+          // Offline-first: write the queue first, then drain it immediately when
+          // online. A lying navigator.onLine (captive portal) cannot hang Save.
+          await Promise.all(entries.map((e) => recordOfflineAttendance(tenantId, e as any)));
+          const result = await syncNow();
+          await getAttendanceMarks(tenantId).then((saved) => {
+            const versionMap: Record<string, number> = {};
+            saved.forEach((r) => {
+              const p = r.payload as any;
+              if (p.register_id === selected.register_id && typeof p.version === "number") {
+                versionMap[p.learner_id] = p.version;
+              }
+            });
+            setVersions(versionMap);
+          });
+          if (result.synced > 0) {
             toast("Attendance saved successfully!", { type: "success" });
-          } catch (e) {
-            // Persist each mark locally and queue for sync/retry.
-            await Promise.all(entries.map((e) => recordOfflineAttendance(tenantId!, e as any)));
-            toast("Saved offline. Will sync when online.", { type: "warning" });
+          } else if (result.conflicts > 0) {
+            toast("Saved on this device. Some marks need conflict resolution in Sync Centre.", { type: "warning" });
+          } else {
+            toast("Saved on this device. Will sync when online.", { type: "warning" });
           }
         }}>
           {t("teacher.save_register", { defaultValue: "Save Register" })}
