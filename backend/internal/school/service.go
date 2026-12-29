@@ -32,6 +32,7 @@ type GetSchoolResponse struct {
 	SubCounty        *string `json:"sub_county"`
 	Address          *string `json:"address"`
 	LogoRef          *string `json:"logo_ref"`
+	FaviconRef       *string `json:"favicon_ref"`
 	StampRef         *string `json:"stamp_ref"`
 	HeadSignatureRef *string `json:"head_signature_ref"`
 	DefaultLocale    string  `json:"default_locale"`
@@ -95,6 +96,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 	var subCounty sql.NullString
 	var address sql.NullString
 	var logoRef sql.NullString
+	var faviconRef sql.NullString
 	var stampRef sql.NullString
 	var headSignatureRef sql.NullString
 	var defaultLocale string
@@ -110,7 +112,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 
 	err := q.QueryRow(
 		`SELECT tenant_id, school_name, subdomain, knec_code, kemis_code, school_type,
-			funding_mode, county, sub_county, address, logo_ref, stamp_ref,
+			funding_mode, county, sub_county, address, logo_ref, favicon_ref, stamp_ref,
 			head_signature_ref, default_locale, hosts_junior, license_tier, primary_color, status,
 			created_at, updated_at, is_demo, nemis_code,
 			moe_registration_number, zone_ward, kra_pin, mpesa_account_format, school_motto
@@ -119,7 +121,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 	).Scan(
 		&tid, &schoolName, &subdomain, &knecCode, &kemisCode,
 		&schoolType, &fundingMode, &county, &subCounty, &address,
-		&logoRef, &stampRef, &headSignatureRef, &defaultLocale, &hostsJunior,
+		&logoRef, &faviconRef, &stampRef, &headSignatureRef, &defaultLocale, &hostsJunior,
 		&licenseTier, &primaryColor, &status, &createdAt, &updatedAt,
 		&isDemo, &nisCode,
 		&moeRegNo, &zoneWard, &kraPin, &mpesaFormat, &motto,
@@ -140,6 +142,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 		SubCounty:             nullStringPtr(subCounty),
 		Address:               nullStringPtr(address),
 		LogoRef:               nullStringPtr(logoRef),
+		FaviconRef:            nullStringPtr(faviconRef),
 		StampRef:              nullStringPtr(stampRef),
 		HeadSignatureRef:      nullStringPtr(headSignatureRef),
 		DefaultLocale:         defaultLocale,
@@ -167,6 +170,7 @@ var updatableSchoolFields = map[string]struct{}{
 	"sub_county":              {},
 	"address":                 {},
 	"logo_ref":                {},
+	"favicon_ref":             {},
 	"stamp_ref":               {},
 	"head_signature_ref":      {},
 	"default_locale":          {},
@@ -508,7 +512,7 @@ func validateBrandingUpdates(updates map[string]interface{}) []validation.FieldE
 			})
 		}
 	}
-	for _, field := range []string{"logo_ref", "stamp_ref", "head_signature_ref"} {
+	for _, field := range []string{"logo_ref", "favicon_ref", "stamp_ref", "head_signature_ref"} {
 		value, ok := updates[field]
 		if !ok || value == nil {
 			continue

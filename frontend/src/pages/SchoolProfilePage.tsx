@@ -44,6 +44,7 @@ export default function SchoolProfilePage() {
   const [loading, setLoading] = useState(true);
 
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
   const [stampPreview, setStampPreview] = useState<string | null>(null);
   const [headSigPreview, setHeadSigPreview] = useState<string | null>(null);
 
@@ -73,6 +74,7 @@ export default function SchoolProfilePage() {
       primary_color: data?.primary_color ?? "#16283A",
     });
     setLogoPreview(data?.logo_ref ?? null);
+    setFaviconPreview(data?.favicon_ref ?? null);
     setStampPreview(data?.stamp_ref ?? null);
     setHeadSigPreview(data?.head_signature_ref ?? null);
   };
@@ -109,6 +111,7 @@ export default function SchoolProfilePage() {
         ...form,
         hosts_junior: form.hosts_junior === "true",
         logo_ref: logoPreview,
+        favicon_ref: faviconPreview,
         stamp_ref: stampPreview,
         head_signature_ref: headSigPreview,
       };
@@ -549,6 +552,26 @@ export default function SchoolProfilePage() {
                   />
                 </div>
                 <p className="text-xs text-slate-600">{t("school_profile_page.logo_helper")}</p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="label">Favicon</label>
+                <div className="flex items-center gap-3">
+                  {faviconPreview ? (
+                    <img src={faviconPreview} alt="Favicon" className="w-8 h-8 rounded border border-slate-200" />
+                  ) : (
+                    <div className="w-8 h-8 rounded bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                      —
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
+                    onChange={(e) => readImageFile(e.target.files?.[0], setFaviconPreview)}
+                  />
+                </div>
+                <p className="text-xs text-slate-600">Small icon shown in browser tabs.</p>
               </div>
 
               <div className="space-y-2">

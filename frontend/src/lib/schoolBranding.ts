@@ -5,6 +5,7 @@ export interface SchoolHostInfo {
   primary_color?: string;
   logo_url?: string;
   logo_ref?: string;
+  favicon_ref?: string;
   read_only?: boolean;
 }
 
@@ -54,6 +55,13 @@ export function applySchoolBranding(info: SchoolHostInfo): void {
   }
 
   const logo = safeImageRef(info.logo_url || info.logo_ref);
+  const favicon = safeImageRef(info.favicon_ref);
+  if (favicon) {
+    const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (iconLink) iconLink.setAttribute("href", favicon);
+    const shortcut = document.querySelector<HTMLLinkElement>('link[rel="shortcut icon"]');
+    if (shortcut) shortcut.setAttribute("href", favicon);
+  }
   if (logo && !logo.toLowerCase().includes("svg")) {
     const appleIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
     if (appleIcon) appleIcon.setAttribute("href", logo);
