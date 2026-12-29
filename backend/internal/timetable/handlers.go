@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/middleware"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/validation"
@@ -454,14 +453,7 @@ func generateSchedule(periods []Period, cards []LessonCard, days int) ([]Schedul
 }
 
 func sortPeriods(periods []Period) {
-	// simple bubble sort by PeriodNum
-	for i := 0; i < len(periods); i++ {
-		for j := i + 1; j < len(periods); j++ {
-			if periods[j].PeriodNum < periods[i].PeriodNum {
-				periods[i], periods[j] = periods[j], periods[i]
-			}
-		}
-	}
+	sort.Slice(periods, func(i, j int) bool { return periods[i].PeriodNum < periods[j].PeriodNum })
 }
 
 func (h *Handler) GenerateTimetable(c *gin.Context) {
@@ -740,6 +732,4 @@ func icsEscape(v string) string {
 	return v
 }
 
-// avoid unused import
-var _ = uuid.New
 var _ = sql.ErrNoRows
