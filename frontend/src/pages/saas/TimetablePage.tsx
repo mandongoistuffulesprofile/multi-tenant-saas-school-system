@@ -341,8 +341,8 @@ export default function TimetablePage() {
                 <thead>
                   <tr>
                     <th className="border p-1">Period</th>
-                    {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => (
-                      <th key={d} className="border p-1">{d}</th>
+                    {Array.from({ length: days }, (_, i) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]).map((d, i) => (
+                      <th key={i} className="border p-1">{d}</th>
                     ))}
                   </tr>
                 </thead>
@@ -350,7 +350,7 @@ export default function TimetablePage() {
                   {periods.filter((p) => !p.is_break).sort((a, b) => a.period_num - b.period_num).map((p) => (
                     <tr key={p.period_id}>
                       <td className="border p-1">P{p.period_num}</td>
-                      {[0, 1, 2, 3, 4].map((d) => {
+                      {Array.from({ length: days }, (_, i) => i).map((d) => {
                         const slot = schedule.find((s) => {
                           if (s.day !== d || s.period_num !== p.period_num) return false;
                           if (selectedKey && selectedKey !== "All") {
@@ -370,7 +370,7 @@ export default function TimetablePage() {
                               const period = periods.find((pp) => pp.period_num === p.period_num);
                               const next = schedule.map((s, idx) =>
                                 idx === dragIndex
-                                  ? { ...s, day: d, day_label: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][d], period_num: p.period_num, start_time: period?.start_time ?? s.start_time, end_time: period?.end_time ?? s.end_time }
+                                  ? { ...s, day: d, day_label: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][d], period_num: p.period_num, start_time: period?.start_time ?? s.start_time, end_time: period?.end_time ?? s.end_time }
                                   : s
                               );
                               setSchedule(next);
