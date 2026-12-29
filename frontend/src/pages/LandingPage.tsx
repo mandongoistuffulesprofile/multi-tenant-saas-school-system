@@ -1609,6 +1609,15 @@ export default function LandingPage() {
                 >
                   {siteContact.email}
                 </a>
+                <br />
+                <span className="text-sm font-semibold text-white">Termly Team</span>
+                <br />
+                <a
+                  href={`tel:${siteContact.phone.replace(/\s+/g, "")}`}
+                  className="inline-flex min-h-11 items-center font-medium text-white underline underline-offset-2"
+                >
+                  {siteContact.phone}
+                </a>
               </p>
             </div>
 
