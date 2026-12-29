@@ -55,26 +55,8 @@ func (h *Handler) ListPeriods(c *gin.Context) {
 		return
 	}
 	tenantID := c.GetString("tenant_id")
-	rows, err := tx.Query(
-		`SELECT period_id, tenant_id, period_num, start_time::text, end_time::text, is_break
-		   FROM periods WHERE tenant_id = $1 ORDER BY period_num`,
-		tenantID,
-	)
+	out, err := loadPeriods(tx, tenantID)
 	if err != nil {
-		validation.DBError(c, err)
-		return
-	}
-	defer rows.Close()
-	out := make([]Period, 0)
-	for rows.Next() {
-		var p Period
-		if err := rows.Scan(&p.PeriodID, &p.TenantID, &p.PeriodNum, &p.StartTime, &p.EndTime, &p.IsBreak); err != nil {
-			validation.DBError(c, err)
-			return
-		}
-		out = append(out, p)
-	}
-	if err := rows.Err(); err != nil {
 		validation.DBError(c, err)
 		return
 	}
@@ -134,45 +116,8 @@ func (h *Handler) ListLessonCards(c *gin.Context) {
 		return
 	}
 	tenantID := c.GetString("tenant_id")
-	rows, err := tx.Query(
-		`SELECT lesson_card_id, tenant_id, subject_name,
-		        staff_membership_id, class_group_id, weekly_freq, double_period,
-		        preferred_room, constraints
-		   FROM lesson_cards WHERE tenant_id = $1 ORDER BY subject_name`,
-		tenantID,
-	)
+	out, err := loadLessonCards(tx, tenantID)
 	if err != nil {
-		validation.DBError(c, err)
-		return
-	}
-	defer rows.Close()
-	out := make([]LessonCard, 0)
-	for rows.Next() {
-		var lc LessonCard
-		var sm, cg sql.NullString
-		var constraints []byte
-		if err := rows.Scan(&lc.LessonCardID, &lc.TenantID, &lc.SubjectName,
-			&sm, &cg, &lc.WeeklyFreq, &lc.DoublePeriod,
-			&lc.PreferredRoom, &constraints); err != nil {
-			validation.DBError(c, err)
-			return
-		}
-		if sm.Valid {
-			v := sm.String
-			lc.StaffMembershipID = &v
-		}
-		if cg.Valid {
-			v := cg.String
-			lc.ClassGroupID = &v
-		}
-		if len(constraints) == 0 {
-			lc.Constraints = json.RawMessage("{}")
-		} else {
-			lc.Constraints = json.RawMessage(constraints)
-		}
-		out = append(out, lc)
-	}
-	if err := rows.Err(); err != nil {
 		validation.DBError(c, err)
 		return
 	}
