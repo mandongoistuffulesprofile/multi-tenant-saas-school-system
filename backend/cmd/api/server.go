@@ -82,9 +82,10 @@ func Run() error {
 	// Redis-backed rate limiters (fail-closed — deny if Redis is down).
 	authLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:auth:ip", 600, time.Minute)
 
-	jwtManager := auth.NewJWTManager(cfg.JWTSigningKey, 15*time.Minute, 30*24*time.Hour)
+	jwtManager := auth.NewJWTManager(cfg.JWTSigningKey, cfg.AccessTTL, cfg.RefreshTTL)
 	authService := auth.NewAuthService(cfg.JWTSigningKey)
 	authHandler := auth.NewHandler(authService, database, jwtManager, redisClient.Client)
+	authHandler.SetSessionPolicy(cfg.RefreshIdleTTL, cfg.RefreshAbsoluteTTL)
 	auth.InitResetLimiters(redisClient.Client)
 
 	// Email sender: SMTP when credentials are configured, otherwise dev/log-only.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -29,6 +30,13 @@ type Config struct {
 	// Billing contact shown on the school billing page and in reminder emails.
 	BillingContactEmail string
 	BillingContactPhone string
+	// Session lifetimes. AccessTTL and RefreshTTL are token lifetimes;
+	// RefreshIdleTTL limits inactivity between refreshes and
+	// RefreshAbsoluteTTL caps the total life of a refresh-token family.
+	AccessTTL          time.Duration
+	RefreshTTL         time.Duration
+	RefreshIdleTTL     time.Duration
+	RefreshAbsoluteTTL time.Duration
 }
 
 // Load reads configuration from the process environment. Every value has a
@@ -54,6 +62,10 @@ func Load() (*Config, error) {
 		SMTPFromName:        env("SMTP_FROM_NAME", "Termly"),
 		BillingContactEmail: env("BILLING_CONTACT_EMAIL", "support@shuleyetu.local"),
 		BillingContactPhone: env("BILLING_CONTACT_PHONE", ""),
+		AccessTTL:           envDuration("ACCESS_TTL", 15*time.Minute),
+		RefreshTTL:          envDuration("REFRESH_TTL", 30*24*time.Hour),
+		RefreshIdleTTL:      envDuration("REFRESH_IDLE_TTL", 60*time.Minute),
+		RefreshAbsoluteTTL:  envDuration("REFRESH_ABSOLUTE_TTL", 30*24*time.Hour),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -164,6 +176,18 @@ func envInt(key string, fallback int) int {
 	}
 	value, err := strconv.Atoi(raw)
 	if err != nil {
+		return fallback
+	}
+	return value
+}
+
+func envDuration(key string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := time.ParseDuration(raw)
+	if err != nil || value <= 0 {
 		return fallback
 	}
 	return value
