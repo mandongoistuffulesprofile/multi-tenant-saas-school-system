@@ -48,6 +48,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sms"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/staff"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/structure"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/timetable"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sync"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/valueledger"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/wizard"
@@ -162,6 +163,9 @@ func Run() error {
 
 	structureService := structure.NewService(database)
 	structureHandler := structure.NewHandler(structureService)
+
+	timetableService := timetable.NewService(database)
+	timetableHandler := timetable.NewHandler(timetableService)
 
 	academicService := academic.NewService(database)
 	academicHandler := academic.NewHandler(academicService)
@@ -764,6 +768,16 @@ func Run() error {
 		staffGroup.POST("/absences", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.RecordAbsence)
 		staffGroup.GET("/substitutions", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListSubstitutions)
 		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.AssignSubstitution)
+	}
+
+	// Timetable module (periods and lesson cards)
+	timetableGroup := apiV1.Group("/timetable")
+	timetableGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		timetableGroup.GET("/periods", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListPeriods)
+		timetableGroup.POST("/periods", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreatePeriod)
+		timetableGroup.GET("/lesson-cards", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListLessonCards)
+		timetableGroup.POST("/lesson-cards", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreateLessonCard)
 	}
 
 	// Guardian directory: the gate tag form picks a person by name, the learner
