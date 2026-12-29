@@ -115,7 +115,7 @@ func (h *Handler) ListPublicEvents(c *gin.Context) {
 		return
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(c.Request.Context(), `SET LOCAL app.tenant_id = $1`, tenantID); err != nil {
+	if _, err := tx.ExecContext(c.Request.Context(), `SELECT set_config('app.tenant_id', $1, true)`, tenantID); err != nil {
 		validation.DBError(c, err)
 		return
 	}
