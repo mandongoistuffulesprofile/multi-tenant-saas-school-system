@@ -6,6 +6,7 @@ import { getActiveTenantSubdomain, getSchoolHostLabel } from "./utils/tenantReso
 import { api } from "./lib/api";
 import { platformDomain } from "./lib/platformDomain";
 import LandingPage from "./pages/LandingPage";
+import SchoolCoverPage from "./pages/SchoolCoverPage";
 
 function useInstallPrompt() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -200,9 +201,9 @@ function HomeRedirect() {
   return <Navigate to="/dashboard" replace />;
 }
 
-// The platform home is the public cover page for logged-out visitors. A
-// signed-in user goes to their role landing; a school address keeps its locked
-// sign-in at the root.
+// The platform home is the public cover page for logged-out visitors. A school
+// address shows that school's own cover page; its sign-in lives at /login. A
+// signed-in user goes to their role landing.
 function RootRoute() {
   const hydrated = useAuthStore((state) => state.hydrated);
   const userId = useAuthStore((state) => state.userId);
@@ -211,7 +212,7 @@ function RootRoute() {
     return <div className="p-4 text-sm text-slate-600">Loading session...</div>;
   }
   if (userId) return <HomeRedirect />;
-  if (schoolLabel) return <Navigate to="/login" replace />;
+  if (schoolLabel) return <SchoolCoverPage />;
   return <LandingPage />;
 }
 
