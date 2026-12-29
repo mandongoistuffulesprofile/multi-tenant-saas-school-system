@@ -27,6 +27,8 @@ export default function TimetablePage() {
   const [cards, setCards] = useState<LessonCard[]>([]);
   const [schedule, setSchedule] = useState<any[]>([]);
   const [unplaced, setUnplaced] = useState(0);
+  const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
+  const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
 
   const [periodForm, setPeriodForm] = useState({
@@ -225,6 +227,58 @@ export default function TimetablePage() {
             </li>
           ))}
         </ul>
+
+        {schedule.length > 0 && (
+          <div className="mt-6">
+            <h3 className="font-semibold mb-2">Weekly grid</h3>
+            <div className="flex gap-2 mb-3">
+              <select value={viewMode} onChange={(e) => setViewMode(e.target.value as "class" | "teacher")} className="border rounded p-2">
+                <option value="class">By class</option>
+                <option value="teacher">By teacher</option>
+              </select>
+              <select value={selectedKey} onChange={(e) => setSelectedKey(e.target.value)} className="border rounded p-2">
+                <option value="">All</option>
+                {Array.from(new Set(schedule.map((s) => (viewMode === "class" ? s.class_group_id : s.staff_membership_id) || "unassigned"))).map((k) => (
+                  <option key={k} value={k}>{k}</option>
+                ))}
+              </select>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs border">
+                <thead>
+                  <tr>
+                    <th className="border p-1">Period</th>
+                    {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => (
+                      <th key={d} className="border p-1">{d}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {periods.filter((p) => !p.is_break).sort((a, b) => a.period_num - b.period_num).map((p) => (
+                    <tr key={p.period_id}>
+                      <td className="border p-1">P{p.period_num}</td>
+                      {[0, 1, 2, 3, 4].map((d) => {
+                        const slot = schedule.find((s) => {
+                          if (s.day !== d || s.period_num !== p.period_num) return false;
+                          if (selectedKey && selectedKey !== "All") {
+                            const key = viewMode === "class" ? s.class_group_id : s.staff_membership_id;
+                            return (key || "unassigned") === selectedKey;
+                          }
+                          return true;
+                        });
+                        return (
+                          <td key={d} className="border p-1">
+                            {slot ? `${slot.subject_name}${slot.room ? ` (${slot.room})` : ""}` : ""}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );
