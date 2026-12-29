@@ -4,7 +4,6 @@
 // items idempotently, detects conflicts, and never overwrites one side
 // silently.
 
-import { api } from "./api";
 import { getQueue, removeFromQueue, bumpRetry, isOnline, getDeviceId, QueuedOp, getAssessmentResults, getAttendanceMarks, clearOfflineData } from "./offline";
 import { useAuthStore } from "./authStore";
 import { toast } from "./toast";
@@ -74,6 +73,7 @@ export async function syncNow(): Promise<{ synced: number; failed: number; confl
       });
 
       try {
+        const { api } = await import("./api");
         const res = await api.post("/sync/push", {
           device_id: getDeviceId(),
           sync_type: "PUSH",

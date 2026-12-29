@@ -19,7 +19,8 @@
     --color-border: #CBD5E1;
     --color-text-primary: #0F172A;
     --color-text-secondary: #475569;
-    --color-text-muted: #64748B;
+    /* #64748B is only 4.40:1 on #F4F6F9; #5B6778 is 5.31:1 there and 5.74:1 on white. */
+    --color-text-muted: #5B6778;
     --color-accent: #16283A;
     --color-success: #2E6B57;
     /* #A66A1F measured 4.47:1 on white: a fail as text and as white-on-fill.
@@ -66,6 +67,9 @@
   }
 
   html {
+    /* The public product has one light palette. Declaring it stops mobile
+       browsers from auto-darkening form controls and backgrounds. */
+    color-scheme: light;
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
     /* The sticky bar is 56px plus the breadcrumb strip. Without this, a link or
@@ -107,7 +111,7 @@
   }
 
   .input-field {
-    @apply block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/20 focus-visible:border-brand-800 transition-colors duration-150;
+    @apply block w-full px-3 py-2 bg-white border border-field-border rounded-lg text-sm text-slate-900 placeholder:text-muted-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/20 focus-visible:border-brand-800 transition-colors duration-150;
   }
 
   .card {
@@ -158,12 +162,12 @@
     line-height: var(--lh-body);
   }
   .text-caption {
-    @apply text-slate-500;
+    @apply text-muted-text;
     font-size: var(--fs-caption);
     line-height: 1.4;
   }
   .text-muted {
-    @apply text-slate-500;
+    @apply text-muted-text;
     font-size: var(--fs-caption);
     line-height: 1.4;
   }

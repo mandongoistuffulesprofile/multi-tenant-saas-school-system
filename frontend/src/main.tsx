@@ -9,7 +9,7 @@ import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import { ToastProvider } from "./components/toast/ToastProvider";
 import { installSyncHooks, registerBackgroundSync } from "./lib/sync";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
-import { bootstrapSession } from "./lib/bootstrapSession";
+import { maybeStartSessionBootstrap } from "./lib/sessionStartup";
 import { captureClientSource } from "./lib/clientSource";
 import { initWebVitals } from "./lib/webVitals";
 
@@ -21,18 +21,23 @@ registerServiceWorker();
 // network comes back — even if the user killed the tab.
 registerBackgroundSync();
 
-bootstrapSession().finally(() => {
-  ReactDOM.createRoot(document.getElementById("root")!).render(
-    <React.StrictMode>
-      <I18nextProvider i18n={i18n}>
-        <BrowserRouter>
-          <ToastProvider>
-            <ErrorBoundary>
-              <App />
-            </ErrorBoundary>
-          </ToastProvider>
-        </BrowserRouter>
-      </I18nextProvider>
-    </React.StrictMode>
-  );
-});
+// Render the public app immediately. Session bootstrap runs after first paint
+// and only on routes that need it (or when this browser has a sign-in hint),
+// so an anonymous landing visit makes no /me or /auth/refresh request.
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <I18nextProvider i18n={i18n}>
+      <BrowserRouter>
+        <ToastProvider>
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
+        </ToastProvider>
+      </BrowserRouter>
+    </I18nextProvider>
+  </React.StrictMode>,
+);
+
+window.setTimeout(() => {
+  maybeStartSessionBootstrap(window.location.pathname);
+}, 0);

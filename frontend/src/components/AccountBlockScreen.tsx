@@ -2,7 +2,6 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useAccountStatus } from "../lib/accountStatus";
 import { useAuthStore } from "../lib/authStore";
-import { api } from "../lib/api";
 import Button from "./atoms/Button";
 
 /**
@@ -22,6 +21,7 @@ export default function AccountBlockScreen() {
   const signOut = async () => {
     setLeaving(true);
     try {
+      const { api } = await import("../lib/api");
       await api.post("/auth/logout");
     } catch {
       /* the session may already be gone; leave anyway */

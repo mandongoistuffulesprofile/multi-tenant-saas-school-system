@@ -33,6 +33,12 @@ export default {
         "success-50": "#EAF0EE",
         danger: "#B91C1C",
         "danger-50": "#F6EBEB",
+        // Design-system tokens for muted text on all light surfaces and for
+        // field outlines that meet the 3:1 non-text contrast minimum.
+        "muted-text": "#5B6778",
+        "field-border": "#8792A5",
+        ink: "#0F1F2E",
+        navy: "#16283A",
         // Legacy keys retained for backwards compatibility during incremental cleanup
       },
       // System font stacks: no external font request, readable on low-end
