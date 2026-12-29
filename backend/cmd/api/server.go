@@ -30,6 +30,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/daraja"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/events"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/grading"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/holdingtank"
@@ -144,6 +145,9 @@ func Run() error {
 
 	commsService := comms.NewService(database)
 	commsHandler := comms.NewHandler(commsService)
+
+	eventsService := events.NewService(database)
+	eventsHandler := events.NewHandler(eventsService)
 
 	complianceService := compliance.NewService(database)
 	complianceHandler := compliance.NewHandler(complianceService)
@@ -768,6 +772,15 @@ func Run() error {
 		staffGroup.POST("/absences", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.RecordAbsence)
 		staffGroup.GET("/substitutions", middleware.RequireRole(middleware.RoleAdministrationStaff...), staffHandler.ListSubstitutions)
 		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.AssignSubstitution)
+	}
+
+	// Events (school events posted by admins)
+	eventsGroup := apiV1.Group("/events")
+	eventsGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		eventsGroup.GET("", middleware.RequireRole(middleware.RoleAdministrationStaff...), eventsHandler.ListEvents)
+		eventsGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), eventsHandler.CreateEvent)
+		eventsGroup.DELETE("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), eventsHandler.DeleteEvent)
 	}
 
 	// Timetable module (periods and lesson cards)
