@@ -80,7 +80,7 @@ func (t TimetablePDF) Render() []byte {
 	pdf := &pdfWriter{}
 	pdf.object("<< /Type /Catalog /Pages 2 0 R >>")
 	pdf.object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
-	pdf.object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>")
+	pdf.object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>")
 	pdf.streamObject(b.String())
 	pdf.object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
 	pdf.object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
