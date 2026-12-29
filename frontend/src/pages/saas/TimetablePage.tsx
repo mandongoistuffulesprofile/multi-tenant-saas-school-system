@@ -29,6 +29,8 @@ export default function TimetablePage() {
   const [unplaced, setUnplaced] = useState(0);
   const [unplacedDetails, setUnplacedDetails] = useState<any[]>([]);
   const [days, setDays] = useState(5);
+  const [history, setHistory] = useState<any[][]>([]);
+  const [historyIndex, setHistoryIndex] = useState(-1);
   const [viewMode, setViewMode] = useState<"class" | "teacher">("class");
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
@@ -92,13 +94,39 @@ export default function TimetablePage() {
   const generate = async () => {
     try {
       const res = await api.post<{ schedule: any[]; unplaced: number; unplaced_details?: any[] }>("/timetable/generate", {}, { params: { days } });
-      setSchedule(Array.isArray(res.data.schedule) ? res.data.schedule : []);
+      const next = Array.isArray(res.data.schedule) ? res.data.schedule : [];
+      setSchedule(next);
       setUnplaced(res.data.unplaced ?? 0);
       setUnplacedDetails(Array.isArray(res.data.unplaced_details) ? res.data.unplaced_details : []);
+      const trimmed = history.slice(0, historyIndex + 1);
+      setHistory([...trimmed, next]);
+      setHistoryIndex(trimmed.length);
       toast("Timetable generated", { type: "success" });
     } catch (err) {
       toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not generate", { type: "error" });
     }
+  };
+
+  const undo = () => {
+    if (historyIndex > 0) {
+      const idx = historyIndex - 1;
+      setHistoryIndex(idx);
+      setSchedule(history[idx]);
+    }
+  };
+  const redo = () => {
+    if (historyIndex < history.length - 1) {
+      const idx = historyIndex + 1;
+      setHistoryIndex(idx);
+      setSchedule(history[idx]);
+    }
+  };
+  const removeSlot = (i: number) => {
+    const next = schedule.filter((_, idx) => idx !== i);
+    setSchedule(next);
+    const trimmed = history.slice(0, historyIndex + 1);
+    setHistory([...trimmed, next]);
+    setHistoryIndex(trimmed.length);
   };
 
   const exportPdf = async () => {
@@ -218,11 +246,13 @@ export default function TimetablePage() {
 
       <Card>
         <h2 className="text-lg font-semibold mb-4">Generated timetable</h2>
-        <div className="flex gap-2 mb-4 items-center">
+        <div className="flex gap-2 mb-4 items-center flex-wrap">
           <label className="text-sm">Days</label>
           <input type="number" min={1} max={7} value={days} onChange={(e) => setDays(Number(e.target.value))} className="border rounded p-2 w-20" />
           <Button onClick={() => void generate()}>Generate</Button>
           <Button variant="secondary" onClick={() => void exportPdf()}>Export PDF</Button>
+          <Button variant="secondary" onClick={undo} disabled={historyIndex <= 0}>Undo</Button>
+          <Button variant="secondary" onClick={redo} disabled={historyIndex >= history.length - 1}>Redo</Button>
         </div>
         {unplaced > 0 && <p className="text-sm text-amber-600 mb-2">{unplaced} lesson(s) could not be placed.</p>}
         {unplacedDetails.length > 0 && (
@@ -234,8 +264,9 @@ export default function TimetablePage() {
         )}
         <ul className="space-y-1 text-sm">
           {schedule.map((s, i) => (
-            <li key={i}>
-              {s.day_label} P{s.period_num} {s.start_time}-{s.end_time}: {s.subject_name} {s.room ? `(${s.room})` : ""}
+            <li key={i} className="flex justify-between">
+              <span>{s.day_label} P{s.period_num} {s.start_time}-{s.end_time}: {s.subject_name} {s.room ? `(${s.room})` : ""}</span>
+              <button className="text-red-600 text-xs" onClick={() => removeSlot(i)}>Remove</button>
             </li>
           ))}
         </ul>
