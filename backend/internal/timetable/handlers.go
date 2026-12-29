@@ -1,6 +1,8 @@
 package timetable
 
 import (
+	"archive/zip"
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -809,6 +811,64 @@ func (h *Handler) ExportTimetableCSV(c *gin.Context) {
 	c.Header("Content-Type", "text/csv")
 	c.Header("Content-Disposition", `attachment; filename="timetable.csv"`)
 	c.String(http.StatusOK, b.String())
+}
+
+func (h *Handler) ExportTimetableXLSX(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	periods, err := loadPeriods(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	cards, err := loadLessonCards(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	unavail := loadTeacherUnavailability(tx, tenantID, periods)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	write := func(name, content string) {
+		w, _ := zw.Create(name)
+		_, _ = w.Write([]byte(content))
+	}
+	write("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`)
+	write("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
+	write("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Timetable" sheetId="1" r:id="rId1"/></sheets></workbook>`)
+	write("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`)
+
+	escape := func(s string) string {
+		s = strings.ReplaceAll(s, "&", "&amp;")
+		s = strings.ReplaceAll(s, "<", "&lt;")
+		s = strings.ReplaceAll(s, ">", "&gt;")
+		return s
+	}
+	var rows strings.Builder
+	rows.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+	writeRow := func(vals []string) {
+		rows.WriteString("<row>")
+		for _, v := range vals {
+			rows.WriteString(`<c t="inlineStr"><is><t>` + escape(v) + `</t></is></c>`)
+		}
+		rows.WriteString("</row>")
+	}
+	writeRow([]string{"Day", "Period", "Start", "End", "Subject", "Room"})
+	for _, s := range schedule {
+		writeRow([]string{s.DayLabel, fmt.Sprintf("%d", s.PeriodNum), s.StartTime, s.EndTime, s.SubjectName, s.Room})
+	}
+	rows.WriteString(`</sheetData></worksheet>`)
+	write("xl/worksheets/sheet1.xml", rows.String())
+	_ = zw.Close()
+
+	c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	c.Header("Content-Disposition", `attachment; filename="timetable.xlsx"`)
+	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
 }
 
 func (h *Handler) ExportTimetableICS(c *gin.Context) {

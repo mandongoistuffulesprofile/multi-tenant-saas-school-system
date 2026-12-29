@@ -251,6 +251,20 @@ export default function TimetablePage() {
     }
   };
 
+  const exportXlsx = async () => {
+    try {
+      const res = await api.get("/timetable/export.xlsx", { responseType: "blob", params: { days } });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "timetable.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not export", { type: "error" });
+    }
+  };
+
   if (state === "loading") return <ViewState state="loading" />;
   if (state === "error") return <ViewState state="error" onRetry={() => void load()} />;
 
@@ -359,6 +373,7 @@ export default function TimetablePage() {
           <input type="number" min={1} max={7} value={days} onChange={(e) => setDays(Number(e.target.value))} className="border rounded p-2 w-20" />
           <Button onClick={() => void generate()}>Generate</Button>
           <Button variant="secondary" onClick={() => void exportPdf()}>Export PDF</Button>
+          <Button variant="secondary" onClick={() => void exportXlsx()}>Export Excel</Button>
           <Button variant="secondary" onClick={undo} disabled={historyIndex <= 0}>Undo</Button>
           <Button variant="secondary" onClick={redo} disabled={historyIndex >= history.length - 1}>Redo</Button>
           <Button variant="secondary" onClick={() => window.print()}>Print</Button>
