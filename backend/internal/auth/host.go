@@ -26,6 +26,41 @@ var platformTenantSubdomains = map[string]bool{
 	"platform":     true,
 }
 
+// AdminHost reports whether host is the configured platform admin host.
+func IsAdminHost(host string) bool {
+	admin := config.AdminHost()
+	return admin != "" && hostOnly(host) == admin
+}
+
+// RequestHost returns the public host the browser used (X-Forwarded-Host first).
+func RequestHost(c *gin.Context) string { return requestHost(c) }
+
+// SchoolCodeFromHost returns the school label for a school subdomain, or "".
+func SchoolCodeFromHost(host string) string { return schoolCodeFromHost(host) }
+
+// IsLocalHostname reports whether host is local development or loopback.
+func IsLocalHostname(host string) bool { return isLocalHostname(host) }
+
+// HostLabel returns the single label below the platform domain, including
+// reserved labels such as www or admin. It returns "" for the apex, localhost
+// and deeper host names.
+func HostLabel(host string) string {
+	platform := config.PlatformDomain()
+	if platform == "" {
+		return ""
+	}
+	h := hostOnly(host)
+	suffix := "." + platform
+	if !strings.HasSuffix(h, suffix) {
+		return ""
+	}
+	label := strings.TrimSuffix(h, suffix)
+	if label == "" || strings.Contains(label, ".") {
+		return ""
+	}
+	return label
+}
+
 func hostOnly(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if h, _, err := net.SplitHostPort(host); err == nil {

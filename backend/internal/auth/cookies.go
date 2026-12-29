@@ -12,7 +12,41 @@ const (
 	AccessCookie  = "access_token"
 	RefreshCookie = "refresh_token"
 	CSRFCookie    = "csrf_token"
+
+	// Cookie names with the __Host- prefix. The prefix makes the browser
+	// refuse a cookie that has a Domain attribute or is not Secure, so one
+	// school's session can never be scoped to another school's subdomain.
+	HostAccessCookie  = "__Host-" + AccessCookie
+	HostRefreshCookie = "__Host-" + RefreshCookie
+	HostCSRFCookie    = "__Host-" + CSRFCookie
 )
+
+// sessionCookieNames chooses the cookie names and refresh path for this
+// response. Production runs on HTTPS and gets __Host- cookies with Path=/;
+// local HTTP development keeps the plain names so sign-in still works.
+func sessionCookieNames(c *gin.Context) (access, refresh, csrf, refreshPath string) {
+	if secureCookie(c) {
+		return HostAccessCookie, HostRefreshCookie, HostCSRFCookie, "/"
+	}
+	return AccessCookie, RefreshCookie, CSRFCookie, "/api/v1/auth"
+}
+
+// ReadSessionCookie reads a session cookie by its base name, accepting both
+// the __Host- prefixed name and the legacy plain name.
+func ReadSessionCookie(c *gin.Context, base string) (string, error) {
+	if v, err := c.Cookie("__Host-" + base); err == nil && v != "" {
+		return v, nil
+	}
+	return c.Cookie(base)
+}
+
+// ReadCSRFCookie returns the readable CSRF token from either cookie name.
+func ReadCSRFCookie(c *gin.Context) string {
+	if v, err := ReadSessionCookie(c, CSRFCookie); err == nil {
+		return v
+	}
+	return ""
+}
 
 // setSessionCookies writes the browser session. Access and refresh tokens are
 // HttpOnly so XSS cannot read them; the CSRF token is deliberately readable by
@@ -45,8 +79,9 @@ func (h *Handler) setSessionCookies(c *gin.Context, pair *TokenPair) {
 		refreshMaxAge = 30 * 24 * 60 * 60
 	}
 
+	accessName, refreshName, csrfName, refreshPath := sessionCookieNames(c)
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     AccessCookie,
+		Name:     accessName,
 		Value:    pair.AccessToken,
 		Path:     "/",
 		MaxAge:   accessMaxAge,
@@ -55,16 +90,16 @@ func (h *Handler) setSessionCookies(c *gin.Context, pair *TokenPair) {
 		SameSite: http.SameSiteLaxMode,
 	})
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     RefreshCookie,
+		Name:     refreshName,
 		Value:    pair.RefreshToken,
-		Path:     "/api/v1/auth",
+		Path:     refreshPath,
 		MaxAge:   refreshMaxAge,
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     CSRFCookie,
+		Name:     csrfName,
 		Value:    GenerateResetToken(),
 		Path:     "/",
 		MaxAge:   refreshMaxAge,
@@ -75,18 +110,26 @@ func (h *Handler) setSessionCookies(c *gin.Context, pair *TokenPair) {
 }
 
 func clearSessionCookies(c *gin.Context) {
-	for _, cookie := range []struct{ name, path string }{
-		{AccessCookie, "/"},
-		{RefreshCookie, "/api/v1/auth"},
-		{CSRFCookie, "/"},
+	secure := secureCookie(c)
+	for _, cookie := range []struct {
+		name, path string
+		httpOnly   bool
+	}{
+		{AccessCookie, "/", true},
+		{RefreshCookie, "/api/v1/auth", true},
+		{RefreshCookie, "/", true},
+		{CSRFCookie, "/", false},
+		{HostAccessCookie, "/", true},
+		{HostRefreshCookie, "/", true},
+		{HostCSRFCookie, "/", false},
 	} {
 		http.SetCookie(c.Writer, &http.Cookie{
 			Name:     cookie.name,
 			Value:    "",
 			Path:     cookie.path,
 			MaxAge:   -1,
-			HttpOnly: cookie.name != CSRFCookie,
-			Secure:   secureCookie(c),
+			HttpOnly: cookie.httpOnly,
+			Secure:   secure || strings.HasPrefix(cookie.name, "__Host-"),
 			SameSite: http.SameSiteLaxMode,
 		})
 	}

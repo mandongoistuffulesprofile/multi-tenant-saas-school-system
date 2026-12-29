@@ -258,7 +258,7 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 		`SELECT tm.tenant_id, s.school_name, s.subdomain, tm.role
 		  FROM tenant_memberships tm
 		  JOIN schools s ON s.tenant_id = tm.tenant_id
-		  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status = 'ACTIVE'
+		  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status IN ('ACTIVE', 'PAUSED', 'SUSPENDED')
 		    AND ($2 = '' OR s.subdomain = $2 OR tm.tenant_id = $2)
 		  ORDER BY tm.created_at`,
 		userID, tenantCode,
@@ -272,14 +272,14 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 				`SELECT DISTINCT s.status
 				   FROM tenant_memberships tm
 				   JOIN schools s ON s.tenant_id = tm.tenant_id
-				  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status <> 'ACTIVE'
+				  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status NOT IN ('ACTIVE', 'PAUSED', 'SUSPENDED')
 				    AND ($2 = '' OR s.subdomain = $2 OR tm.tenant_id = $2)`,
 				userID, tenantCode,
 			)
 			if len(suspended) > 0 {
 				c.JSON(http.StatusForbidden, gin.H{
 					"code":    "TENANT_SUSPENDED",
-					"message": "This school's account is suspended. Contact your school administrator.",
+					"message": "This school's account is closed. Contact your school administrator.",
 				})
 				return
 			}

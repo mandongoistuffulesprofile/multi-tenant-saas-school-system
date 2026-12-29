@@ -73,7 +73,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 		}
 	}
 	if req.RefreshToken == "" {
-		if cookie, err := c.Cookie(RefreshCookie); err == nil {
+		if cookie, err := ReadSessionCookie(c, RefreshCookie); err == nil {
 			req.RefreshToken = cookie
 		}
 	}
@@ -789,7 +789,7 @@ func (h *Handler) Logout(c *gin.Context) {
 
 	token := req.RefreshToken
 	if token == "" {
-		if cookie, err := c.Cookie(RefreshCookie); err == nil {
+		if cookie, err := ReadSessionCookie(c, RefreshCookie); err == nil {
 			token = cookie
 		}
 	}

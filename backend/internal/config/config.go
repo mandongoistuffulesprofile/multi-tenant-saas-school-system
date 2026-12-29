@@ -63,9 +63,9 @@ func Load() (*Config, error) {
 		BillingContactEmail: env("BILLING_CONTACT_EMAIL", "support@shuleyetu.local"),
 		BillingContactPhone: env("BILLING_CONTACT_PHONE", ""),
 		AccessTTL:           envDuration("ACCESS_TTL", 15*time.Minute),
-		RefreshTTL:          envDuration("REFRESH_TTL", 30*24*time.Hour),
+		RefreshTTL:          envDuration("REFRESH_TTL", 8*time.Hour),
 		RefreshIdleTTL:      envDuration("REFRESH_IDLE_TTL", 60*time.Minute),
-		RefreshAbsoluteTTL:  envDuration("REFRESH_ABSOLUTE_TTL", 30*24*time.Hour),
+		RefreshAbsoluteTTL:  envDuration("REFRESH_ABSOLUTE_TTL", 8*time.Hour),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -128,6 +128,19 @@ func PlatformDomain() string {
 		}
 	}
 	return platformDomainFromHost(os.Getenv("DOMAIN"))
+}
+
+// AdminHost returns the host that serves the platform admin console.
+// ADMIN_HOST wins; otherwise it is admin.<PlatformDomain>. An empty value
+// means no separate admin host is configured (local development and tests).
+func AdminHost() string {
+	if v := normalizeDomain(os.Getenv("ADMIN_HOST")); v != "" {
+		return v
+	}
+	if d := PlatformDomain(); d != "" {
+		return "admin." + d
+	}
+	return ""
 }
 
 func normalizeDomain(raw string) string {

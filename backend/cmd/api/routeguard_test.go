@@ -33,6 +33,7 @@ var publicRoutes = map[string]string{
 	"GET /metrics":      "Prometheus scrape; the handler checks METRICS_TOKEN",
 
 	"GET /school-host":             "resolves a school subdomain before the sign-in screen is shown",
+	"GET /school-host/manifest":    "per-school web app manifest for Android and iPhone install",
 	"POST /login":                  "sign-in runs before a session exists",
 	"POST /otp/request":            "sign-in step",
 	"POST /otp/verify":             "sign-in step",

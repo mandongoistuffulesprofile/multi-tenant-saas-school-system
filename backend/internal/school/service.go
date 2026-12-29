@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -36,6 +37,7 @@ type GetSchoolResponse struct {
 	DefaultLocale    string  `json:"default_locale"`
 	HostsJunior      bool    `json:"hosts_junior"`
 	LicenseTier      string  `json:"license_tier"`
+	PrimaryColor     string  `json:"primary_color"`
 	Status           string  `json:"status"`
 	CreatedAt        string  `json:"created_at"`
 	UpdatedAt        string  `json:"updated_at"`
@@ -98,6 +100,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 	var defaultLocale string
 	var hostsJunior bool
 	var licenseTier string
+	var primaryColor string
 	var status string
 	var createdAt string
 	var updatedAt string
@@ -108,7 +111,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 	err := q.QueryRow(
 		`SELECT tenant_id, school_name, subdomain, knec_code, kemis_code, school_type,
 			funding_mode, county, sub_county, address, logo_ref, stamp_ref,
-			head_signature_ref, default_locale, hosts_junior, license_tier, status,
+			head_signature_ref, default_locale, hosts_junior, license_tier, primary_color, status,
 			created_at, updated_at, is_demo, nemis_code,
 			moe_registration_number, zone_ward, kra_pin, mpesa_account_format, school_motto
 		 FROM schools WHERE tenant_id = $1`,
@@ -117,7 +120,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 		&tid, &schoolName, &subdomain, &knecCode, &kemisCode,
 		&schoolType, &fundingMode, &county, &subCounty, &address,
 		&logoRef, &stampRef, &headSignatureRef, &defaultLocale, &hostsJunior,
-		&licenseTier, &status, &createdAt, &updatedAt,
+		&licenseTier, &primaryColor, &status, &createdAt, &updatedAt,
 		&isDemo, &nisCode,
 		&moeRegNo, &zoneWard, &kraPin, &mpesaFormat, &motto,
 	)
@@ -142,6 +145,7 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 		DefaultLocale:         defaultLocale,
 		HostsJunior:           hostsJunior,
 		LicenseTier:           licenseTier,
+		PrimaryColor:          primaryColor,
 		Status:                status,
 		CreatedAt:             createdAt,
 		UpdatedAt:             updatedAt,
@@ -157,7 +161,6 @@ func (s *Service) GetSchool(ctx context.Context, tenantID string) (*GetSchoolRes
 
 var updatableSchoolFields = map[string]struct{}{
 	"school_name":             {},
-	"subdomain":               {},
 	"school_type":             {},
 	"funding_mode":            {},
 	"county":                  {},
@@ -168,9 +171,6 @@ var updatableSchoolFields = map[string]struct{}{
 	"head_signature_ref":      {},
 	"default_locale":          {},
 	"hosts_junior":            {},
-	"license_tier":            {},
-	"status":                  {},
-	"is_demo":                 {},
 	"nemis_code":              {},
 	"knec_code":               {},
 	"kemis_code":              {},
@@ -179,6 +179,7 @@ var updatableSchoolFields = map[string]struct{}{
 	"kra_pin":                 {},
 	"mpesa_account_format":    {},
 	"school_motto":            {},
+	"primary_color":           {},
 }
 
 // normalizeNEMIS trims, uppercases and strips spaces so the partial unique
@@ -218,16 +219,16 @@ func (s *Service) UpdateSchool(ctx context.Context, tenantID string, updates map
 	args = append(args, tenantID)
 
 	query := fmt.Sprintf(
-		`UPDATE schools SET %s WHERE tenant_id = $%d RETURNING tenant_id, school_name, subdomain, school_type, funding_mode, status, is_demo, nemis_code`,
+		`UPDATE schools SET %s WHERE tenant_id = $%d RETURNING tenant_id, school_name, subdomain, school_type, funding_mode, status, is_demo, nemis_code, primary_color`,
 		strings.Join(setParts, ", "), argIndex,
 	)
 
-	var tid, schoolName, subdomain, schoolType, fundingMode, status string
+	var tid, schoolName, subdomain, schoolType, fundingMode, status, primaryColor string
 	var isDemo bool
 	var nemisCode sql.NullString
 	err := q.QueryRow(query, args...).Scan(
 		&tid, &schoolName, &subdomain, &schoolType, &fundingMode, &status,
-		&isDemo, &nemisCode,
+		&isDemo, &nemisCode, &primaryColor,
 	)
 	if err != nil {
 		// NEMIS uniqueness is enforced by a partial index; surface it as a
@@ -240,14 +241,15 @@ func (s *Service) UpdateSchool(ctx context.Context, tenantID string, updates map
 	}
 
 	return &GetSchoolResponse{
-		TenantID:    tid,
-		SchoolName:  schoolName,
-		Subdomain:   subdomain,
-		SchoolType:  schoolType,
-		FundingMode: fundingMode,
-		Status:      status,
-		IsDemo:      isDemo,
-		NEMISCode:   nullStringPtr(nemisCode),
+		TenantID:     tid,
+		SchoolName:   schoolName,
+		Subdomain:    subdomain,
+		SchoolType:   schoolType,
+		FundingMode:  fundingMode,
+		Status:       status,
+		PrimaryColor: primaryColor,
+		IsDemo:       isDemo,
+		NEMISCode:    nullStringPtr(nemisCode),
 	}, nil
 }
 
@@ -442,8 +444,70 @@ func (h *Handler) GetSchool(c *gin.Context) {
 // characters leaves room for that while blocking very large payloads.
 const maxBrandingDataURLLen = 700000
 
+// validHexColor accepts only #RRGGBB. Named colours and short forms are
+// rejected so the stored value is always safe to put in CSS and the manifest.
+func validHexColor(value string) bool {
+	if len(value) != 7 || value[0] != '#' {
+		return false
+	}
+	for i := 1; i < len(value); i++ {
+		c := value[i]
+		if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func hexChannel(value byte) float64 {
+	switch {
+	case value >= '0' && value <= '9':
+		return float64(value - '0')
+	case value >= 'a' && value <= 'f':
+		return float64(value-'a') + 10
+	case value >= 'A' && value <= 'F':
+		return float64(value-'A') + 10
+	}
+	return 0
+}
+
+// relativeLuminance follows WCAG 2.1 for an sRGB hex colour.
+func relativeLuminance(hex string) float64 {
+	parse := func(offset int) float64 {
+		v := hexChannel(hex[offset])*16 + hexChannel(hex[offset+1])
+		s := v / 255
+		if s <= 0.03928 {
+			return s / 12.92
+		}
+		return math.Pow((s+0.055)/1.055, 2.4)
+	}
+	return 0.2126*parse(1) + 0.7152*parse(3) + 0.0722*parse(5)
+}
+
+// contrastWithWhite returns the WCAG contrast ratio between a hex colour and
+// white. A pale brand colour fails here because white button text becomes
+// unreadable.
+func contrastWithWhite(hex string) float64 {
+	return 1.05 / (relativeLuminance(hex) + 0.05)
+}
+
 func validateBrandingUpdates(updates map[string]interface{}) []validation.FieldError {
 	var errs []validation.FieldError
+	if raw, ok := updates["primary_color"]; ok && raw != nil {
+		text, isString := raw.(string)
+		if !isString || !validHexColor(text) {
+			errs = append(errs, validation.FieldError{
+				Field: "primary_color", Code: "INVALID_VALUE",
+				Message: "primary_color must be a six-digit hex colour such as #16283A",
+			})
+		} else if contrastWithWhite(text) < 4.5 {
+			errs = append(errs, validation.FieldError{
+				Field: "primary_color", Code: "TOO_LIGHT",
+				Message: "Choose a darker primary colour: it needs at least 4.5:1 contrast with white so buttons and links stay readable.",
+			})
+		}
+	}
 	for _, field := range []string{"logo_ref", "stamp_ref", "head_signature_ref"} {
 		value, ok := updates[field]
 		if !ok || value == nil {
@@ -471,6 +535,17 @@ func (h *Handler) UpdateSchool(c *gin.Context) {
 	if errs := validation.BindJSON(c, &updates); errs != nil {
 		validation.BadRequest(c, "Invalid request", errs)
 		return
+	}
+	// Status and plan are platform-admin controls. A school must not be able to
+	// unpause itself or change its own tier through the school profile form.
+	for _, field := range []string{"status", "license_tier", "subdomain", "is_demo"} {
+		if _, ok := updates[field]; ok {
+			c.JSON(http.StatusForbidden, gin.H{
+				"code":    "ADMIN_ONLY_FIELD",
+				"message": "Only a platform administrator can change a school's status, plan or address.",
+			})
+			return
+		}
 	}
 	if errs := validateBrandingUpdates(updates); len(errs) > 0 {
 		validation.BadRequest(c, "Invalid request", errs)

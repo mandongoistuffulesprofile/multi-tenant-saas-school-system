@@ -24,6 +24,17 @@ func (h *Handler) UpdateSubscription(c *gin.Context) {
 	}
 	status := strings.ToUpper(strings.TrimSpace(req.Status))
 
+	var tenantID, oldPlan, oldStatus string
+	_ = h.q(c).QueryRow(
+		`SELECT s.tenant_id, COALESCE(p.plan_code, ''), COALESCE(s.status, '')
+		   FROM subscriptions s JOIN plans p ON p.plan_id = s.plan_id
+		  WHERE s.subscription_id = $1`, subscriptionID,
+	).Scan(&tenantID, &oldPlan, &oldStatus)
+	var newPlan string
+	if strings.TrimSpace(req.PlanID) != "" {
+		_ = h.q(c).QueryRow(`SELECT COALESCE(plan_code, '') FROM plans WHERE plan_id::text = $1`, strings.TrimSpace(req.PlanID)).Scan(&newPlan)
+	}
+
 	result, err := h.q(c).Exec(
 		`UPDATE subscriptions
 		    SET plan_id = COALESCE(NULLIF($2, '')::uuid, plan_id),
@@ -39,6 +50,21 @@ func (h *Handler) UpdateSubscription(c *gin.Context) {
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		validation.NotFound(c, "Subscription not found")
 		return
+	}
+	if tenantID != "" {
+		nextStatus := status
+		if nextStatus == "" {
+			nextStatus = oldStatus
+		}
+		nextPlan := newPlan
+		if nextPlan == "" {
+			nextPlan = oldPlan
+		}
+		h.auditPlatform(c, tenantID, "PLATFORM_SUBSCRIPTION_CHANGED", map[string]any{
+			"subscription_id": subscriptionID,
+			"from_plan":       oldPlan, "to_plan": nextPlan,
+			"from_status": oldStatus, "to_status": nextStatus,
+		})
 	}
 	// Reactivating a lapsed plan has to start a new period here. Leaving the old
 	// end date in place meant the sweep suspended the school again on its next

@@ -152,6 +152,9 @@ func Run() error {
 
 	platformService := platform.NewService(database, jwtManager)
 	platformService.SetBillingContact(cfg.BillingContactEmail, cfg.BillingContactPhone)
+	platformService.SetStatusInvalidator(func(tenantID string) {
+		middleware.InvalidateTenantStatus(redisClient.Client, tenantID)
+	})
 	platformHandler := platform.NewHandler(platformService)
 
 	financeService := finance.NewService(database)
@@ -602,6 +605,7 @@ func Run() error {
 			return c.ClientIP()
 		}))
 		authGroup.GET("/school-host", authHandler.SchoolHost)
+		authGroup.GET("/school-host/manifest", authHandler.SchoolManifest)
 		authGroup.POST("/login", authHandler.Login)
 		authGroup.POST("/otp/request", authHandler.RequestOTP)
 		authGroup.POST("/otp/verify", authHandler.VerifyOTP)
@@ -1098,7 +1102,7 @@ func Run() error {
 
 	// Platform routes (M13, M15) — tenant-scoped billing and usage
 	platformGroup := apiV1.Group("/platform")
-	platformGroup.Use(middleware.RequireAuthGin(jwtManager))
+	platformGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireAdminHost())
 	{
 		platformGroup.GET("/plans", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListPlans)
 		platformGroup.GET("/subscriptions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListSubscriptions)
