@@ -4,12 +4,7 @@ import { ArrowRight, GraduationCap, HeartHandshake, ShieldCheck, Users } from "l
 import { api } from "../lib/api";
 import { platformDomain, schoolHost } from "../lib/platformDomain";
 import { getActiveTenantSubdomain } from "../utils/tenantResolver";
-
-interface SchoolHostInfo {
-  school_name: string;
-  subdomain: string;
-  status: string;
-}
+import { applySchoolBranding, type SchoolHostInfo } from "../lib/schoolBranding";
 
 function prettyNameFromSlug(slug: string): string {
   return slug
@@ -38,6 +33,7 @@ export default function SchoolCoverPage() {
         const data = res.data;
         if (data && typeof data.school_name === "string") {
           setSchool(data);
+          applySchoolBranding(data);
         } else {
           setFailed(true);
         }
@@ -52,6 +48,9 @@ export default function SchoolCoverPage() {
 
   const schoolName = school?.school_name || (slug ? prettyNameFromSlug(slug) : "School portal");
   const host = schoolHost(school?.subdomain || slug);
+  const logo = school?.logo_url || school?.logo_ref || "";
+  const safeLogo = /^(data:image\/|https?:\/\/|\/)/i.test(logo) ? logo : "/icons/icon.svg";
+  const paused = Boolean(school?.read_only) || ["PAUSED", "SUSPENDED"].includes((school?.status || "").toUpperCase());
 
   useEffect(() => {
     if (!schoolName) return;
@@ -67,10 +66,11 @@ export default function SchoolCoverPage() {
 
   return (
     <div className="min-h-screen bg-brand-900 text-white flex flex-col">
+      <div aria-hidden="true" className="h-1.5 w-full" style={{ backgroundColor: "var(--school-primary)" }} />
       <header className="mx-auto w-full max-w-5xl px-5 py-5 flex items-center justify-between gap-4">
         <Link to="/" className="inline-flex items-center gap-2.5">
-          <img src="/icons/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="font-display text-lg font-bold tracking-tight">Termly</span>
+          <img src={safeLogo} alt="" className="h-8 w-8 rounded-lg object-cover bg-white" />
+          <span className="font-display text-lg font-bold tracking-tight">{schoolName}</span>
         </Link>
         <span className="font-mono text-xs text-brand-100/70 truncate">{host}</span>
       </header>
@@ -84,6 +84,11 @@ export default function SchoolCoverPage() {
           <h1 className="mt-4 font-display text-3xl sm:text-5xl font-bold tracking-tight">
             {schoolName}
           </h1>
+          {paused && (
+            <p role="status" className="mt-4 rounded-lg border border-amber-300/50 bg-amber-300/15 px-4 py-3 text-sm text-amber-100">
+              This school is paused. You can sign in, view and export records, but changes are turned off.
+            </p>
+          )}
           <p className="mt-4 text-base sm:text-lg text-brand-100/85">
             Welcome to the {schoolName} school portal. Staff and parents sign in with the account
             their school office gave them.

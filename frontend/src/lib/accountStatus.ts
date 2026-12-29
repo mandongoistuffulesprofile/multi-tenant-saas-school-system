@@ -58,18 +58,27 @@ export function accountBlockFromError(error: unknown): AccountBlock | null {
 
 interface AccountStatusState {
   block: AccountBlock | null;
+  readOnly: boolean;
   setBlock: (block: AccountBlock) => void;
   clearBlock: () => void;
+  setReadOnly: (readOnly: boolean) => void;
 }
 
 export const useAccountStatus = create<AccountStatusState>((set) => ({
   block: null,
+  readOnly: false,
   setBlock: (block) => set({ block }),
   clearBlock: () => set({ block: null }),
+  setReadOnly: (readOnly) => set({ readOnly }),
 }));
 
-/** Records a block from an API error. Safe to call for every error. */
+/** Records a block or paused notice from an API error. Safe to call for every error. */
 export function noteApiError(error: unknown): void {
+  const response = (error as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+  if (response?.status === 403 && String(response?.data?.code ?? "").toUpperCase() === "TENANT_PAUSED") {
+    useAccountStatus.getState().setReadOnly(true);
+    return;
+  }
   const block = accountBlockFromError(error);
   if (block) useAccountStatus.getState().setBlock(block);
 }

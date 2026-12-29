@@ -173,6 +173,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
           <aside
             ref={drawerRef}
             id="parent-drawer"
+            style={{ backgroundColor: "var(--school-primary)" }}
             role="dialog"
             aria-modal="true"
             aria-label="Parent portal navigation"

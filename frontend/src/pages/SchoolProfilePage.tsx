@@ -70,6 +70,7 @@ export default function SchoolProfilePage() {
       kra_pin: data?.kra_pin ?? "",
       mpesa_account_format: data?.mpesa_account_format ?? "STUDENT_ADM_NO",
       school_motto: data?.school_motto ?? "",
+      primary_color: data?.primary_color ?? "#16283A",
     });
     setLogoPreview(data?.logo_ref ?? null);
     setStampPreview(data?.stamp_ref ?? null);
@@ -118,7 +119,8 @@ export default function SchoolProfilePage() {
         type: "success",
       });
     } catch (err: any) {
-      toast(err?.response?.data?.message || t("school_profile_page.save_failed"), { type: "error" });
+      const detail = err?.response?.data?.errors?.[0]?.message || err?.response?.data?.error?.details?.[0]?.message;
+      toast(detail || err?.response?.data?.message || t("school_profile_page.save_failed"), { type: "error" });
     } finally {
       setSavingIdentity(false);
     }
@@ -463,6 +465,42 @@ export default function SchoolProfilePage() {
                   <option value="en">English (Kenya)</option>
                   <option value="sw">Kiswahili</option>
                 </select>
+              </FormField>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200">
+              <FormField
+                label="Brand colour"
+                helper="One primary colour for your school pages and app icon theme. Choose a dark colour with at least 4.5:1 contrast with white; pale colours are rejected."
+              >
+                <div className="flex items-center gap-3">
+                  <input
+                    type="color"
+                    aria-label="Brand colour picker"
+                    value={/^#[0-9a-fA-F]{6}$/.test(form.primary_color || "") ? form.primary_color : "#16283A"}
+                    onChange={(e) => setForm((f) => ({ ...f, primary_color: e.target.value.toUpperCase() }))}
+                    className="h-10 w-14 cursor-pointer rounded border border-slate-300 bg-white p-1"
+                  />
+                  <input
+                    type="text"
+                    className="input-field max-w-[10rem] font-mono"
+                    value={form.primary_color ?? "#16283A"}
+                    onChange={(e) => setForm((f) => ({ ...f, primary_color: e.target.value }))}
+                    placeholder="#16283A"
+                    maxLength={7}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold text-white"
+                    style={{
+                      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(form.primary_color || "")
+                        ? form.primary_color
+                        : "#16283A",
+                    }}
+                  >
+                    Preview
+                  </span>
+                </div>
               </FormField>
             </div>
 

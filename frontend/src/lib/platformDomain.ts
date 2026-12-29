@@ -7,6 +7,19 @@ const PLATFORM_DOMAIN =
 
 export const platformDomain = PLATFORM_DOMAIN;
 
+/** The separate host that serves the platform admin console. */
+export const adminHost =
+  (import.meta.env.VITE_ADMIN_HOST as string | undefined)?.trim().toLowerCase() || `admin.${PLATFORM_DOMAIN}`;
+
+export function isAdminHost(hostname: string = typeof window === "undefined" ? "" : window.location.hostname): boolean {
+  return hostname.trim().toLowerCase() === adminHost;
+}
+
+export function isLocalHostname(hostname: string = typeof window === "undefined" ? "" : window.location.hostname): boolean {
+  const host = hostname.trim().toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+}
+
 /** The host a school signs in at: "<subdomain>.<platform domain>". */
 export function schoolHost(subdomain?: string | null): string {
   const label = (subdomain || "").trim().toLowerCase();

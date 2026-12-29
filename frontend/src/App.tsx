@@ -4,8 +4,10 @@ import { onInstallPromptReady, requestInstall, watchInstallPrompt } from "./lib/
 const PublicSealedDocument = lazy(() =>
   import("./features/sealed/PublicSealedDocument").then((m) => ({ default: m.PublicSealedDocument })),
 );
-import { getActiveTenantSubdomain, getSchoolHostLabel } from "./utils/tenantResolver";
-import { platformDomain } from "./lib/platformDomain";
+import { getActiveTenantSubdomain, getSchoolHostLabel, isReservedNonAdminHost } from "./utils/tenantResolver";
+import { adminHost, isAdminHost, isLocalHostname, platformDomain } from "./lib/platformDomain";
+import { useAccountStatus } from "./lib/accountStatus";
+import { applySchoolBranding, type SchoolHostInfo } from "./lib/schoolBranding";
 import { maybeStartSessionBootstrap } from "./lib/sessionStartup";
 import { siteContact } from "./lib/siteContact";
 
@@ -230,6 +232,7 @@ function RootRoute() {
   const userId = useAuthStore((state) => state.userId);
   const [schoolLabel] = useState(() => getActiveTenantSubdomain());
   if (userId) return <HomeRedirect />;
+  if (isAdminHost()) return <Navigate to="/login" replace />;
   if (schoolLabel) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-brand-900" aria-hidden="true" />}>
@@ -254,16 +257,19 @@ const PARENT_ROLES: string[] = [Role.Parent, Role.Guardian];
 // instead of a login screen for a school that does not exist.
 function SchoolHostGate({ children }: { children: React.ReactNode }) {
   const [hostedSchool] = useState(() => getSchoolHostLabel());
+  const [reservedHost] = useState(() => isReservedNonAdminHost());
   const [state, setState] = useState<"ok" | "checking" | "not_found" | "suspended" | "error">(
-    hostedSchool ? "checking" : "ok",
+    reservedHost ? "not_found" : hostedSchool ? "checking" : "ok",
   );
 
   useEffect(() => {
-    if (!hostedSchool) return;
+    if (reservedHost || !hostedSchool) return;
     let alive = true;
     import("./lib/api")
-      .then(({ api }) => api.get("/auth/school-host"))
-      .then(() => {
+      .then(({ api }) => api.get<SchoolHostInfo>("/auth/school-host"))
+      .then((res) => {
+        applySchoolBranding(res.data);
+        useAccountStatus.getState().setReadOnly(Boolean(res.data?.read_only));
         if (alive) setState("ok");
       })
       .catch((err: any) => {
@@ -276,7 +282,7 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [hostedSchool]);
+  }, [hostedSchool, reservedHost]);
 
   if (state === "ok") return <>{children}</>;
   if (state === "checking") {
@@ -329,6 +335,39 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+function PausedNotice() {
+  const readOnly = useAccountStatus((state) => state.readOnly);
+  if (!readOnly) return null;
+  return (
+    <div
+      role="status"
+      className="fixed left-0 right-0 top-0 z-[90] border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm font-medium text-amber-900"
+    >
+      This school is paused. You can view and export records, but changes are turned off. Contact your school
+      administrator.
+    </div>
+  );
+}
+
+// Platform admin lives on its own host. Opening a platform path on a school or
+// the landing host asks the operator to use the admin address instead.
+function AdminHostGate({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  if (isAdminHost() || isLocalHostname()) return <>{children}</>;
+  const target = `https://${adminHost}${location.pathname}${location.search}`;
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3 shadow-card">
+        <h1 className="text-xl font-semibold text-brand-800">Platform admin is on {adminHost}</h1>
+        <p className="text-sm text-slate-600">School and landing hosts cannot change a school's status or plan.</p>
+        <a className="btn-primary inline-flex" href={target}>
+          Open {adminHost}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const canInstall = useInstallPrompt();
   const location = useLocation();
@@ -343,6 +382,7 @@ export default function App() {
     <>
 
       <AccountBlockScreen />
+      <PausedNotice />
       <PWAInstallCard canInstall={canInstall} onInstallRequest={requestInstall} />
       <PWAUpdateBanner />
       <PWAOfflineSyncBanner />
@@ -494,11 +534,13 @@ export default function App() {
           <Route
             element={guard(
               SAAS_ROLES,
-              <Suspense fallback={layoutFallback}>
-                <SaaSLayout>
-                  <Outlet />
-                </SaaSLayout>
-              </Suspense>,
+              <AdminHostGate>
+                <Suspense fallback={layoutFallback}>
+                  <SaaSLayout>
+                    <Outlet />
+                  </SaaSLayout>
+                </Suspense>
+              </AdminHostGate>,
             )}
           >
             <Route path="/saas-admin" element={<Navigate to="/platform/operations" replace />} />

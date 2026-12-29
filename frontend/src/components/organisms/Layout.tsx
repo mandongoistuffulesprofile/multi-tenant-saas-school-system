@@ -712,6 +712,7 @@ export default function Layout({ children }: LayoutProps) {
         )}
         <aside
           id="primary-navigation"
+          style={{ backgroundColor: "var(--school-primary)" }}
           className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-brand-800 border-r border-brand-900/40 text-slate-100 transform transition-transform duration-200 ease-out print:hidden ${
             collapsed ? "-translate-x-full" : "translate-x-0"
           } lg:relative lg:translate-x-0`}

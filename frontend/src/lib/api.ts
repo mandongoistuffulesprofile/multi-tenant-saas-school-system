@@ -19,11 +19,18 @@ export const api = axios.create({
 // the school-scoped read-only token while the browser still holds the platform
 // admin's HttpOnly cookies. Ending the support session must use those cookies,
 // not the impersonation bearer token, which is not allowed on platform routes.
+function readCookie(name: string): string | undefined {
+  const prefix = `${name}=`;
+  const row = document.cookie.split("; ").find((item) => item.startsWith(prefix));
+  return row ? decodeURIComponent(row.slice(prefix.length)) : undefined;
+}
+
+function readCsrfToken(): string | undefined {
+  return readCookie("csrf_token") || readCookie("__Host-csrf_token");
+}
+
 export async function postWithSessionCookie(url: string) {
-  const csrf = document.cookie
-    .split("; ")
-    .find((row) => row.startsWith("csrf_token="))
-    ?.split("=")[1];
+  const csrf = readCsrfToken();
   return axios.post(`${API_BASE}${url}`, {}, {
     withCredentials: true,
     headers: {
@@ -124,10 +131,7 @@ api.interceptors.request.use((config) => {
     config.method &&
     !["get", "head", "options"].includes(config.method.toLowerCase())
   ) {
-    const token = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("csrf_token="))
-      ?.split("=")[1];
+    const token = readCsrfToken();
     if (token) {
       config.headers["X-CSRF-Token"] = token;
     }

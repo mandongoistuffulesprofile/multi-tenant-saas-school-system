@@ -37,7 +37,13 @@ export function hasSessionHint(): boolean {
     if (localStorage.getItem("skulapp_session_v1")) return true;
     return document.cookie
       .split("; ")
-      .some((row) => row.startsWith("csrf_token=") || row.startsWith("access_token="));
+      .some(
+        (row) =>
+          row.startsWith("csrf_token=") ||
+          row.startsWith("__Host-csrf_token=") ||
+          row.startsWith("access_token=") ||
+          row.startsWith("__Host-access_token="),
+      );
   } catch {
     return false;
   }

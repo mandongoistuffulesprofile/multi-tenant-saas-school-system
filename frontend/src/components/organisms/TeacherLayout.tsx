@@ -197,6 +197,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
           <aside
             ref={drawerRef}
             id="teacher-drawer"
+            style={{ backgroundColor: "var(--school-primary)" }}
             role="dialog"
             aria-modal="true"
             aria-label="Teacher workspace navigation"

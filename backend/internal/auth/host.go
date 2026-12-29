@@ -11,12 +11,13 @@ import (
 // reservedHostLabels are platform service names, never school codes. Keep this
 // list in sync with frontend/src/utils/tenantResolver.ts.
 var reservedHostLabels = map[string]bool{
-	"www":      true,
-	"app":      true,
-	"api":      true,
-	"admin":    true,
-	"platform": true,
-	"static":   true,
+	"www":          true,
+	"app":          true,
+	"api":          true,
+	"admin":        true,
+	"platform":     true,
+	"static":       true,
+	"platform-ops": true,
 }
 
 // platformTenantSubdomains are the internal tenants that belong to the platform

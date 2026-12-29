@@ -23,6 +23,7 @@ func TestSchoolCodeFromHost(t *testing.T) {
 		{"admin.termly.co.ke", ""},
 		{"platform.termly.co.ke", ""},
 		{"static.termly.co.ke", ""},
+		{"platform-ops.termly.co.ke", ""},
 		{"termly.co.ke", ""},
 		{"a.mandongoi.termly.co.ke", ""},
 		{"mandongoi.other.example", ""},

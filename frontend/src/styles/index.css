@@ -5,6 +5,8 @@
 @layer base {
   :root {
     --brand-900: #0F1F2E;
+    /* Per-school primary colour; the default matches brand-800. */
+    --school-primary: #16283A;
     --brand-800: #16283A;
     --brand-700: #1D3550;
     /* Keep these equal to theme.extend.colors.brand / accent in tailwind.config.js. */
