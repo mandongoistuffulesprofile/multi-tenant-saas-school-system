@@ -783,6 +783,8 @@ func Run() error {
 		timetableGroup.GET("/export", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetable)
 		timetableGroup.POST("/export", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.ExportTimetable)
 		timetableGroup.GET("/pdf", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetable)
+		timetableGroup.GET("/export.csv", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetableCSV)
+		timetableGroup.GET("/export.ics", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetableICS)
 		timetableGroup.GET("/timetables", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListGeneratedTimetables)
 		timetableGroup.POST("/timetables", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreateGeneratedTimetable)
 		timetableGroup.GET("/timetables/:id", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.GetGeneratedTimetable)

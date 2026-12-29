@@ -3,8 +3,11 @@ package timetable
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"sort"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -694,6 +697,98 @@ func (h *Handler) DeleteGeneratedTimetable(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"deleted": true})
+}
+
+func (h *Handler) ExportTimetableCSV(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	periods, err := loadPeriods(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	cards, err := loadLessonCards(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	schedule, _ := generateSchedule(periods, cards)
+	var b strings.Builder
+	b.WriteString("Day,Period,Start,End,Subject,Room\n")
+	for _, s := range schedule {
+		b.WriteString(fmt.Sprintf("%s,%d,%s,%s,%s,%s\n", s.DayLabel, s.PeriodNum, s.StartTime, s.EndTime, csvEscape(s.SubjectName), csvEscape(s.Room)))
+	}
+	c.Header("Content-Type", "text/csv")
+	c.Header("Content-Disposition", `attachment; filename="timetable.csv"`)
+	c.String(http.StatusOK, b.String())
+}
+
+func (h *Handler) ExportTimetableICS(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	periods, err := loadPeriods(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	cards, err := loadLessonCards(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	schedule, _ := generateSchedule(periods, cards)
+	// base Monday
+	base := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+	var b strings.Builder
+	b.WriteString("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Termly//Timetable//EN\r\n")
+	for i, s := range schedule {
+		dayOffset := s.Day
+		// parse start/end times
+		startH, startM := parseTime(s.StartTime)
+		endH, endM := parseTime(s.EndTime)
+		start := base.AddDate(0, 0, dayOffset).Add(time.Duration(startH)*time.Hour + time.Duration(startM)*time.Minute)
+		end := base.AddDate(0, 0, dayOffset).Add(time.Duration(endH)*time.Hour + time.Duration(endM)*time.Minute)
+		b.WriteString("BEGIN:VEVENT\r\n")
+		fmt.Fprintf(&b, "UID:%d@termly\r\n", i)
+		fmt.Fprintf(&b, "DTSTART:%s\r\n", start.UTC().Format("20060102T150405Z"))
+		fmt.Fprintf(&b, "DTEND:%s\r\n", end.UTC().Format("20060102T150405Z"))
+		fmt.Fprintf(&b, "SUMMARY:%s\r\n", icsEscape(s.SubjectName))
+		b.WriteString("END:VEVENT\r\n")
+	}
+	b.WriteString("END:VCALENDAR\r\n")
+	c.Header("Content-Type", "text/calendar")
+	c.Header("Content-Disposition", `attachment; filename="timetable.ics"`)
+	c.String(http.StatusOK, b.String())
+}
+
+func csvEscape(v string) string {
+	if strings.ContainsAny(v, ",\"\n") {
+		return "\"" + strings.ReplaceAll(v, "\"", "\"\"") + "\""
+	}
+	return v
+}
+
+func parseTime(v string) (int, int) {
+	if len(v) < 5 {
+		return 0, 0
+	}
+	var h, m int
+	fmt.Sscanf(v, "%d:%d", &h, &m)
+	return h, m
+}
+
+func icsEscape(v string) string {
+	v = strings.ReplaceAll(v, "\\", "\\\\")
+	v = strings.ReplaceAll(v, ";", "\\;")
+	v = strings.ReplaceAll(v, ",", "\\,")
+	v = strings.ReplaceAll(v, "\n", "\\n")
+	return v
 }
 
 // avoid unused import
