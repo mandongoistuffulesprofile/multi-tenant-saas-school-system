@@ -1421,6 +1421,49 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section id="timetable" className="bg-white py-12 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <Eyebrow>Timetable</Eyebrow>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
+                Build perfect timetables in seconds.
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
+                Configure periods, add lesson cards, and generate a conflict-free schedule. Export a colour-coded PDF that uses your school branding.
+              </p>
+            </Reveal>
+            <Reveal className="mx-auto mt-9 max-w-3xl rounded-2xl border border-slate-200 bg-brand-50 p-5 sm:p-8">
+              <ul className="grid gap-3 sm:grid-cols-2 text-sm leading-relaxed text-slate-700 sm:text-base">
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span>8-period day with custom breaks</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span>Lesson cards: subject, teacher, class, frequency</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span>Constraint toggles (no labs after 2 pm, teacher availability)</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                  <span>PDF export with your school logo and colours</span>
+                </li>
+              </ul>
+              <div className="mt-6 text-center">
+                <a
+                  href="#demo"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+                >
+                  Try it in a demo
+                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
         <InstallSection />
 
         <section id="demo" className="bg-white pb-12 pt-12 sm:pb-24 sm:pt-24">
