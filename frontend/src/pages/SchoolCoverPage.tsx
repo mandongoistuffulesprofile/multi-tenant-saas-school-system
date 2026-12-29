@@ -119,6 +119,9 @@ export default function SchoolCoverPage() {
             <Link to="/login" className="mt-4 inline-flex text-sm font-semibold text-accent-400 hover:underline">
               Staff sign in
             </Link>
+            <Link to="/events/public" className="mt-4 inline-flex text-sm font-semibold text-accent-400 hover:underline">
+              View school events
+            </Link>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/5 p-5">
             <HeartHandshake className="h-5 w-5 text-accent-400" aria-hidden="true" />
