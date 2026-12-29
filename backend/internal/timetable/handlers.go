@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"sort"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -207,6 +208,289 @@ func (h *Handler) CreateLessonCard(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"lesson_card_id": lessonCardID})
+}
+
+// ScheduledSlot is one placed lesson in the generated timetable.
+type ScheduledSlot struct {
+	Day              int     `json:"day"`
+	DayLabel         string  `json:"day_label"`
+	PeriodNum        int     `json:"period_num"`
+	StartTime        string  `json:"start_time"`
+	EndTime          string  `json:"end_time"`
+	SubjectName      string  `json:"subject_name"`
+	StaffMembershipID *string `json:"staff_membership_id,omitempty"`
+	ClassGroupID     *string `json:"class_group_id,omitempty"`
+	Room             string  `json:"room"`
+}
+
+func loadPeriods(tx *sqlx.Tx, tenantID string) ([]Period, error) {
+	rows, err := tx.Query(
+		`SELECT period_id, tenant_id, period_num, start_time::text, end_time::text, is_break
+		   FROM periods WHERE tenant_id = $1 ORDER BY period_num`,
+		tenantID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]Period, 0)
+	for rows.Next() {
+		var p Period
+		if err := rows.Scan(&p.PeriodID, &p.TenantID, &p.PeriodNum, &p.StartTime, &p.EndTime, &p.IsBreak); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func loadLessonCards(tx *sqlx.Tx, tenantID string) ([]LessonCard, error) {
+	rows, err := tx.Query(
+		`SELECT lesson_card_id, tenant_id, subject_name,
+		        staff_membership_id, class_group_id, weekly_freq, double_period,
+		        preferred_room, constraints
+		   FROM lesson_cards WHERE tenant_id = $1 ORDER BY subject_name`,
+		tenantID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]LessonCard, 0)
+	for rows.Next() {
+		var lc LessonCard
+		var sm, cg sql.NullString
+		var constraints []byte
+		if err := rows.Scan(&lc.LessonCardID, &lc.TenantID, &lc.SubjectName,
+			&sm, &cg, &lc.WeeklyFreq, &lc.DoublePeriod,
+			&lc.PreferredRoom, &constraints); err != nil {
+			return nil, err
+		}
+		if sm.Valid {
+			v := sm.String
+			lc.StaffMembershipID = &v
+		}
+		if cg.Valid {
+			v := cg.String
+			lc.ClassGroupID = &v
+		}
+		if len(constraints) == 0 {
+			lc.Constraints = json.RawMessage("{}")
+		} else {
+			lc.Constraints = json.RawMessage(constraints)
+		}
+		out = append(out, lc)
+	}
+	return out, rows.Err()
+}
+
+func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, int) {
+	dayLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+	teaching := make([]Period, 0)
+	for _, p := range periods {
+		if !p.IsBreak {
+			teaching = append(teaching, p)
+		}
+	}
+	// sort by period number
+	sortPeriods(teaching)
+
+	// sort cards by weekly freq desc
+	sortedCards := append([]LessonCard(nil), cards...)
+	sort.Slice(sortedCards, func(i, j int) bool {
+		if sortedCards[i].WeeklyFreq != sortedCards[j].WeeklyFreq {
+			return sortedCards[i].WeeklyFreq > sortedCards[j].WeeklyFreq
+		}
+		return sortedCards[i].DoublePeriod && !sortedCards[j].DoublePeriod
+	})
+
+	teacherBusy := map[string]map[int]map[int]bool{}
+	classBusy := map[string]map[int]map[int]bool{}
+	ensure := func(m map[string]map[int]map[int]bool, key string) {
+		if m[key] == nil {
+			m[key] = map[int]map[int]bool{}
+		}
+		for d := 0; d < 5; d++ {
+			if m[key][d] == nil {
+				m[key][d] = map[int]bool{}
+			}
+		}
+	}
+
+	var schedule []ScheduledSlot
+	unplaced := 0
+
+	for _, card := range sortedCards {
+		remaining := card.WeeklyFreq
+		if remaining < 1 {
+			remaining = 1
+		}
+		attempts := 0
+		for remaining > 0 && attempts < 50 {
+			attempts++
+			placed := false
+		outer:
+			for d := 0; d < 5; d++ {
+				for pi := 0; pi < len(teaching); pi++ {
+					p := teaching[pi]
+					if card.DoublePeriod {
+						if pi+1 >= len(teaching) {
+							continue
+						}
+						p2 := teaching[pi+1]
+						if p2.PeriodNum != p.PeriodNum+1 {
+							continue
+						}
+						// conflict checks for both periods
+						ok := true
+						if card.StaffMembershipID != nil {
+							ensure(teacherBusy, *card.StaffMembershipID)
+							if teacherBusy[*card.StaffMembershipID][d][p.PeriodNum] || teacherBusy[*card.StaffMembershipID][d][p2.PeriodNum] {
+								ok = false
+							}
+						}
+						if ok && card.ClassGroupID != nil {
+							ensure(classBusy, *card.ClassGroupID)
+							if classBusy[*card.ClassGroupID][d][p.PeriodNum] || classBusy[*card.ClassGroupID][d][p2.PeriodNum] {
+								ok = false
+							}
+						}
+						if !ok {
+							continue
+						}
+						// place
+						if card.StaffMembershipID != nil {
+							teacherBusy[*card.StaffMembershipID][d][p.PeriodNum] = true
+							teacherBusy[*card.StaffMembershipID][d][p2.PeriodNum] = true
+						}
+						if card.ClassGroupID != nil {
+							classBusy[*card.ClassGroupID][d][p.PeriodNum] = true
+							classBusy[*card.ClassGroupID][d][p2.PeriodNum] = true
+						}
+						room := card.PreferredRoom
+						schedule = append(schedule, ScheduledSlot{
+							Day: d, DayLabel: dayLabels[d], PeriodNum: p.PeriodNum,
+							StartTime: p.StartTime, EndTime: p.EndTime,
+							SubjectName: card.SubjectName,
+							StaffMembershipID: card.StaffMembershipID,
+							ClassGroupID: card.ClassGroupID, Room: room,
+						})
+						schedule = append(schedule, ScheduledSlot{
+							Day: d, DayLabel: dayLabels[d], PeriodNum: p2.PeriodNum,
+							StartTime: p2.StartTime, EndTime: p2.EndTime,
+							SubjectName: card.SubjectName,
+							StaffMembershipID: card.StaffMembershipID,
+							ClassGroupID: card.ClassGroupID, Room: room,
+						})
+						remaining--
+						placed = true
+						break outer
+					} else {
+						ok := true
+						if card.StaffMembershipID != nil {
+							ensure(teacherBusy, *card.StaffMembershipID)
+							if teacherBusy[*card.StaffMembershipID][d][p.PeriodNum] {
+								ok = false
+							}
+						}
+						if ok && card.ClassGroupID != nil {
+							ensure(classBusy, *card.ClassGroupID)
+							if classBusy[*card.ClassGroupID][d][p.PeriodNum] {
+								ok = false
+							}
+						}
+						if !ok {
+							continue
+						}
+						if card.StaffMembershipID != nil {
+							teacherBusy[*card.StaffMembershipID][d][p.PeriodNum] = true
+						}
+						if card.ClassGroupID != nil {
+							classBusy[*card.ClassGroupID][d][p.PeriodNum] = true
+						}
+						room := card.PreferredRoom
+						schedule = append(schedule, ScheduledSlot{
+							Day: d, DayLabel: dayLabels[d], PeriodNum: p.PeriodNum,
+							StartTime: p.StartTime, EndTime: p.EndTime,
+							SubjectName: card.SubjectName,
+							StaffMembershipID: card.StaffMembershipID,
+							ClassGroupID: card.ClassGroupID, Room: room,
+						})
+						remaining--
+						placed = true
+						break outer
+					}
+				}
+			}
+			if !placed {
+				break
+			}
+		}
+		unplaced += remaining
+	}
+
+	return schedule, unplaced
+}
+
+func sortPeriods(periods []Period) {
+	// simple bubble sort by PeriodNum
+	for i := 0; i < len(periods); i++ {
+		for j := i + 1; j < len(periods); j++ {
+			if periods[j].PeriodNum < periods[i].PeriodNum {
+				periods[i], periods[j] = periods[j], periods[i]
+			}
+		}
+	}
+}
+
+func (h *Handler) GenerateTimetable(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	periods, err := loadPeriods(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	cards, err := loadLessonCards(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	schedule, unplaced := generateSchedule(periods, cards)
+	c.JSON(http.StatusOK, gin.H{
+		"periods":   periods,
+		"schedule":  schedule,
+		"unplaced":  unplaced,
+	})
+}
+
+func (h *Handler) ExportTimetable(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	periods, err := loadPeriods(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	cards, err := loadLessonCards(tx, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	schedule, _ := generateSchedule(periods, cards)
+	var schoolName string
+	_ = tx.QueryRow(`SELECT COALESCE(school_name, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName)
+	pdf := TimetablePDF{SchoolName: schoolName, Schedule: schedule, Periods: periods}
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Disposition", `inline; filename="timetable.pdf"`)
+	c.Header("Cache-Control", "private, no-store")
+	c.Data(http.StatusOK, "application/pdf", pdf.Render())
 }
 
 // avoid unused import

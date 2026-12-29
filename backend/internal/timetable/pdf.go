@@ -1,0 +1,164 @@
+package timetable
+
+import (
+	"bytes"
+	"compress/zlib"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+)
+
+// TimetablePDF renders the generated schedule as a printable PDF.
+type TimetablePDF struct {
+	SchoolName string
+	Schedule   []ScheduledSlot
+	Periods    []Period
+	Generated  time.Time
+}
+
+func (t TimetablePDF) Render() []byte {
+	if t.Generated.IsZero() {
+		t.Generated = time.Now()
+	}
+	dayLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+	// Group schedule by day.
+	byDay := map[int][]ScheduledSlot{}
+	for _, s := range t.Schedule {
+		byDay[s.Day] = append(byDay[s.Day], s)
+	}
+
+	var lines []string
+	lines = append(lines, orDefault(t.SchoolName, "School"))
+	lines = append(lines, "TIMETABLE")
+	lines = append(lines, "Generated "+t.Generated.Format("2 January 2006 15:04"))
+	lines = append(lines, "")
+
+	for d := 0; d < 5; d++ {
+		lines = append(lines, dayLabels[d])
+		daySlots := byDay[d]
+		// sort by period
+		sort.Slice(daySlots, func(i, j int) bool { return daySlots[i].PeriodNum < daySlots[j].PeriodNum })
+		if len(daySlots) == 0 {
+			lines = append(lines, "  (no lessons scheduled)")
+			lines = append(lines, "")
+			continue
+		}
+		for _, s := range daySlots {
+			room := s.Room
+			if room == "" {
+				room = "—"
+			}
+			lines = append(lines, fmt.Sprintf("  Period %d (%s-%s): %s  Room %s", s.PeriodNum, s.StartTime, s.EndTime, s.SubjectName, room))
+		}
+		lines = append(lines, "")
+	}
+
+	// Build a simple content stream.
+	var b strings.Builder
+	y := 800.0
+	for _, line := range lines {
+		if y < 60 {
+			break
+		}
+		size := 10.0
+		font := "F1"
+		if line == orDefault(t.SchoolName, "School") {
+			size = 14
+			font = "F2"
+		} else if line == "TIMETABLE" {
+			size = 12
+			font = "F2"
+		} else if contains(dayLabels, line) {
+			size = 11
+			font = "F2"
+		}
+		fmt.Fprintf(&b, "BT /%s %.1f Tf 56 %.1f Td (%s) Tj ET\n", font, size, y, pdfEscape(line))
+		y -= size + 6
+	}
+
+	pdf := &pdfWriter{}
+	pdf.object("<< /Type /Catalog /Pages 2 0 R >>")
+	pdf.object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	pdf.object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>")
+	pdf.streamObject(b.String())
+	pdf.object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+	pdf.object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
+	return pdf.bytes()
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// pdfWriter and helpers copied from reports package.
+type pdfWriter struct {
+	buf     bytes.Buffer
+	offsets []int
+}
+
+func (w *pdfWriter) object(body string) {
+	w.offsets = append(w.offsets, w.buf.Len())
+	fmt.Fprintf(&w.buf, "%d 0 obj\n%s\nendobj\n", len(w.offsets), body)
+}
+
+func (w *pdfWriter) streamObject(content string) {
+	var compressed bytes.Buffer
+	zw := zlib.NewWriter(&compressed)
+	_, _ = zw.Write([]byte(content))
+	_ = zw.Close()
+
+	w.offsets = append(w.offsets, w.buf.Len())
+	fmt.Fprintf(&w.buf, "%d 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n",
+		len(w.offsets), compressed.Len())
+	w.buf.Write(compressed.Bytes())
+	w.buf.WriteString("\nendstream\nendobj\n")
+}
+
+func (w *pdfWriter) bytes() []byte {
+	var out bytes.Buffer
+	out.WriteString("%PDF-1.4\n")
+	out.Write(w.buf.Bytes())
+
+	xref := out.Len()
+	fmt.Fprintf(&out, "xref\n0 %d\n", len(w.offsets)+1)
+	out.WriteString("0000000000 65535 f \n")
+	for _, offset := range w.offsets {
+		fmt.Fprintf(&out, "%010d 00000 n \n", offset)
+	}
+	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n",
+		len(w.offsets)+1, len(w.offsets), xref)
+	return out.Bytes()
+}
+
+func pdfEscape(text string) string {
+	var b strings.Builder
+	for _, r := range text {
+		switch r {
+		case '(', ')', '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case '\n', '\r':
+			b.WriteByte(' ')
+		default:
+			if r < 32 {
+				b.WriteByte(' ')
+				continue
+			}
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func orDefault(value, fallback string) string {
+	if strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	return value
+}

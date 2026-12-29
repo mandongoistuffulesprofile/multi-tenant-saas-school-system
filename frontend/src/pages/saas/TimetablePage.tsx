@@ -25,6 +25,8 @@ export default function TimetablePage() {
   const { toast } = useToast();
   const [periods, setPeriods] = useState<Period[]>([]);
   const [cards, setCards] = useState<LessonCard[]>([]);
+  const [schedule, setSchedule] = useState<any[]>([]);
+  const [unplaced, setUnplaced] = useState(0);
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
 
   const [periodForm, setPeriodForm] = useState({
@@ -80,6 +82,31 @@ export default function TimetablePage() {
       await load();
     } catch (err) {
       toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not save lesson card", { type: "error" });
+    }
+  };
+
+  const generate = async () => {
+    try {
+      const res = await api.post<{ schedule: any[]; unplaced: number }>("/timetable/generate", {});
+      setSchedule(Array.isArray(res.data.schedule) ? res.data.schedule : []);
+      setUnplaced(res.data.unplaced ?? 0);
+      toast("Timetable generated", { type: "success" });
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not generate", { type: "error" });
+    }
+  };
+
+  const exportPdf = async () => {
+    try {
+      const res = await api.get("/timetable/export", { responseType: "blob" });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "timetable.pdf";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Could not export", { type: "error" });
     }
   };
 
@@ -179,6 +206,22 @@ export default function TimetablePage() {
               <span>{c.subject_name}</span>
               <span>{c.weekly_freq}x/week</span>
               <span>{c.preferred_room}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-semibold mb-4">Generated timetable</h2>
+        <div className="flex gap-2 mb-4">
+          <Button onClick={() => void generate()}>Generate</Button>
+          <Button variant="secondary" onClick={() => void exportPdf()}>Export PDF</Button>
+        </div>
+        {unplaced > 0 && <p className="text-sm text-amber-600 mb-2">{unplaced} lesson(s) could not be placed.</p>}
+        <ul className="space-y-1 text-sm">
+          {schedule.map((s, i) => (
+            <li key={i}>
+              {s.day_label} P{s.period_num} {s.start_time}-{s.end_time}: {s.subject_name} {s.room ? `(${s.room})` : ""}
             </li>
           ))}
         </ul>
