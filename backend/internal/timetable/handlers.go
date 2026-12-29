@@ -347,8 +347,12 @@ type UnplacedItem struct {
 	Reason      string `json:"reason"`
 }
 
-func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, []UnplacedItem) {
-	dayLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+func generateSchedule(periods []Period, cards []LessonCard, days int) ([]ScheduledSlot, []UnplacedItem) {
+	if days < 1 || days > 7 {
+		days = 5
+	}
+	allLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
+	dayLabels := allLabels[:days]
 	teaching := make([]Period, 0)
 	for _, p := range periods {
 		if !p.IsBreak {
@@ -373,7 +377,7 @@ func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, []
 		if m[key] == nil {
 			m[key] = map[int]map[int]bool{}
 		}
-		for d := 0; d < 5; d++ {
+		for d := 0; d < days; d++ {
 			if m[key][d] == nil {
 				m[key][d] = map[int]bool{}
 			}
@@ -393,7 +397,7 @@ func generateSchedule(periods []Period, cards []LessonCard) ([]ScheduledSlot, []
 			attempts++
 			placed := false
 		outer:
-			for d := 0; d < 5; d++ {
+			for d := 0; d < days; d++ {
 				for pi := 0; pi < len(teaching); pi++ {
 					p := teaching[pi]
 					// Constraint toggles.
@@ -531,7 +535,7 @@ func (h *Handler) GenerateTimetable(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, unplaced := generateSchedule(periods, cards)
+	schedule, unplaced := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
 	c.JSON(http.StatusOK, gin.H{
 		"periods":          periods,
 		"schedule":         schedule,
@@ -556,7 +560,7 @@ func (h *Handler) ExportTimetable(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, _ := generateSchedule(periods, cards)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
 	var schoolName, primaryColor string
 	_ = tx.QueryRow(`SELECT COALESCE(school_name, ''), COALESCE(primary_color, '#16283A') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName, &primaryColor)
 	pdf := TimetablePDF{SchoolName: schoolName, PrimaryColor: primaryColor, Schedule: schedule, Periods: periods}
@@ -715,7 +719,7 @@ func (h *Handler) ExportTimetableCSV(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, _ := generateSchedule(periods, cards)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
 	var b strings.Builder
 	b.WriteString("Day,Period,Start,End,Subject,Room\n")
 	for _, s := range schedule {
@@ -742,7 +746,7 @@ func (h *Handler) ExportTimetableICS(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
-	schedule, _ := generateSchedule(periods, cards)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }())
 	// base Monday
 	base := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
 	var b strings.Builder

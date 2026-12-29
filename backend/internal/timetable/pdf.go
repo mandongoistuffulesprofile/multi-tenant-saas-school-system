@@ -22,7 +22,17 @@ func (t TimetablePDF) Render() []byte {
 	if t.Generated.IsZero() {
 		t.Generated = time.Now()
 	}
-	dayLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+	allLabels := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
+	days := 5
+	for _, s := range t.Schedule {
+		if s.Day+1 > days {
+			days = s.Day + 1
+		}
+	}
+	if days > 7 {
+		days = 7
+	}
+	dayLabels := allLabels[:days]
 	// Group schedule by day.
 	byDay := map[int][]ScheduledSlot{}
 	for _, s := range t.Schedule {
@@ -35,7 +45,7 @@ func (t TimetablePDF) Render() []byte {
 	lines = append(lines, "Generated "+t.Generated.Format("2 January 2006 15:04"))
 	lines = append(lines, "")
 
-	for d := 0; d < 5; d++ {
+	for d := 0; d < days; d++ {
 		lines = append(lines, dayLabels[d])
 		daySlots := byDay[d]
 		// sort by period
