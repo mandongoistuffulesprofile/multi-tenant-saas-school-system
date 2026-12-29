@@ -154,6 +154,9 @@ export default function TimetablePage() {
   };
 
   const loadSavedTimetable = async (id: string) => {
+    if (schedule.length > 0 && !window.confirm("Replace the current schedule?")) {
+      return;
+    }
     try {
       const res = await api.get<any>(`/timetable/timetables/${id}`);
       if (Array.isArray(res.data.schedule)) {
