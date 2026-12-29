@@ -26,6 +26,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   students: "Learners",
   "grades-streams": "Grades & Streams",
   "teaching-allocation": "Teaching Allocation",
+  "timetable": "Timetable",
   staff: "Staff",
   calendar: "Academic Calendar",
   curriculum: "Curriculum",
