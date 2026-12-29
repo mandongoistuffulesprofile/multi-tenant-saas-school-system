@@ -34,6 +34,32 @@ interface CreatedTenant {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+interface PlanChoice {
+  code: string;
+  name: string;
+  priceTermly: number;
+}
+
+// Kept in sync with the seeded plans. The list from /platform/plans replaces it
+// as soon as the platform answers.
+const FALLBACK_PLANS: PlanChoice[] = [
+  { code: "BASIC", name: "Basic", priceTermly: 0 },
+  { code: "STANDARD", name: "Standard", priceTermly: 15000 },
+  { code: "ENTERPRISE", name: "Enterprise", priceTermly: 45000 },
+];
+
+function toPlanChoices(raw: unknown): PlanChoice[] {
+  const rows = Array.isArray(raw) ? raw : [];
+  return rows
+    .filter((p: any) => p && typeof p.plan_code === "string" && p.plan_code && p.is_active !== false)
+    .map((p: any) => ({
+      code: String(p.plan_code).toUpperCase(),
+      name: String(p.name || p.plan_code),
+      priceTermly: parseMoney(p.price_termly),
+    }))
+    .sort((a, b) => a.priceTermly - b.priceTermly);
+}
+
 function normalizeSubdomain(raw: string): string {
   return raw
     .toLowerCase()
@@ -162,6 +188,7 @@ export const SaaSAdminDesk: React.FC = () => {
     };
   }, [loadTenants]);
 
+  const [plans, setPlans] = useState<PlanChoice[]>(FALLBACK_PLANS);
   const [wizardData, setWizardData] = useState({
     name: "",
     slug: "",
@@ -170,8 +197,35 @@ export const SaaSAdminDesk: React.FC = () => {
     admin_email: "",
     headteacher_name: "",
     headteacher_phone: "",
+    plan_code: "STANDARD",
   });
   const [errors, setErrors] = useState<WizardErrors>({});
+
+  // Load the offered plans only when the onboarding dialog opens, so the
+  // registry screen does not make an extra request on every paint.
+  useEffect(() => {
+    if (!isOnboardingOpen) return;
+    let alive = true;
+    api
+      .get("/platform/plans")
+      .then((res) => {
+        if (!alive) return;
+        const choices = toPlanChoices(res.data);
+        if (choices.length === 0) return;
+        setPlans(choices);
+        setWizardData((prev) =>
+          choices.some((p) => p.code === prev.plan_code)
+            ? prev
+            : { ...prev, plan_code: choices[0].code },
+        );
+      })
+      .catch(() => {
+        /* keep the fallback plans */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isOnboardingOpen]);
 
   const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +257,7 @@ export const SaaSAdminDesk: React.FC = () => {
         school_type: wizardData.category === "PUBLIC_COMPREHENSIVE" ? "PUBLIC" : "PRIVATE",
         funding_mode: wizardData.category === "PUBLIC_COMPREHENSIVE" ? "CAPITATION" : "CUSTOM",
         admin_full_name: wizardData.headteacher_name.trim(),
-        plan_code: "STANDARD",
+        plan_code: wizardData.plan_code,
         county: wizardData.county || "",
       });
       const created = res.data || {};
@@ -217,6 +271,7 @@ export const SaaSAdminDesk: React.FC = () => {
         admin_email: "",
         headteacher_name: "",
         headteacher_phone: "",
+        plan_code: plans.some((p) => p.code === "STANDARD") ? "STANDARD" : plans[0]?.code || "STANDARD",
       });
       setErrors({});
       if (created.tenant_id) {
@@ -778,6 +833,21 @@ export const SaaSAdminDesk: React.FC = () => {
                 placeholder="head@school.ac.ke"
                 className="input-field font-mono"
               />
+            </FormField>
+
+            <FormField label={t("saas_desk.field_plan")}>
+              <select
+                value={wizardData.plan_code}
+                onChange={(e) => setWizardData({ ...wizardData, plan_code: e.target.value })}
+                className="input-field"
+              >
+                {plans.map((plan) => (
+                  <option key={plan.code} value={plan.code}>
+                    {plan.code} — {plan.name}
+                    {plan.priceTermly > 0 ? ` (${formatKESCompact(plan.priceTermly)}/term)` : " (free)"}
+                  </option>
+                ))}
+              </select>
             </FormField>
           </div>
 
