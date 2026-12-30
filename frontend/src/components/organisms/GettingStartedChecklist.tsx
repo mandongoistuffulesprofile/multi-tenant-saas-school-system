@@ -55,6 +55,8 @@ interface GettingStartedProps {
   className?: string;
   /** IDs confirmed complete by real server counts rather than manual clicks. */
   autoCompletedIds?: string[];
+  /** When true, a step unlocks only after every earlier step is complete. */
+  progressive?: boolean;
 }
 
 function readDone(storageKey: string): string[] {
@@ -73,6 +75,7 @@ export default function GettingStartedChecklist({
   title = "Getting started",
   className = "",
   autoCompletedIds = [],
+  progressive = true,
 }: GettingStartedProps) {
   const [manualDone, setManualDone] = useState<string[]>(() => readDone(storageKey));
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -210,15 +213,17 @@ export default function GettingStartedChecklist({
 
       {!collapsed && (
         <ul className="mt-4 divide-y divide-slate-100">
-          {items.map((item) => {
+          {items.map((item, index) => {
             const isAuto = autoCompletedIds.includes(item.id);
             const isDone = doneSet.has(item.id);
+            const prereqsDone = !progressive || items.slice(0, index).every((prev) => doneSet.has(prev.id));
+            const locked = progressive && !isDone && !prereqsDone;
             return (
               <li key={item.id} className="flex items-start gap-3 py-3">
                 <button
                   type="button"
-                  onClick={() => !isAuto && toggle(item.id)}
-                  disabled={isAuto}
+                  onClick={() => !isAuto && !locked && toggle(item.id)}
+                  disabled={isAuto || locked}
                   aria-pressed={isDone}
                   aria-label={
                     isAuto
@@ -254,9 +259,12 @@ export default function GettingStartedChecklist({
                   {item.description && !isDone && (
                     <p className="mt-0.5 text-xs text-slate-600">{item.description}</p>
                   )}
+                  {locked && (
+                    <p className="mt-0.5 text-xs text-amber-700">Complete the previous step first.</p>
+                  )}
                 </div>
 
-                {!isDone && (
+                {!isDone && !locked && (
                   <Link
                     to={item.href}
                     className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-brand-800 hover:bg-brand-800/5 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
