@@ -214,6 +214,159 @@ func (h *Handler) ExportEvents(c *gin.Context) {
 	c.String(http.StatusOK, b.String())
 }
 
+func (h *Handler) ExportInvoices(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	format := c.DefaultQuery("format", "csv")
+
+	rows, err := tx.Query(`SELECT i.invoice_number, COALESCE(l.admission_number,''), COALESCE(l.first_name,'') || ' ' || COALESCE(l.last_name,''),
+		i.status, i.currency, i.total_amount::text, i.amount_paid::text, i.amount_outstanding::text,
+		COALESCE(i.issue_date::text,''), COALESCE(i.due_date::text,''), COALESCE(i.paid_at::text,''), i.created_at::text
+		FROM invoices i LEFT JOIN learners l ON l.learner_id = i.learner_id
+		WHERE i.tenant_id = $1 ORDER BY i.created_at DESC`, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+	type inv struct{ Number, Admission, Name, Status, Currency, Total, Paid, Outstanding, Issue, Due, PaidAt, Created string }
+	var out []inv
+	for rows.Next() {
+		var r inv
+		if err := rows.Scan(&r.Number, &r.Admission, &r.Name, &r.Status, &r.Currency, &r.Total, &r.Paid, &r.Outstanding, &r.Issue, &r.Due, &r.PaidAt, &r.Created); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		out = append(out, r)
+	}
+
+	if format == "xlsx" {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		write := func(name, content string) { w, _ := zw.Create(name); _, _ = w.Write([]byte(content)) }
+		write("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`)
+		write("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
+		write("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Invoices" sheetId="1" r:id="rId1"/></sheets></workbook>`)
+		write("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`)
+		escape := func(s string) string {
+			s = strings.ReplaceAll(s, "&", "&amp;")
+			s = strings.ReplaceAll(s, "<", "&lt;")
+			s = strings.ReplaceAll(s, ">", "&gt;")
+			return s
+		}
+		var b strings.Builder
+		b.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+		wr := func(vals []string) {
+			b.WriteString("<row>")
+			for _, v := range vals {
+				b.WriteString(`<c t="inlineStr"><is><t>` + escape(v) + `</t></is></c>`)
+			}
+			b.WriteString("</row>")
+		}
+		wr([]string{"Invoice No", "Admission No", "Learner", "Status", "Currency", "Total", "Paid", "Outstanding", "Issue Date", "Due Date", "Paid At", "Created At"})
+		for _, r := range out {
+			wr([]string{r.Number, r.Admission, r.Name, r.Status, r.Currency, r.Total, r.Paid, r.Outstanding, r.Issue, r.Due, r.PaidAt, r.Created})
+		}
+		b.WriteString(`</sheetData></worksheet>`)
+		write("xl/worksheets/sheet1.xml", b.String())
+		_ = zw.Close()
+		c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		c.Header("Content-Disposition", `attachment; filename="invoices.xlsx"`)
+		c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
+		return
+	}
+
+	var b strings.Builder
+	b.WriteString("Invoice No,Admission No,Learner,Status,Currency,Total,Paid,Outstanding,Issue Date,Due Date,Paid At,Created At\n")
+	for _, r := range out {
+		b.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+			csvEscape(r.Number), csvEscape(r.Admission), csvEscape(r.Name), csvEscape(r.Status), csvEscape(r.Currency),
+			csvEscape(r.Total), csvEscape(r.Paid), csvEscape(r.Outstanding), csvEscape(r.Issue), csvEscape(r.Due), csvEscape(r.PaidAt), csvEscape(r.Created)))
+	}
+	c.Header("Content-Type", "text/csv")
+	c.Header("Content-Disposition", `attachment; filename="invoices.csv"`)
+	c.String(http.StatusOK, b.String())
+}
+
+func (h *Handler) ExportPayments(c *gin.Context) {
+	tx, ok := tenantTx(c)
+	if !ok {
+		return
+	}
+	tenantID := c.GetString("tenant_id")
+	format := c.DefaultQuery("format", "csv")
+
+	rows, err := tx.Query(`SELECT p.payment_reference, COALESCE(l.admission_number,''), COALESCE(l.first_name,'') || ' ' || COALESCE(l.last_name,''),
+		p.source, p.amount::text, p.currency, p.status, COALESCE(p.mpesa_trans_id,''), p.received_at::text, p.created_at::text
+		FROM payments p LEFT JOIN learners l ON l.learner_id = p.learner_id
+		WHERE p.tenant_id = $1 ORDER BY p.received_at DESC`, tenantID)
+	if err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	defer rows.Close()
+	type pay struct{ Ref, Admission, Name, Source, Amount, Currency, Status, Mpesa, Received, Created string }
+	var out []pay
+	for rows.Next() {
+		var r pay
+		if err := rows.Scan(&r.Ref, &r.Admission, &r.Name, &r.Source, &r.Amount, &r.Currency, &r.Status, &r.Mpesa, &r.Received, &r.Created); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		out = append(out, r)
+	}
+
+	if format == "xlsx" {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		write := func(name, content string) { w, _ := zw.Create(name); _, _ = w.Write([]byte(content)) }
+		write("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`)
+		write("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
+		write("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Payments" sheetId="1" r:id="rId1"/></sheets></workbook>`)
+		write("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`)
+		escape := func(s string) string {
+			s = strings.ReplaceAll(s, "&", "&amp;")
+			s = strings.ReplaceAll(s, "<", "&lt;")
+			s = strings.ReplaceAll(s, ">", "&gt;")
+			return s
+		}
+		var b strings.Builder
+		b.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+		wr := func(vals []string) {
+			b.WriteString("<row>")
+			for _, v := range vals {
+				b.WriteString(`<c t="inlineStr"><is><t>` + escape(v) + `</t></is></c>`)
+			}
+			b.WriteString("</row>")
+		}
+		wr([]string{"Payment Ref", "Admission No", "Learner", "Source", "Amount", "Currency", "Status", "M-Pesa Trans ID", "Received At", "Created At"})
+		for _, r := range out {
+			wr([]string{r.Ref, r.Admission, r.Name, r.Source, r.Amount, r.Currency, r.Status, r.Mpesa, r.Received, r.Created})
+		}
+		b.WriteString(`</sheetData></worksheet>`)
+		write("xl/worksheets/sheet1.xml", b.String())
+		_ = zw.Close()
+		c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		c.Header("Content-Disposition", `attachment; filename="payments.xlsx"`)
+		c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buf.Bytes())
+		return
+	}
+
+	var b strings.Builder
+	b.WriteString("Payment Ref,Admission No,Learner,Source,Amount,Currency,Status,M-Pesa Trans ID,Received At,Created At\n")
+	for _, r := range out {
+		b.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+			csvEscape(r.Ref), csvEscape(r.Admission), csvEscape(r.Name), csvEscape(r.Source), csvEscape(r.Amount),
+			csvEscape(r.Currency), csvEscape(r.Status), csvEscape(r.Mpesa), csvEscape(r.Received), csvEscape(r.Created)))
+	}
+	c.Header("Content-Type", "text/csv")
+	c.Header("Content-Disposition", `attachment; filename="payments.csv"`)
+	c.String(http.StatusOK, b.String())
+}
+
 func csvEscape(v string) string {
 	if strings.ContainsAny(v, ",\"\n") {
 		return "\"" + strings.ReplaceAll(v, "\"", "\"\"") + "\""

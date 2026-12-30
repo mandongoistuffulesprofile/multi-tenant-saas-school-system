@@ -846,6 +846,8 @@ func Run() error {
 	{
 		exportsGroup.GET("/learners", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), exportsHandler.ExportLearners)
 		exportsGroup.GET("/events", middleware.RequireRole(middleware.RoleAdministrationStaff...), exportsHandler.ExportEvents)
+		exportsGroup.GET("/invoices", middleware.RequireRole(middleware.RoleFinanceStaff...), exportsHandler.ExportInvoices)
+		exportsGroup.GET("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), exportsHandler.ExportPayments)
 	}
 
 	// Curriculum routes (M5)
