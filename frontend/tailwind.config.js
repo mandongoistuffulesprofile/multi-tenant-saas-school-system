@@ -67,6 +67,40 @@ export default {
         button: "0 1px 2px 0 rgb(0 0 0 / 0.05)",
         xs: "0 1px 2px rgba(15, 23, 42, 0.05)",
       },
+      transitionTimingFunction: {
+        'ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'ease-in': 'cubic-bezier(0.4, 0, 1, 1)',
+        'ease-in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
+      },
+      transitionDuration: {
+        '150': '150ms',
+        '200': '200ms',
+        '300': '300ms',
+      },
+      keyframes: {
+        'fade-in': {
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'slide-in': {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(0)' },
+        },
+        'scale-in': {
+          '0%': { opacity: '0', transform: 'scale(0.95)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+        'spin-slow': {
+          '0%': { transform: 'rotate(0deg)' },
+          '100%': { transform: 'rotate(360deg)' },
+        },
+      },
+      animation: {
+        'fade-in': 'fade-in 200ms ease-out',
+        'slide-in': 'slide-in 300ms ease-out',
+        'scale-in': 'scale-in 200ms ease-out',
+        'spin-slow': 'spin-slow 1s linear infinite',
+      },
     },
   },
   plugins: [],
