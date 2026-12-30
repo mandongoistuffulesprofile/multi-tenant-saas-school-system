@@ -693,6 +693,7 @@ function InstallSection() {
 }
 
 function RoleTabs({ roles }: { roles: { icon: typeof GraduationCap; title: string; body: string }[] }) {
+  const { t } = useTranslation();
   const [active, setActive] = useState(0);
   const current = roles[active];
   if (!current) return null;
@@ -720,7 +721,7 @@ function RoleTabs({ roles }: { roles: { icon: typeof GraduationCap; title: strin
           );
         })}
       </div>
-      <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-2 md:items-center">
+      <div className="grid gap-6 p-6 sm:p-8">
         <div>
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
             <Icon className="h-5 w-5" />
@@ -734,16 +735,13 @@ function RoleTabs({ roles }: { roles: { icon: typeof GraduationCap; title: strin
           <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200">
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" />
-              <span>Role-based access: only what this role needs.</span>
+              <span>{t("landing.role_bullet_access")}</span>
             </li>
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" />
-              <span>No cross-school data leakage.</span>
+              <span>{t("landing.role_bullet_isolation")}</span>
             </li>
           </ul>
-        </div>
-        <div className="rounded-xl bg-slate-100 p-6 text-center text-sm text-slate-400">
-          [{current.title} dashboard view]
         </div>
       </div>
     </div>
