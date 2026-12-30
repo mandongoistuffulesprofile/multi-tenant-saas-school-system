@@ -31,6 +31,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/events"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/exports"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/grading"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/holdingtank"
@@ -148,6 +149,8 @@ func Run() error {
 
 	eventsService := events.NewService(database)
 	eventsHandler := events.NewHandler(eventsService)
+
+	exportsHandler := exports.NewHandler()
 
 	complianceService := compliance.NewService(database)
 	complianceHandler := compliance.NewHandler(complianceService)
@@ -835,6 +838,14 @@ func Run() error {
 		learnerGroup.GET("/:id/guardians", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), learnerHandler.ListLearnerGuardians)
 		learnerGroup.POST("/:id/guardians", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.LinkGuardian)
 		learnerGroup.DELETE("/:id/guardians/:guardian_id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.UnlinkGuardian)
+	}
+
+	// Export routes (CSV/XLSX)
+	exportsGroup := apiV1.Group("/exports")
+	exportsGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		exportsGroup.GET("/learners", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), exportsHandler.ExportLearners)
+		exportsGroup.GET("/events", middleware.RequireRole(middleware.RoleAdministrationStaff...), exportsHandler.ExportEvents)
 	}
 
 	// Curriculum routes (M5)
