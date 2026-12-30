@@ -15,7 +15,7 @@ function clean(value: string | undefined, fallback = ""): string {
   return trimmed || fallback;
 }
 
-const supportEmail = clean(import.meta.env.VITE_CONTACT_EMAIL, "hello@termly.co.ke");
+const supportEmail = clean(import.meta.env.VITE_CONTACT_EMAIL, "info@termly.co.ke");
 
 export const siteContact = {
   email: supportEmail,
