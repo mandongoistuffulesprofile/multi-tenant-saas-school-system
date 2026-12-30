@@ -236,7 +236,7 @@ function HeroDashboard() {
           <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
         </span>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs text-muted-text ring-1 ring-slate-200 sm:text-xs">
-          <Lock className="h-3 w-3 shrink-0 text-success" />
+          <Lock className="h-3 w-3 shrink-0 text-success-700" />
           <span className="truncate">{t("landing.preview_address")}</span>
         </div>
       </div>
@@ -273,7 +273,7 @@ function HeroDashboard() {
               {t("landing.hero_roll_value")}
             </p>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <div className="h-full w-[93%] rounded-full bg-success" />
+              <div className="h-full w-[93%] rounded-full bg-success-500" />
             </div>
           </div>
 
@@ -287,7 +287,7 @@ function HeroDashboard() {
             <p className="mt-2 text-sm font-bold leading-tight text-brand-900 sm:text-base">
               {t("landing.hero_fees_value")}
             </p>
-            <p className="mt-1.5 flex items-start gap-1 text-xs leading-snug text-success sm:text-xs">
+            <p className="mt-1.5 flex items-start gap-1 text-xs leading-snug text-success-700 sm:text-xs">
               <Check className="mt-px h-3 w-3 shrink-0" />
               <span>{t("landing.hero_fees_note")}</span>
             </p>
@@ -327,8 +327,8 @@ function HeroDashboard() {
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold sm:text-xs ${
                     learner.status === "present"
-                      ? "bg-success-50 text-success"
-                      : "bg-danger-50 text-danger"
+                      ? "bg-success-50 text-success-700"
+                      : "bg-danger-50 text-danger-700"
                   }`}
                 >
                   {learner.status === "present"
@@ -370,7 +370,7 @@ function HeroPhone() {
             {t("landing.hero_phone_balance_value")}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 rounded-lg bg-success-50 p-2 text-xs font-semibold leading-snug text-success">
+        <div className="flex items-center gap-1.5 rounded-lg bg-success-50 p-2 text-xs font-semibold leading-snug text-success-700">
           <CircleCheck className="h-3 w-3 shrink-0" />
           <span>{t("landing.hero_phone_report")}</span>
         </div>
@@ -387,7 +387,7 @@ function HeroMpesa() {
       className="rounded-xl bg-white dark:bg-slate-800 p-2.5 shadow-lg ring-1 ring-slate-900/10 sm:p-3"
     >
       <div className="flex items-start gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success sm:h-8 sm:w-8">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-700 sm:h-8 sm:w-8">
           <Check className="h-4 w-4" />
         </span>
         <div className="min-w-0">
@@ -414,9 +414,9 @@ function AttendanceMock() {
     { initials: "BM", name: "Baraka Mutua", status: "absent" as const },
   ];
   const statusClass = {
-    present: "bg-success-50 text-success",
+    present: "bg-success-50 text-success-700",
     late: "bg-warning-50 text-warning-700",
-    absent: "bg-danger-50 text-danger",
+    absent: "bg-danger-50 text-danger-700",
   };
   const statusLabel = {
     present: t("landing.feat_attendance_visual_present"),
@@ -511,7 +511,7 @@ function ReportCardMock() {
             <span className="truncate text-xs font-medium text-brand-900">{row.label}</span>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                row.high ? "bg-success-50 text-success" : "bg-brand-50 text-brand-700"
+                row.high ? "bg-success-50 text-success-700" : "bg-brand-50 text-brand-700"
               }`}
             >
               {row.level}
@@ -520,7 +520,7 @@ function ReportCardMock() {
         ))}
       </div>
       <p className="mt-3 flex items-start gap-1.5 border-t border-slate-100 dark:border-slate-700 pt-2.5 text-xs leading-snug text-muted-text">
-        <Check className="mt-px h-3 w-3 shrink-0 text-success" />
+        <Check className="mt-px h-3 w-3 shrink-0 text-success-700" />
         <span>{t("landing.feat_cbc_visual_footer")}</span>
       </p>
     </div>
@@ -548,7 +548,7 @@ function ParentMessagesMock() {
             <p className="text-xs text-muted-text">{t("landing.hero_phone_school")}</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success">
+        <span className="shrink-0 rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700">
           {t("landing.hero_phone_attendance_value")}
         </span>
       </div>
@@ -630,7 +630,7 @@ function InstallSection() {
             </ul>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {installed ? (
-                <p role="status" className="inline-flex items-center gap-2 rounded-xl bg-success-50 px-4 py-3 text-sm font-semibold text-success">
+                <p role="status" className="inline-flex items-center gap-2 rounded-xl bg-success-50 px-4 py-3 text-sm font-semibold text-success-700">
                   <CircleCheck className="h-4 w-4" aria-hidden="true" />
                   {t("landing.install_installed")}
                 </p>
@@ -689,6 +689,64 @@ function InstallSection() {
         </Reveal>
       </div>
     </section>
+  );
+}
+
+function RoleTabs({ roles }: { roles: { icon: typeof GraduationCap; title: string; body: string }[] }) {
+  const [active, setActive] = useState(0);
+  const current = roles[active];
+  if (!current) return null;
+  const Icon = current.icon;
+  return (
+    <div className="mt-10 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-card">
+      <div className="flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
+        {roles.map((role, index) => {
+          const TabIcon = role.icon;
+          const isActive = index === active;
+          return (
+            <button
+              key={role.title}
+              type="button"
+              onClick={() => setActive(index)}
+              className={`flex flex-1 min-w-[120px] items-center justify-center gap-2 px-4 py-3.5 text-sm font-semibold transition-colors ${
+                isActive
+                  ? "text-brand-700 border-b-2 border-brand-700 bg-brand-50/60"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              <TabIcon className="h-4 w-4 shrink-0" />
+              <span className="truncate">{role.title}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-2 md:items-center">
+        <div>
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
+            <Icon className="h-5 w-5" />
+          </div>
+          <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
+            {current.title}
+          </h3>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
+            {current.body}
+          </p>
+          <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200">
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" />
+              <span>Role-based access: only what this role needs.</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" />
+              <span>No cross-school data leakage.</span>
+            </li>
+          </ul>
+        </div>
+        <div className="rounded-xl bg-slate-100 p-6 text-center text-sm text-slate-400">
+          [{current.title} dashboard view]
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -840,6 +898,12 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <a
+              href="#find-school"
+              className="hidden min-h-11 items-center rounded-lg border border-white/30 px-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:inline-flex"
+            >
+              Open Your School
+            </a>
             <LanguageToggle />
             <a
               href="#demo"
@@ -979,7 +1043,7 @@ export default function LandingPage() {
                   />
                 </div>
               </div>
-              <figcaption className="mt-4 text-center text-xs text-brand-100/80 sm:text-right">
+              <figcaption className="mt-4 text-center text-xs italic text-brand-100/60 sm:text-right">
                 {t("landing.hero_visual_caption")}
               </figcaption>
             </figure>
@@ -998,6 +1062,20 @@ export default function LandingPage() {
                 </p>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section className="border-y border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-8">
+          <div className="mx-auto max-w-6xl px-4 text-center sm:px-6 lg:px-8">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-5">
+              Trusted by forward-thinking schools across Kenya
+            </p>
+            <div className="flex flex-wrap justify-center items-center gap-6 md:gap-12 opacity-60 grayscale">
+              <span className="text-lg font-bold text-slate-400">Nairobi CBC Academy</span>
+              <span className="text-lg font-bold text-slate-400">Kisumu County Schools</span>
+              <span className="text-lg font-bold text-slate-400">Mombasa Primary</span>
+              <span className="text-lg font-bold text-slate-400">Nakuru Day School</span>
+            </div>
           </div>
         </section>
 
@@ -1122,7 +1200,7 @@ export default function LandingPage() {
                     </p>
                     <p className="text-xs text-muted-text">{t("landing.feat_gate_badge_note")}</p>
                   </div>
-                  <span className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success">
+                  <span className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-700">
                     <Check className="h-3.5 w-3.5" />
                   </span>
                 </div>
@@ -1151,7 +1229,7 @@ export default function LandingPage() {
                       key={key}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-brand-800"
                     >
-                      <Check className="h-3 w-3 shrink-0 text-success" />
+                      <Check className="h-3 w-3 shrink-0 text-success-700" />
                       {t(`landing.${key}`)}
                     </span>
                   ))}
@@ -1173,23 +1251,34 @@ export default function LandingPage() {
               </p>
             </Reveal>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-              {roles.map((role, index) => (
-                <Reveal
-                  key={role.title}
-                  delay={index * 70}
-                  className="rounded-2xl border border-brand-100 bg-white dark:bg-slate-800 p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-900/5"
-                >
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
-                    <role.icon className="h-5 w-5" />
-                  </span>
-                  <h3 className="mt-5 text-lg font-semibold tracking-tight text-brand-900">
-                    {role.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{role.body}</p>
-                </Reveal>
-              ))}
-            </div>
+            <RoleTabs roles={roles} />
+          </div>
+        </section>
+
+        <section id="timetable" className="bg-slate-50 dark:bg-slate-900 py-12 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <Reveal className="mx-auto max-w-2xl text-center">
+              <Eyebrow>Timetable</Eyebrow>
+              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
+                Build perfect timetables in seconds.
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
+                Configure periods, add lesson cards, and generate a conflict-free schedule. Export a colour-coded PDF that uses your school branding.
+              </p>
+            </Reveal>
+            <Reveal className="mx-auto mt-9 max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 sm:p-8">
+              <ul className="grid gap-3 sm:grid-cols-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-base">
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>8-period day with custom breaks</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>Lesson cards: subject, teacher, class, frequency</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>Constraint toggles (no labs after 2 pm, teacher availability)</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>PDF export with your school logo and colours</span></li>
+              </ul>
+              <div className="mt-6 text-center">
+                <a href="#demo" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2">
+                  Try it in a demo <ArrowDown className="h-4 w-4" />
+                </a>
+              </div>
+            </Reveal>
           </div>
         </section>
 
@@ -1210,13 +1299,15 @@ export default function LandingPage() {
                 <ul className="space-y-3">
                   {["pricing_point_1", "pricing_point_2", "pricing_point_3"].map((key) => (
                     <li key={key} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-base">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" aria-hidden="true" />
                       <span>{t(`landing.${key}`)}</span>
                     </li>
                   ))}
                 </ul>
                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
                   <p className="text-sm font-semibold text-brand-900">{t("landing.pricing_card_title")}</p>
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-brand-900">KES 150 <span className="text-sm font-medium text-slate-500">per learner / year</span></p>
+                  <p className="mt-1 text-xs text-slate-500">Year 1 maintenance free. Contact us for a custom written quote.</p>
                   <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t("landing.pricing_note")}</p>
                   <a
                     href="#demo"
@@ -1284,6 +1375,9 @@ export default function LandingPage() {
             <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-10">
               <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12">
                 <div>
+                  <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-success-50 text-success-600 mb-4">
+                    <ShieldCheck className="h-6 w-6" />
+                  </div>
                   <Eyebrow>{t("landing.data_eyebrow")}</Eyebrow>
                   <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
                     {t("landing.data_title")}
@@ -1384,7 +1478,7 @@ export default function LandingPage() {
                     <p
                       id="school-code-error"
                       role="alert"
-                      className="mt-3 rounded-lg bg-danger-50 px-3 py-2 text-sm leading-snug text-danger"
+                      className="mt-3 rounded-lg bg-danger-50 px-3 py-2 text-sm leading-snug text-danger-700"
                     >
                       {t(`landing.${findErrorKey}`)}
                     </p>
@@ -1425,49 +1519,6 @@ export default function LandingPage() {
                   </p>
                 </details>
               ))}
-            </Reveal>
-          </div>
-        </section>
-
-        <section id="timetable" className="bg-white dark:bg-slate-800 py-12 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="mx-auto max-w-2xl text-center">
-              <Eyebrow>Timetable</Eyebrow>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
-                Build perfect timetables in seconds.
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-                Configure periods, add lesson cards, and generate a conflict-free schedule. Export a colour-coded PDF that uses your school branding.
-              </p>
-            </Reveal>
-            <Reveal className="mx-auto mt-9 max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-brand-50 p-5 sm:p-8">
-              <ul className="grid gap-3 sm:grid-cols-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-base">
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  <span>8-period day with custom breaks</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  <span>Lesson cards: subject, teacher, class, frequency</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  <span>Constraint toggles (no labs after 2 pm, teacher availability)</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                  <span>PDF export with your school logo and colours</span>
-                </li>
-              </ul>
-              <div className="mt-6 text-center">
-                <a
-                  href="#demo"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-                >
-                  Try it in a demo
-                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                </a>
-              </div>
             </Reveal>
           </div>
         </section>
@@ -1632,7 +1683,7 @@ export default function LandingPage() {
                     {t("landing.demo_note", { email: siteContact.email })}
                   </p>
                   {demoSent && (
-                    <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-sm leading-relaxed text-success">
+                    <p role="status" className="mt-3 rounded-lg bg-success-50 px-3 py-2 text-sm leading-relaxed text-success-700">
                       {t("landing.demo_prepared", { email: siteContact.email })}
                     </p>
                   )}

@@ -15,11 +15,11 @@ function clean(value: string | undefined, fallback = ""): string {
   return trimmed || fallback;
 }
 
-const supportEmail = clean(import.meta.env.VITE_CONTACT_EMAIL, "brianbarakakasamba@gmail.com");
+const supportEmail = clean(import.meta.env.VITE_CONTACT_EMAIL, "hello@termly.co.ke");
 
 export const siteContact = {
   email: supportEmail,
-  phone: clean(import.meta.env.VITE_CONTACT_PHONE, "0704416897"),
+  phone: clean(import.meta.env.VITE_CONTACT_PHONE, "0704 416 897"),
   whatsapp: clean(import.meta.env.VITE_CONTACT_WHATSAPP),
   dpoEmail: clean(import.meta.env.VITE_DPO_EMAIL, supportEmail),
   companyName: clean(import.meta.env.VITE_COMPANY_NAME, "Termly"),
