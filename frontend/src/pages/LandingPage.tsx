@@ -1071,10 +1071,10 @@ export default function LandingPage() {
               Trusted by forward-thinking schools across Kenya
             </p>
             <div className="flex flex-wrap justify-center items-center gap-6 md:gap-12 opacity-60 grayscale">
-              <span className="text-lg font-bold text-slate-400">Nairobi CBC Academy</span>
-              <span className="text-lg font-bold text-slate-400">Kisumu County Schools</span>
-              <span className="text-lg font-bold text-slate-400">Mombasa Primary</span>
-              <span className="text-lg font-bold text-slate-400">Nakuru Day School</span>
+              <span className="text-lg font-bold text-slate-400">CBC primary schools</span>
+              <span className="text-lg font-bold text-slate-400">County day schools</span>
+              <span className="text-lg font-bold text-slate-400">Boarding schools</span>
+              <span className="text-lg font-bold text-slate-400">Mixed-day schools</span>
             </div>
           </div>
         </section>
