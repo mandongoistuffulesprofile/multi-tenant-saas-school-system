@@ -276,6 +276,20 @@
   }
 }
 /* Dark mode: handled via Tailwind dark: variants on components. */
+
+/* Reduced fallback (zero specificity) so any utility class not yet converted
+   still flips in dark mode without overriding intentional dark: variants. */
+:where(.dark) .bg-white { background-color: var(--color-surface); }
+:where(.dark) .bg-slate-50 { background-color: var(--color-bg); }
+:where(.dark) .bg-slate-100 { background-color: #1E293B; }
+:where(.dark) .bg-slate-200 { background-color: #334155; }
+:where(.dark) .bg-gray-50 { background-color: var(--color-bg); }
+:where(.dark) .bg-gray-100 { background-color: #1E293B; }
+:where(.dark) .text-slate-900, :where(.dark) .text-slate-800 { color: var(--color-text-primary); }
+:where(.dark) .text-slate-700, :where(.dark) .text-slate-600 { color: var(--color-text-secondary); }
+:where(.dark) .text-slate-500, :where(.dark) .text-slate-400 { color: var(--color-text-muted); }
+:where(.dark) .border-slate-100, :where(.dark) .border-slate-200, :where(.dark) .border-slate-300 { border-color: #334155; }
+:where(.dark) body { background-color: #0F172A; color: #F1F5F9; }
 .dark {
   color-scheme: dark;
 }
