@@ -151,8 +151,8 @@ export default function SchoolEventsPage() {
             <li key={ev.event_id} className="border rounded p-3 flex justify-between gap-3">
               <div>
                 <div className="font-semibold">{ev.title}</div>
-                {ev.description ? <div className="text-sm text-slate-600">{ev.description}</div> : null}
-                <div className="text-xs text-slate-500">{new Date(ev.event_date).toLocaleString()}</div>
+                {ev.description ? <div className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{ev.description}</div> : null}
+                <div className="text-xs text-slate-500 dark:text-slate-400">{new Date(ev.event_date).toLocaleString()}</div>
                 {ev.image_url ? <img src={ev.image_url} alt={ev.title} className="mt-2 max-h-40 rounded" /> : null}
               </div>
               <Button variant="secondary" onClick={() => void remove(ev.event_id)}>Delete</Button>

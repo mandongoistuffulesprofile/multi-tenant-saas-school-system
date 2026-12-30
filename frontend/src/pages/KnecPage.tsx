@@ -74,7 +74,7 @@ export default function KnecPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-heading mb-6">KNEC</h2>
           {loading ? (
@@ -88,18 +88,18 @@ export default function KnecPage() {
                 </div>
                 <div className="card p-5">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Submissions</h3>
-                  <p className="text-3xl font-bold tabular-nums text-emerald-700">{submissions.length}</p>
+                  <p className="text-3xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{submissions.length}</p>
                 </div>
                 <div className="card p-5">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Exports</h3>
-                  <p className="text-3xl font-bold tabular-nums text-slate-900">{exports.length}</p>
+                  <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">{exports.length}</p>
                 </div>
               </div>
               <div className="card p-6 mb-6">
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>
                     <h3 className="text-caption uppercase tracking-wide">Official KNEC Results</h3>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                       Raw bands only. KPSEA and Grade 3 use EE–BE; KJSEA uses EE1–BE2. Imports are append-only revisions.
                     </p>
                   </div>
@@ -109,7 +109,7 @@ export default function KnecPage() {
                   <label className="text-sm">
                     <span className="block font-medium mb-1">Assessment</span>
                     <select
-                      className="w-full border border-gray-300 rounded-lg p-2"
+                      className="w-full border border-gray-300 dark:border-slate-700 rounded-lg p-2"
                       value={assessmentType}
                       onChange={(e) => setAssessmentType(e.target.value)}
                     >
@@ -122,7 +122,7 @@ export default function KnecPage() {
                     <span className="block font-medium mb-1">Year</span>
                     <input
                       type="number"
-                      className="w-full border border-gray-300 rounded-lg p-2"
+                      className="w-full border border-gray-300 dark:border-slate-700 rounded-lg p-2"
                       value={assessmentYear}
                       onChange={(e) => setAssessmentYear(Number(e.target.value))}
                     />
@@ -139,7 +139,7 @@ export default function KnecPage() {
                   </span>
                   <textarea
                     rows={4}
-                    className="w-full border border-gray-300 rounded-lg p-2 font-mono text-xs"
+                    className="w-full border border-gray-300 dark:border-slate-700 rounded-lg p-2 font-mono text-xs"
                     placeholder={"ADM-001, MAT, ME1\nADM-001, ENG, EE2"}
                     value={importText}
                     onChange={(e) => setImportText(e.target.value)}

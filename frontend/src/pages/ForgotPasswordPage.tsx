@@ -198,7 +198,7 @@ export default function ForgotPasswordPage() {
           minLength={MIN_PASSWORD_LENGTH}
           required
         />
-        <p className="text-xs text-gray-500 mt-1">{t("forgot_password_page.min_length", { count: MIN_PASSWORD_LENGTH })}</p>
+        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{t("forgot_password_page.min_length", { count: MIN_PASSWORD_LENGTH })}</p>
       </div>
       <div>
         <label className="label" htmlFor="forgot-confirm-password">
@@ -219,11 +219,11 @@ export default function ForgotPasswordPage() {
   );
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-lg p-6 space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-lg p-6 space-y-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700">
         <div className="text-center">
           <h1 className="text-xl font-bold font-display text-brand-800">{t("forgot_password_page.title")}</h1>
-          <p className="text-gray-600 text-sm">
+          <p className="text-gray-600 dark:text-slate-300 text-sm">
             {t("forgot_password_page.intro")}
           </p>
         </div>
@@ -246,7 +246,7 @@ export default function ForgotPasswordPage() {
                 className={`px-2 py-2 rounded-lg text-xs sm:text-sm border ${
                   mode === key
                     ? "bg-brand-800 text-white border-brand-800"
-                    : "bg-white text-gray-700 border-gray-300"
+                    : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700"
                 }`}
               >
                 {label}
@@ -272,7 +272,7 @@ export default function ForgotPasswordPage() {
               />
             </div>
             {error && (
-              <p className="text-sm text-red-600" role="alert">
+              <p className="text-sm text-red-600 dark:text-red-300" role="alert">
                 {error}
               </p>
             )}
@@ -284,7 +284,7 @@ export default function ForgotPasswordPage() {
 
         {mode === "questions" && step === "questions" && (
           <form onSubmit={handleAnswerReset} className="space-y-4" noValidate>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-600 dark:text-slate-300">
               {t("forgot_password_page.questions_intro")}
             </p>
             {questions.map((q) => (
@@ -305,7 +305,7 @@ export default function ForgotPasswordPage() {
             ))}
             {passwordFields}
             {error && (
-              <p className="text-sm text-red-600" role="alert">
+              <p className="text-sm text-red-600 dark:text-red-300" role="alert">
                 {error}
               </p>
             )}
@@ -333,14 +333,14 @@ export default function ForgotPasswordPage() {
               />
             </div>
             {error && (
-              <p className="text-sm text-red-600" role="alert">
+              <p className="text-sm text-red-600 dark:text-red-300" role="alert">
                 {error}
               </p>
             )}
             <button type="submit" className="btn-primary w-full" disabled={loading}>
               {loading ? t("forgot_password_page.sending") : t("forgot_password_page.send_link")}
             </button>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-gray-500 dark:text-slate-400">
               {t("forgot_password_page.email_help")}
             </p>
           </form>
@@ -376,13 +376,13 @@ export default function ForgotPasswordPage() {
                 autoComplete="one-time-code"
                 required
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                 {t("forgot_password_page.support_code_hint")}
               </p>
             </div>
             {passwordFields}
             {error && (
-              <p className="text-sm text-red-600" role="alert">
+              <p className="text-sm text-red-600 dark:text-red-300" role="alert">
                 {error}
               </p>
             )}
@@ -394,8 +394,8 @@ export default function ForgotPasswordPage() {
 
         {step === "done" && (
           <div className="text-center py-6 space-y-4" role="status" aria-live="polite">
-            <h2 className="text-emerald-700 font-semibold">{t("forgot_password_page.done")}</h2>
-            <p className="text-gray-600 text-sm">{message}</p>
+            <h2 className="text-emerald-700 dark:text-emerald-300 font-semibold">{t("forgot_password_page.done")}</h2>
+            <p className="text-gray-600 dark:text-slate-300 text-sm">{message}</p>
             {mode !== "email" && (
               <Link to="/login" className="btn-primary w-full block text-center">
                 {t("forgot_password_page.sign_in")}
@@ -405,9 +405,9 @@ export default function ForgotPasswordPage() {
         )}
 
         {mode === "questions" && (
-          <div className="border-t border-gray-200 pt-4 space-y-3">
-            <p className="text-sm font-semibold text-gray-700">{t("forgot_password_page.cant_use")}</p>
-            <p className="text-xs text-gray-500">
+          <div className="border-t border-gray-200 dark:border-slate-700 pt-4 space-y-3">
+            <p className="text-sm font-semibold text-gray-700 dark:text-slate-200">{t("forgot_password_page.cant_use")}</p>
+            <p className="text-xs text-gray-500 dark:text-slate-400">
               {t("forgot_password_page.assistance_hint")}
             </p>
             <input
@@ -427,7 +427,7 @@ export default function ForgotPasswordPage() {
               {assistanceSent ? t("forgot_password_page.request_sent") : t("forgot_password_page.ask_admin")}
             </button>
             {assistanceSent && message && (
-              <p className="text-xs text-emerald-700" role="status">
+              <p className="text-xs text-emerald-700 dark:text-emerald-300" role="status">
                 {message}
               </p>
             )}

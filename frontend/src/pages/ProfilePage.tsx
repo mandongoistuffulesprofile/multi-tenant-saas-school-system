@@ -203,23 +203,23 @@ export default function ProfilePage() {
             </select>
           </FormField>
 
-          <div className="pt-4 border-t border-slate-200 space-y-2 text-sm">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 space-y-2 text-sm">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Active Workspace
             </h2>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-slate-600">School</span>
-              <span className="font-medium text-slate-900">
+              <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">School</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
                 {schoolName || (tenantId ? `Workspace ${tenantId.slice(0, 8)}…` : "Platform Console")}
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-slate-600">Assigned Roles</span>
-              <span className="font-medium text-slate-900">{roles.join(", ") || "—"}</span>
+              <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Assigned Roles</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">{roles.join(", ") || "—"}</span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-slate-600">Account ID</span>
-              <span className="font-mono text-xs text-slate-500">{userId || "—"}</span>
+              <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Account ID</span>
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{userId || "—"}</span>
             </div>
           </div>
 
@@ -236,8 +236,8 @@ export default function ProfilePage() {
 
             <div className="card p-6 space-y-4" data-section="install">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Install app</h2>
-          <p className="text-sm text-slate-600 mt-1">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Install app</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">
             Install Termly on this device to open it from your home screen and keep working offline.
           </p>
         </div>
@@ -246,13 +246,13 @@ export default function ProfilePage() {
             Install Termly
           </Button>
         ) : (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
             Open the browser menu and choose &quot;Install app&quot; or &quot;Add to Home screen&quot;. On iPhone or iPad, tap Share, then Add to Home Screen.
           </p>
         )}
-        <div className="pt-4 border-t border-slate-200 space-y-2">
-          <h3 className="text-sm font-semibold text-slate-900">Offline data on this device</h3>
-          <p className="text-xs text-slate-500">
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 space-y-2">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Offline data on this device</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Shared computer? Remove queued changes and saved records after you finish work on this device.
           </p>
           <Button type="button" variant="secondary" onClick={() => void handleRemoveOffline()}>
@@ -264,8 +264,8 @@ export default function ProfilePage() {
       <div className="card p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Account Recovery Questions</h2>
-            <p className="text-sm text-slate-600 mt-1">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Account Recovery Questions</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">
               Answer three memorable questions so you can reset a forgotten password even when SMS is delayed.
             </p>
           </div>
@@ -325,12 +325,12 @@ export default function ProfilePage() {
           </FormField>
 
           {recoveryError && (
-            <p className="text-sm text-red-700" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
               {recoveryError}
             </p>
           )}
           {recoveryMessage && (
-            <p className="text-sm text-emerald-700" role="status">
+            <p className="text-sm text-emerald-700 dark:text-emerald-300" role="status">
               {recoveryMessage}
             </p>
           )}

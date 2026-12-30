@@ -89,7 +89,7 @@ export default function ViewState({
       className={`card flex flex-col items-center justify-center p-10 text-center ${className}`}
     >
       {Icon && (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
           <Icon
             className={`h-6 w-6 stroke-[1.75] ${state === "loading" ? "animate-spin text-brand-800" : ""}`}
             aria-hidden="true"

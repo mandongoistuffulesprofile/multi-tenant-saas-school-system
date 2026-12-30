@@ -122,27 +122,27 @@ export default function KitchenRequisitionBoard() {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-        <h2 className="text-base font-black text-slate-900 tracking-tight">Kitu cha Masimulio: Sauru za Store (Kitchen Requisition Board)</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
+      <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 shadow-xs">
+        <h2 className="text-base font-black text-slate-900 dark:text-slate-100 dark:text-slate-50 tracking-tight">Kitu cha Masimulio: Sauru za Store (Kitchen Requisition Board)</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           Orodha ya sauru za store zinazohitajika, zikilinganishwa na vizuri vya recipe.
         </p>
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4">
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 shadow-xs p-4">
           <div className="space-y-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-9 bg-slate-200 rounded" />
+              <div key={i} className="h-9 bg-slate-200 dark:bg-slate-700 rounded" />
             ))}
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs">
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-600">
+                <tr className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                   <th className="text-left py-1.5 pr-2">Namba ya Sauru</th>
                   <th className="text-left py-1.5 pr-2">Tarehe</th>
                   <th className="text-left py-1.5 pr-2">Aina ya chakula</th>
@@ -157,29 +157,29 @@ export default function KitchenRequisitionBoard() {
                 {requisitions.length === 0 ? (
                   <tr>
                     <td className="py-2" colSpan={8}>
-                      <span className="text-slate-500">Hakuna sauru za store zilizorejestidi.</span>
+                      <span className="text-slate-500 dark:text-slate-400">Hakuna sauru za store zilizorejestidi.</span>
                     </td>
                   </tr>
                 ) : (
                   requisitions.map((row) => (
-                    <tr key={row.requisition.id} className="border-b border-slate-100">
-                      <td className="py-1.5 pr-2 font-mono text-slate-800">{row.requisition.slip_number}</td>
-                      <td className="py-1.5 pr-2 text-slate-700">{row.requisition.requisition_date}</td>
-                      <td className="py-1.5 pr-2 text-slate-700">{row.requisition.meal_type}</td>
-                      <td className="py-1.5 pr-2 text-slate-700">
+                    <tr key={row.requisition.id} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600">
+                      <td className="py-1.5 pr-2 font-mono text-slate-800 dark:text-slate-100 dark:text-slate-50">{row.requisition.slip_number}</td>
+                      <td className="py-1.5 pr-2 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{row.requisition.requisition_date}</td>
+                      <td className="py-1.5 pr-2 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{row.requisition.meal_type}</td>
+                      <td className="py-1.5 pr-2 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                         {row.recipe_name ?? (row.requisition.recipe_id ? '—' : 'bila recipe')}
                       </td>
-                      <td className="py-1.5 pr-2 text-slate-700">{row.requisition.boarder_count_fed}</td>
-                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900 font-semibold">
+                      <td className="py-1.5 pr-2 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{row.requisition.boarder_count_fed}</td>
+                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900 dark:text-slate-100 dark:text-slate-50 font-semibold">
                         {Math.round(Number(row.total_issued_kg || 0) * 100) / 100} kg
                       </td>
                       <td className="py-1.5 pr-2">
                         <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                           row.requisition.status === 'RECONCILED'
-                            ? 'bg-emerald-50 text-emerald-800'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                             : row.requisition.status === 'PENDING'
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50'
                         }`}>
                           {row.requisition.status}
                         </span>
@@ -200,7 +200,7 @@ export default function KitchenRequisitionBoard() {
             </table>
           </div>
           {requisitions.length > 0 && (
-            <p className="text-xs text-slate-500 mt-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
               {requisitions.length} sauru {requisitions.length === 1 ? 'iliyoregistidi' : 'zilizoregistidi'} store.
             </p>
           )}
@@ -208,19 +208,19 @@ export default function KitchenRequisitionBoard() {
       )}
 
       {detailLoading && (
-        <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-xs text-blue-800">
+        <div className="bg-blue-50 border border-blue-200 dark:border-blue-800 p-3 rounded-lg text-xs text-blue-800">
           Inatengeneza maelezo ya sauru...
         </div>
       )}
 
       {!detailLoading && detail && (
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+        <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 shadow-xs">
           <div className="flex justify-between items-start mb-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 dark:text-slate-50">
                 Sauru {detail.requisition.slip_number}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {detail.requisition.requisition_date} &bull; {detail.requisition.meal_type} &bull;{' '}
                 {detail.requisition.boarder_count_fed} waliolimiwa
               </p>
@@ -228,7 +228,7 @@ export default function KitchenRequisitionBoard() {
             <button
               type="button"
               onClick={() => setDetail(null)}
-              className="text-xs text-slate-500 hover:text-slate-800"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100 dark:text-slate-50"
             >
               Zima
             </button>
@@ -236,24 +236,24 @@ export default function KitchenRequisitionBoard() {
 
           <div className="mt-2 space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-600">Jumla ya kg iliyotolewa:</span>
-              <span className="font-mono font-semibold text-slate-900">
+              <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Jumla ya kg iliyotolewa:</span>
+              <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
                 {Math.round(Number(detail.total_issued_kg || 0) * 100) / 100} kg
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-600">Recipe:</span>
-              <span className="text-slate-900">{detail.recipe_name ?? '—'}</span>
+              <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Recipe:</span>
+              <span className="text-slate-900 dark:text-slate-100 dark:text-slate-50">{detail.recipe_name ?? '—'}</span>
             </div>
           </div>
 
           {(detail.lines ?? []).length === 0 ? (
-            <p className="text-xs text-slate-500 mt-2">Hakuna vipengele vya sauru vilivyorekodi.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Hakuna vipengele vya sauru vilivyorekodi.</p>
           ) : (
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
+                  <tr className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                     <th className="text-left py-1.5 pr-2">Kitu cha store</th>
                     <th className="text-right py-1.5 pr-2">Inayotarajiwa (kg)</th>
                     <th className="text-right py-1.5 pr-2">Imetolewa (kg)</th>
@@ -264,21 +264,21 @@ export default function KitchenRequisitionBoard() {
                 </thead>
                 <tbody>
                   {(detail.lines ?? []).map((line) => (
-                    <tr key={line.id} className="border-b border-slate-100">
-                      <td className="py-1.5 pr-2 text-slate-900">{line.inventory_item_id}</td>
-                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900">
+                    <tr key={line.id} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600">
+                      <td className="py-1.5 pr-2 text-slate-900 dark:text-slate-100 dark:text-slate-50">{line.inventory_item_id}</td>
+                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900 dark:text-slate-100 dark:text-slate-50">
                         {line.expected_qty.toLocaleString('en-KE', { maximumFractionDigits: 3 })}
                       </td>
-                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900">
+                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900 dark:text-slate-100 dark:text-slate-50">
                         {line.actual_issued_qty.toLocaleString('en-KE', { maximumFractionDigits: 3 })}
                       </td>
-                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900">
+                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900 dark:text-slate-100 dark:text-slate-50">
                         {line.variance_qty.toLocaleString('en-KE', { maximumFractionDigits: 3 })}
                       </td>
-                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900">
+                      <td className="py-1.5 pr-2 text-right font-mono text-slate-900 dark:text-slate-100 dark:text-slate-50">
                         {(line.variance_pct * 100).toFixed(1)}%
                       </td>
-                      <td className="py-1.5 pr-2 text-slate-600">{line.notes ?? '—'}</td>
+                      <td className="py-1.5 pr-2 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{line.notes ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -289,7 +289,7 @@ export default function KitchenRequisitionBoard() {
       )}
 
       {!detailLoading && !detail && selectedId && (
-        <div className="bg-rose-50 border border-rose-200 p-3 rounded-lg text-xs text-rose-800">
+        <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 p-3 rounded-lg text-xs text-rose-800 dark:text-rose-300">
           Haihitaji maelezo ya sauru hii.
         </div>
       )}

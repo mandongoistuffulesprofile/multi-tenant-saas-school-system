@@ -240,7 +240,7 @@ export default function StaffPage() {
                     {row.status === "ACTIVE" && (
                       <button
                         type="button"
-                        className="px-2.5 py-1 text-sm font-medium text-red-700 hover:underline"
+                        className="px-2.5 py-1 text-sm font-medium text-red-700 dark:text-red-300 hover:underline"
                         onClick={() => setDeactivateTarget(row)}
                       >
                         Deactivate
@@ -368,7 +368,7 @@ export default function StaffPage() {
               }
             />
           </FormField>
-          <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 cursor-pointer">
+          <label className="flex items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-3 cursor-pointer">
             <input
               id="allow_shared"
               type="checkbox"
@@ -377,15 +377,15 @@ export default function StaffPage() {
               onChange={(e) => setForm({ ...form, allow_shared: e.target.checked })}
             />
             <span>
-              <span className="block text-sm font-medium text-slate-900">
+              <span className="block text-sm font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
                 Allow shared staff (this person also belongs to another school)
               </span>
-              <span className="block text-xs text-slate-600 mt-0.5">
+              <span className="block text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-0.5">
                 A teacher or staff member belongs to one school by default. Tick this only when you allow them to keep an active role at another school too.
               </span>
             </span>
           </label>
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
             <Button
               variant="secondary"
               onClick={() => {
@@ -403,7 +403,7 @@ export default function StaffPage() {
       </Dialog>
 
       <Dialog open={invite !== null} onClose={() => setInvite(null)} title="Share Staff Invite Link" className="max-w-lg">
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
           Send this one-time onboarding link to <strong>{invite?.name || "the new staff member"}</strong> via WhatsApp or SMS so they can set their password. It expires in 7 days.
         </p>
         <input

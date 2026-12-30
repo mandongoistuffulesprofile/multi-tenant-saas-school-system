@@ -244,11 +244,11 @@ export default function TenantRegistryPage() {
                 <div>
                   <Link
                     to={`/platform/tenants/${row.tenant_id}`}
-                    className="font-medium text-slate-900 hover:text-brand-800 hover:underline block"
+                    className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50 hover:text-brand-800 hover:underline block"
                   >
                     {row.school_name}
                   </Link>
-                  <span className="text-xs text-slate-500">{row.county || "Kenya"}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{row.county || "Kenya"}</span>
                 </div>
               ),
             },
@@ -269,11 +269,11 @@ export default function TenantRegistryPage() {
                 const prog = describeOnboardingProgress(row.onboarding_status, row.onboarding_step);
                 return (
                   <div className="min-w-[150px]">
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-1 gap-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1 gap-2">
                       <span>{prog.label}</span>
-                      <span className="tabular-nums font-medium text-slate-700">{prog.percent}%</span>
+                      <span className="tabular-nums font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{prog.percent}%</span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
                           prog.variant === "success"
@@ -282,7 +282,7 @@ export default function TenantRegistryPage() {
                               ? "bg-brand-800"
                               : prog.variant === "warning"
                                 ? "bg-warning"
-                                : "bg-slate-300"
+                                : "bg-slate-300 dark:bg-slate-600"
                         }`}
                         style={{ width: `${prog.percent}%` }}
                       />
@@ -343,7 +343,7 @@ export default function TenantRegistryPage() {
                         </Button>
                       </>
                     ) : (
-                      <span className="text-xs text-slate-500 self-center">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 self-center">
                         Open to restore or purge
                       </span>
                     )}

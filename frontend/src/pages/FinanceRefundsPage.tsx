@@ -325,20 +325,20 @@ export default function FinanceRefundsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
-            <p className="text-xs uppercase tracking-wide text-amber-800">Awaiting approval</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-amber-900">{formatKESLocal(pendingAmount)}</p>
-            <p className="text-xs text-amber-800/80">{counts.PENDING || 0} request(s)</p>
+          <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40/60 p-4">
+            <p className="text-xs uppercase tracking-wide text-amber-800 dark:text-amber-300">Awaiting approval</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-amber-900 dark:text-amber-300">{formatKESLocal(pendingAmount)}</p>
+            <p className="text-xs text-amber-800 dark:text-amber-300/80">{counts.PENDING || 0} request(s)</p>
           </div>
           <div className="rounded-lg border border-brand-200 bg-brand-50/60 p-4">
             <p className="text-xs uppercase tracking-wide text-brand-800">Approved, ready to pay</p>
             <p className="mt-1 text-xl font-semibold tabular-nums text-brand-900">{formatKESLocal(approvedAmount)}</p>
             <p className="text-xs text-brand-800/80">{counts.APPROVED || 0} request(s)</p>
           </div>
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4">
-            <p className="text-xs uppercase tracking-wide text-emerald-800">Paid refunds</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-900">{formatKESLocal(paidAmount)}</p>
-            <p className="text-xs text-emerald-800/80">{counts.COMPLETED || 0} completed</p>
+          <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40/60 p-4">
+            <p className="text-xs uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Paid refunds</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-300">{formatKESLocal(paidAmount)}</p>
+            <p className="text-xs text-emerald-800 dark:text-emerald-300/80">{counts.COMPLETED || 0} completed</p>
           </div>
         </div>
 
@@ -352,8 +352,8 @@ export default function FinanceRefundsPage() {
               onClick={() => setFilter(tab.key)}
               className={`px-3 py-1.5 text-xs rounded-md border transition-colors ${
                 filter === tab.key
-                  ? "bg-gray-900 text-white border-gray-900"
-                  : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                  ? "bg-gray-900 dark:bg-slate-950 text-white border-gray-900"
+                  : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:bg-slate-900"
               }`}
             >
               {tab.label} ({counts[tab.key] || 0})
@@ -381,7 +381,7 @@ export default function FinanceRefundsPage() {
                   <div>
                     <div className="font-mono text-xs">{r.refund_reference || r.refund_id?.slice(0, 8) || "—"}</div>
                     {r.created_at && (
-                      <div className="text-[11px] text-gray-500">
+                      <div className="text-[11px] text-gray-500 dark:text-slate-400">
                         {new Date(r.created_at).toLocaleDateString()}
                       </div>
                     )}
@@ -399,7 +399,7 @@ export default function FinanceRefundsPage() {
                 render: (r) => (
                   <div className="max-w-[220px]">
                     <div className="text-sm">{r.reason || "—"}</div>
-                    {r.notes && <div className="text-[11px] text-gray-500">{r.notes}</div>}
+                    {r.notes && <div className="text-[11px] text-gray-500 dark:text-slate-400">{r.notes}</div>}
                   </div>
                 ),
               },
@@ -418,9 +418,9 @@ export default function FinanceRefundsPage() {
                 render: (r) => (
                   <div>
                     <div className="text-sm">{methodLabel(methods, r.method)}</div>
-                    {r.destination && <div className="text-[11px] text-gray-500 break-words max-w-[180px]">{r.destination}</div>}
+                    {r.destination && <div className="text-[11px] text-gray-500 dark:text-slate-400 break-words max-w-[180px]">{r.destination}</div>}
                     {r.processed_reference && (
-                      <div className="text-[11px] font-mono text-gray-500">Ref: {r.processed_reference}</div>
+                      <div className="text-[11px] font-mono text-gray-500 dark:text-slate-400">Ref: {r.processed_reference}</div>
                     )}
                   </div>
                 ),
@@ -435,7 +435,7 @@ export default function FinanceRefundsPage() {
                       <div className="text-[11px] text-danger max-w-[180px]">{r.rejection_reason}</div>
                     )}
                     {r.approval_note && (
-                      <div className="text-[11px] text-gray-500 max-w-[180px]">Note: {r.approval_note}</div>
+                      <div className="text-[11px] text-gray-500 dark:text-slate-400 max-w-[180px]">Note: {r.approval_note}</div>
                     )}
                   </div>
                 ),
@@ -466,12 +466,12 @@ export default function FinanceRefundsPage() {
                         >
                           Reject
                         </button>
-                        {ownRequest && <span className="text-[11px] text-gray-500">Own request</span>}
+                        {ownRequest && <span className="text-[11px] text-gray-500 dark:text-slate-400">Own request</span>}
                       </div>
                     );
                   }
                   if (status === "PENDING") {
-                    return <span className="text-xs text-gray-500">Admin approval needed</span>;
+                    return <span className="text-xs text-gray-500 dark:text-slate-400">Admin approval needed</span>;
                   }
                   if (status === "APPROVED") {
                     return (
@@ -499,12 +499,12 @@ export default function FinanceRefundsPage() {
                   }
                   if (status === "COMPLETED") {
                     return (
-                      <span className="text-[11px] text-gray-500">
+                      <span className="text-[11px] text-gray-500 dark:text-slate-400">
                         {r.processed_at ? new Date(r.processed_at).toLocaleDateString() : "Paid"}
                       </span>
                     );
                   }
-                  return <span className="text-xs text-gray-400">—</span>;
+                  return <span className="text-xs text-gray-400 dark:text-slate-400">—</span>;
                 },
               },
             ]}
@@ -515,7 +515,7 @@ export default function FinanceRefundsPage() {
         <Dialog open={requestOpen} onClose={() => setRequestOpen(false)} title="Request fee refund" className="max-w-lg">
           <form onSubmit={handleCreateRefund} className="space-y-4">
             {refundableCredits.length === 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                 There is no learner credit with money available to refund. Overpayments appear here as
                 credits automatically after a payment is recorded.
               </p>
@@ -553,7 +553,7 @@ export default function FinanceRefundsPage() {
                 </FormField>
 
                 {selectedCredit && (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 space-y-0.5">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 space-y-0.5">
                     <div>
                       Credit amount: <span className="tabular-nums">KES {formatMoney(selectedCredit.amount)}</span>
                     </div>
@@ -562,7 +562,7 @@ export default function FinanceRefundsPage() {
                       {" · "}
                       Already refunded: <span className="tabular-nums">KES {formatMoney(selectedCredit.refunded_amount || 0)}</span>
                     </div>
-                    <div className="font-medium text-slate-900">
+                    <div className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
                       Available to refund: KES {formatMoney(selectedCredit.refundable_amount || 0)}
                     </div>
                   </div>
@@ -643,13 +643,13 @@ export default function FinanceRefundsPage() {
                   />
                 </FormField>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                   After you submit: an administrator approves or rejects the request. Once approved, finance
                   pays the parent and marks it paid with the payout reference.
                 </div>
               </>
             )}
-            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 pt-4 pb-1">
               <Button variant="secondary" type="button" onClick={() => setRequestOpen(false)}>
                 Cancel
               </Button>
@@ -670,27 +670,27 @@ export default function FinanceRefundsPage() {
         >
           {actionTarget && (
             <div className="space-y-4">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm space-y-1">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-3 text-sm space-y-1">
                 <div className="font-medium">
                   {actionTarget.refund_reference || actionTarget.refund_id} · {learnerName(actionTarget.learner_id)}
                 </div>
                 <div className="tabular-nums">KES {formatMoney(actionTarget.amount)} via {methodLabel(methods, actionTarget.method)}</div>
-                <div className="text-xs text-slate-600">{actionTarget.reason}</div>
+                <div className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{actionTarget.reason}</div>
               </div>
 
               {actionKind === "PROCESS" && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                   Confirm that the money has been paid out. This reduces the learner's credit, posts the
                   ledger entry and closes the refund.
                 </p>
               )}
               {actionKind === "APPROVE" && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                   Approving does not pay the money. Finance will pay it out from the approved queue.
                 </p>
               )}
               {actionKind === "REJECT" && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                   Rejecting releases the reserved credit back to the learner so it can be used for fees or
                   requested again.
                 </p>
@@ -720,7 +720,7 @@ export default function FinanceRefundsPage() {
                 />
               </FormField>
 
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-4">
                 <Button variant="secondary" type="button" onClick={() => { setActionTarget(null); setActionKind(null); }}>
                   Cancel
                 </Button>

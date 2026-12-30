@@ -18,7 +18,7 @@ export default function NotFoundPage() {
       data-page="not-found"
       className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-4 py-12 text-center"
     >
-      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600">
+      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
         <Compass className="h-5 w-5" aria-hidden="true" />
       </div>
       <p className="text-xs font-medium text-muted-text tabular-nums">Error 404</p>

@@ -74,7 +74,7 @@ export default function FinanceCapitationPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-gray-50 p-4">
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Capitation Receipts</h2>
@@ -97,8 +97,8 @@ export default function FinanceCapitationPage() {
                   { key: "received_at", header: "Received", render: (r) => r.received_at ? new Date(r.received_at).toLocaleDateString() : "—" },
                 ]}
               />
-              <div className="mt-4 p-4 bg-green-50 rounded-lg border border-green-200">
-                <p className="text-sm text-green-800">
+              <div className="mt-4 p-4 bg-green-50 dark:bg-green-950/40 rounded-lg border border-green-200 dark:border-green-800">
+                <p className="text-sm text-green-800 dark:text-green-300">
                   <strong>Total Received:</strong> KES {formatMoney(sumMoney(receipts.map((r) => r.total_amount)))}
                 </p>
               </div>
@@ -170,7 +170,7 @@ export default function FinanceCapitationPage() {
                   className="input-field"
                 />
               </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 bg-white pt-4 pb-1">
+              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 pt-4 pb-1">
                 <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary" disabled={creating}>
                   {creating ? "Recording…" : "Record"}

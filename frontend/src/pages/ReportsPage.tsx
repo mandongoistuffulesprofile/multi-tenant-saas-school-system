@@ -363,19 +363,19 @@ export default function ReportsPage() {
               </div>
               <div className="card p-5">
                 <h3 className="text-caption uppercase tracking-wide mb-2">Batch Runs</h3>
-                <p className="text-3xl font-bold text-emerald-700 tabular-nums">{runs.length}</p>
+                <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">{runs.length}</p>
               </div>
               <div className="card p-5">
                 <h3 className="text-caption uppercase tracking-wide mb-2">Report Cards</h3>
-                <p className="text-3xl font-bold text-slate-900 tabular-nums">{cards.length}</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-slate-100 dark:text-slate-50 tabular-nums">{cards.length}</p>
               </div>
             </div>
 
             <div className="card p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">Grading &amp; Report Card Policy</h2>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Grading &amp; Report Card Policy</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Applied when a report batch is published. Previously published cards stay locked for audit.
                   </p>
                 </div>
@@ -398,25 +398,25 @@ export default function ReportsPage() {
                 <label className="text-sm flex items-start gap-2.5 pt-6 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="mt-1 rounded border-slate-300 text-brand-800 focus:ring-brand-700"
+                    className="mt-1 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-700"
                     checked={grading.show_aggregate}
                     onChange={(e) => setGrading({ ...grading, show_aggregate: e.target.checked })}
                   />
                   <span>
-                    <span className="block font-medium text-slate-900">Show aggregate summary</span>
-                    <span className="block text-xs text-slate-500">Adds total, percentage, and overall band to each card.</span>
+                    <span className="block font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">Show aggregate summary</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">Adds total, percentage, and overall band to each card.</span>
                   </span>
                 </label>
                 <label className="text-sm flex items-start gap-2.5 pt-6 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="mt-1 rounded border-slate-300 text-brand-800 focus:ring-brand-700"
+                    className="mt-1 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-700"
                     checked={grading.show_position}
                     onChange={(e) => setGrading({ ...grading, show_position: e.target.checked })}
                   />
                   <span>
-                    <span className="block font-medium text-slate-900">Show class position</span>
-                    <span className="block text-xs text-slate-500">Ranks learners within the batch (off by default for CBC).</span>
+                    <span className="block font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">Show class position</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">Ranks learners within the batch (off by default for CBC).</span>
                   </span>
                 </label>
               </div>
@@ -424,13 +424,13 @@ export default function ReportsPage() {
 
             <div className="card p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold text-slate-900">Report Templates</h2>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Report Templates</h2>
                 <Button variant="secondary" size="sm" onClick={openCreateTemplate}>
                   Add Template
                 </Button>
               </div>
               {templates.length === 0 ? (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   No templates yet — add a CBC template to start generating end-of-term cards.
                 </p>
               ) : (
@@ -489,7 +489,7 @@ export default function ReportsPage() {
                           {r.is_active && (
                             <button
                               type="button"
-                              className="px-2 py-1 text-sm font-medium text-red-700 hover:underline"
+                              className="px-2 py-1 text-sm font-medium text-red-700 dark:text-red-300 hover:underline"
                               onClick={() => setDeactivateTarget(r)}
                             >
                               Deactivate
@@ -505,20 +505,20 @@ export default function ReportsPage() {
 
             <div className="card p-6 space-y-3">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Report Generation Runs</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Report Generation Runs</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Draft runs can be previewed before publishing. Publishing sends final cards to the Parent Portal.
                 </p>
               </div>
               {runs.length === 0 ? (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   No runs yet — click Generate Report Cards above to create your first batch.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                      <tr className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
                         <th className="pb-2">Run</th>
                         <th className="pb-2">Term</th>
                         <th className="pb-2">Status</th>
@@ -529,9 +529,9 @@ export default function ReportsPage() {
                       {runs.map((run: any) => {
                         const runId = run.run_id || run.id;
                         return (
-                          <tr key={runId} className="border-t border-slate-100">
-                            <td className="py-2.5 font-mono text-xs text-slate-700">{String(runId).slice(0, 8)}</td>
-                            <td className="py-2.5 text-slate-900">{termLabelFor(run.term_id || run.academic_year_id)}</td>
+                          <tr key={runId} className="border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+                            <td className="py-2.5 font-mono text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{String(runId).slice(0, 8)}</td>
+                            <td className="py-2.5 text-slate-900 dark:text-slate-100 dark:text-slate-50">{termLabelFor(run.term_id || run.academic_year_id)}</td>
                             <td className="py-2.5">
                               <Badge variant={run.status === "PUBLISHED" ? "success" : "warning"}>
                                 {run.status || "DRAFT"}
@@ -569,7 +569,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">Generated Learner Cards</h2>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Generated Learner Cards</h2>
               <DataTable
                 data={cards}
                 emptyMessage="No report cards generated yet."
@@ -673,11 +673,11 @@ export default function ReportsPage() {
               </FormField>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/70 p-4 space-y-2.5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                 Card Sections &amp; Options
               </div>
-              <label className="flex items-center gap-2 text-sm text-slate-800 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={templateForm.include_teacher_remarks}
@@ -687,7 +687,7 @@ export default function ReportsPage() {
                 />
                 <span>Include Class Teacher &amp; Head Teacher remarks block</span>
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-800 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={templateForm.show_aggregate}
@@ -695,7 +695,7 @@ export default function ReportsPage() {
                 />
                 <span>Include total points / percentage summary</span>
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-800 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={templateForm.show_position}
@@ -715,7 +715,7 @@ export default function ReportsPage() {
               />
             </FormField>
 
-            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
               <input
                 type="checkbox"
                 checked={templateForm.is_default}
@@ -724,7 +724,7 @@ export default function ReportsPage() {
               <span>Set as default template for new report generation runs</span>
             </label>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button
                 variant="secondary"
                 onClick={() => {

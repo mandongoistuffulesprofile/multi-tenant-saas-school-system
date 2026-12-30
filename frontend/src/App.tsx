@@ -179,7 +179,7 @@ function Protected() {
   const hydrated = useAuthStore((state) => state.hydrated);
   const userId = useAuthStore((state) => state.userId);
   if (!hydrated) {
-    return <div className="p-4 text-sm text-slate-600">Loading session...</div>;
+    return <div className="p-4 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Loading session...</div>;
   }
   if (!userId) {
     return <Navigate to="/login" replace />;
@@ -196,7 +196,7 @@ function guard(roles: string[], element: React.ReactNode) {
  *  route keeps the surrounding layout on screen while the chunk downloads. */
 function page(Component: React.LazyExoticComponent<React.ComponentType<any>>) {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading…</div>}>
+    <Suspense fallback={<div className="p-6 text-sm text-slate-500 dark:text-slate-400">Loading…</div>}>
       <Component />
     </Suspense>
   );
@@ -290,14 +290,14 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
   if (state === "ok") return <>{children}</>;
   if (state === "checking") {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">
+      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
         Checking school address...
       </div>
     );
   }
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3 shadow-card">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
         <h1 className="text-xl font-semibold text-brand-800">
           {state === "not_found"
             ? "School not found"
@@ -305,7 +305,7 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
               ? "School unavailable"
               : "Could not check this school address"}
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
           {state === "not_found"
             ? "No school uses this address. Check the link, or ask your school office for the school's short name."
             : state === "suspended"
@@ -313,7 +313,7 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
               : "Check your connection and reload the page."}
         </p>
         {state === "not_found" && (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
             Need help? Email{" "}
             <a
               href={`mailto:${siteContact.email}`}
@@ -344,7 +344,7 @@ function PausedNotice() {
   return (
     <div
       role="status"
-      className="fixed left-0 right-0 top-0 z-[90] border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm font-medium text-amber-900"
+      className="fixed left-0 right-0 top-0 z-[90] border-b border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-2 text-center text-sm font-medium text-amber-900 dark:text-amber-300"
     >
       This school is paused. You can view and export records, but changes are turned off. Contact your school
       administrator.
@@ -359,10 +359,10 @@ function AdminHostGate({ children }: { children: React.ReactNode }) {
   if (isAdminHost() || isLocalHostname()) return <>{children}</>;
   const target = `https://${adminHost}${location.pathname}${location.search}`;
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3 shadow-card">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
         <h1 className="text-xl font-semibold text-brand-800">Platform admin is on {adminHost}</h1>
-        <p className="text-sm text-slate-600">School and landing hosts cannot change a school's status or plan.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">School and landing hosts cannot change a school's status or plan.</p>
         <a className="btn-primary inline-flex" href={target}>
           Open {adminHost}
         </a>

@@ -114,7 +114,7 @@ export default function DPIAPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-display">Data Protection Impact Assessments</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
               Document safeguards for high-impact school workflows (e.g. gate RFID/biometrics, health notes, or parent portals) under Kenya DPA Sec. 31.
             </p>
           </div>
@@ -220,7 +220,7 @@ export default function DPIAPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button
                 type="button"
                 variant="secondary"

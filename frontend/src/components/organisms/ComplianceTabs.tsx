@@ -21,7 +21,7 @@ export default function ComplianceTabs() {
   return (
     <nav
       aria-label="ODPC compliance sections"
-      className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-px"
+      className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 pb-px"
     >
       {TABS.map((tab) => {
         const Icon = tab.icon;
@@ -34,7 +34,7 @@ export default function ComplianceTabs() {
               `inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded-t-md ${
                 isActive
                   ? "border-brand-800 text-brand-800 bg-brand-800/5"
-                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:bg-slate-50"
+                  : "border-transparent text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900"
               }`
             }
           >

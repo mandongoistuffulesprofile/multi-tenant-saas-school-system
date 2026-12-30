@@ -83,7 +83,7 @@ export default function ModuleSettingsPage() {
     <ErrorBoundary>
       <div className="max-w-3xl mx-auto space-y-6">
         <div>
-          <h1 className="text-heading text-slate-900">Module Settings</h1>
+          <h1 className="text-heading text-slate-900 dark:text-slate-100 dark:text-slate-50">Module Settings</h1>
           <p className="text-caption mt-1">
             Turn school features on or off. A disabled module hides its menus and blocks its screens.
           </p>
@@ -100,14 +100,14 @@ export default function ModuleSettingsPage() {
               return (
                 <div
                   key={key}
-                  className="flex flex-wrap items-start justify-between gap-3 p-4 border border-slate-200 rounded-lg bg-white"
+                  className="flex flex-wrap items-start justify-between gap-3 p-4 border border-slate-200 dark:border-slate-700 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-slate-900">{meta.label}</span>
+                      <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50">{meta.label}</span>
                       <Badge variant={enabled ? "success" : "default"}>{enabled ? "Enabled" : "Disabled"}</Badge>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">{meta.helper}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1 leading-relaxed">{meta.helper}</p>
                   </div>
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
@@ -115,10 +115,10 @@ export default function ModuleSettingsPage() {
                       checked={enabled}
                       disabled={busy}
                       onChange={(e) => toggle(key, e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                      className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
                       aria-label={`Toggle ${meta.label}`}
                     />
-                    <span className="text-sm text-slate-700">{busy ? "Saving…" : enabled ? "On" : "Off"}</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{busy ? "Saving…" : enabled ? "On" : "Off"}</span>
                   </label>
                 </div>
               );

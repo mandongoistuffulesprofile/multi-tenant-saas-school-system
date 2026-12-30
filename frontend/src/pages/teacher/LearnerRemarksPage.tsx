@@ -104,9 +104,9 @@ export default function LearnerRemarksPage() {
 
         {selectedLearner && (
           <div className="space-y-3">
-            <div className="text-sm text-gray-700">
+            <div className="text-sm text-gray-700 dark:text-slate-200">
               <span className="font-medium">{selectedLearner.first_name} {selectedLearner.last_name}</span>
-              <span className="text-gray-500"> · {selectedLearner.admission_number} · {selectedLearner.grade_label || "—"}</span>
+              <span className="text-gray-500 dark:text-slate-400"> · {selectedLearner.admission_number} · {selectedLearner.grade_label || "—"}</span>
             </div>
             <div>
               <label className="label block mb-1">Learning area</label>
@@ -132,10 +132,10 @@ export default function LearnerRemarksPage() {
               </Button>
             </div>
             {!cards.length && selectedLearnerId && (
-              <p className="text-xs text-amber-700">No report cards found for this learner. Generate/publish report cards first.</p>
+              <p className="text-xs text-amber-700 dark:text-amber-300">No report cards found for this learner. Generate/publish report cards first.</p>
             )}
             {isFrozen && (
-              <p className="text-xs text-amber-700">
+              <p className="text-xs text-amber-700 dark:text-amber-300">
                 This card is published and frozen. Remarks can no longer be edited; issue a correction revision from Reports.
               </p>
             )}

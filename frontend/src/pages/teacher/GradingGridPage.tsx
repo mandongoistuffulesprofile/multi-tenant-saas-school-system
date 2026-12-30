@@ -23,10 +23,10 @@ const EIGHT_LEVELS: LevelCode[] = ["EE1", "EE2", "ME1", "ME2", "AE1", "AE2", "BE
 
 const levelColor = (level: LevelCode) => {
   const band = level.slice(0, 2);
-  if (band === "EE") return "bg-emerald-100 text-emerald-800 border-emerald-300";
-  if (band === "ME") return "bg-blue-100 text-blue-700 border-blue-200";
-  if (band === "AE") return "bg-amber-100 text-amber-700 border-amber-200";
-  return "bg-red-100 text-red-700 border-red-200";
+  if (band === "EE") return "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800";
+  if (band === "ME") return "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800";
+  if (band === "AE") return "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800";
+  return "bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800";
 };
 
 interface GradingCell {
@@ -249,7 +249,7 @@ export default function GradingGridPage() {
   if (events.length === 0) return <ViewState state="empty" message={'No assessment events'} />;
 
   const offlineNotice = source === "cache" ? (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+    <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-300">
       Offline — showing assessment events saved{" "}
       {cachedAt ? new Date(cachedAt).toLocaleString() : "earlier"}. Marks you record are kept on this device and sync when
       the connection returns.
@@ -339,13 +339,13 @@ export default function GradingGridPage() {
           </p>
         </div>
         <div className="text-right">
-          <div className="text-xs font-bold text-gray-900">{syncedCount}/{total}</div>
+          <div className="text-xs font-bold text-gray-900 dark:text-slate-100">{syncedCount}/{total}</div>
           <div className="text-caption text-muted">{'graded'}</div>
           <button
             type="button"
             onClick={handleInstantSync}
             disabled={syncing}
-            className="mt-1 px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 disabled:opacity-50"
+            className="mt-1 px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 disabled:opacity-50"
           >
             {syncing ? "Syncing…" : 'Sync now'}
           </button>
@@ -354,10 +354,10 @@ export default function GradingGridPage() {
 
       <Card className="p-3">
         <div className="flex flex-wrap items-center gap-3 mb-3">
-          <label className="text-xs font-medium text-gray-600">
+          <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
             Sub-strand
             <select
-              className="ml-2 border border-gray-300 rounded-lg px-2 py-1 text-sm"
+              className="ml-2 border border-gray-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm"
               value={selectedSubStrand}
               onChange={(e) => setSelectedSubStrand(e.target.value)}
             >
@@ -370,25 +370,25 @@ export default function GradingGridPage() {
             </select>
           </label>
           {subStrands.length === 0 && (
-            <span className="text-xs text-amber-700">
+            <span className="text-xs text-amber-700 dark:text-amber-300">
               No KICD sub-strands exist for this learning area yet. Ask an administrator to check the Curriculum tree.
             </span>
           )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left min-w-[600px]">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0">
+            <thead className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 sticky top-0">
               <tr>
-                <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase sticky left-0 bg-white z-10">{t("learner")}</th>
-                <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">
+                <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase sticky left-0 bg-white dark:bg-slate-800 z-10">{t("learner")}</th>
+                <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">
                   {subStrands.find((ss: any) => ss.sub_strand_id === selectedSubStrand)?.name || "Sub-strand"}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {grid.map((cell) => (
-                <tr key={cell.learnerId} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-3 py-3 text-sm font-medium text-gray-900 sticky left-0 bg-white z-10 whitespace-nowrap">
+                <tr key={cell.learnerId} className="hover:bg-gray-50 dark:bg-slate-900 transition-colors">
+                  <td className="px-3 py-3 text-sm font-medium text-gray-900 dark:text-slate-100 sticky left-0 bg-white dark:bg-slate-800 z-10 whitespace-nowrap">
                     {cell.learnerName}
                   </td>
                   <td className="px-3 py-3">
@@ -403,7 +403,7 @@ export default function GradingGridPage() {
                             onClick={() => handleLevel(cell.learnerId, lv)}
                             disabled={!selectedSubStrand}
                             className={`w-10 h-10 rounded-lg text-xs font-bold border ${
-                              active ? levelColor(lv) : "bg-white border-gray-300 text-gray-600 hover:border-gray-500"
+                              active ? levelColor(lv) : "bg-white dark:bg-slate-800 border-gray-300 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:border-gray-500"
                             } disabled:opacity-40`}
                           >
                             {lv}

@@ -91,7 +91,7 @@ function CrumbLink({ item, showHome }: { item: BreadcrumbItem; showHome?: boolea
   return (
     <NavLink
       to={item.path}
-      className="flex shrink-0 items-center gap-1 rounded text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 motion-reduce:transition-none"
+      className="flex shrink-0 items-center gap-1 rounded text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 transition-colors hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 motion-reduce:transition-none"
     >
       {showHome && <Home className="h-4 w-4" aria-hidden="true" />}
       <span className="max-w-[180px] truncate">{labelFor(item)}</span>
@@ -100,7 +100,7 @@ function CrumbLink({ item, showHome }: { item: BreadcrumbItem; showHome?: boolea
 }
 
 function Separator() {
-  return <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-400" aria-hidden="true" />;
+  return <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-400 dark:text-slate-400" aria-hidden="true" />;
 }
 
 function HiddenCrumbs({ items }: { items: BreadcrumbItem[] }) {
@@ -131,18 +131,18 @@ function HiddenCrumbs({ items }: { items: BreadcrumbItem[] }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`Show ${items.length} hidden level${items.length === 1 ? "" : "s"}`}
-        className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 motion-reduce:transition-none"
+        className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 transition-colors hover:bg-slate-200 dark:bg-slate-700/70 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 motion-reduce:transition-none"
       >
         <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
       </button>
       {open && (
-        <ul className="absolute left-0 top-full z-50 mt-1 min-w-[11rem] rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg">
+        <ul className="absolute left-0 top-full z-50 mt-1 min-w-[11rem] rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 py-1 text-xs shadow-lg">
           {items.map((item) => (
             <li key={item.path}>
               <NavLink
                 to={item.path}
                 onClick={() => setOpen(false)}
-                className="block truncate px-3 py-1.5 text-slate-700 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:bg-slate-50"
+                className="block truncate px-3 py-1.5 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:bg-slate-50 dark:bg-slate-900"
               >
                 {labelFor(item)}
               </NavLink>
@@ -169,7 +169,7 @@ export default function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
     <nav
       aria-label="Breadcrumb"
       tabIndex={0}
-      className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 bg-slate-50/80 px-4 py-2 text-xs text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-800 md:px-6 print:hidden"
+      className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80 px-4 py-2 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-800 md:px-6 print:hidden"
     >
       <ol className="flex items-center gap-1">
         <li className="flex shrink-0 items-center">
@@ -185,7 +185,7 @@ export default function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
               <Separator />
               {isCurrent ? (
                 <span
-                  className="max-w-[240px] truncate font-medium text-slate-900 md:max-w-[320px]"
+                  className="max-w-[240px] truncate font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50 md:max-w-[320px]"
                   aria-current="page"
                   title={labelFor(item)}
                 >

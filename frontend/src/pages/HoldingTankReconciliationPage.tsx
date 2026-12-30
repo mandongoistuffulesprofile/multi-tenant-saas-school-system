@@ -84,11 +84,11 @@ export default function HoldingTankReconciliationPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-heading">Holding Tank Reconciliation</h2>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-600 dark:text-slate-300">
               Unmatched M-PESA payments awaiting allocation to a learner.
             </p>
           </div>
@@ -137,11 +137,11 @@ export default function HoldingTankReconciliationPage() {
                   sortable: false,
                   render: (r) => {
                     const done = String(r.status).toUpperCase() === "ALLOCATED";
-                    if (done) return <span className="text-xs text-gray-500">Allocated</span>;
+                    if (done) return <span className="text-xs text-gray-500 dark:text-slate-400">Allocated</span>;
                     return (
                       <div className="flex items-center gap-2">
                         <select
-                          className="input-field text-xs border border-gray-300 rounded px-2 py-1"
+                          className="input-field text-xs border border-gray-300 dark:border-slate-700 rounded px-2 py-1"
                           value={selectedLearner[r.id] || ""}
                           onChange={(e) =>
                             setSelectedLearner((s) => ({
@@ -174,7 +174,7 @@ export default function HoldingTankReconciliationPage() {
             />
           )}
           {pending.length > 0 && (
-            <div className="mt-4 text-xs text-gray-500">
+            <div className="mt-4 text-xs text-gray-500 dark:text-slate-400">
               {pending.length} unallocated payment(s) awaiting reconciliation.
             </div>
           )}

@@ -378,9 +378,9 @@ export default function TimetablePage() {
           <Button variant="secondary" onClick={redo} disabled={historyIndex >= history.length - 1}>Redo</Button>
           <Button variant="secondary" onClick={() => window.print()}>Print</Button>
         </div>
-        {unplaced > 0 && <p className="text-sm text-amber-600 mb-2">{unplaced} lesson(s) could not be placed.</p>}
+        {unplaced > 0 && <p className="text-sm text-amber-600 dark:text-amber-300 mb-2">{unplaced} lesson(s) could not be placed.</p>}
         {unplacedDetails.length > 0 && (
-          <ul className="text-xs text-amber-700 mb-2 list-disc pl-5">
+          <ul className="text-xs text-amber-700 dark:text-amber-300 mb-2 list-disc pl-5">
             {unplacedDetails.map((u, i) => (
               <li key={i}>
                 {u.subject_name}: {u.reason}
@@ -394,7 +394,7 @@ export default function TimetablePage() {
           {schedule.map((s, i) => (
             <li key={i} className="flex justify-between">
               <span>{s.day_label} P{s.period_num} {s.start_time}-{s.end_time}: {s.subject_name} {s.room ? `(${s.room})` : ""}</span>
-              <button className="text-red-600 text-xs" onClick={() => removeSlot(i)}>Remove</button>
+              <button className="text-red-600 dark:text-red-300 text-xs" onClick={() => removeSlot(i)}>Remove</button>
             </li>
           ))}
         </ul>

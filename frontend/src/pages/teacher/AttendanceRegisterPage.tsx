@@ -21,10 +21,10 @@ import { useToast } from "../../components/toast/ToastProvider";
 
 const MARKS = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
 const MARK_COLORS: Record<string, string> = {
-  PRESENT: "bg-emerald-100 text-emerald-800 border-emerald-300",
-  ABSENT: "bg-red-100 text-red-700 border-red-200",
-  LATE: "bg-amber-100 text-amber-700 border-amber-200",
-  EXCUSED: "bg-blue-100 text-blue-700 border-blue-200",
+  PRESENT: "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800",
+  ABSENT: "bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800",
+  LATE: "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+  EXCUSED: "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800",
 };
 
 export default function AttendanceRegisterPage() {
@@ -119,7 +119,7 @@ export default function AttendanceRegisterPage() {
   if (registers.length === 0) return <ViewState state="empty" message={t("no_registers", { defaultValue: "No attendance registers" })} />;
 
   const offlineNotice = source === "cache" ? (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+    <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-300">
       Offline — showing the register saved{" "}
       {cachedAt ? new Date(cachedAt).toLocaleString() : "earlier"}. Marks you record are kept on this device and sync when
       the connection returns.
@@ -162,7 +162,7 @@ export default function AttendanceRegisterPage() {
           <p className="text-caption text-muted">{formatStatus(selected.session_type)} · {formatStatus(selected.status)}</p>
         </div>
         <div className="text-right">
-          <div className="text-xs font-bold text-gray-900">{presentCount}/{classLearners.length}</div>
+          <div className="text-xs font-bold text-gray-900 dark:text-slate-100">{presentCount}/{classLearners.length}</div>
           <div className="text-caption text-muted">{t("teacher.present", { defaultValue: "present" })}</div>
         </div>
       </div>
@@ -180,16 +180,16 @@ export default function AttendanceRegisterPage() {
       <Card className="p-3">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="bg-gray-50 border-b border-gray-200 sticky top-0">
+            <thead className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700 sticky top-0">
               <tr>
-                <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase sticky left-0 bg-white z-10">{t("learner")}</th>
-                <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">{t("mark")}</th>
+                <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase sticky left-0 bg-white dark:bg-slate-800 z-10">{t("learner")}</th>
+                <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">{t("mark")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {classLearners.map((l) => (
-                <tr key={l.learner_id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-3 py-3 text-sm font-medium text-gray-900 sticky left-0 bg-white z-10 whitespace-nowrap">
+                <tr key={l.learner_id} className="hover:bg-gray-50 dark:bg-slate-900 transition-colors">
+                  <td className="px-3 py-3 text-sm font-medium text-gray-900 dark:text-slate-100 sticky left-0 bg-white dark:bg-slate-800 z-10 whitespace-nowrap">
                     {l.first_name} {l.last_name}
                   </td>
                   <td className="px-3 py-3">
@@ -202,7 +202,7 @@ export default function AttendanceRegisterPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleMark(l.learner_id, m)}
-                            className={`w-10 h-10 rounded-lg text-xs font-bold border ${active ? MARK_COLORS[m] : "bg-white border-gray-300 text-gray-600"}`}
+                            className={`w-10 h-10 rounded-lg text-xs font-bold border ${active ? MARK_COLORS[m] : "bg-white dark:bg-slate-800 border-gray-300 dark:border-slate-700 text-gray-600 dark:text-slate-300"}`}
                           >
                             {m.charAt(0)}
                           </Button>

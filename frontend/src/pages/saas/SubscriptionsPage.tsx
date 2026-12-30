@@ -471,8 +471,8 @@ export default function SubscriptionsPage() {
               header: "School",
               render: (row: Subscription) => (
                 <div>
-                  <span className="font-semibold text-slate-900 block">{row.school_name}</span>
-                  {row.subdomain && <span className="text-xs text-slate-500 font-mono">{schoolHost(row.subdomain)}</span>}
+                  <span className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 block">{row.school_name}</span>
+                  {row.subdomain && <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">{schoolHost(row.subdomain)}</span>}
                 </div>
               ),
             },
@@ -549,14 +549,14 @@ export default function SubscriptionsPage() {
       </Card>
 
       <Card padded={false}>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
           <div>
             <h2 className="text-heading">Billing invoices</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Platform invoices issued to schools. Marking one paid extends the subscription when it is renewal time.
             </p>
           </div>
-          <span className="text-xs text-slate-500 tabular-nums">{invoices.length} invoice{invoices.length === 1 ? "" : "s"}</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{invoices.length} invoice{invoices.length === 1 ? "" : "s"}</span>
         </div>
         <DataTable
           embedded
@@ -595,7 +595,7 @@ export default function SubscriptionsPage() {
               sortable: false,
               render: (row: PlatformInvoice) =>
                 String(row.status || "").toUpperCase() === "PAID" ? (
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {row.paid_at ? `Paid ${formatShortDate(row.paid_at)}` : "Paid"}
                   </span>
                 ) : (
@@ -623,19 +623,19 @@ export default function SubscriptionsPage() {
               {planError}
             </p>
           )}
-          <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+          <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 divide-y divide-slate-100">
             {allPlans.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-500">No plans in the catalogue.</p>
+              <p className="px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">No plans in the catalogue.</p>
             ) : (
               allPlans.map((plan) => (
                 <div key={plan.plan_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                   <div className="min-w-0">
-                    <span className="text-sm font-medium text-slate-900">{plan.name}</span>{" "}
-                    <span className="font-mono text-xs text-slate-500">{plan.plan_code}</span>{" "}
+                    <span className="text-sm font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">{plan.name}</span>{" "}
+                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{plan.plan_code}</span>{" "}
                     <Badge variant={plan.is_active === false ? "default" : "success"}>
                       {plan.is_active === false ? "Inactive" : "Active"}
                     </Badge>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {formatKESCompact(Number(plan.price_termly ?? 0))}/term · up to {Number(plan.max_learners ?? 0).toLocaleString()} learners
                     </p>
                   </div>
@@ -647,9 +647,9 @@ export default function SubscriptionsPage() {
             )}
           </div>
 
-          <form onSubmit={savePlan} className="space-y-4 border-t border-slate-100 pt-4">
+          <form onSubmit={savePlan} className="space-y-4 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
                 {planEditingId ? "Edit plan" : "Create plan"}
               </h3>
               {planEditingId && (
@@ -750,17 +750,17 @@ export default function SubscriptionsPage() {
               />
             </FormField>
             {planEditingId && (
-              <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
                   checked={planForm.is_active}
                   onChange={(e) => setPlanForm({ ...planForm, is_active: e.target.checked })}
                 />
                 <span>Plan is available for onboarding and billing</span>
               </label>
             )}
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-3">
               <Button type="button" variant="secondary" onClick={() => setPlanManagerOpen(false)}>
                 Close
               </Button>
@@ -815,17 +815,17 @@ export default function SubscriptionsPage() {
             </select>
           </FormField>
 
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+              className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
               checked={editForm.auto_renew}
               onChange={(e) => setEditForm({ ...editForm, auto_renew: e.target.checked })}
             />
             <span>Auto-renew subscription each billing cycle</span>
           </label>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
             <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
               Cancel
             </Button>

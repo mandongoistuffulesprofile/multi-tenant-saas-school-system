@@ -177,8 +177,8 @@ export default function TeachingAllocationPage() {
             Assign a responsible teacher to each CBC learning area per class so staff only see their subjects when recording assessments.
           </p>
         </div>
-        <div className="text-sm text-slate-600 tabular-nums">
-          <span className="font-semibold text-slate-900">{assignedCount}</span> / {areas.length} learning areas allocated
+        <div className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 tabular-nums">
+          <span className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{assignedCount}</span> / {areas.length} learning areas allocated
         </div>
       </div>
 
@@ -218,23 +218,23 @@ export default function TeachingAllocationPage() {
           </FormField>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600">
           <table className="w-full text-left min-w-[640px]">
-            <thead className="bg-slate-50 border-b border-slate-200">
+            <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
               <tr>
-                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase">{t("learning_area")}</th>
-                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase">{t("teacher_label")}</th>
-                <th className="px-5 py-3 text-xs font-medium text-slate-500 uppercase">{t("status")}</th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{t("learning_area")}</th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{t("teacher_label")}</th>
+                <th className="px-5 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{t("status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {areas.map((area) => {
                 const assigned = allocation[area.area_id];
                 return (
-                  <tr key={area.area_id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-5 py-3.5 text-sm text-slate-900">
+                  <tr key={area.area_id} className="hover:bg-slate-50 dark:bg-slate-900 transition-colors">
+                    <td className="px-5 py-3.5 text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50">
                       <div className="font-medium">{area.name}</div>
-                      <div className="text-xs font-mono text-slate-500">{area.code}</div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{area.code}</div>
                     </td>
                     <td className="px-5 py-3.5 text-sm">
                       <select
@@ -271,7 +271,7 @@ export default function TeachingAllocationPage() {
               })}
               {areas.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="px-5 py-12 text-center text-slate-500">
+                  <td colSpan={3} className="px-5 py-12 text-center text-slate-500 dark:text-slate-400">
                     {t("no_learning_areas")}
                   </td>
                 </tr>
@@ -280,7 +280,7 @@ export default function TeachingAllocationPage() {
           </table>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Unassigned learning areas still allow Head Teachers / School Admins to enter marks, but regular teachers will only see subjects assigned here.
           </p>
           <Button variant="primary" onClick={handleSave} loading={saving} disabled={!classGroupId}>

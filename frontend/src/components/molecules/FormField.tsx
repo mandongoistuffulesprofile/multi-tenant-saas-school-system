@@ -42,11 +42,11 @@ export function FormField({
       {label && <Label required={required}>{label}</Label>}
       {children}
       {error && (
-        <p className="text-xs text-red-700 dark:text-red-400" role="alert">
+        <p className="text-xs text-red-700 dark:text-red-300 dark:text-red-400" role="alert">
           {error}
         </p>
       )}
-      {helper && !error && <p className="text-xs text-slate-600 dark:text-slate-300">{helper}</p>}
+      {helper && !error && <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{helper}</p>}
     </div>
   );
 }

@@ -152,16 +152,16 @@ export default function OtpLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-md p-6 space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-md p-6 space-y-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700">
         <div className="text-center">
           <h1 className="font-display text-2xl font-bold text-brand-800">{t("auth.otp_title")}</h1>
-          <p className="text-slate-600 text-sm mt-1">{t("auth.otp_subtitle")}</p>
+          <p className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 text-sm mt-1">{t("auth.otp_subtitle")}</p>
         </div>
 
         {error && (
           <div
-            className="p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm"
+            className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-100 text-red-700 dark:text-red-300 text-sm"
             role="alert"
           >
             {error}
@@ -169,7 +169,7 @@ export default function OtpLoginPage() {
         )}
         {notice && (
           <div
-            className="p-3 rounded-xl bg-green-50 border border-green-100 text-green-700 text-sm"
+            className="p-3 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-100 text-green-700 text-sm"
             role="status"
           >
             {notice}
@@ -209,7 +209,7 @@ export default function OtpLoginPage() {
                 readOnly={hostedSchool !== ""}
                 autoComplete="organization"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                 {hostedSchool
                   ? "This school address only signs in to this school."
                   : t("auth.otp_school_code_hint")}
@@ -241,7 +241,7 @@ export default function OtpLoginPage() {
                 required
                 autoFocus
               />
-              <p className="text-xs text-gray-500 mt-1">{phone.trim()}</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{phone.trim()}</p>
             </div>
 
             <button type="submit" className="btn-primary w-full" disabled={loading}>
@@ -257,7 +257,7 @@ export default function OtpLoginPage() {
                   setError("");
                   setNotice("");
                 }}
-                className="text-gray-600 hover:underline"
+                className="text-gray-600 dark:text-slate-300 hover:underline"
               >
                 {t("auth.otp_wrong_phone")}
               </button>
@@ -265,7 +265,7 @@ export default function OtpLoginPage() {
                 type="button"
                 onClick={() => handleRequest()}
                 disabled={loading || cooldown > 0}
-                className="font-medium text-brand-800 hover:underline disabled:text-slate-500 disabled:no-underline"
+                className="font-medium text-brand-800 hover:underline disabled:text-slate-500 dark:text-slate-400 disabled:no-underline"
               >
                 {cooldown > 0
                   ? `${t("auth.otp_resend")} (${cooldown}s)`

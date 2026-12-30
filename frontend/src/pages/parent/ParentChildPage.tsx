@@ -59,12 +59,12 @@ export default function ParentChildPage() {
   if (loading) return <div className="p-4">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 p-4">
       <div className="max-w-4xl mx-auto">
-        <h2 className="text-xl font-bold text-gray-900 mb-6">My Child</h2>
+        <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100 mb-6">My Child</h2>
 
         {learners.length === 0 ? (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 text-center text-gray-500">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 p-6 text-center text-gray-500 dark:text-slate-400">
             No linked learners found. Contact your school administrator.
           </div>
         ) : (
@@ -85,64 +85,64 @@ export default function ParentChildPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-                <h3 className="text-sm font-bold text-gray-900 mb-2">Attendance (this term)</h3>
-                <p className="text-2xl font-bold text-blue-600">{attendance.length} records</p>
+              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 p-6">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-slate-100 mb-2">Attendance (this term)</h3>
+                <p className="text-2xl font-bold text-blue-600 dark:text-blue-300">{attendance.length} records</p>
               </div>
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
-                <h3 className="text-sm font-bold text-gray-900 mb-2">Assessment Results</h3>
-                <p className="text-2xl font-bold text-blue-600">{results.length} records</p>
+              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 p-6">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-slate-100 mb-2">Assessment Results</h3>
+                <p className="text-2xl font-bold text-blue-600 dark:text-blue-300">{results.length} records</p>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-6">
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden mb-6">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Date</th>
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Class</th>
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Status</th>
+                  <tr className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Date</th>
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Class</th>
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {attendance.map((a, i) => (
-                    <tr key={i} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm text-gray-900">{a.register_date}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{a.class_group_id || "—"}</td>
-                      <td className="px-6 py-4 text-sm text-gray-900">{formatStatus(a.status)}</td>
+                    <tr key={i} className="hover:bg-gray-50 dark:bg-slate-900">
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{a.register_date}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-slate-300">{a.class_group_id || "—"}</td>
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{formatStatus(a.status)}</td>
                     </tr>
                   ))}
                   {attendance.length === 0 && (
                     <tr>
-                      <td colSpan={3} className="px-6 py-8 text-center text-gray-500">No attendance records</td>
+                      <td colSpan={3} className="px-6 py-8 text-center text-gray-500 dark:text-slate-400">No attendance records</td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Report Card</th>
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Score</th>
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Grade</th>
-                    <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Status</th>
+                  <tr className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Report Card</th>
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Score</th>
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Grade</th>
+                    <th className="px-6 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {results.map((r, i) => (
-                    <tr key={i} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm text-gray-900">{r.learning_area_id || "—"}</td>
-                      <td className="px-6 py-4 text-sm text-gray-900">{r.raw_score ?? "—"}</td>
-                      <td className="px-6 py-4 text-sm text-gray-900">{r.assigned_grade || "—"}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{r.assessment_date || "—"}</td>
+                    <tr key={i} className="hover:bg-gray-50 dark:bg-slate-900">
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{r.learning_area_id || "—"}</td>
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{r.raw_score ?? "—"}</td>
+                      <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{r.assigned_grade || "—"}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-slate-300">{r.assessment_date || "—"}</td>
                     </tr>
                   ))}
                   {results.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-6 py-8 text-center text-gray-500">No assessment results</td>
+                      <td colSpan={4} className="px-6 py-8 text-center text-gray-500 dark:text-slate-400">No assessment results</td>
                     </tr>
                   )}
                 </tbody>

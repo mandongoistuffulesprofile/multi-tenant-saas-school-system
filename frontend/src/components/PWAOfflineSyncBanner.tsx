@@ -67,7 +67,7 @@ export const PWAOfflineSyncBanner: React.FC = () => {
       aria-live="polite"
       className={`flex items-center justify-center gap-2 border-b px-4 py-2 text-xs font-medium ${
         isOffline
-          ? "border-amber-300 bg-amber-50 text-amber-900"
+          ? "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300"
           : "border-teal-200 bg-teal-50 text-teal-900"
       }`}
     >

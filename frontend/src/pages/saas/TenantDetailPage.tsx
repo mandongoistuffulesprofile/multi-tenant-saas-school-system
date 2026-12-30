@@ -253,7 +253,7 @@ export default function TenantDetailPage() {
   if (state === "not_found" || !tenant) {
     return (
       <div className="space-y-4">
-        <Link to="/platform/tenants" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">
+        <Link to="/platform/tenants" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50">
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to schools
         </Link>
@@ -276,7 +276,7 @@ export default function TenantDetailPage() {
       <div className="space-y-3">
         <Link
           to="/platform/tenants"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Schools
@@ -386,14 +386,14 @@ export default function TenantDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card padded={false} className="lg:col-span-2">
-          <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+          <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
             <h2 className="text-heading">Recent school activity</h2>
             <Link to="/platform/audit" className="text-xs font-medium text-brand-800 hover:underline">
               Full audit log
             </Link>
           </div>
           {auditRows.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm text-slate-500">
+            <div className="px-5 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No operator audit events recorded for this school yet.
             </div>
           ) : (
@@ -401,12 +401,12 @@ export default function TenantDetailPage() {
               {auditRows.map((row) => (
                 <li key={row.log_id} className="px-5 py-3 flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm text-slate-900">{formatAuditNarrative(row)}</p>
-                    <p className="text-xs text-slate-500 mt-0.5 font-mono">
+                    <p className="text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50">{formatAuditNarrative(row)}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
                       {row.user_id || "Operator"}
                     </p>
                   </div>
-                  <span className="text-xs text-slate-500 whitespace-nowrap tabular-nums">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
                     {formatShortDateTime(row.accessed_at)}
                   </span>
                 </li>
@@ -416,35 +416,35 @@ export default function TenantDetailPage() {
         </Card>
 
         <Card padded={false}>
-          <div className="px-5 py-3.5 border-b border-slate-200">
+          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
             <h2 className="text-heading">Workspace details</h2>
           </div>
           <dl className="divide-y divide-slate-100 text-sm">
             <div className="px-5 py-3 flex justify-between gap-4">
-              <dt className="text-slate-500">Subdomain</dt>
-              <dd className="font-mono text-xs text-slate-900 truncate">{schoolHost(tenant.subdomain)}</dd>
+              <dt className="text-slate-500 dark:text-slate-400">Subdomain</dt>
+              <dd className="font-mono text-xs text-slate-900 dark:text-slate-100 dark:text-slate-50 truncate">{schoolHost(tenant.subdomain)}</dd>
             </div>
             <div className="px-5 py-3 flex justify-between gap-4">
-              <dt className="text-slate-500">County</dt>
-              <dd className="text-slate-900">{tenant.county || "—"}</dd>
+              <dt className="text-slate-500 dark:text-slate-400">County</dt>
+              <dd className="text-slate-900 dark:text-slate-100 dark:text-slate-50">{tenant.county || "—"}</dd>
             </div>
             <div className="px-5 py-3 flex justify-between gap-4">
-              <dt className="text-slate-500">School type</dt>
-              <dd className="text-slate-900">{tenant.school_type ? platformStatusLabel(tenant.school_type) : "—"}</dd>
+              <dt className="text-slate-500 dark:text-slate-400">School type</dt>
+              <dd className="text-slate-900 dark:text-slate-100 dark:text-slate-50">{tenant.school_type ? platformStatusLabel(tenant.school_type) : "—"}</dd>
             </div>
             <div className="px-5 py-3 flex justify-between gap-4">
-              <dt className="text-slate-500">Auto-renew</dt>
-              <dd className="text-slate-900">
+              <dt className="text-slate-500 dark:text-slate-400">Auto-renew</dt>
+              <dd className="text-slate-900 dark:text-slate-100 dark:text-slate-50">
                 {subscription ? (subscription.auto_renew ? "Enabled" : "Off") : "—"}
               </dd>
             </div>
             <div className="px-5 py-3 flex justify-between gap-4">
-              <dt className="text-slate-500">Onboarding</dt>
-              <dd className="text-slate-900 tabular-nums">{prog.percent}%</dd>
+              <dt className="text-slate-500 dark:text-slate-400">Onboarding</dt>
+              <dd className="text-slate-900 dark:text-slate-100 dark:text-slate-50 tabular-nums">{prog.percent}%</dd>
             </div>
           </dl>
           <div className="px-5 pb-4 pt-1">
-            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   prog.variant === "success"
@@ -453,7 +453,7 @@ export default function TenantDetailPage() {
                       ? "bg-brand-800"
                       : prog.variant === "warning"
                         ? "bg-warning"
-                        : "bg-slate-300"
+                        : "bg-slate-300 dark:bg-slate-600"
                 }`}
                 style={{ width: `${prog.percent}%` }}
               />
@@ -516,7 +516,7 @@ export default function TenantDetailPage() {
               </select>
             </FormField>
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-3">
             <Button type="button" variant="secondary" onClick={() => setEditOpen(false)} disabled={editBusy}>
               Cancel
             </Button>

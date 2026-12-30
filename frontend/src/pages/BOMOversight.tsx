@@ -194,7 +194,7 @@ export const BOMOversight: React.FC = () => {
       </KPIStrip>
 
       <Card padded={false}>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
           <h2 className="text-heading">{L.financeHeading}</h2>
           {data.chainEnabled && (
             <Badge variant={data.chainOk ? "success" : "warning"}>
@@ -204,33 +204,33 @@ export const BOMOversight: React.FC = () => {
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 divide-x divide-slate-200">
           <div className="px-5 py-4">
-            <p className="text-xs font-medium text-slate-500">{L.invoiced}</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{L.invoiced}</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">
               {formatKES(data.invoiced)}
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-xs font-medium text-slate-500">{L.collected}</p>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{L.collected}</p>
             <p className="mt-1 text-lg font-semibold tabular-nums text-success">
               {formatKES(data.collected)}
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-xs font-medium text-slate-500">{L.outstanding}</p>
-            <p className={`mt-1 text-lg font-semibold tabular-nums ${data.outstanding > 0 ? "text-danger" : "text-slate-900"}`}>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{L.outstanding}</p>
+            <p className={`mt-1 text-lg font-semibold tabular-nums ${data.outstanding > 0 ? "text-danger" : "text-slate-900 dark:text-slate-100 dark:text-slate-50"}`}>
               {formatKES(data.outstanding)}
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-xs font-medium text-slate-500">{L.efficiency}</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{L.efficiency}</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">
               {collectionPct}%
             </p>
           </div>
         </div>
-        <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">{L.forensicsNote}</p>
-          <div className="hidden sm:block w-36 h-1.5 rounded-full bg-slate-200 overflow-hidden shrink-0">
+        <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between gap-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">{L.forensicsNote}</p>
+          <div className="hidden sm:block w-36 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden shrink-0">
             <div
               className="h-full rounded-full bg-brand-800 transition-all"
               style={{ width: `${Math.min(100, Math.max(0, collectionPct))}%` }}
@@ -241,8 +241,8 @@ export const BOMOversight: React.FC = () => {
 
       <Card padded={false}>
         <div className="px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">{L.capitation}</h2>
-          <p className="text-xs text-slate-500 mt-1">{L.capitationNote}</p>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{L.capitation}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{L.capitationNote}</p>
         </div>
       </Card>
     </div>

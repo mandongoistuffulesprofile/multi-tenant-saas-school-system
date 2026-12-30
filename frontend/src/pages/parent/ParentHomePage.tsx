@@ -118,17 +118,17 @@ export default function ParentHomePage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 -mx-5">
+              <div className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 dark:border-slate-700 dark:border-slate-600 -mx-5">
                 <div className="px-5 py-3">
-                  <p className="text-xs font-medium text-slate-500">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t("balance", { defaultValue: "Balance" })}
                   </p>
-                  <p className="mt-1 text-base font-semibold tabular-nums text-slate-900">
+                  <p className="mt-1 text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">
                     {formatKES(balance)}
                   </p>
                 </div>
                 <div className="px-5 py-3">
-                  <p className="text-xs font-medium text-slate-500">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t("status", { defaultValue: "Fee status" })}
                   </p>
                   <p
@@ -168,49 +168,49 @@ export default function ParentHomePage() {
         <button
           type="button"
           onClick={() => navigate("/parent/attendance")}
-          className="card p-4 text-left hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+          className="card p-4 text-left hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
         >
           <CalendarCheck className="h-5 w-5 text-brand-800 mb-2" aria-hidden="true" />
-          <div className="text-sm font-semibold text-slate-900">
+          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
             {t("parent.attendance", { defaultValue: "Attendance" })}
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">Daily gate &amp; class logs</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-0.5">Daily gate &amp; class logs</p>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/parent/receipts")}
-          className="card p-4 text-left hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+          className="card p-4 text-left hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
         >
           <Receipt className="h-5 w-5 text-brand-800 mb-2" aria-hidden="true" />
-          <div className="text-sm font-semibold text-slate-900">
+          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
             {t("parent.receipts", { defaultValue: "Receipts" })}
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">Official M-Pesa &amp; cash receipts</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-0.5">Official M-Pesa &amp; cash receipts</p>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/parent/notices")}
-          className="card p-4 text-left hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+          className="card p-4 text-left hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
         >
           <Megaphone className="h-5 w-5 text-brand-800 mb-2" aria-hidden="true" />
-          <div className="text-sm font-semibold text-slate-900">
+          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
             {t("notices", { defaultValue: "Notices" })}
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">Circulars &amp; term reminders</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-0.5">Circulars &amp; term reminders</p>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/parent/consents")}
-          className="card p-4 text-left hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+          className="card p-4 text-left hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
         >
           <ShieldCheck className="h-5 w-5 text-brand-800 mb-2" aria-hidden="true" />
-          <div className="text-sm font-semibold text-slate-900">
+          <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
             {t("consents", { defaultValue: "Consents" })}
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">ODPC permissions &amp; media</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-0.5">ODPC permissions &amp; media</p>
         </button>
       </section>
     </div>

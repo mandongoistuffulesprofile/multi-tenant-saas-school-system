@@ -18,11 +18,11 @@ export const InstitutionalEmptyState: React.FC<InstitutionalEmptyStateProps> = (
 }) => {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-3 text-slate-400">
+      <div className="mb-3 text-slate-400 dark:text-slate-400">
         <Icon className="h-7 w-7 stroke-[1.5]" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-medium text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">{description}</p>
+      <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">{title}</h3>
+      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p>
       {actionLabel && onAction && (
         <button
           type="button"

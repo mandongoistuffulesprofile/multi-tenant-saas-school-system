@@ -68,10 +68,10 @@ function TableSkeleton({ columns, rows = 3 }: { columns: number; rows?: number }
   return (
     <tbody>
       {Array.from({ length: rows }).map((_, i) => (
-        <tr key={i} className="border-b border-slate-100">
+        <tr key={i} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600">
           {Array.from({ length: columns }).map((_, j) => (
             <td key={j} className="px-5 py-3.5">
-              <div className="h-4 bg-slate-200 rounded animate-pulse w-full max-w-[120px]" />
+              <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded animate-pulse w-full max-w-[120px]" />
             </td>
           ))}
         </tr>
@@ -257,10 +257,10 @@ export default function DataTable<T extends Record<string, any>>({
   return (
     <div className={`${embedded ? "" : "space-y-3"} ${className}`}>
       {(searchable || exportFilename || (showDensityToggle && data.length > 0)) && (
-      <div className={`flex flex-wrap items-center justify-between gap-2 ${embedded ? "border-t border-slate-100 bg-slate-50/40 px-4 py-2.5" : ""}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${embedded ? "border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/40 px-4 py-2.5" : ""}`}>
           {searchable ? (
             <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" aria-hidden="true" />
               <input
                 type="search"
                 value={onSearchChange ? (searchValue ?? "") : query}
@@ -330,16 +330,16 @@ export default function DataTable<T extends Record<string, any>>({
       )}
 
       {/* Phones get readable cards instead of a horizontally cramped table */}
-      <div className={`${embedded ? "divide-y divide-slate-100 border-t border-slate-200" : "space-y-3"} md:hidden`}>
+      <div className={`${embedded ? "divide-y divide-slate-100 border-t border-slate-200 dark:border-slate-700 dark:border-slate-600" : "space-y-3"} md:hidden`}>
         {loading ? (
           Array.from({ length: skeletonRows }).map((_, i) => (
-            <div key={i} className={`${embedded ? "p-4 bg-white" : "rounded-xl border border-slate-200 bg-white p-4"}`}>
-              <div className="h-4 w-1/3 rounded bg-slate-200 animate-pulse mb-3" />
-              <div className="h-4 w-2/3 rounded bg-slate-100 animate-pulse" />
+            <div key={i} className={`${embedded ? "p-4 bg-white dark:bg-slate-800" : "rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4"}`}>
+              <div className="h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-700 animate-pulse mb-3" />
+              <div className="h-4 w-2/3 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
             </div>
           ))
         ) : visibleRows.length === 0 ? (
-          <div className={`${embedded ? "bg-white px-4 py-2" : "rounded-xl border border-slate-200 bg-white p-4"}`}>
+          <div className={`${embedded ? "bg-white dark:bg-slate-800 px-4 py-2" : "rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4"}`}>
             <InstitutionalEmptyState
               title={emptyCopy.title}
               description={emptyCopy.description}
@@ -354,8 +354,8 @@ export default function DataTable<T extends Record<string, any>>({
             return (
               <div
                 key={k}
-                className={`${embedded ? "bg-white p-4" : "rounded-xl border border-slate-200 bg-white p-4"} ${
-                  onRowClick ? "cursor-pointer active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800" : ""
+                className={`${embedded ? "bg-white dark:bg-slate-800 p-4" : "rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4"} ${
+                  onRowClick ? "cursor-pointer active:bg-slate-50 dark:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800" : ""
                 }`}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 role={onRowClick ? "button" : undefined}
@@ -374,21 +374,21 @@ export default function DataTable<T extends Record<string, any>>({
                 <dl className="space-y-2">
                   {columns.map((col) => (
                     <div key={String(col.key)} className="flex items-start justify-between gap-4">
-                      <dt className="shrink-0 text-xs font-medium text-slate-600">
+                      <dt className="shrink-0 text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                         {col.header}
                       </dt>
-                      <dd className="min-w-0 break-words text-right text-sm text-slate-900 tabular-nums">
+                      <dd className="min-w-0 break-words text-right text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50 tabular-nums">
                         {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
                       </dd>
                     </div>
                   ))}
                 </dl>
                 {expandable && (
-                  <details className="mt-3 border-t border-slate-100 pt-2">
-                    <summary className="cursor-pointer list-none text-xs font-medium text-slate-600">
+                  <details className="mt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-2">
+                    <summary className="cursor-pointer list-none text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
                       {t("common.audit_details")}
                     </summary>
-                    <div className="mt-2 text-sm text-slate-700">{expandable(row)}</div>
+                    <div className="mt-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{expandable(row)}</div>
                   </details>
                 )}
               </div>
@@ -398,10 +398,10 @@ export default function DataTable<T extends Record<string, any>>({
       </div>
 
       {/* Desktop tabular grid */}
-      <div className={`hidden md:block overflow-x-auto bg-white ${embedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"}`}>
+      <div className={`hidden md:block overflow-x-auto bg-white dark:bg-slate-800 ${embedded ? "border-t border-slate-200 dark:border-slate-700 dark:border-slate-600" : "rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600"}`}>
         <table className="w-full text-left min-w-[600px]">
           <thead>
-            <tr className="bg-slate-50/75 border-b border-slate-200">
+            <tr className="bg-slate-50 dark:bg-slate-900/75 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
               {selectable && (
                 <th className="px-4 py-2.5 w-10">
                   <input
@@ -409,7 +409,7 @@ export default function DataTable<T extends Record<string, any>>({
                     checked={allVisibleSelected}
                     onChange={toggleAll}
                     aria-label="Select every row on this page"
-                    className="h-4 w-4 rounded border-slate-400 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
+                    className="h-4 w-4 rounded border-slate-400 dark:border-slate-600 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
                   />
                 </th>
               )}
@@ -423,13 +423,13 @@ export default function DataTable<T extends Record<string, any>>({
                         : "descending"
                       : undefined
                   }
-                  className={`px-5 py-2.5 text-xs font-medium text-slate-500 whitespace-nowrap ${col.className ?? ""}`}
+                  className={`px-5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap ${col.className ?? ""}`}
                 >
                   {sortable && isColSortable(col) ? (
                     <button
                       type="button"
                       onClick={() => handleSort(String(col.key))}
-                      className="inline-flex items-center gap-1 rounded hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+                      className="inline-flex items-center gap-1 rounded hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
                       aria-label={`Sort by ${col.header}`}
                     >
                       {col.header}
@@ -440,7 +440,7 @@ export default function DataTable<T extends Record<string, any>>({
                           <ChevronDown className="h-3.5 w-3.5 text-brand-800" aria-hidden="true" />
                         )
                       ) : (
-                        <ChevronsUpDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                        <ChevronsUpDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400" aria-hidden="true" />
                       )}
                     </button>
                   ) : (
@@ -449,7 +449,7 @@ export default function DataTable<T extends Record<string, any>>({
                 </th>
               ))}
               {onRowClick && (
-                <th className="px-5 py-2.5 text-right text-xs font-medium text-slate-500 whitespace-nowrap">
+                <th className="px-5 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   <span className="sr-only">Actions</span>
                 </th>
               )}
@@ -478,7 +478,7 @@ export default function DataTable<T extends Record<string, any>>({
                 return (
                   <React.Fragment key={k}>
                     <tr
-                      className={`hover:bg-slate-50/80 transition-colors ${
+                      className={`hover:bg-slate-50 dark:bg-slate-900/80 transition-colors ${
                         onRowClick ? "cursor-pointer" : ""
                       }`}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -491,14 +491,14 @@ export default function DataTable<T extends Record<string, any>>({
                             onChange={() => toggleRow(keyOf(row))}
                             onClick={(e) => e.stopPropagation()}
                             aria-label={`Select row ${keyOf(row)}`}
-                            className="h-4 w-4 rounded border-slate-400 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
+                            className="h-4 w-4 rounded border-slate-400 dark:border-slate-600 text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-800"
                           />
                         </td>
                       )}
                       {columns.map((col) => (
                         <td
                           key={String(col.key)}
-                          className={`${cellPad} text-sm text-slate-900 whitespace-nowrap tabular-nums ${col.className ?? ""}`}
+                          className={`${cellPad} text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50 whitespace-nowrap tabular-nums ${col.className ?? ""}`}
                         >
                           {col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "—")}
                         </td>
@@ -522,10 +522,10 @@ export default function DataTable<T extends Record<string, any>>({
                       )}
                     </tr>
                     {expandable && (
-                      <tr key={k + "-expanded"} className="bg-slate-50/60">
-                        <td colSpan={columns.length + (selectable ? 1 : 0) + (onRowClick ? 1 : 0)} className="px-5 py-3 text-sm text-slate-700 border-t border-slate-100">
+                      <tr key={k + "-expanded"} className="bg-slate-50 dark:bg-slate-900/60">
+                        <td colSpan={columns.length + (selectable ? 1 : 0) + (onRowClick ? 1 : 0)} className="px-5 py-3 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
                           <details className="group">
-                            <summary className="cursor-pointer list-none inline-flex items-center gap-2 text-xs font-medium text-slate-600 group-open:text-slate-900">
+                            <summary className="cursor-pointer list-none inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 group-open:text-slate-900 dark:text-slate-100 dark:text-slate-50">
                               <span className="inline-block transition-transform group-open:rotate-90">›</span>
                               {t("common.audit_details")}
                             </summary>
@@ -543,7 +543,7 @@ export default function DataTable<T extends Record<string, any>>({
       </div>
 
       {effectivePageSize > 0 && sorted.length > effectivePageSize && (
-        <div className={`flex items-center justify-between text-xs text-slate-600 ${embedded ? "border-t border-slate-100 px-5 py-3" : "pt-1"}`}>
+        <div className={`flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 ${embedded ? "border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 px-5 py-3" : "pt-1"}`}>
           <span className="tabular-nums">
             Showing {(currentPage - 1) * effectivePageSize + 1}–
             {Math.min(currentPage * effectivePageSize, sorted.length)} of {sorted.length}

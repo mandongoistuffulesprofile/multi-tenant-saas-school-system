@@ -327,7 +327,7 @@ export default function AcademicCalendarPage() {
         ) : (
           <div className="space-y-6">
             <div className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">Academic Years</h2>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Academic Years</h2>
               <DataTable
                 data={years}
                 emptyMessage={t("calendar_page.empty_years")}
@@ -376,7 +376,7 @@ export default function AcademicCalendarPage() {
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">School Terms</h2>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">School Terms</h2>
               <DataTable
                 data={terms}
                 emptyMessage={t("calendar_page.empty_terms")}
@@ -427,7 +427,7 @@ export default function AcademicCalendarPage() {
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-base font-semibold text-slate-900">Exam & Assessment Windows</h2>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Exam & Assessment Windows</h2>
               <DataTable
                 data={windows}
                 emptyMessage={t("calendar_page.empty_windows")}
@@ -499,7 +499,7 @@ export default function AcademicCalendarPage() {
                 />
               </FormField>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
               <input
                 type="checkbox"
                 checked={yearForm.is_current}
@@ -507,7 +507,7 @@ export default function AcademicCalendarPage() {
               />
               <span>{t("calendar_page.make_current_year")}</span>
             </label>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button type="button" variant="secondary" onClick={() => setYearModal(false)}>
                 {t("calendar_page.cancel")}
               </Button>
@@ -591,7 +591,7 @@ export default function AcademicCalendarPage() {
                 />
               </FormField>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
               <input
                 type="checkbox"
                 checked={termForm.is_current}
@@ -599,7 +599,7 @@ export default function AcademicCalendarPage() {
               />
               <span>{t("calendar_page.make_current_term")}</span>
             </label>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button
                 type="button"
                 variant="secondary"
@@ -663,7 +663,7 @@ export default function AcademicCalendarPage() {
                 />
               </FormField>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button type="button" variant="secondary" onClick={() => setWindowModal(false)}>
                 {t("calendar_page.cancel")}
               </Button>

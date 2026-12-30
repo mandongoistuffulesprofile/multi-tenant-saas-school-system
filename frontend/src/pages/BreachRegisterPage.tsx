@@ -197,7 +197,7 @@ export default function BreachRegisterPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-display">Breach Register</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
               Log security incidents, track affected learners/parents, and record Kenya ODPC 72-hour notifications.
             </p>
           </div>
@@ -222,7 +222,7 @@ export default function BreachRegisterPage() {
               {
                 key: "breach_id",
                 header: "Ref",
-                render: (r) => <span className="font-mono text-xs text-slate-600">{r.breach_id.slice(0, 8)}…</span>,
+                render: (r) => <span className="font-mono text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{r.breach_id.slice(0, 8)}…</span>,
               },
               { key: "breach_title", header: "Incident Title" },
               { key: "severity", header: "Severity", render: (r) => severityBadge(r.severity) },
@@ -326,9 +326,9 @@ export default function BreachRegisterPage() {
 
             {editingBreach && (
               <>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-                  <div className="font-semibold text-slate-900">{editingBreach.breach_title}</div>
-                  <div className="mt-0.5 text-slate-600">{editingBreach.description}</div>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-3 text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <div className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{editingBreach.breach_title}</div>
+                  <div className="mt-0.5 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{editingBreach.description}</div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormField label="Investigation Status" required>
@@ -369,10 +369,10 @@ export default function BreachRegisterPage() {
                     onChange={(e) => setBreachForm({ ...breachForm, resolution_notes: e.target.value })}
                   />
                 </FormField>
-                <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
                     checked={breachForm.reported_to_authority}
                     onChange={(e) =>
                       setBreachForm({ ...breachForm, reported_to_authority: e.target.checked })
@@ -383,7 +383,7 @@ export default function BreachRegisterPage() {
               </>
             )}
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button
                 type="button"
                 variant="secondary"

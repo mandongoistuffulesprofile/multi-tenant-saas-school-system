@@ -39,7 +39,7 @@ export default function RoleCard({
   const border =
     selected || isCurrent
       ? "border-brand-800 bg-brand-50/60 dark:bg-brand-900/40"
-      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600";
+      : "border-slate-200 dark:border-slate-700 dark:border-slate-600 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-700 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 dark:hover:border-slate-600";
 
   const metaParts = [
     subdomain,
@@ -63,7 +63,7 @@ export default function RoleCard({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">{schoolName}</span>
+          <span className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 dark:text-slate-100 dark:text-slate-50 truncate">{schoolName}</span>
           {isCurrent && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-800 whitespace-nowrap shrink-0">
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -72,22 +72,22 @@ export default function RoleCard({
           )}
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate tabular-nums">
+        <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-0.5 truncate tabular-nums">
           {metaParts.join(" · ")}
         </p>
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
+            <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400 dark:text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
             {activeTermLabel ? (
-              <span className="font-medium text-emerald-700">
+              <span className="font-medium text-emerald-700 dark:text-emerald-300">
                 {activeTermLabel}
                 {activeTermWindow ? (
-                  <span className="text-slate-600 font-normal"> · {activeTermWindow}</span>
+                  <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 font-normal"> · {activeTermWindow}</span>
                 ) : null}
               </span>
             ) : (
-              <span className="font-medium text-amber-700">No active term configured</span>
+              <span className="font-medium text-amber-700 dark:text-amber-300">No active term configured</span>
             )}
           </span>
         </div>
@@ -96,13 +96,13 @@ export default function RoleCard({
       <div className="flex flex-col items-end gap-1.5 shrink-0">
         <span
           className={`text-xs font-semibold capitalize ${
-            isActive ? "text-emerald-700" : "text-slate-600"
+            isActive ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50"
           }`}
         >
           {statusLabel}
         </span>
         {shortcutHint && (
-          <kbd className="rounded border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+          <kbd className="rounded border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 tabular-nums">
             {shortcutHint}
           </kbd>
         )}

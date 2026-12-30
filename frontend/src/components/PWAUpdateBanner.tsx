@@ -19,13 +19,13 @@ export default function PWAUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 top-0 z-[70] flex flex-wrap items-center justify-center gap-3 border-b border-slate-700 bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
+      className="fixed inset-x-0 top-0 z-[70] flex flex-wrap items-center justify-center gap-3 border-b border-slate-700 dark:border-slate-600 bg-slate-900 dark:bg-slate-950 px-4 py-2 text-sm text-white shadow-lg"
     >
       <RefreshCw className="h-4 w-4 text-amber-300" aria-hidden="true" />
       <span>A newer version of Termly is ready.</span>
       <button
         type="button"
-        className="rounded-md bg-white px-3 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
+        className="rounded-md bg-white dark:bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-60"
         disabled={applying}
         onClick={async () => {
           setApplying(true);
@@ -36,7 +36,7 @@ export default function PWAUpdateBanner() {
       </button>
       <button
         type="button"
-        className="rounded-md p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+        className="rounded-md p-1 text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-800 dark:bg-slate-800 hover:text-white"
         aria-label="Dismiss update notice"
         onClick={() => setDismissed(true)}
       >

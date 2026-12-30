@@ -71,7 +71,7 @@ export default function ConfirmDialog({
         : {
             wrap: "bg-brand-50 text-brand-800 border-brand-600/20",
             Icon: Info,
-            consequenceWrap: "bg-slate-50 border-slate-200 text-slate-800",
+            consequenceWrap: "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 dark:border-slate-600 text-slate-800 dark:text-slate-100 dark:text-slate-50",
           };
 
   const Icon = iconCfg.Icon;
@@ -94,7 +94,7 @@ export default function ConfirmDialog({
           >
             <Icon className="h-4 w-4" />
           </span>
-          <p className="text-sm leading-relaxed text-slate-700">{description}</p>
+          <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{description}</p>
         </div>
 
         {consequence && (
@@ -105,18 +105,18 @@ export default function ConfirmDialog({
         )}
 
         {diff && diff.length > 0 && (
-          <div className="rounded-lg border border-slate-200">
-            <p className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <p className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
               Before and after
             </p>
             <dl className="divide-y divide-slate-100 text-xs">
               {diff.map((row) => (
                 <div key={row.label} className="grid grid-cols-[1fr_auto] gap-2 px-3 py-2">
-                  <dt className="font-medium text-slate-700">{row.label}</dt>
+                  <dt className="font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{row.label}</dt>
                   <dd className="flex items-center gap-2 tabular-nums">
-                    <span className="text-slate-500 line-through">{row.before}</span>
+                    <span className="text-slate-500 dark:text-slate-400 line-through">{row.before}</span>
                     <span aria-hidden="true">→</span>
-                    <span className="font-semibold text-slate-900">{row.after}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{row.after}</span>
                   </dd>
                 </div>
               ))}
@@ -126,8 +126,8 @@ export default function ConfirmDialog({
 
         {matchRequired && (
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-700">
-              Type <span className="font-mono font-semibold text-slate-900">{requireTypedMatch}</span> to continue
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              Type <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{requireTypedMatch}</span> to continue
             </label>
             <input
               type="text"
@@ -140,7 +140,7 @@ export default function ConfirmDialog({
           </div>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
           <Button
             ref={cancelBtnRef}
             type="button"

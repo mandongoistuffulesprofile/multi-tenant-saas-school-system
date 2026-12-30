@@ -184,7 +184,7 @@ export default function FinanceFeeCategoriesPage() {
 
         {templates.length > 0 && (
           <Card title={t("quick_add_templates", { defaultValue: "Quick Add Kenyan School Levies" })}>
-            <p className="text-sm text-slate-500 mb-4">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
               {t("quick_add_templates_desc", {
                 defaultValue: "Add common Kenyan school fee types with one click, pre-filled with recommended settings.",
               })}
@@ -197,13 +197,13 @@ export default function FinanceFeeCategoriesPage() {
                     key={template.code}
                     variant={exists ? "secondary" : "ghost"}
                     size="sm"
-                    className="h-auto py-3 text-left gap-2 border border-slate-200"
+                    className="h-auto py-3 text-left gap-2 border border-slate-200 dark:border-slate-700 dark:border-slate-600"
                     onClick={() => !exists && openCreateFromTemplate(template)}
                     disabled={exists}
                   >
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{template.name}</div>
-                      <div className="text-xs font-mono text-slate-500">{template.code}</div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{template.code}</div>
                     </div>
                     {exists && (
                       <Badge variant="default" className="text-xs">
@@ -219,7 +219,7 @@ export default function FinanceFeeCategoriesPage() {
 
         <Card title={t("custom_fee_categories")}>
           {customCategories.length === 0 ? (
-            <p className="text-sm text-slate-500">{t("no_custom_fee_categories")}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("no_custom_fee_categories")}</p>
           ) : (
             <ul className="divide-y divide-slate-200">
               {customCategories.map((category) => (
@@ -228,12 +228,12 @@ export default function FinanceFeeCategoriesPage() {
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
                 >
                   <div>
-                    <div className="font-medium text-slate-900">
+                    <div className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
                       {category.name}{" "}
-                      <span className="text-xs font-mono text-slate-500">({category.code})</span>
+                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">({category.code})</span>
                     </div>
                     {category.description && (
-                      <p className="text-sm text-slate-500">{category.description}</p>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">{category.description}</p>
                     )}
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {category.is_tuition && <Badge variant="info">{t("is_tuition")}</Badge>}
@@ -265,12 +265,12 @@ export default function FinanceFeeCategoriesPage() {
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
               >
                 <div>
-                  <div className="font-medium text-slate-900">
+                  <div className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
                     {category.name}{" "}
-                    <span className="text-xs font-mono text-slate-500">({category.code})</span>
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">({category.code})</span>
                   </div>
                   {category.description && (
-                    <p className="text-sm text-slate-500">{category.description}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{category.description}</p>
                   )}
                 </div>
                 <Badge variant="default">{t("standard")}</Badge>
@@ -309,8 +309,8 @@ export default function FinanceFeeCategoriesPage() {
               placeholder="Short note shown to bursars"
             />
 
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/70 p-3">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!form.is_tuition}
@@ -318,7 +318,7 @@ export default function FinanceFeeCategoriesPage() {
                 />
                 {t("is_tuition")}
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!form.is_optional}
@@ -326,7 +326,7 @@ export default function FinanceFeeCategoriesPage() {
                 />
                 {t("is_optional")}
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!form.requires_consent}
@@ -336,7 +336,7 @@ export default function FinanceFeeCategoriesPage() {
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
               <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                 {t("cancel")}
               </Button>

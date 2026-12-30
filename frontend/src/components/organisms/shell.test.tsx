@@ -128,7 +128,7 @@ describe("shared shell parts", () => {
     // The markup and the frosted classes live in those two components only.
     expect(source).not.toContain('href="#main-content"');
     expect(source).not.toContain("backdrop-blur-md");
-    expect(source).not.toContain("bg-white/85");
+    expect(source).not.toContain("bg-white dark:bg-slate-800/85");
   });
 });
 
@@ -222,7 +222,7 @@ describe("app shell", () => {
     expect(header.className).toContain("sticky");
     expect(header.className).toContain("top-0");
     expect(header.className).toContain("backdrop-blur-md");
-    expect(header.className).toContain("bg-white/85");
+    expect(header.className).toContain("bg-white dark:bg-slate-800/85");
     // The support strip belongs inside the sticky bar, not below it.
     expect(header.contains(container.querySelector("#main-content"))).toBe(false);
   });
@@ -330,7 +330,7 @@ describe.each(roleShells)("$name shell", ({ Component, path, drawer, toggle }) =
     expect(header.className).toContain("sticky");
     expect(header.className).toContain("top-0");
     expect(header.className).toContain("backdrop-blur-md");
-    expect(header.className).toContain("bg-white/85");
+    expect(header.className).toContain("bg-white dark:bg-slate-800/85");
     expect(header.contains(container.querySelector("main#main-content"))).toBe(false);
   });
 
