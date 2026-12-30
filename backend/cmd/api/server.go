@@ -1290,6 +1290,19 @@ func Run() error {
 		} else {
 			checks["rls"] = rlsPolicies
 		}
+		consumerKey := os.Getenv("MPESA_CONSUMER_KEY")
+		consumerSecret := os.Getenv("MPESA_CONSUMER_SECRET")
+		if consumerKey == "" || consumerSecret == "" {
+			checks["mpesa"] = "not_configured"
+		} else {
+			isSandbox := os.Getenv("MPESA_ENV") != "production"
+			if _, err := daraja.GetOAuthToken(consumerKey, consumerSecret, isSandbox); err != nil {
+				checks["mpesa"] = "unreachable"
+				status = http.StatusServiceUnavailable
+			} else {
+				checks["mpesa"] = "ok"
+			}
+		}
 		c.JSON(status, gin.H{"status": func() string {
 			if status == http.StatusOK {
 				return "ok"
