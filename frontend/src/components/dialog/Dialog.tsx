@@ -45,14 +45,14 @@ export default function Dialog({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 bg-slate-950 dark:bg-slate-950/60 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 z-50 bg-slate-950 dark:bg-slate-950/60 backdrop-blur-sm transition-opacity animate-fade-in"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 shadow-2xl focus:outline-none ${className ?? "max-w-md"}`}
+        className={`fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 shadow-2xl focus:outline-none animate-scale-in ${className ?? "max-w-md"}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

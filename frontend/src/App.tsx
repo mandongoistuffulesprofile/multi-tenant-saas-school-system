@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import PageTransition from "./components/PageTransition";
 import { onInstallPromptReady, requestInstall, watchInstallPrompt } from "./lib/installPrompt";
 const PublicSealedDocument = lazy(() =>
   import("./features/sealed/PublicSealedDocument").then((m) => ({ default: m.PublicSealedDocument })),
@@ -197,7 +198,9 @@ function guard(roles: string[], element: React.ReactNode) {
 function page(Component: React.LazyExoticComponent<React.ComponentType<any>>) {
   return (
     <Suspense fallback={<div className="p-6 text-sm text-slate-500 dark:text-slate-400">Loading…</div>}>
-      <Component />
+      <PageTransition>
+        <Component />
+      </PageTransition>
     </Suspense>
   );
 }
