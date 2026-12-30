@@ -15,6 +15,18 @@ type SchoolEvent = {
 
 export default function SchoolEventsPage() {
   const { toast } = useToast();
+
+  const handleExport = (format: "csv" | "xlsx") => {
+    const url = `/exports/events?format=${format}`;
+    api.get(url, { responseType: "blob" }).then((r) => {
+      const blob = new Blob([r.data]);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `events.${format}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }).catch(() => toast("Export failed", { type: "error" }));
+  };
   const [events, setEvents] = useState<SchoolEvent[]>([]);
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
   const [form, setForm] = useState({ title: "", description: "", event_date: "", image_url: "" });
@@ -145,7 +157,17 @@ export default function SchoolEventsPage() {
       </Card>
 
       <Card>
-        <h2 className="text-lg font-semibold mb-4">School events</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-lg font-semibold">School events</h2>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary" onClick={() => handleExport("csv")}>
+              Export CSV
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => handleExport("xlsx")}>
+              Export XLSX
+            </button>
+          </div>
+        </div>
         <ul className="space-y-3">
           {events.map((ev) => (
             <li key={ev.event_id} className="border rounded p-3 flex justify-between gap-3">
