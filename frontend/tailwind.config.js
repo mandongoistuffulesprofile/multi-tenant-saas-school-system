@@ -22,31 +22,39 @@ export default {
           500: "#A67C52",
           700: "#7A5A3A",
         },
-        success: "#2E6B57",
+        primary: {
+          50: "#EFF6FF",
+          100: "#DBEAFE",
+          500: "#3B82F6",
+          600: "#2563EB",
+          700: "#1D4ED8",
+          900: "#1E3A8A",
+        },
+        success: {
+          50: "#ECFDF5",
+          500: "#10B981",
+          700: "#047857",
+        },
+        warning: {
+          50: "#FFFBEB",
+          500: "#F59E0B",
+          700: "#B45309",
+        },
+        danger: {
+          50: "#FEF2F2",
+          500: "#EF4444",
+          700: "#B91C1C",
+        },
         // High-contrast emerald variant for dark brand-900 surfaces (9.4:1 contrast).
         "status-live": "#4FD1A5",
-        // Was #A66A1F, which measured 4.47:1 on white: a fail at body size
-        // both as text and as white-on-fill. #8F5A17 is 5.76:1, same hue.
-        warning: "#8F5A17",
-        // Darker warning shade used for status text on warning-50.
-        "warning-700": "#8A5516",
-        "warning-50": "#FBF3E6",
-        "success-50": "#EAF0EE",
-        danger: "#B91C1C",
-        "danger-50": "#F6EBEB",
-        // Design-system tokens for muted text on all light surfaces and for
-        // field outlines that meet the 3:1 non-text contrast minimum.
         "muted-text": "#5B6778",
         "field-border": "#8792A5",
         ink: "#0F1F2E",
         navy: "#16283A",
-        // Legacy keys retained for backwards compatibility during incremental cleanup
       },
-      // System font stacks: no external font request, readable on low-end
-      // Android and iOS, and the app shell renders fully offline.
       fontFamily: {
-        sans: ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "'Noto Sans'", "'Helvetica Neue'", "Arial", "sans-serif"],
-        display: ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "'Noto Sans'", "'Helvetica Neue'", "Arial", "sans-serif"],
+        sans: ["Inter", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        display: ["Inter", "system-ui", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       borderRadius: {
@@ -55,7 +63,8 @@ export default {
         "2xl": "1rem",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        card: "0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05)",
+        button: "0 1px 2px 0 rgb(0 0 0 / 0.05)",
         xs: "0 1px 2px rgba(15, 23, 42, 0.05)",
       },
     },
