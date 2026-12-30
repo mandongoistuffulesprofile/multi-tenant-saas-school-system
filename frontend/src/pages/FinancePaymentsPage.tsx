@@ -298,6 +298,18 @@ export default function FinancePaymentsPage() {
   const selectedLearner = learners.find((l) => l.id === payForm.learner_id);
   const outstanding = selectedLearner?.outstanding || 0;
 
+  const handleExport = (format: "csv" | "xlsx") => {
+    const url = `/exports/payments?format=${format}`;
+    api.get(url, { responseType: "blob" }).then((r) => {
+      const blob = new Blob([r.data]);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `payments.${format}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }).catch(() => toast("Export failed", { type: "error" }));
+  };
+
   return (
     <ErrorBoundary>
       <div className="space-y-6">
@@ -310,6 +322,12 @@ export default function FinancePaymentsPage() {
               </button>
               <button className="btn-primary" onClick={() => setPayModal(true)}>
                 {t("finance.payments.record", { defaultValue: "Record Payment" })}
+              </button>
+              <button className="btn-secondary" onClick={() => handleExport("csv")} type="button">
+                Export CSV
+              </button>
+              <button className="btn-secondary" onClick={() => handleExport("xlsx")} type="button">
+                Export XLSX
               </button>
             </div>
           </div>
@@ -381,7 +399,7 @@ export default function FinancePaymentsPage() {
                       {r.status === "COMPLETED" && (
                         <button
                           type="button"
-                          className="text-sm font-medium text-danger hover:underline"
+                          className="text-sm font-medium text-danger-700 hover:underline"
                           onClick={() => {
                             setReverseTarget(r);
                             setReverseReason("");
@@ -457,7 +475,7 @@ export default function FinancePaymentsPage() {
                       ))}
                     </select>
                     {selectedLearner && selectedLearner.outstanding > 0 && (
-                      <p className="text-xs text-danger mt-1">Outstanding balance: KES {formatMoney(selectedLearner.outstanding)}</p>
+                      <p className="text-xs text-danger-700 mt-1">Outstanding balance: KES {formatMoney(selectedLearner.outstanding)}</p>
                     )}
                   </label>
                   <label className="block">
@@ -519,7 +537,7 @@ export default function FinancePaymentsPage() {
                   {invoiceBusy && (
                     <div
                       role="status"
-                      className="rounded-lg border border-warning/30 bg-warning-50 p-3 text-xs text-warning-700 flex flex-wrap items-center justify-between gap-2"
+                      className="rounded-lg border border-warning-500/30 bg-warning-50 p-3 text-xs text-warning-700 flex flex-wrap items-center justify-between gap-2"
                     >
                       <p className="font-medium">{invoiceBusy}</p>
                       <div className="flex items-center gap-2">

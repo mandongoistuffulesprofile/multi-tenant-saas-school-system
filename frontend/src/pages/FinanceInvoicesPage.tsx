@@ -259,6 +259,18 @@ export default function FinanceInvoicesPage() {
   }, [loadInvoices, loadRunOptions]);
 
   const learnerName = (id: string) => learners.find((l) => l.id === id)?.label || id || "—";
+
+  const handleExport = (format: "csv" | "xlsx") => {
+    const url = `/exports/invoices?format=${format}`;
+    api.get(url, { responseType: "blob" }).then((r) => {
+      const blob = new Blob([r.data]);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `invoices.${format}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }).catch(() => toast("Export failed", { type: "error" }));
+  };
   const categoryName = (id: string) => categories.find((c) => c.category_id === id)?.name || id || "—";
 
   return (
@@ -277,6 +289,12 @@ export default function FinanceInvoicesPage() {
             </button>
             <button type="button" className="btn-primary" onClick={() => setModalOpen(true)}>
               Single invoice
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => handleExport("csv")}>
+              Export CSV
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => handleExport("xlsx")}>
+              Export XLSX
             </button>
           </div>
         </div>
@@ -323,7 +341,7 @@ export default function FinanceInvoicesPage() {
                   key: "amount_paid",
                   header: "Paid",
                   render: (r) => (
-                    <span className="tabular-nums text-success">
+                    <span className="tabular-nums text-success-700">
                       {r.amount_paid != null ? formatKES(Number(r.amount_paid)) : "—"}
                     </span>
                   ),
