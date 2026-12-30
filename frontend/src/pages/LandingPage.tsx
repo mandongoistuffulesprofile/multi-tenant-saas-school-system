@@ -669,20 +669,40 @@ function InstallSection() {
               </div>
             )}
           </div>
-          <div aria-hidden="true" className="hidden rounded-2xl bg-brand-900 p-6 text-white lg:block">
-            <div className="mx-auto w-40 rounded-[1.75rem] border-4 border-brand-700 bg-white dark:bg-slate-800 p-3 shadow-lg">
-              <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-              <div className="rounded-xl bg-brand-900 p-3 text-left">
-                <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-accent-400">Termly</p>
-                <p className="mt-1 text-sm font-semibold">Today&apos;s roll</p>
-                <div className="mt-3 space-y-1.5">
-                  <div className="h-2 w-full rounded bg-white dark:bg-slate-800/20" />
-                  <div className="h-2 w-4/5 rounded bg-white dark:bg-slate-800/20" />
-                  <div className="h-2 w-2/3 rounded bg-white dark:bg-slate-800/20" />
+          <div className="hidden flex-col gap-4 lg:flex">
+            <div aria-hidden="true" className="rounded-2xl bg-brand-900 p-6 text-white">
+              <div className="mx-auto w-40 rounded-[1.75rem] border-4 border-brand-700 bg-white dark:bg-slate-800 p-3 shadow-lg">
+                <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
+                <div className="rounded-xl bg-brand-900 p-3 text-left">
+                  <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-accent-400">Termly</p>
+                  <p className="mt-1 text-sm font-semibold">Today&apos;s roll</p>
+                  <div className="mt-3 space-y-1.5">
+                    <div className="h-2 w-full rounded bg-white dark:bg-slate-800/20" />
+                    <div className="h-2 w-4/5 rounded bg-white dark:bg-slate-800/20" />
+                    <div className="h-2 w-2/3 rounded bg-white dark:bg-slate-800/20" />
+                  </div>
+                  <div className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[0.6rem] font-semibold text-emerald-200">
+                    <WifiOff className="h-3 w-3" /> {t("landing.install_offline_ready")}
+                  </div>
                 </div>
-                <div className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-1 text-[0.6rem] font-semibold text-emerald-200">
-                  <WifiOff className="h-3 w-3" /> Offline ready
+              </div>
+            </div>
+            <div aria-hidden="true" className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 text-slate-900 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">{t("landing.install_android_label")}</p>
+              <p className="mt-1 text-sm font-semibold text-brand-900">{t("landing.install_android_title")}</p>
+              <div className="mt-3 rounded-xl bg-slate-50 dark:bg-slate-900 p-3 ring-1 ring-slate-200">
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-slate-800 px-3 py-2 ring-1 ring-slate-200">
+                  <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">termly.co.ke</span>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <span className="text-xs font-bold">⋮</span>
+                  </span>
                 </div>
+                <div className="mt-2 rounded-lg bg-brand-800 px-3 py-2 text-xs font-semibold text-white shadow-sm">
+                  {t("landing.install_android_action")}
+                </div>
+                <p className="mt-2 text-[0.65rem] leading-snug text-slate-500">
+                  {t("landing.install_android_note")}
+                </p>
               </div>
             </div>
           </div>
@@ -900,7 +920,7 @@ export default function LandingPage() {
               href="#find-school"
               className="hidden min-h-11 items-center rounded-lg border border-white/30 px-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:inline-flex"
             >
-              Open Your School
+              {t("landing.header_open_school")}
             </a>
             <LanguageToggle />
             <a
@@ -1066,13 +1086,13 @@ export default function LandingPage() {
         <section className="border-y border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 py-8">
           <div className="mx-auto max-w-6xl px-4 text-center sm:px-6 lg:px-8">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-5">
-              Trusted by forward-thinking schools across Kenya
+              {t("landing.social_proof_heading")}
             </p>
             <div className="flex flex-wrap justify-center items-center gap-6 md:gap-12 opacity-60 grayscale">
-              <span className="text-lg font-bold text-slate-400">CBC primary schools</span>
-              <span className="text-lg font-bold text-slate-400">County day schools</span>
-              <span className="text-lg font-bold text-slate-400">Boarding schools</span>
-              <span className="text-lg font-bold text-slate-400">Mixed-day schools</span>
+              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_1")}</span>
+              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_2")}</span>
+              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_3")}</span>
+              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_4")}</span>
             </div>
           </div>
         </section>
@@ -1256,24 +1276,24 @@ export default function LandingPage() {
         <section id="timetable" className="bg-slate-50 dark:bg-slate-900 py-12 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Reveal className="mx-auto max-w-2xl text-center">
-              <Eyebrow>Timetable</Eyebrow>
+              <Eyebrow>{t("landing.timetable_eyebrow")}</Eyebrow>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
-                Build perfect timetables in seconds.
+                {t("landing.timetable_title")}
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-                Configure periods, add lesson cards, and generate a conflict-free schedule. Export a colour-coded PDF that uses your school branding.
+                {t("landing.timetable_body")}
               </p>
             </Reveal>
             <Reveal className="mx-auto mt-9 max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 sm:p-8">
               <ul className="grid gap-3 sm:grid-cols-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-base">
-                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>8-period day with custom breaks</span></li>
-                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>Lesson cards: subject, teacher, class, frequency</span></li>
-                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>Constraint toggles (no labs after 2 pm, teacher availability)</span></li>
-                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>PDF export with your school logo and colours</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>{t("landing.timetable_bullet_1")}</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>{t("landing.timetable_bullet_2")}</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>{t("landing.timetable_bullet_3")}</span></li>
+                <li className="flex items-start gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-success-700" /><span>{t("landing.timetable_bullet_4")}</span></li>
               </ul>
               <div className="mt-6 text-center">
                 <a href="#demo" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2">
-                  Try it in a demo <ArrowDown className="h-4 w-4" />
+                  {t("landing.timetable_cta")} <ArrowDown className="h-4 w-4" />
                 </a>
               </div>
             </Reveal>
