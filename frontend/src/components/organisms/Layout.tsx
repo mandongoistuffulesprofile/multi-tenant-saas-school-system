@@ -900,16 +900,22 @@ export default function Layout({ children }: LayoutProps) {
       <div className="fixed bottom-6 right-6 z-50 print:hidden">
         {fabOpen && (
           <div className="mb-3 flex flex-col items-end gap-2">
-            <NavLink to="/events" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">New Event</NavLink>
-            <NavLink to="/learners" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">Add Learner</NavLink>
-            <NavLink to="/attendance" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">Take Attendance</NavLink>
+            {roles.some((r) => (ADMIN_ROLES as readonly string[]).includes(r)) && (
+              <NavLink to="/events" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">{t("new_event")}</NavLink>
+            )}
+            {allowed("/learners") && (
+              <NavLink to="/learners" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">{t("add_learner")}</NavLink>
+            )}
+            {allowed("/attendance") && (
+              <NavLink to="/attendance" className="rounded-full bg-white px-4 py-2 text-sm shadow-lg border border-slate-200 hover:bg-slate-50">{t("take_attendance")}</NavLink>
+            )}
           </div>
         )}
         <button
           type="button"
           onClick={() => setFabOpen((v) => !v)}
           className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-800 text-white shadow-lg hover:bg-brand-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
-          aria-label="Quick actions"
+          aria-label={t("quick_actions")}
         >
           +
         </button>
