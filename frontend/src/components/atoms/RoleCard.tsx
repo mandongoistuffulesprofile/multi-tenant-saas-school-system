@@ -38,8 +38,8 @@ export default function RoleCard({
     "w-full flex items-start justify-between gap-4 p-4 rounded-xl border transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800";
   const border =
     selected || isCurrent
-      ? "border-brand-800 bg-brand-50/60"
-      : "border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300";
+      ? "border-brand-800 bg-brand-50/60 dark:bg-brand-900/40"
+      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600";
 
   const metaParts = [
     subdomain,
@@ -63,7 +63,7 @@ export default function RoleCard({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-900 truncate">{schoolName}</span>
+          <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">{schoolName}</span>
           {isCurrent && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-800 whitespace-nowrap shrink-0">
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -72,13 +72,13 @@ export default function RoleCard({
           )}
         </div>
 
-        <p className="text-xs text-slate-600 mt-0.5 truncate tabular-nums">
+        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate tabular-nums">
           {metaParts.join(" · ")}
         </p>
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
             {activeTermLabel ? (
               <span className="font-medium text-emerald-700">
                 {activeTermLabel}
@@ -102,7 +102,7 @@ export default function RoleCard({
           {statusLabel}
         </span>
         {shortcutHint && (
-          <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 tabular-nums">
+          <kbd className="rounded border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
             {shortcutHint}
           </kbd>
         )}

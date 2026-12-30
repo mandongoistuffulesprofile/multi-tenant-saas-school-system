@@ -35,12 +35,12 @@ export default function Input({
         aria-describedby={error ? errorId : helper ? helperId : undefined}
       />
       {error && (
-        <p id={errorId} className="text-xs text-red-600 mt-1" role="alert">
+        <p id={errorId} className="text-xs text-red-600 dark:text-red-400 mt-1" role="alert">
           {error}
         </p>
       )}
       {helper && !error && (
-        <p id={helperId} className="text-xs text-gray-500 mt-1">
+        <p id={helperId} className="text-xs text-gray-500 dark:text-slate-400 mt-1">
           {helper}
         </p>
       )}
