@@ -50,12 +50,12 @@ func (h *Handler) ExportLearners(c *gin.Context) {
 		COALESCE(l.status,''), COALESCE(g.grade_label,''), COALESCE(s.stream_name,''),
 		COALESCE(gd.phone_number,'')
 		FROM learners l
-		LEFT JOIN class_groups cg ON cg.class_group_id = l.class_group_id
+		LEFT JOIN enrolments e ON e.learner_id = l.learner_id AND e.status = 'ACTIVE'
+		LEFT JOIN class_groups cg ON cg.class_group_id = e.class_group_id
 		LEFT JOIN grades g ON g.grade_id = cg.grade_id
 		LEFT JOIN streams s ON s.stream_id = cg.stream_id
-		LEFT JOIN guardians gd ON gd.guardian_id = (
-			SELECT lg.guardian_id FROM learner_guardians lg WHERE lg.learner_id = l.learner_id LIMIT 1
-		)
+		LEFT JOIN learner_guardians lg ON lg.learner_id = l.learner_id AND lg.is_primary_payer
+		LEFT JOIN guardians gd ON gd.guardian_id = lg.guardian_id
 		WHERE l.tenant_id = $1`
 	args := []interface{}{tenantID}
 	if len(ids) > 0 {
@@ -151,7 +151,7 @@ func (h *Handler) ExportEvents(c *gin.Context) {
 	format := c.DefaultQuery("format", "csv")
 
 	rows, err := tx.Query(`SELECT title, COALESCE(description,''), event_date::text, COALESCE(image_url,''), created_at::text
-		FROM school_events WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY event_date DESC`, tenantID)
+		FROM school_events WHERE tenant_id = $1 ORDER BY event_date DESC`, tenantID)
 	if err != nil {
 		validation.DBError(c, err)
 		return
