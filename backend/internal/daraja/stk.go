@@ -87,13 +87,9 @@ type tokenCache struct {
 
 var oauthCache tokenCache
 
-// GetOAuthToken requests an OAuth access token from Safaricom Daraja.
-// Results are cached in memory and reused until 5 minutes before expiry.
-func GetOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, error) {
-	if oauthCache.token != "" && time.Now().Add(5*time.Minute).Before(oauthCache.expiresAt) {
-		return oauthCache.token, nil
-	}
-
+// fetchOAuthToken performs the actual OAuth request without touching the cache.
+// It returns the token, its lifetime in seconds, and any error.
+func fetchOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, int, error) {
 	baseURL := "https://api.safaricom.co.ke"
 	if isSandbox {
 		baseURL = "https://sandbox.safaricom.co.ke"
@@ -102,7 +98,7 @@ func GetOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, 
 
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	authHeader := base64.StdEncoding.EncodeToString([]byte(consumerKey + ":" + consumerSecret))
 	req.Header.Set("Authorization", "Basic "+authHeader)
@@ -110,7 +106,7 @@ func GetOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -119,15 +115,46 @@ func GetOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, 
 		ExpiresIn   string `json:"expires_in"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {
-		return "", err
+		return "", 0, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", 0, fmt.Errorf("daraja oauth returned status %d", resp.StatusCode)
+	}
+	if tokenResp.AccessToken == "" {
+		return "", 0, fmt.Errorf("daraja oauth returned empty access token")
 	}
 
-	// Cache the token. Safaricom returns expires_in as seconds (3599).
-	if secs, err := strconv.Atoi(strings.TrimSpace(tokenResp.ExpiresIn)); err == nil && secs > 0 {
-		oauthCache.token = tokenResp.AccessToken
+	secs := 0
+	if s, err := strconv.Atoi(strings.TrimSpace(tokenResp.ExpiresIn)); err == nil && s > 0 {
+		secs = s
+	}
+	return tokenResp.AccessToken, secs, nil
+}
+
+// GetOAuthToken requests an OAuth access token from Safaricom Daraja.
+// Results are cached in memory and reused until 5 minutes before expiry.
+func GetOAuthToken(consumerKey, consumerSecret string, isSandbox bool) (string, error) {
+	if oauthCache.token != "" && time.Now().Add(5*time.Minute).Before(oauthCache.expiresAt) {
+		return oauthCache.token, nil
+	}
+
+	token, secs, err := fetchOAuthToken(consumerKey, consumerSecret, isSandbox)
+	if err != nil {
+		return "", err
+	}
+	if secs > 0 {
+		oauthCache.token = token
 		oauthCache.expiresAt = time.Now().Add(time.Duration(secs) * time.Second)
 	}
-	return tokenResp.AccessToken, nil
+	return token, nil
+}
+
+// GetOAuthTokenNoCache requests an OAuth access token without reading or
+// writing the in-memory cache. Use it for health checks and probes so they
+// do not disturb the cached token used by real requests.
+func GetOAuthTokenNoCache(consumerKey, consumerSecret string, isSandbox bool) (string, error) {
+	token, _, err := fetchOAuthToken(consumerKey, consumerSecret, isSandbox)
+	return token, err
 }
 
 // ResetOAuthCache clears the cached token (useful for tests / env switches).

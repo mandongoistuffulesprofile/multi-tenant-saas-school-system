@@ -1292,11 +1292,14 @@ func Run() error {
 		}
 		consumerKey := os.Getenv("MPESA_CONSUMER_KEY")
 		consumerSecret := os.Getenv("MPESA_CONSUMER_SECRET")
-		if consumerKey == "" || consumerSecret == "" {
+		shortcode := os.Getenv("MPESA_SHORTCODE")
+		if consumerKey == "" || consumerSecret == "" || shortcode == "" {
 			checks["mpesa"] = "not_configured"
 		} else {
 			isSandbox := os.Getenv("MPESA_ENV") != "production"
-			if _, err := daraja.GetOAuthToken(consumerKey, consumerSecret, isSandbox); err != nil {
+			// Probe Daraja without touching the OAuth token cache used by real
+			// requests, so health checks cannot poison or race the cache.
+			if _, err := daraja.GetOAuthTokenNoCache(consumerKey, consumerSecret, isSandbox); err != nil {
 				checks["mpesa"] = "unreachable"
 				status = http.StatusServiceUnavailable
 			} else {
