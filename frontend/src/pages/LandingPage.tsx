@@ -79,7 +79,7 @@ function LanguageToggle() {
       type="button"
       onClick={toggle}
       aria-label={lang === "en" ? t("landing.switch_to_sw") : t("landing.switch_to_en")}
-      className="inline-flex min-h-11 items-center rounded-lg border border-white dark:border-slate-800/20 px-3 text-xs font-semibold text-white/90 transition-colors hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+      className="inline-flex min-h-11 items-center rounded-lg border border-white dark:border-slate-800/20 px-3 text-xs font-semibold text-white/90 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
     >
       {lang === "en" ? t("landing.switch_label_sw") : t("landing.switch_label_en")}
     </button>
@@ -229,7 +229,7 @@ function HeroDashboard() {
       aria-hidden="true"
       className="overflow-hidden rounded-2xl bg-white dark:bg-slate-800 shadow-lg shadow-brand-900/30 ring-1 ring-white/15"
     >
-      <div className="flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 px-3 py-2.5 sm:px-4 sm:py-3">
+      <div className="flex items-center gap-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2.5 sm:px-4 sm:py-3">
         <span className="flex shrink-0 gap-1.5">
           <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
           <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
@@ -262,7 +262,7 @@ function HeroDashboard() {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-2.5 sm:p-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 sm:p-3">
             <div className="flex items-center gap-1.5 text-brand-700">
               <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
               <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-text sm:text-xs">
@@ -277,7 +277,7 @@ function HeroDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-2.5 sm:p-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 sm:p-3">
             <div className="flex items-center gap-1.5">
               <Wallet className="h-3.5 w-3.5 shrink-0 text-brand-700" />
               <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-text sm:text-xs">
@@ -293,7 +293,7 @@ function HeroDashboard() {
             </p>
           </div>
 
-          <div className="col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-2.5 sm:col-span-1 sm:p-3">
+          <div className="col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 sm:col-span-1 sm:p-3">
             <div className="flex items-center gap-1.5">
               <FileText className="h-3.5 w-3.5 shrink-0 text-brand-700" />
               <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-text sm:text-xs">
@@ -306,7 +306,7 @@ function HeroDashboard() {
           </div>
         </div>
 
-        <div className="mt-3 hidden rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-2.5 sm:block sm:p-3">
+        <div className="mt-3 hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 sm:block sm:p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-brand-900 sm:text-xs">
               {t("landing.feat_attendance_visual_label")}
@@ -359,13 +359,13 @@ function HeroPhone() {
       </div>
       <div className="space-y-2 bg-slate-50 dark:bg-slate-900 p-2.5">
         <div className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-slate-800 p-2 ring-1 ring-slate-100">
-          <span className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{t("landing.hero_phone_attendance_label")}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{t("landing.hero_phone_attendance_label")}</span>
           <span className="text-xs font-bold text-brand-900">
             {t("landing.hero_phone_attendance_value")}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-slate-800 p-2 ring-1 ring-slate-100">
-          <span className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{t("landing.hero_phone_balance_label")}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{t("landing.hero_phone_balance_label")}</span>
           <span className="text-xs font-bold text-brand-900">
             {t("landing.hero_phone_balance_value")}
           </span>
@@ -425,7 +425,7 @@ function AttendanceMock() {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-3.5 shadow-sm sm:p-4">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3.5 shadow-sm sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-brand-900">
           {t("landing.feat_attendance_visual_label")}
@@ -438,7 +438,7 @@ function AttendanceMock() {
         {learners.map((learner) => (
           <div
             key={learner.initials}
-            className="flex items-center gap-2.5 rounded-lg border border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/70 px-2.5 py-2"
+            className="flex items-center gap-2.5 rounded-lg border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 px-2.5 py-2"
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">
               {learner.initials}
@@ -498,8 +498,8 @@ function ReportCardMock() {
     { label: t("landing.feat_cbc_visual_line_3"), level: t("landing.feat_cbc_visual_level_3"), high: false },
   ];
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-3.5 shadow-sm sm:p-4">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 dark:border-slate-600 pb-2.5">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3.5 shadow-sm sm:p-4">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 pb-2.5">
         <p className="text-xs font-semibold text-brand-900">{t("landing.feat_cbc_visual_title")}</p>
         <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
           {t("landing.feat_cbc_visual_grade")}
@@ -519,7 +519,7 @@ function ReportCardMock() {
           </div>
         ))}
       </div>
-      <p className="mt-3 flex items-start gap-1.5 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-2.5 text-xs leading-snug text-muted-text">
+      <p className="mt-3 flex items-start gap-1.5 border-t border-slate-100 dark:border-slate-700 pt-2.5 text-xs leading-snug text-muted-text">
         <Check className="mt-px h-3 w-3 shrink-0 text-success" />
         <span>{t("landing.feat_cbc_visual_footer")}</span>
       </p>
@@ -536,7 +536,7 @@ function ParentMessagesMock() {
   ];
   return (
     <div className="rounded-xl bg-white dark:bg-slate-800 p-3.5 shadow-xl sm:p-4">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 dark:border-slate-600 pb-3">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
             <Smartphone className="h-4 w-4" />
@@ -558,7 +558,7 @@ function ParentMessagesMock() {
             <span className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white dark:bg-slate-800 text-brand-700 ring-1 ring-slate-200">
               <message.icon className="h-3.5 w-3.5" />
             </span>
-            <span className="text-xs leading-snug text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{message.text}</span>
+            <span className="text-xs leading-snug text-slate-700 dark:text-slate-200">{message.text}</span>
           </li>
         ))}
       </ul>
@@ -611,16 +611,16 @@ function InstallSection() {
   return (
     <section id="install" className="bg-brand-50 py-12 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <Reveal className="grid gap-8 rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+        <Reveal className="grid gap-8 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div>
             <Eyebrow>{t("landing.install_eyebrow")}</Eyebrow>
             <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
               {t("landing.install_title")}
             </h2>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
               {t("landing.install_body")}
             </p>
-            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200 sm:text-base">
               {benefits.map((key) => (
                 <li key={key} className="flex items-start gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
@@ -656,7 +656,7 @@ function InstallSection() {
               )}
             </div>
             {!installed && (showHelp || !promptReady || isIOS) && (
-              <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                 {!promptReady && <p className="font-medium text-brand-900">{t("landing.install_prompt_unavailable")}</p>}
                 <ul className="mt-2 space-y-1.5">
                   {(isIOS
@@ -798,10 +798,10 @@ export default function LandingPage() {
   }));
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-800 font-sans text-slate-900 dark:text-slate-100 dark:text-slate-50">
+    <div className="min-h-screen bg-white dark:bg-slate-800 font-sans text-slate-900 dark:text-slate-100">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white dark:bg-slate-800 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-900"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-900"
       >
         {t("landing.skip_link")}
       </a>
@@ -855,7 +855,7 @@ export default function LandingPage() {
               aria-expanded={menuOpen}
               aria-controls="mobile-menu"
               aria-label={menuOpen ? t("landing.close_menu") : t("landing.open_menu")}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white dark:border-slate-800/20 text-white transition-colors hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white dark:border-slate-800/20 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:hidden"
             >
               {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
             </button>
@@ -898,7 +898,7 @@ export default function LandingPage() {
             <a
               href="#demo"
               onClick={() => setMenuOpen(false)}
-              className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white dark:border-slate-800/25 px-4 text-sm font-semibold text-white transition-colors hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white dark:border-slate-800/25 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               {t("landing.header_cta")}
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
@@ -943,7 +943,7 @@ export default function LandingPage() {
                 </a>
                 <a
                   href="#find-school"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white dark:border-slate-800/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white dark:border-slate-800/25 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {t("landing.hero_cta_secondary")}
                   <ArrowDown className="h-4 w-4" aria-hidden="true" />
@@ -987,7 +987,7 @@ export default function LandingPage() {
         </section>
 
         <section className="relative z-10 -mt-10 px-4 sm:-mt-12 sm:px-6 lg:px-8">
-          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 shadow-xl shadow-brand-900/10 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 lg:gap-4">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-xl shadow-brand-900/10 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 lg:gap-4">
             {trustItems.map((item) => (
               <div key={item.text} className="flex items-center gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
@@ -1008,14 +1008,14 @@ export default function LandingPage() {
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.features_title")}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 {t("landing.features_body")}
               </p>
               <p className="mt-2 text-xs text-muted-text">{t("landing.features_illustrative")}</p>
             </Reveal>
 
             <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-6 lg:gap-6">
-              <Reveal className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-brand-900/5 sm:p-7 lg:col-span-4">
+              <Reveal className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-brand-900/5 sm:p-7 lg:col-span-4">
                 <div className="grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center">
                   <div>
                     <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
@@ -1024,7 +1024,7 @@ export default function LandingPage() {
                     <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
                       {t("landing.feat_attendance_title")}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                       {t("landing.feat_attendance_body")}
                     </p>
                   </div>
@@ -1036,7 +1036,7 @@ export default function LandingPage() {
 
               <Reveal
                 delay={80}
-                className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-2"
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-2"
               >
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
                   <Wallet className="h-5 w-5" />
@@ -1044,7 +1044,7 @@ export default function LandingPage() {
                 <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
                   {t("landing.feat_finance_title")}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                   {t("landing.feat_finance_body")}
                 </p>
                 <div aria-hidden="true" className="mt-5 hidden sm:block">
@@ -1054,7 +1054,7 @@ export default function LandingPage() {
 
               <Reveal
                 delay={120}
-                className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-2"
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-2"
               >
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
                   <BookOpen className="h-5 w-5" />
@@ -1062,7 +1062,7 @@ export default function LandingPage() {
                 <h3 className="mt-4 text-xl font-semibold tracking-tight text-brand-900 sm:text-2xl">
                   {t("landing.feat_cbc_title")}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                   {t("landing.feat_cbc_body")}
                 </p>
                 <div aria-hidden="true" className="mt-5 hidden sm:block">
@@ -1094,7 +1094,7 @@ export default function LandingPage() {
 
               <Reveal
                 delay={200}
-                className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-3"
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-3"
               >
                 <div className="flex items-start gap-4">
                   <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-800 text-white">
@@ -1104,14 +1104,14 @@ export default function LandingPage() {
                     <h3 className="text-lg font-semibold tracking-tight text-brand-900 sm:text-xl">
                       {t("landing.feat_gate_title")}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                       {t("landing.feat_gate_body")}
                     </p>
                   </div>
                 </div>
                 <div
                   aria-hidden="true"
-                  className="mt-5 flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-3"
+                  className="mt-5 flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
                     <QrCode className="h-5 w-5" />
@@ -1130,7 +1130,7 @@ export default function LandingPage() {
 
               <Reveal
                 delay={240}
-                className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-3"
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-5 sm:p-7 lg:col-span-3"
               >
                 <div className="flex items-start gap-4">
                   <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-800 text-white">
@@ -1140,7 +1140,7 @@ export default function LandingPage() {
                     <h3 className="text-lg font-semibold tracking-tight text-brand-900 sm:text-xl">
                       {t("landing.feat_records_title")}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                       {t("landing.feat_records_body")}
                     </p>
                   </div>
@@ -1149,7 +1149,7 @@ export default function LandingPage() {
                   {["feat_records_chip_1", "feat_records_chip_2", "feat_records_chip_3"].map((key) => (
                     <span
                       key={key}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-brand-800"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-brand-800"
                     >
                       <Check className="h-3 w-3 shrink-0 text-success" />
                       {t(`landing.${key}`)}
@@ -1168,7 +1168,7 @@ export default function LandingPage() {
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.roles_title")}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 {t("landing.roles_body")}
               </p>
             </Reveal>
@@ -1186,7 +1186,7 @@ export default function LandingPage() {
                   <h3 className="mt-5 text-lg font-semibold tracking-tight text-brand-900">
                     {role.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{role.body}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{role.body}</p>
                 </Reveal>
               ))}
             </div>
@@ -1200,24 +1200,24 @@ export default function LandingPage() {
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.pricing_title")}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 {t("landing.pricing_body")}
               </p>
             </Reveal>
 
-            <Reveal className="mx-auto mt-9 max-w-4xl rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-brand-50 p-5 sm:p-8">
+            <Reveal className="mx-auto mt-9 max-w-4xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-brand-50 p-5 sm:p-8">
               <div className="grid gap-5 md:grid-cols-[1.2fr_1fr] md:items-center">
                 <ul className="space-y-3">
                   {["pricing_point_1", "pricing_point_2", "pricing_point_3"].map((key) => (
-                    <li key={key} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                    <li key={key} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-base">
                       <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
                       <span>{t(`landing.${key}`)}</span>
                     </li>
                   ))}
                 </ul>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-5">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
                   <p className="text-sm font-semibold text-brand-900">{t("landing.pricing_card_title")}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{t("landing.pricing_note")}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t("landing.pricing_note")}</p>
                   <a
                     href="#demo"
                     className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-800 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
@@ -1238,7 +1238,7 @@ export default function LandingPage() {
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.how_title")}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 {t("landing.how_body")}
               </p>
             </Reveal>
@@ -1252,7 +1252,7 @@ export default function LandingPage() {
                 <Reveal
                   key={step.title}
                   delay={index * 90}
-                  className="relative rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-6 sm:p-7"
+                  className="relative rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-6 sm:p-7"
                 >
                   <span className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-900 text-sm font-bold text-white ring-4 ring-white">
                     {index + 1}
@@ -1260,7 +1260,7 @@ export default function LandingPage() {
                   <h3 className="mt-5 text-lg font-semibold tracking-tight text-brand-900">
                     {step.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                     {step.body}
                   </p>
                 </Reveal>
@@ -1281,17 +1281,17 @@ export default function LandingPage() {
 
         <section id="data-protection" className="bg-slate-50 dark:bg-slate-900 py-12 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-10">
+            <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-10">
               <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12">
                 <div>
                   <Eyebrow>{t("landing.data_eyebrow")}</Eyebrow>
                   <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
                     {t("landing.data_title")}
                   </h2>
-                  <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
                     {t("landing.data_body")}
                   </p>
-                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {t("landing.data_contact", { email: siteContact.email })}
                   </p>
                 </div>
@@ -1305,7 +1305,7 @@ export default function LandingPage() {
                     <Link
                       key={item.to}
                       to={item.to}
-                      className="group flex min-h-20 items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-4 transition-colors hover:border-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+                      className="group flex min-h-20 items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 transition-colors hover:border-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
                     >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-white">
                         <item.icon className="h-5 w-5" aria-hidden="true" />
@@ -1338,7 +1338,7 @@ export default function LandingPage() {
                   </p>
                 </div>
 
-                <form onSubmit={handleFind} noValidate className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 shadow-md sm:p-5">
+                <form onSubmit={handleFind} noValidate className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-md sm:p-5">
                   <label
                     htmlFor="school-code"
                     className="block text-xs font-semibold uppercase tracking-wide text-brand-700"
@@ -1405,22 +1405,22 @@ export default function LandingPage() {
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {t("landing.faq_title")}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 {t("landing.faq_sub")}
               </p>
             </Reveal>
 
-            <Reveal className="mx-auto mt-9 max-w-3xl divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-sm">
+            <Reveal className="mx-auto mt-9 max-w-3xl divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
               {faqs.map((faq, index) => (
                 <details key={faq.question} className="group" open={index === 0}>
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-brand-900 transition-colors hover:bg-slate-50 dark:bg-slate-900 sm:px-6 sm:text-base [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-brand-900 transition-colors hover:bg-slate-50 sm:px-6 sm:text-base [&::-webkit-details-marker]:hidden">
                     <span>{faq.question}</span>
                     <ChevronDown
                       aria-hidden="true"
                       className="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-400 transition-transform duration-200 group-open:rotate-180"
                     />
                   </summary>
-                  <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:px-6 sm:pb-6 sm:text-base">
+                  <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:px-6 sm:pb-6 sm:text-base">
                     {faq.answer}
                   </p>
                 </details>
@@ -1436,12 +1436,12 @@ export default function LandingPage() {
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 Build perfect timetables in seconds.
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                 Configure periods, add lesson cards, and generate a conflict-free schedule. Export a colour-coded PDF that uses your school branding.
               </p>
             </Reveal>
-            <Reveal className="mx-auto mt-9 max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-brand-50 p-5 sm:p-8">
-              <ul className="grid gap-3 sm:grid-cols-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+            <Reveal className="mx-auto mt-9 max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-brand-50 p-5 sm:p-8">
+              <ul className="grid gap-3 sm:grid-cols-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-base">
                 <li className="flex items-start gap-2.5">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
                   <span>8-period day with custom breaks</span>
@@ -1476,14 +1476,14 @@ export default function LandingPage() {
 
         <section id="demo" className="bg-white dark:bg-slate-800 pb-12 pt-12 sm:pb-24 sm:pt-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-brand-50 px-5 py-10 sm:px-10 sm:py-14">
+            <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-brand-50 px-5 py-10 sm:px-10 sm:py-14">
               <div className="grid gap-10 lg:grid-cols-[1fr_1.05fr] lg:items-start lg:gap-12">
                 <div>
                   <Eyebrow>{t("landing.cta_eyebrow")}</Eyebrow>
                   <h2 className="mt-3 max-w-xl font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
                     {t("landing.cta_title")}
                   </h2>
-                  <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-lg">
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
                     {t("landing.cta_body")}
                   </p>
 
@@ -1518,7 +1518,7 @@ export default function LandingPage() {
                     )}
                   </div>
 
-                  <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {t("landing.cta_note", { email: siteContact.email })}
                   </p>
                   <a
@@ -1530,7 +1530,7 @@ export default function LandingPage() {
                   </a>
                 </div>
 
-                <form onSubmit={handleDemoSubmit} className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 shadow-md sm:p-6">
+                <form onSubmit={handleDemoSubmit} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-md sm:p-6">
                   <h3 className="font-display text-lg font-semibold tracking-tight text-brand-900">
                     {t("landing.demo_form_title")}
                   </h3>

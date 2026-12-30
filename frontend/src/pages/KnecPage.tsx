@@ -92,7 +92,7 @@ export default function KnecPage() {
                 </div>
                 <div className="card p-5">
                   <h3 className="text-caption uppercase tracking-wide mb-2">Exports</h3>
-                  <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">{exports.length}</p>
+                  <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{exports.length}</p>
                 </div>
               </div>
               <div className="card p-6 mb-6">

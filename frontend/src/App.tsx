@@ -179,7 +179,7 @@ function Protected() {
   const hydrated = useAuthStore((state) => state.hydrated);
   const userId = useAuthStore((state) => state.userId);
   if (!hydrated) {
-    return <div className="p-4 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Loading session...</div>;
+    return <div className="p-4 text-sm text-slate-600 dark:text-slate-300">Loading session...</div>;
   }
   if (!userId) {
     return <Navigate to="/login" replace />;
@@ -290,14 +290,14 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
   if (state === "ok") return <>{children}</>;
   if (state === "checking") {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600 dark:text-slate-300">
         Checking school address...
       </div>
     );
   }
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
         <h1 className="text-xl font-semibold text-brand-800">
           {state === "not_found"
             ? "School not found"
@@ -305,7 +305,7 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
               ? "School unavailable"
               : "Could not check this school address"}
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           {state === "not_found"
             ? "No school uses this address. Check the link, or ask your school office for the school's short name."
             : state === "suspended"
@@ -313,7 +313,7 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
               : "Check your connection and reload the page."}
         </p>
         {state === "not_found" && (
-          <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Need help? Email{" "}
             <a
               href={`mailto:${siteContact.email}`}
@@ -360,9 +360,9 @@ function AdminHostGate({ children }: { children: React.ReactNode }) {
   const target = `https://${adminHost}${location.pathname}${location.search}`;
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
         <h1 className="text-xl font-semibold text-brand-800">Platform admin is on {adminHost}</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">School and landing hosts cannot change a school's status or plan.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">School and landing hosts cannot change a school's status or plan.</p>
         <a className="btn-primary inline-flex" href={target}>
           Open {adminHost}
         </a>

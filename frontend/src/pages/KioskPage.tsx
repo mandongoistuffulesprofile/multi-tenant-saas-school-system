@@ -59,7 +59,7 @@ export default function KioskPage() {
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex items-center gap-1.5 text-xs font-medium border border-brand-600 text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 px-3 py-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium border border-brand-600 text-slate-200 dark:text-slate-100 hover:bg-white/10 px-3 py-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live transition-colors"
         >
           <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
           Sign out
@@ -76,7 +76,7 @@ export default function KioskPage() {
               <h1 className="font-display text-2xl font-bold tracking-tight text-white">
                 {t("gate.title", { defaultValue: "Gate Access" })}
               </h1>
-              <p className="text-sm text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <p className="text-sm text-slate-300 dark:text-slate-200">
                 {t("gate.subtitle", {
                   defaultValue: "Clerk-operated badge scanner terminal",
                 })}
@@ -92,7 +92,7 @@ export default function KioskPage() {
               <h2 className="font-display text-xl font-semibold text-status-live mb-2">
                 {t("gate.access_granted", { defaultValue: "Access granted" })}
               </h2>
-              <p className="text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 text-sm">
+              <p className="text-slate-300 dark:text-slate-200 text-sm">
                 {t("gate.welcome_verified", {
                   defaultValue: "Badge verified. Proceed to entry.",
                 })}
@@ -103,7 +103,7 @@ export default function KioskPage() {
                   setVerified(false);
                   setPasscode("");
                 }}
-                className="mt-6 text-xs font-medium border border-brand-600 text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 px-4 py-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live transition-colors"
+                className="mt-6 text-xs font-medium border border-brand-600 text-slate-200 dark:text-slate-100 hover:bg-white/10 px-4 py-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live transition-colors"
               >
                 {t("gate.scan_another", { defaultValue: "Scan another badge" })}
               </button>
@@ -114,7 +114,7 @@ export default function KioskPage() {
                 <div>
                   <label
                     htmlFor="gate-passcode"
-                    className="block text-xs font-semibold text-slate-200 dark:text-slate-100 dark:text-slate-50 mb-2"
+                    className="block text-xs font-semibold text-slate-200 dark:text-slate-100 mb-2"
                   >
                     {t("gate.terminal_passcode", {
                       defaultValue: "Terminal Passcode",
@@ -158,7 +158,7 @@ export default function KioskPage() {
       </main>
 
       <footer className="border-t border-brand-700/60 px-6 py-4 text-center">
-        <span className="text-xs text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 font-mono">
+        <span className="text-xs text-slate-300 dark:text-slate-200 font-mono">
           {t("gate.high_contrast", { defaultValue: "High-contrast gate scanner mode" })}
         </span>
       </footer>

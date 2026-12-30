@@ -69,7 +69,7 @@ function actionTone(action: string) {
   if (/(delete|void|revoke|remove|disable)/.test(verb)) return "text-[#F08C8C]";
   if (/(create|add|publish|approve|login|activate)/.test(verb)) return "text-status-live";
   if (/(update|edit|adjust|patch)/.test(verb)) return "text-[#E0C08A]";
-  return "text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50";
+  return "text-slate-300 dark:text-slate-200";
 }
 
 function relativeTime(iso: string) {
@@ -218,7 +218,7 @@ export default function EventsLog({
   return (
     <section
       aria-labelledby="events-log-heading"
-      className={`overflow-hidden rounded-lg border border-white dark:border-slate-800/10 bg-brand-900 text-slate-200 dark:text-slate-100 dark:text-slate-50 ${className}`}
+      className={`overflow-hidden rounded-lg border border-white dark:border-slate-800/10 bg-brand-900 text-slate-200 dark:text-slate-100 ${className}`}
     >
       {/* ---------- header ---------- */}
       <header className="flex flex-col gap-3 border-b border-white dark:border-slate-800/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -245,14 +245,14 @@ export default function EventsLog({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter events, actors, IPs…"
               aria-label="Filter events"
-              className="w-full rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 py-1.5 pl-8 pr-8 text-sm text-slate-100 dark:text-slate-50 placeholder:text-slate-500 dark:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 sm:w-64"
+              className="w-full rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 py-1.5 pl-8 pr-8 text-sm text-slate-100 dark:text-slate-50 placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 sm:w-64"
             />
             {isFiltered && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear filter"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 dark:text-slate-400 hover:text-slate-200 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 dark:text-slate-400 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
               >
                 <X aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
@@ -266,7 +266,7 @@ export default function EventsLog({
             aria-checked={live}
             aria-label="Live refresh"
             onClick={() => setLive((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 dark:text-slate-100 dark:text-slate-50 transition-colors hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 motion-reduce:transition-none"
+            className="inline-flex items-center gap-1.5 rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 dark:text-slate-100 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 motion-reduce:transition-none"
           >
             {live ? (
               <>
@@ -289,7 +289,7 @@ export default function EventsLog({
             type="button"
             onClick={() => void load("initial")}
             disabled={status === "loading"}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 dark:text-slate-100 dark:text-slate-50 transition-colors hover:bg-white dark:bg-slate-800/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 motion-reduce:transition-none"
+            className="inline-flex items-center gap-1.5 rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 dark:text-slate-100 transition-colors hover:bg-white/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900 motion-reduce:transition-none"
           >
             <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${status === "loading" ? "animate-spin" : ""}`} />
             Refresh
@@ -326,15 +326,15 @@ export default function EventsLog({
           <button
             type="button"
             onClick={() => void load("initial")}
-            className="mt-3 rounded-md border border-white dark:border-slate-800/15 bg-white dark:bg-slate-800/5 px-3 py-1.5 text-xs font-medium text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
+            className="mt-3 rounded-md border border-white dark:border-slate-800/15 bg-white dark:bg-slate-800/5 px-3 py-1.5 text-xs font-medium text-slate-100 dark:text-slate-50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
           >
             Try again
           </button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="px-4 py-12 text-center">
-          <Terminal aria-hidden="true" className="mx-auto h-6 w-6 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50" />
-          <p className="mt-2 text-sm font-medium text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <Terminal aria-hidden="true" className="mx-auto h-6 w-6 text-slate-600 dark:text-slate-300" />
+          <p className="mt-2 text-sm font-medium text-slate-200 dark:text-slate-100">
             {isFiltered ? "No events match this filter" : "No events recorded yet."}
           </p>
           <p className="mx-auto mt-1 max-w-sm text-xs text-slate-400 dark:text-slate-400">
@@ -346,7 +346,7 @@ export default function EventsLog({
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="mt-3 rounded-md border border-white dark:border-slate-800/15 bg-white dark:bg-slate-800/5 px-3 py-1.5 text-xs font-medium text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
+              className="mt-3 rounded-md border border-white dark:border-slate-800/15 bg-white dark:bg-slate-800/5 px-3 py-1.5 text-xs font-medium text-slate-100 dark:text-slate-50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
             >
               Clear filter
             </button>
@@ -374,7 +374,7 @@ export default function EventsLog({
                           <button
                             type="button"
                             onClick={() => toggleSort(col.key as SortKey)}
-                            className="inline-flex items-center gap-1 rounded text-inherit hover:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
+                            className="inline-flex items-center gap-1 rounded text-inherit hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live"
                           >
                             {col.label}
                             {active ? (
@@ -399,7 +399,7 @@ export default function EventsLog({
                     key={row.log_id}
                     // Alternating rows: 3% white on navy stays readable in bright
                     // sunlight and does not fight the 1px separators.
-                    className={`border-t border-white dark:border-slate-800/5 transition-colors hover:bg-white dark:bg-slate-800/[0.06] motion-reduce:transition-none ${
+                    className={`border-t border-white dark:border-slate-800/5 transition-colors hover:bg-white/[0.06] motion-reduce:transition-none ${
                       index % 2 === 1 ? "bg-white dark:bg-slate-800/[0.03]" : ""
                     }`}
                   >
@@ -407,7 +407,7 @@ export default function EventsLog({
                       <span className={`font-mono text-[13px] ${actionTone(row.action)}`}>{row.action}</span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="block truncate text-slate-200 dark:text-slate-100 dark:text-slate-50">{row.user_id || "—"}</span>
+                      <span className="block truncate text-slate-200 dark:text-slate-100">{row.user_id || "—"}</span>
                       {(row.school_code || row.tenant_code) && (
                         <span className="block text-[11px] text-slate-500 dark:text-slate-400">{row.school_code || row.tenant_code}</span>
                       )}
@@ -419,14 +419,14 @@ export default function EventsLog({
                           {row.resource_id ? `:${row.resource_id.slice(0, 8)}` : ""}
                         </span>
                       ) : (
-                        <span className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">—</span>
+                        <span className="text-slate-600 dark:text-slate-300">—</span>
                       )}
                     </td>
                     <td className="hidden px-4 py-2.5 lg:table-cell">
                       <span className="font-mono text-xs text-slate-400 dark:text-slate-400">{row.ip_address || "—"}</span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                      <time dateTime={row.accessed_at} title={row.accessed_at} className="tabular-nums text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                      <time dateTime={row.accessed_at} title={row.accessed_at} className="tabular-nums text-slate-300 dark:text-slate-200">
                         {clockTime(row.accessed_at)}
                       </time>
                     </td>
@@ -464,7 +464,7 @@ export default function EventsLog({
                 type="button"
                 onClick={() => void loadMore()}
                 disabled={loadingMore}
-                className="rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 px-3 py-1.5 text-xs font-medium text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live motion-reduce:transition-none"
+                className="rounded-md border border-white dark:border-slate-800/10 bg-white dark:bg-slate-800/5 px-3 py-1.5 text-xs font-medium text-slate-200 dark:text-slate-100 hover:bg-white/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-live motion-reduce:transition-none"
               >
                 {loadingMore ? "Loading…" : "Load more"}
               </button>

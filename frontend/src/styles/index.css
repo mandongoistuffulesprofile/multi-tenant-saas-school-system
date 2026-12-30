@@ -80,15 +80,6 @@
     background-color: #0F172A;
     color: #F1F5F9;
   }
-  .dark .card {
-    background-color: #1E293B;
-    border-color: #334155;
-  }
-  .dark .btn-secondary {
-    background-color: #1E293B;
-    color: #F1F5F9;
-    border-color: #475569;
-  }
 
   html {
     /* The public product has one light palette. Declaring it stops mobile
@@ -234,13 +225,8 @@
     letter-spacing: -0.01em;
   }
   .enterprise-card {
-    border-width: 1px;
-    border-color: rgb(203 213 225 / 0.9);
-    border-radius: 0.75rem;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(15, 31, 46, 0.04);
+    @apply rounded-xl border border-slate-200 bg-white dark:bg-slate-800 shadow-card;
   }
-  .dark .enterprise-card { background: #1E293B; border-color: #334155; }
   .blink-0 { animation: none; }
 
   .fade-in { animation: fadeIn 0.2s ease-out forwards; }

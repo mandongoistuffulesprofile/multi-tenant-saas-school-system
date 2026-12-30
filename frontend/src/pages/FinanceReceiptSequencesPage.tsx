@@ -158,7 +158,7 @@ export default function FinanceReceiptSequencesPage() {
                   className="input-field"
                 />
               </label>
-              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 pt-4 pb-1">
+              <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 pt-4 pb-1">
                 <button type="button" onClick={() => { setModalOpen(false); setEditing(null); setForm(formInit()); }} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary" disabled={saving}>
                   {saving ? "Saving…" : editing ? "Update" : "Create"}

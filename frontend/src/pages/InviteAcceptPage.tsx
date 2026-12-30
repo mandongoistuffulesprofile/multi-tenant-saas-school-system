@@ -158,7 +158,7 @@ export default function InviteAcceptPage() {
           </form>
         )}
 
-        <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-300">
           Already activated? <Link className="text-brand-800 hover:underline" to="/login">Sign in</Link>
         </p>
       </Card>

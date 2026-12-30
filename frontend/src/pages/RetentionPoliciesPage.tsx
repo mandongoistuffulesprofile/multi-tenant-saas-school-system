@@ -128,7 +128,7 @@ export default function RetentionPoliciesPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-display">Retention Policies</h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Set how long school records are retained under Kenya ODPC &amp; MOE guidelines before archival or anonymization.
             </p>
           </div>
@@ -153,7 +153,7 @@ export default function RetentionPoliciesPage() {
               {
                 key: "resource_type",
                 header: "Record Category",
-                render: (r) => <span className="font-mono text-xs text-slate-800 dark:text-slate-100 dark:text-slate-50">{r.resource_type}</span>,
+                render: (r) => <span className="font-mono text-xs text-slate-800 dark:text-slate-100">{r.resource_type}</span>,
               },
               {
                 key: "retention_days",
@@ -245,16 +245,16 @@ export default function RetentionPoliciesPage() {
                 ))}
               </select>
             </FormField>
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
+                className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                 checked={policyForm.is_active}
                 onChange={(e) => setPolicyForm({ ...policyForm, is_active: e.target.checked })}
               />
               <span>Policy Active</span>
             </label>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 type="button"
                 variant="secondary"

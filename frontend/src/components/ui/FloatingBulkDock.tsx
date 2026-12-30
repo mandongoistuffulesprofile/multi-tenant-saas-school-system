@@ -33,7 +33,7 @@ export const FloatingBulkDock: React.FC<FloatingBulkDockProps> = ({
             <button
               type="button"
               onClick={onBatchInvoice}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800/10 hover:bg-white dark:bg-slate-800/15 border border-white dark:border-slate-800/15 transition-colors text-white"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800/10 hover:bg-white/15 border border-white dark:border-slate-800/15 transition-colors text-white"
             >
               <Receipt className="w-3.5 h-3.5 text-accent-400" aria-hidden="true" />
               Batch Invoice
@@ -43,7 +43,7 @@ export const FloatingBulkDock: React.FC<FloatingBulkDockProps> = ({
             <button
               type="button"
               onClick={onTerminate}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800/10 hover:bg-white dark:bg-slate-800/15 border border-white dark:border-slate-800/15 transition-colors text-white"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800/10 hover:bg-white/15 border border-white dark:border-slate-800/15 transition-colors text-white"
             >
               <UserMinus className="w-3.5 h-3.5 text-danger-50" aria-hidden="true" />
               Terminate
@@ -53,7 +53,7 @@ export const FloatingBulkDock: React.FC<FloatingBulkDockProps> = ({
             <button
               type="button"
               onClick={onExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800/10 hover:bg-white dark:bg-slate-800/15 border border-white dark:border-slate-800/15 transition-colors text-white"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-800/10 hover:bg-white/15 border border-white dark:border-slate-800/15 transition-colors text-white"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-status-live" aria-hidden="true" />
               Export Selected

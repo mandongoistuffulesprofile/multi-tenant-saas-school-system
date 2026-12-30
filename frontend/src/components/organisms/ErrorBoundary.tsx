@@ -33,7 +33,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 {this.state.error?.message || "An unexpected error occurred"}
               </p>
               <button
-                className="bg-slate-900 dark:bg-slate-950 text-white px-4 py-2 rounded-lg font-medium hover:bg-slate-800 dark:bg-slate-800 transition"
+                className="bg-slate-900 dark:bg-slate-950 text-white px-4 py-2 rounded-lg font-medium hover:bg-slate-800 transition"
                 onClick={() => this.setState({ hasError: false, error: null })}
               >
                 Try again

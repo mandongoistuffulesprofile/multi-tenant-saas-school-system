@@ -273,7 +273,7 @@ export default function PlatformReferenceDataPage() {
 
       {tab === "weighting" && (
         <Card padded={false}>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
             <div>
               <h2 className="text-heading">Weighting profiles</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -296,7 +296,7 @@ export default function PlatformReferenceDataPage() {
                 header: "Weights",
                 sortable: false,
                 render: (row: WeightingProfile) => (
-                  <span className="font-mono text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <span className="font-mono text-xs text-slate-700 dark:text-slate-200">
                     {Object.entries(row.weights || {})
                       .map(([key, value]) => `${key} ${value}`)
                       .join(" · ") || "—"}
@@ -329,7 +329,7 @@ export default function PlatformReferenceDataPage() {
 
       {tab === "knec" && (
         <Card padded={false}>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
             <div>
               <h2 className="text-heading">KNEC tools</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -441,16 +441,16 @@ export default function PlatformReferenceDataPage() {
               onChange={(e) => setProfileForm({ ...profileForm, weights: e.target.value })}
             />
           </FormField>
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
+              className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
               checked={profileForm.is_default}
               onChange={(e) => setProfileForm({ ...profileForm, is_default: e.target.checked })}
             />
             <span>Use as the default profile for this grade</span>
           </label>
-          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 pt-3">
             <Button type="button" variant="secondary" onClick={() => setProfileOpen(false)} disabled={saving}>
               Cancel
             </Button>
@@ -529,17 +529,17 @@ export default function PlatformReferenceDataPage() {
             />
           </FormField>
           {toolEditing && (
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
+                className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                 checked={toolForm.is_active}
                 onChange={(e) => setToolForm({ ...toolForm, is_active: e.target.checked })}
               />
               <span>Tool is available to schools</span>
             </label>
           )}
-          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 pt-3">
             <Button type="button" variant="secondary" onClick={() => setToolOpen(false)} disabled={saving}>
               Cancel
             </Button>

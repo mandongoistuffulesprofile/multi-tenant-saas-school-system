@@ -85,8 +85,8 @@ const TYPE_STYLES: Record<
   success: {
     bg: "bg-white dark:bg-slate-800",
     border: "border-emerald-300 dark:border-emerald-800",
-    title: "text-slate-900 dark:text-slate-100 dark:text-slate-50",
-    body: "text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50",
+    title: "text-slate-900 dark:text-slate-100",
+    body: "text-slate-700 dark:text-slate-200",
     iconColor: "text-emerald-700 dark:text-emerald-300",
     Icon: CheckCircle2,
   },
@@ -108,9 +108,9 @@ const TYPE_STYLES: Record<
   },
   info: {
     bg: "bg-white dark:bg-slate-800",
-    border: "border-slate-300 dark:border-slate-700 dark:border-slate-600",
-    title: "text-slate-900 dark:text-slate-100 dark:text-slate-50",
-    body: "text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50",
+    border: "border-slate-300 dark:border-slate-700",
+    title: "text-slate-900 dark:text-slate-100",
+    body: "text-slate-700 dark:text-slate-200",
     iconColor: "text-brand-800",
     Icon: Info,
   },
@@ -172,7 +172,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
       </div>
       <button
         type="button"
-        className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-900 dark:bg-slate-950/5 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+        className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-900/5 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
         onClick={onDismiss}
         aria-label={t("common.dismiss") ?? "Dismiss"}
       >

@@ -83,7 +83,7 @@ export default function ClassProgressPage() {
       </KPIStrip>
 
       <Card padded={false}>
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
           <h2 className="text-heading">
             {t("teacher.learners_needing_support", { defaultValue: "Learners needing support" })}
           </h2>

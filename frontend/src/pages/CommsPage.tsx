@@ -447,7 +447,7 @@ export default function CommsPage() {
             <h1 className="text-display">Communications</h1>
             <p className="text-body">
               Send announcements and fee reminders via SMS, WhatsApp, or email. Default sender ID:{" "}
-              <span className="font-mono font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">{smsSender || "SHULEYETU"}</span>.
+              <span className="font-mono font-medium text-slate-900 dark:text-slate-100">{smsSender || "SHULEYETU"}</span>.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -472,7 +472,7 @@ export default function CommsPage() {
           </div>
         </div>
 
-        <div className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+        <div className="border-b border-slate-200 dark:border-slate-700">
           <nav className="flex flex-wrap gap-6" aria-label="Communications tabs">
             {[
               { id: "messages", label: `Delivery Log (${messages.length})` },
@@ -486,7 +486,7 @@ export default function CommsPage() {
                 className={`py-3 px-1 border-b-2 font-medium text-sm ${
                   activeTab === tab.id
                     ? "border-brand-800 text-brand-800"
-                    : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:text-slate-100 dark:text-slate-50"
+                    : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800"
                 }`}
                 onClick={() => setActiveTab(tab.id as any)}
               >
@@ -500,8 +500,8 @@ export default function CommsPage() {
           <Skeleton rows={5} columns={4} />
         ) : moduleDisabled ? (
           <div className="card p-8 text-center space-y-2">
-            <h2 className="text-subheading text-slate-900 dark:text-slate-100 dark:text-slate-50">Communications module is disabled</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <h2 className="text-subheading text-slate-900 dark:text-slate-100">Communications module is disabled</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               This school has turned off the Communications module. Turn it back on under Module Settings to use templates, broadcasts, and notices.
             </p>
           </div>
@@ -587,7 +587,7 @@ export default function CommsPage() {
                         )}
                         <button
                           type="button"
-                          className="px-2 py-1 text-sm font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:underline"
+                          className="px-2 py-1 text-sm font-medium text-slate-700 dark:text-slate-200 hover:underline"
                           onClick={() => navigate(`/comms/compose?broadcast=${r.broadcast_id}`)}
                         >
                           View
@@ -759,13 +759,13 @@ export default function CommsPage() {
                       body_text: `${prev.body_text}${prev.body_text && !prev.body_text.endsWith(" ") ? " " : ""}${token}`,
                     }))
                   }
-                  className="rounded-md border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-brand-700 hover:text-brand-800"
+                  className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-brand-700 hover:text-brand-800"
                 >
                   + {token}
                 </button>
               ))}
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={templateForm.is_default}
@@ -773,7 +773,7 @@ export default function CommsPage() {
               />
               <span>Set as default template for {templateForm.channel}</span>
             </label>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -890,7 +890,7 @@ export default function CommsPage() {
                       className={`px-3 py-1.5 text-xs rounded-md border transition ${
                         broadcastForm.grade_ids.includes(g.grade_id)
                           ? "bg-brand-800 text-white border-brand-800"
-                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 border-slate-300 dark:border-slate-700 dark:border-slate-600 hover:border-brand-800"
+                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-brand-800"
                       }`}
                     >
                       {g.grade_label}
@@ -927,7 +927,7 @@ export default function CommsPage() {
                 placeholder="Type your announcement to parents…"
               />
             </FormField>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -1004,7 +1004,7 @@ export default function CommsPage() {
                 onChange={(e) => setOptOutForm({ ...optOutForm, reason: e.target.value })}
               />
             </FormField>
-            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={optOutForm.opt_out}
@@ -1012,7 +1012,7 @@ export default function CommsPage() {
               />
               <span>Block bulk messages on this channel (uncheck to restore)</span>
             </label>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {

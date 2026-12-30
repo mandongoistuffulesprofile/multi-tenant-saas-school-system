@@ -70,10 +70,10 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
         role="dialog"
         aria-modal="true"
         aria-label="Platform quick jump"
-        className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 px-4">
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 px-4">
           <Search className="h-4 w-4 text-slate-400 dark:text-slate-400 shrink-0" aria-hidden="true" />
           <input
             autoFocus
@@ -81,7 +81,7 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to a console page or school…"
-            className="w-full py-3 text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50 placeholder:text-slate-400 dark:text-slate-400 outline-none"
+            className="w-full py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 const dest =
@@ -101,14 +101,14 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
               {schoolHits.slice(0, 5).map((school) => (
                 <div
                   key={school.tenant_id}
-                  className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50 dark:bg-slate-900"
+                  className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50"
                 >
                   <button
                     type="button"
                     onClick={() => go(`/platform/tenants/${school.tenant_id}`)}
                     className="text-left min-w-0 flex-1"
                   >
-                    <span className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50 block truncate">
+                    <span className="font-medium text-slate-900 dark:text-slate-100 block truncate">
                       {school.school_name}
                     </span>
                     <span className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate block">
@@ -129,9 +129,9 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
                   key={item.path}
                   type="button"
                   onClick={() => go(item.path)}
-                  className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:bg-slate-900 flex items-center justify-between gap-3"
+                  className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-3"
                 >
-                  <span className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100 dark:text-slate-50 font-medium">
+                  <span className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100 font-medium">
                     <item.icon className="h-4 w-4 text-slate-400 dark:text-slate-400" aria-hidden="true" />
                     {t(item.labelKey)}
                   </span>

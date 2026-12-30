@@ -44,10 +44,10 @@ export default function AccountBlockScreen() {
         <p className="text-caption font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
           {t("account_block.notice", { defaultValue: "Account notice" })}
         </p>
-        <h1 id="account-block-title" className="mt-2 text-display font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+        <h1 id="account-block-title" className="mt-2 text-display font-display text-slate-900 dark:text-slate-100">
           {t(block.titleKey, { defaultValue: block.title })}
         </h1>
-        <p id="account-block-message" className="mt-3 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+        <p id="account-block-message" className="mt-3 text-sm text-slate-700 dark:text-slate-200">
           {t(block.messageKey, { defaultValue: block.message })}
         </p>
         <p className="mt-4 text-caption text-slate-500 dark:text-slate-400">

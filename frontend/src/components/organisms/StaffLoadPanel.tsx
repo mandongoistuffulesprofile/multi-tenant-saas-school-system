@@ -301,7 +301,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold">Staff load register</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               TSC and BOM teachers with their weekly lessons against the {rows[0]?.lesson_cap ?? 30}-lesson guide.
             </p>
           </div>
@@ -320,7 +320,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Teacher</th>
                   <th className="py-2 pr-3">Employment</th>
                   <th className="py-2 pr-3">Subjects</th>
@@ -333,14 +333,14 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
                 {rows.map((row) => {
                   const edit = editFor(row);
                   return (
-                    <tr key={row.membership_id} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600 align-middle">
+                    <tr key={row.membership_id} className="border-b border-slate-100 dark:border-slate-700 align-middle">
                       <td className="py-2 pr-3 font-medium">{displayName(row)}</td>
                       <td className="py-2 pr-3">
                         <Badge variant={row.employment_status === "TSC" ? "success" : "default"}>
                           {row.employment_status}
                         </Badge>
                       </td>
-                      <td className="py-2 pr-3 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{(row.subjects || []).join(", ") || "—"}</td>
+                      <td className="py-2 pr-3 text-slate-600 dark:text-slate-300">{(row.subjects || []).join(", ") || "—"}</td>
                       <td className="py-2 pr-3">
                         <div className="flex items-center gap-2">
                           <span className={row.overloaded ? "font-semibold text-red-600 dark:text-red-300" : ""}>
@@ -408,7 +408,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold">Timetable</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Lessons added here are what the load register counts. A class and a teacher can each
               only be in one lesson per period.
             </p>
@@ -421,7 +421,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         </div>
 
         {canManage && (
-          <div className="mb-5 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-4">
+          <div className="mb-5 rounded-lg border border-slate-200 dark:border-slate-700 p-4">
             <p className="mb-3 text-sm font-medium">Add a lesson</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div>
@@ -542,7 +542,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
             </div>
 
             {selectedTeacher && (
-              <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
                 {displayName(selectedTeacher)} currently carries {teacherLessons}/{teacherCap} lessons
                 {teacherLessons + 1 > teacherCap ? " — this lesson takes them over the cap." : "."}
               </p>
@@ -571,7 +571,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Day</th>
                   <th className="py-2 pr-3">Period</th>
                   <th className="py-2 pr-3">Class</th>
@@ -583,7 +583,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
               </thead>
               <tbody>
                 {orderedSlots.map((slot) => (
-                  <tr key={slot.slot_id} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600">
+                  <tr key={slot.slot_id} className="border-b border-slate-100 dark:border-slate-700">
                     <td className="py-2 pr-3">{DAY_NAMES[slot.day_of_week] || `Day ${slot.day_of_week}`}</td>
                     <td className="py-2 pr-3">{slot.period_number}</td>
                     <td className="py-2 pr-3">{slot.class_label || "—"}</td>
@@ -613,7 +613,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold">Substitutions</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Record an absence to get cover suggestions, then assign with one tap and notify by SMS.
             </p>
           </div>
@@ -631,7 +631,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         </div>
 
         {plan && (
-          <div className="mb-5 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-4">
+          <div className="mb-5 rounded-lg border border-slate-200 dark:border-slate-700 p-4">
             <p className="mb-3 text-sm font-medium">
               Cover needed for {plan.teacher_name} on {plan.absence_date} ({DAY_NAMES[plan.day_of_week] || "day"}):{" "}
               {plan.lessons_that_day} lesson(s)
@@ -641,7 +641,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
             )}
             <div className="space-y-4">
               {plan.cover_suggestions.map((suggestion) => (
-                <div key={suggestion.slot.slot_id} className="rounded border border-slate-100 dark:border-slate-700 dark:border-slate-600 p-3">
+                <div key={suggestion.slot.slot_id} className="rounded border border-slate-100 dark:border-slate-700 p-3">
                   <p className="text-sm">
                     Period {suggestion.slot.period_number} · {suggestion.slot.subject_id} ·{" "}
                     {suggestion.slot.class_label}
@@ -658,7 +658,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
                         disabled={busy}
                         onClick={() => assign(plan.absence_id, suggestion.slot.slot_id, candidate.membership_id)}
                         className={`rounded border px-3 py-1 text-sm hover:border-brand-800 disabled:opacity-50 ${
-                          candidate.free && candidate.qualified ? "border-emerald-300 dark:border-emerald-800" : "border-slate-200 dark:border-slate-700 dark:border-slate-600"
+                          candidate.free && candidate.qualified ? "border-emerald-300 dark:border-emerald-800" : "border-slate-200 dark:border-slate-700"
                         }`}
                       >
                         {candidate.name} · {candidate.employment_status} · {candidate.lessons_per_week} lessons
@@ -674,7 +674,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         )}
 
         <div className="mb-3 flex items-center gap-2">
-          <label htmlFor="substitution-date" className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <label htmlFor="substitution-date" className="text-sm text-slate-600 dark:text-slate-300">
             Cover register for
           </label>
           <input
@@ -691,7 +691,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 <th className="py-2 pr-3">Period</th>
                 <th className="py-2 pr-3">Subject</th>
                 <th className="py-2 pr-3">Absent</th>
@@ -702,7 +702,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
             </thead>
             <tbody>
               {register.map((row) => (
-                <tr key={row.substitution_id} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600">
+                <tr key={row.substitution_id} className="border-b border-slate-100 dark:border-slate-700">
                   <td className="py-2 pr-3">{row.period_number}</td>
                   <td className="py-2 pr-3">{row.subject_id}</td>
                   <td className="py-2 pr-3">{row.absent_name || "—"}</td>
@@ -781,7 +781,7 @@ export default function StaffLoadPanel({ canManage }: { canManage: boolean }) {
       >
         {confirmSlot && (
           <div className="space-y-4">
-            <p className="text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-sm text-slate-700 dark:text-slate-200">
               Remove <strong>{subjectLabel(confirmSlot.subject_id)}</strong> with{" "}
               <strong>{confirmSlot.teacher_name || "assigned teacher"}</strong> on{" "}
               {DAY_NAMES[confirmSlot.day_of_week] || `Day ${confirmSlot.day_of_week}`} (Period{" "}

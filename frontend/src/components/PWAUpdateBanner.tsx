@@ -25,7 +25,7 @@ export default function PWAUpdateBanner() {
       <span>A newer version of Termly is ready.</span>
       <button
         type="button"
-        className="rounded-md bg-white dark:bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 disabled:opacity-60"
+        className="rounded-md bg-white dark:bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-100 disabled:opacity-60"
         disabled={applying}
         onClick={async () => {
           setApplying(true);
@@ -36,7 +36,7 @@ export default function PWAUpdateBanner() {
       </button>
       <button
         type="button"
-        className="rounded-md p-1 text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-800 dark:bg-slate-800 hover:text-white"
+        className="rounded-md p-1 text-slate-300 dark:text-slate-200 hover:bg-slate-800 hover:text-white"
         aria-label="Dismiss update notice"
         onClick={() => setDismissed(true)}
       >

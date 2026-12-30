@@ -85,7 +85,7 @@ export default function SessionIdleWarning() {
         <h2 id="idle-warning-title" className="text-lg font-semibold text-brand-900">
           {sw ? "Bado uko hapo?" : "Still there?"}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           {sw
             ? "Kipindi chako kitafungwa baada ya dakika 60 bila shughuli. Kazi iliyosubiri kuhifadhiwa itabaki kwenye kifaa hiki."
             : "Your session will close after 60 minutes without activity. Work waiting to sync stays on this device."}
@@ -94,7 +94,7 @@ export default function SessionIdleWarning() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 dark:border-slate-600 px-4 text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-sm font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
           >
             {sw ? "Toka" : "Sign out"}
           </button>

@@ -273,7 +273,7 @@ export default function ValueLedgerPage() {
           {!loading && error && (
             <div className="rounded-lg border border-danger/25 bg-danger-50 p-4">
               <p className="text-sm font-medium text-danger">{error}</p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 The ledger could not be read. Nothing is shown rather than showing zeros.
               </p>
               <div className="mt-3">
@@ -336,7 +336,7 @@ export default function ValueLedgerPage() {
                       className={`px-3 py-1.5 text-xs rounded-md border ${
                         ledgerTab === key
                           ? "bg-gray-900 dark:bg-slate-950 text-white border-gray-900"
-                          : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:bg-slate-900"
+                          : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50"
                       }`}
                     >
                       {label}
@@ -560,7 +560,7 @@ export default function ValueLedgerPage() {
                         className={`px-2.5 py-1 text-xs rounded-md border transition-colors ${
                           months === range
                             ? "bg-gray-900 dark:bg-slate-950 text-white border-gray-900"
-                            : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:bg-slate-900"
+                            : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50"
                         }`}
                       >
                         {range}m
@@ -588,9 +588,9 @@ export default function ValueLedgerPage() {
                 </p>
               </section>
 
-              <section className="mt-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-5 shadow-card">
+              <section className="mt-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-card">
                 <div className="mb-4">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Monthly activity{currentLearners ? ` — ${currentLearners.toLocaleString("en-KE")} learners on the roll` : ""}
                   </h3>
                   <span className="text-xs text-slate-500 dark:text-slate-400">SMS sent and completed payments, last {months} months</span>

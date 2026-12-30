@@ -36,9 +36,9 @@ export const CBCAssessment: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 shadow-sm flex justify-between items-center">
+      <div className="bg-white dark:bg-slate-800 p-4 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm flex justify-between items-center">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 dark:text-slate-50">{t('cbc.title')}</h2>
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('cbc.title')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">{t('cbc.guidance')}</p>
         </div>
         <div className="flex gap-2 text-xs">
@@ -50,10 +50,10 @@ export const CBCAssessment: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 overflow-hidden shadow-sm">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[760px]">
-            <thead className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 dark:text-slate-50 uppercase font-semibold border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <thead className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 uppercase font-semibold border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-4 py-3 sticky left-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.05)]">
                   {t('cbc.col_upi')}
@@ -69,16 +69,16 @@ export const CBCAssessment: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {assessments.map((learner) => (
-                <tr key={learner.id} className="hover:bg-slate-50 dark:bg-slate-900 transition-colors">
-                  <td className="px-4 py-3 font-mono font-semibold text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sticky left-0 bg-white dark:bg-slate-800 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.05)]">
+                <tr key={learner.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="px-4 py-3 font-mono font-semibold text-slate-700 dark:text-slate-200 sticky left-0 bg-white dark:bg-slate-800 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.05)]">
                     {learner.upi}
                   </td>
-                  <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50 sticky left-[88px] bg-white dark:bg-slate-800 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.05)]">
+                  <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100 sticky left-[88px] bg-white dark:bg-slate-800 z-10 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.05)]">
                     {learner.student_name}
                   </td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{learner.grade}</td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{learner.strand}</td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{learner.substrand}</td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{learner.grade}</td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{learner.strand}</td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{learner.substrand}</td>
                   <td className="px-4 py-3">
                     <CBCRubricSelector
                       value={learner.rubric}

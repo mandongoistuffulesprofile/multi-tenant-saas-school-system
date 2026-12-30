@@ -123,7 +123,7 @@ export default function KitchenBurnDownPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Item</th>
                   <th className="py-2 pr-3">On hand</th>
                   <th className="py-2 pr-3">Issued ({report?.window_days}d)</th>
@@ -134,7 +134,7 @@ export default function KitchenBurnDownPage() {
               </thead>
               <tbody>
                 {items.map((item) => (
-                  <tr key={item.inventory_item_id} className="border-b border-slate-100 dark:border-slate-700 dark:border-slate-600 align-top">
+                  <tr key={item.inventory_item_id} className="border-b border-slate-100 dark:border-slate-700 align-top">
                     <td className="py-3 pr-3">
                       <p className="font-medium">
                         {item.name} <span className="text-slate-400 dark:text-slate-400">({item.code})</span>

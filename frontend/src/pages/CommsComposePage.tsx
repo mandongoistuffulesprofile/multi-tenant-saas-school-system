@@ -303,16 +303,16 @@ function SmsSegmentCounter({ body, recipients }: { body: string; recipients?: nu
   const ucs2 = info.encoding === "UCS-2";
 
   return (
-    <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+    <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
         <span
           className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
-            ucs2 ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50"
+            ucs2 ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
           }`}
         >
           {info.encoding}
         </span>
-        <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100 dark:text-slate-50">
+        <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100">
           {info.units} / {info.perSegment}
         </span>
         <span aria-hidden="true">·</span>
@@ -324,7 +324,7 @@ function SmsSegmentCounter({ body, recipients }: { body: string; recipients?: nu
         {total > 0 && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100 dark:text-slate-50">
+            <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100">
               {total.toLocaleString()} billed SMS for {recipients?.toLocaleString()} guardians
             </span>
           </>

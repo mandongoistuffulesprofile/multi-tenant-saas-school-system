@@ -408,7 +408,7 @@ export default function StructurePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600" role="tablist">
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700" role="tablist">
           {[
             { id: "streams", label: "Streams" },
             { id: "classgroups", label: "Class Groups" },
@@ -424,7 +424,7 @@ export default function StructurePage() {
               className={`px-4 py-2.5 text-sm font-medium border-b-2 transition ${
                 activeTab === tab.id
                   ? "border-brand-800 text-brand-800"
-                  : "border-transparent text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50"
+                  : "border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900"
               }`}
             >
               {tab.label}
@@ -436,7 +436,7 @@ export default function StructurePage() {
           <section className="space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Streams</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Streams</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Labels used to split large grades (e.g. East, West, North, Red).</p>
               </div>
               <Button variant="primary" onClick={openCreateStream}>
@@ -488,7 +488,7 @@ export default function StructurePage() {
           <section className="space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Class Groups</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Class Groups</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Active Grade + Stream rooms for each academic year.</p>
               </div>
               <Button variant="primary" onClick={openCreateCG}>
@@ -543,7 +543,7 @@ export default function StructurePage() {
           <section className="space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Teaching Assignments</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Teaching Assignments</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Link teachers to learning areas per class. You can also bulk-allocate an entire class on the Teaching Allocation page.
                 </p>
@@ -589,12 +589,12 @@ export default function StructurePage() {
         {activeTab === "rollover" && (
           <section className="max-w-xl space-y-4">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Year Rollover</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Year Rollover</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
                 Copy class groups and their class teacher assignments from one academic year into the next. Learner promotions are handled separately so dropouts or transfers are not carried forward blindly.
               </p>
             </div>
-            <form onSubmit={handleRollover} className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-5">
+            <form onSubmit={handleRollover} className="space-y-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="From Year" required>
                   <select
@@ -640,14 +640,14 @@ export default function StructurePage() {
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-3 bg-slate-50 dark:bg-slate-900/50">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-lg border border-slate-200 dark:border-slate-700 p-3 bg-slate-50 dark:bg-slate-900/50">
                   {grades.map((g) => (
-                    <label key={g.grade_id} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+                    <label key={g.grade_id} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={rolloverGrades.includes(g.grade_id)}
                         onChange={() => toggleRolloverGrade(g.grade_id)}
-                        className="rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-700"
+                        className="rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-700"
                       />
                       <span>{g.grade_label}</span>
                     </label>
@@ -655,7 +655,7 @@ export default function StructurePage() {
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Leave all unchecked to copy every grade's class groups.</p>
               </div>
-              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
                 <Button type="button" variant="secondary" onClick={handleDryRun} disabled={rollingOver}>
                   Preview Count (Dry Run)
                 </Button>
@@ -696,7 +696,7 @@ export default function StructurePage() {
                 onChange={(e) => setStreamForm({ ...streamForm, stream_name: e.target.value })}
               />
             </FormField>
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -792,7 +792,7 @@ export default function StructurePage() {
                 ))}
               </select>
             </FormField>
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -881,7 +881,7 @@ export default function StructurePage() {
                 ))}
               </select>
             </FormField>
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {

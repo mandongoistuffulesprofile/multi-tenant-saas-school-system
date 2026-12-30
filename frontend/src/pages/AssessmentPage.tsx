@@ -157,7 +157,7 @@ export default function AssessmentPage() {
           <Dialog open={eventModal} onClose={() => setEventModal(false)} title="New Assessment Event" className="max-w-md">
             <form onSubmit={handleCreateEvent} className="space-y-4">
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Term *</span>
+                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Term *</span>
                 <select
                   required
                   className="input-field"
@@ -173,7 +173,7 @@ export default function AssessmentPage() {
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Grade *</span>
+                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Grade *</span>
                 <select
                   required
                   className="input-field"
@@ -187,7 +187,7 @@ export default function AssessmentPage() {
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Learning Area *</span>
+                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Learning Area *</span>
                 <select
                   required
                   className="input-field"
@@ -202,7 +202,7 @@ export default function AssessmentPage() {
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Type *</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Type *</span>
                   <select
                     required
                     className="input-field"
@@ -214,7 +214,7 @@ export default function AssessmentPage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Mode *</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Mode *</span>
                   <select
                     required
                     className="input-field"
@@ -227,7 +227,7 @@ export default function AssessmentPage() {
                 </label>
               </div>
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Assessment Window *</span>
+                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Assessment Window *</span>
                 <input
                   type="date"
                   required
@@ -238,7 +238,7 @@ export default function AssessmentPage() {
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Weighting Profile (optional)</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Weighting Profile (optional)</span>
                   <input
                     type="text"
                     className="input-field font-mono text-xs"
@@ -248,7 +248,7 @@ export default function AssessmentPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Max Score (optional)</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Max Score (optional)</span>
                   <input
                     type="number"
                     step="0.1"
@@ -259,7 +259,7 @@ export default function AssessmentPage() {
                   />
                 </label>
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
                 <Button type="button" variant="secondary" onClick={() => setEventModal(false)}>Cancel</Button>
                 <Button type="submit" loading={creating}>
                   {creating ? "Creating…" : "Create Event"}

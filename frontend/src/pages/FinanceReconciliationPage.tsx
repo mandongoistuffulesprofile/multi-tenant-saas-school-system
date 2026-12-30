@@ -218,7 +218,7 @@ export default function FinanceReconciliationPage() {
                 <pre className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded p-2 whitespace-pre-wrap">{statementError}</pre>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center px-3 py-1.5 text-xs border border-gray-300 dark:border-slate-700 rounded cursor-pointer hover:bg-gray-50 dark:bg-slate-900">
+                <label className="inline-flex items-center px-3 py-1.5 text-xs border border-gray-300 dark:border-slate-700 rounded cursor-pointer hover:bg-gray-50">
                   {t("reconciliation_page.statement_choose_file")}
                   <input
                     type="file"
@@ -239,7 +239,7 @@ export default function FinanceReconciliationPage() {
 
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Allocation Integrity</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Allocation Integrity</h3>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 Checked nightly. A finding means receipts, credits or line balances do not agree.
               </span>
@@ -271,7 +271,7 @@ export default function FinanceReconciliationPage() {
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 mb-3">{t("reconciliation_page.runs")}</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">{t("reconciliation_page.runs")}</h3>
             {loading ? <Skeleton rows={3} columns={6} /> : (
               <DataTable
                 data={runs}

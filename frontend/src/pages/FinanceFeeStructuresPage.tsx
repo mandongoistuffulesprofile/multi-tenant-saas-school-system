@@ -304,7 +304,7 @@ export default function FinanceFeeStructuresPage() {
               </FormField>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.is_mandatory}
@@ -313,7 +313,7 @@ export default function FinanceFeeStructuresPage() {
               <span>Mandatory for all learners in this grade / residence group (optional categories are billed only to learners who opt in)</span>
             </label>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button variant="secondary" onClick={() => setOpen(false)}>
                 Cancel
               </Button>

@@ -177,8 +177,8 @@ export default function TeachingAllocationPage() {
             Assign a responsible teacher to each CBC learning area per class so staff only see their subjects when recording assessments.
           </p>
         </div>
-        <div className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 tabular-nums">
-          <span className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{assignedCount}</span> / {areas.length} learning areas allocated
+        <div className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
+          <span className="font-semibold text-slate-900 dark:text-slate-100">{assignedCount}</span> / {areas.length} learning areas allocated
         </div>
       </div>
 
@@ -218,9 +218,9 @@ export default function TeachingAllocationPage() {
           </FormField>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
           <table className="w-full text-left min-w-[640px]">
-            <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-5 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{t("learning_area")}</th>
                 <th className="px-5 py-3 text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{t("teacher_label")}</th>
@@ -231,8 +231,8 @@ export default function TeachingAllocationPage() {
               {areas.map((area) => {
                 const assigned = allocation[area.area_id];
                 return (
-                  <tr key={area.area_id} className="hover:bg-slate-50 dark:bg-slate-900 transition-colors">
-                    <td className="px-5 py-3.5 text-sm text-slate-900 dark:text-slate-100 dark:text-slate-50">
+                  <tr key={area.area_id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-5 py-3.5 text-sm text-slate-900 dark:text-slate-100">
                       <div className="font-medium">{area.name}</div>
                       <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{area.code}</div>
                     </td>

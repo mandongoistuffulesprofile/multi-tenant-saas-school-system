@@ -87,10 +87,10 @@ export const ReportCardPrint: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      <div className="space-y-4 min-h-screen bg-gray-50 dark:bg-slate-900 p-4 print:min-h-0 print:bg-white dark:bg-slate-800 print:p-0">
-        <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 print:hidden max-w-5xl mx-auto">
+      <div className="space-y-4 min-h-screen bg-gray-50 dark:bg-slate-900 p-4 print:min-h-0 print:bg-white print:p-0">
+        <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 print:hidden max-w-5xl mx-auto">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 dark:text-slate-50">{t("report_card_print.header_title")}</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t("report_card_print.header_title")}</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {learnerName} · {t("report_card_print.adm_short")}: {adm} · {grade}{stream} · {formatStatus(card.status)}
             </p>
@@ -134,7 +134,7 @@ export const ReportCardPrint: React.FC = () => {
           title={t("report_card_print.doc_title")}
         >
           <div className="space-y-4 text-xs leading-relaxed">
-            <div className="grid grid-cols-2 gap-4 pb-3 border-b border-slate-300 dark:border-slate-700 dark:border-slate-600">
+            <div className="grid grid-cols-2 gap-4 pb-3 border-b border-slate-300 dark:border-slate-700">
               <div>
                 <p><strong>{t("report_card_print.learner")}:</strong> {learnerName}</p>
                 <p><strong>{t("report_card_print.admission_no")}:</strong> {adm}</p>
@@ -150,7 +150,7 @@ export const ReportCardPrint: React.FC = () => {
 
             {card.results?.length > 0 && (
               <div>
-                <h4 className="font-bold text-slate-800 dark:text-slate-100 dark:text-slate-50 uppercase text-[11px] mb-1">
+                <h4 className="font-bold text-slate-800 dark:text-slate-100 uppercase text-[11px] mb-1">
                   {t("report_card_print.learning_area_performance")} {scaleLabel ? `· ${scaleLabel}` : ""}
                 </h4>
                 <table className="w-full text-left border border-slate-400 dark:border-slate-600">
@@ -167,15 +167,15 @@ export const ReportCardPrint: React.FC = () => {
                   <tbody className="divide-y divide-slate-300">
                     {card.results.map((r: any, i: number) => (
                       <tr key={`${r.learning_area_code || i}-${r.assessment_type || i}-${i}`}>
-                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-medium">{r.learning_area_name || r.learning_area_code}</td>
-                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600">
+                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 font-medium">{r.learning_area_name || r.learning_area_code}</td>
+                        <td className="p-2 border-r border-slate-300 dark:border-slate-700">
                           {[r.strand, r.assessment_type, r.assessment_window].filter(Boolean).join(" · ") || "—"}
                         </td>
-                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600">
+                        <td className="p-2 border-r border-slate-300 dark:border-slate-700">
                           {r.max_score ? `${r.raw_score} / ${r.max_score}` : "—"}
                         </td>
-                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-bold">{r.level_code || "—"}</td>
-                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600">{r.descriptor || "—"}</td>
+                        <td className="p-2 border-r border-slate-300 dark:border-slate-700 font-bold">{r.level_code || "—"}</td>
+                        <td className="p-2 border-r border-slate-300 dark:border-slate-700">{r.descriptor || "—"}</td>
                         <td className="p-2">{r.comment || "—"}</td>
                       </tr>
                     ))}
@@ -194,26 +194,26 @@ export const ReportCardPrint: React.FC = () => {
               <tbody className="divide-y divide-slate-300">
                 {showAggregate ? (
                   <>
-                    <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-medium">{t("report_card_print.overall_grade")}</td><td className="p-2 font-bold">{card.overall_grade || "—"}</td></tr>
-                    <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-medium">{t("report_card_print.total_score")}</td><td className="p-2">{card.total_score ?? "—"} / {card.max_score ?? "—"}</td></tr>
-                    <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-medium">{t("report_card_print.percentage")}</td><td className="p-2">{pct}{pct !== "—" ? "%" : ""}</td></tr>
+                    <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 font-medium">{t("report_card_print.overall_grade")}</td><td className="p-2 font-bold">{card.overall_grade || "—"}</td></tr>
+                    <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 font-medium">{t("report_card_print.total_score")}</td><td className="p-2">{card.total_score ?? "—"} / {card.max_score ?? "—"}</td></tr>
+                    <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 font-medium">{t("report_card_print.percentage")}</td><td className="p-2">{pct}{pct !== "—" ? "%" : ""}</td></tr>
                   </>
                 ) : (
                   <tr>
-                    <td colSpan={2} className="p-2 text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                    <td colSpan={2} className="p-2 text-slate-600 dark:text-slate-300">
                       {t("report_card_print.levels_only")}
                     </td>
                   </tr>
                 )}
                 {showPosition && (
-                  <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-medium">{t("report_card_print.position")}</td><td className="p-2">{card.position ?? "—"}</td></tr>
+                  <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 font-medium">{t("report_card_print.position")}</td><td className="p-2">{card.position ?? "—"}</td></tr>
                 )}
-                <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-medium">{t("report_card_print.published")}</td><td className="p-2">{published}</td></tr>
+                <tr><td className="p-2 border-r border-slate-300 dark:border-slate-700 font-medium">{t("report_card_print.published")}</td><td className="p-2">{published}</td></tr>
               </tbody>
             </table>
 
             {(card.comment || card.head_teacher_comment) && (
-              <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 dark:border-slate-600 rounded space-y-2">
+              <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded space-y-2">
                 {card.comment && <p><strong>{t("report_card_print.teacher_comment")}:</strong> {card.comment}</p>}
                 {card.head_teacher_comment && <p><strong>{t("report_card_print.head_comment")}:</strong> {card.head_teacher_comment}</p>}
               </div>
@@ -235,14 +235,14 @@ export const ReportCardPrint: React.FC = () => {
         {national.length > 0 && (
           <section className="max-w-5xl mx-auto bg-white dark:bg-slate-800 rounded-xl border-4 border-slate-800 dark:border-slate-600 p-6 break-before-page">
             <div className="text-center border-b-2 border-slate-800 dark:border-slate-600 pb-3 mb-4">
-              <h3 className="text-base font-extrabold uppercase tracking-wide text-slate-900 dark:text-slate-100 dark:text-slate-50">
+              <h3 className="text-base font-extrabold uppercase tracking-wide text-slate-900 dark:text-slate-100">
                 {t("report_card_print.national_title")}
               </h3>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
                 {learnerName} · {t("report_card_print.adm_short")}: {adm} · {grade} · {academicYear}
               </p>
             </div>
-            <p className="text-[11px] text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mb-3">
+            <p className="text-[11px] text-slate-700 dark:text-slate-200 mb-3">
               {t("report_card_print.national_intro")}
             </p>
             <table className="w-full text-left border border-slate-500 dark:border-slate-600 text-xs">
@@ -257,15 +257,15 @@ export const ReportCardPrint: React.FC = () => {
               <tbody className="divide-y divide-slate-300">
                 {national.map((n: any, i: number) => (
                   <tr key={`${n.assessment_type}-${n.subject_code || n.subject_name}-${i}`}>
-                    <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600">{n.assessment_type}{n.assessment_year ? ` ${n.assessment_year}` : ""}</td>
-                    <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600">{n.subject_name || n.subject_code || t("report_card_print.overall")}</td>
-                    <td className="p-2 border-r border-slate-300 dark:border-slate-700 dark:border-slate-600 font-extrabold">{n.raw_band}</td>
+                    <td className="p-2 border-r border-slate-300 dark:border-slate-700">{n.assessment_type}{n.assessment_year ? ` ${n.assessment_year}` : ""}</td>
+                    <td className="p-2 border-r border-slate-300 dark:border-slate-700">{n.subject_name || n.subject_code || t("report_card_print.overall")}</td>
+                    <td className="p-2 border-r border-slate-300 dark:border-slate-700 font-extrabold">{n.raw_band}</td>
                     <td className="p-2">{n.descriptor || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div className="mt-6 text-[11px] text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <div className="mt-6 text-[11px] text-slate-600 dark:text-slate-300">
               <p>{t("report_card_print.stamp")}: ______________________________</p>
               <p className="mt-2">{t("report_card_print.verified_note")}</p>
             </div>

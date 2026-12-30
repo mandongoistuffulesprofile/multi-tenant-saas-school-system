@@ -37,9 +37,9 @@ export default function CompliancePage() {
   const cards = [
     { label: "Notices", count: notices.length, to: "/compliance/consent-notices", tone: "text-brand-800" },
     { label: "Consent records", count: records.length, to: "/compliance/consent-notices", tone: "text-emerald-700 dark:text-emerald-300" },
-    { label: "Access logs", count: logs.length, to: "/compliance", tone: "text-slate-900 dark:text-slate-100 dark:text-slate-50" },
-    { label: "DSR requests", count: dsr.length, to: "/compliance/dsr-requests", tone: "text-slate-900 dark:text-slate-100 dark:text-slate-50" },
-    { label: "Breaches", count: breaches.length, to: "/compliance/breach-register", tone: breaches.length > 0 ? "text-red-700 dark:text-red-300" : "text-slate-900 dark:text-slate-100 dark:text-slate-50" },
+    { label: "Access logs", count: logs.length, to: "/compliance", tone: "text-slate-900 dark:text-slate-100" },
+    { label: "DSR requests", count: dsr.length, to: "/compliance/dsr-requests", tone: "text-slate-900 dark:text-slate-100" },
+    { label: "Breaches", count: breaches.length, to: "/compliance/breach-register", tone: breaches.length > 0 ? "text-red-700 dark:text-red-300" : "text-slate-900 dark:text-slate-100" },
   ];
 
   return (
@@ -47,7 +47,7 @@ export default function CompliancePage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-display">Compliance (ODPC)</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Kenya Data Protection Act governance, consent notices, subject requests, and access audit logs.
           </p>
         </div>
@@ -66,7 +66,7 @@ export default function CompliancePage() {
                   className="card p-5 transition-colors hover:border-brand-800/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 group"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium uppercase tracking-wide text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                    <span className="text-xs font-medium uppercase tracking-wide text-slate-600 dark:text-slate-300">
                       {c.label}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400 group-hover:text-brand-800 transition-colors" aria-hidden="true" />

@@ -153,14 +153,14 @@ export default function FinanceCreditsPage() {
             <p className="mt-1 text-xl font-semibold tabular-nums text-amber-900 dark:text-amber-300">KES {formatMoney(totalAvailable)}</p>
             <p className="text-xs text-amber-800 dark:text-amber-300/80">Unapplied credit, minus money reserved by refund requests</p>
           </div>
-          <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
             <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Used on fees</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">KES {formatMoney(totalUsed)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">KES {formatMoney(totalUsed)}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Applied to open invoice lines</p>
           </div>
-          <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
             <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Refunded to payers</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100 dark:text-slate-50">KES {formatMoney(totalRefunded)}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">KES {formatMoney(totalRefunded)}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Paid out after administrator approval</p>
           </div>
         </div>
@@ -265,7 +265,7 @@ export default function FinanceCreditsPage() {
 
         <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Issue credit note" className="max-w-lg">
           <form onSubmit={handleCreateCredit} className="space-y-4">
-            <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
               Use a credit note for a fee waiver, billing correction or sponsor credit. For money a parent
               paid above the fees, record the payment at the Payments desk: the excess becomes a credit
               automatically.
@@ -324,7 +324,7 @@ export default function FinanceCreditsPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>
                 Cancel
               </Button>

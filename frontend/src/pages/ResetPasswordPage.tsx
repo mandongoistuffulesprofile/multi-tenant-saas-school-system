@@ -63,7 +63,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-md p-6 space-y-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700">
         <div className="text-center">
           <h1 className="font-display text-xl font-bold text-brand-800">{t("reset_password_page.title")}</h1>
-          <p className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 text-sm mt-1">{t("reset_password_page.subtitle")}</p>
+          <p className="text-slate-600 dark:text-slate-300 text-sm mt-1">{t("reset_password_page.subtitle")}</p>
         </div>
 
         {!token && (

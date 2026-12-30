@@ -127,7 +127,7 @@ export default function FinanceLearnerStatementPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Learner</p>
-                  <p className="font-semibold text-lg text-slate-900 dark:text-slate-100 dark:text-slate-50 mt-0.5">{statement.learner_name}</p>
+                  <p className="font-semibold text-lg text-slate-900 dark:text-slate-100 mt-0.5">{statement.learner_name}</p>
                   {statement.grade_label && (
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {statement.grade_label} {statement.stream_name || ""}
@@ -136,7 +136,7 @@ export default function FinanceLearnerStatementPage() {
                 </div>
                 <div>
                   <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Admission No.</p>
-                  <p className="font-mono font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 mt-0.5">
+                  <p className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                     {statement.admission_number || "—"}
                   </p>
                 </div>
@@ -153,8 +153,8 @@ export default function FinanceLearnerStatementPage() {
               </div>
             </div>
 
-            <Card padded={false} className="print:border-slate-300 dark:border-slate-700 dark:border-slate-600 print:shadow-none">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <Card padded={false} className="print:border-slate-300 print:shadow-none">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
                 <h2 className="text-heading">Invoices</h2>
               </div>
               {statement.invoices && statement.invoices.length > 0 ? (
@@ -204,8 +204,8 @@ export default function FinanceLearnerStatementPage() {
               )}
             </Card>
 
-            <Card padded={false} className="print:border-slate-300 dark:border-slate-700 dark:border-slate-600 print:shadow-none">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <Card padded={false} className="print:border-slate-300 print:shadow-none">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
                 <h2 className="text-heading">Payments received</h2>
               </div>
               {statement.payments && statement.payments.length > 0 ? (
@@ -244,8 +244,8 @@ export default function FinanceLearnerStatementPage() {
               )}
             </Card>
 
-            <Card padded={false} className="print:border-slate-300 dark:border-slate-700 dark:border-slate-600 print:shadow-none">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <Card padded={false} className="print:border-slate-300 print:shadow-none">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
                 <h2 className="text-heading">Credit notes &amp; adjustments</h2>
               </div>
               {statement.adjustments && statement.adjustments.length > 0 ? (

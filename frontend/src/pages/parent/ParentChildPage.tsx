@@ -106,7 +106,7 @@ export default function ParentChildPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {attendance.map((a, i) => (
-                    <tr key={i} className="hover:bg-gray-50 dark:bg-slate-900">
+                    <tr key={i} className="hover:bg-gray-50">
                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{a.register_date}</td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-slate-300">{a.class_group_id || "—"}</td>
                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{formatStatus(a.status)}</td>
@@ -133,7 +133,7 @@ export default function ParentChildPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {results.map((r, i) => (
-                    <tr key={i} className="hover:bg-gray-50 dark:bg-slate-900">
+                    <tr key={i} className="hover:bg-gray-50">
                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{r.learning_area_id || "—"}</td>
                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{r.raw_score ?? "—"}</td>
                       <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">{r.assigned_grade || "—"}</td>

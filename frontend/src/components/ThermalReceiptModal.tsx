@@ -71,7 +71,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ isOpen
     : "@page { size: A4 portrait; margin: 14mm; }";
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center overflow-y-auto p-4 print:static print:block print:overflow-visible print:bg-white dark:bg-slate-800 print:p-0">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center overflow-y-auto p-4 print:static print:block print:overflow-visible print:bg-white print:p-0">
       <style>{`
         ${pageStyle}
         @media print {
@@ -82,21 +82,21 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ isOpen
         }
       `}</style>
       <div className={`bg-white dark:bg-slate-800 rounded-lg shadow-2xl my-4 print:my-0 print:rounded-none print:shadow-none ${thermal ? "w-full max-w-[340px]" : "w-full max-w-3xl"}`}>
-        <div className="fee-receipt-no-print flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700 dark:border-slate-600">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">Fee receipt</h3>
+        <div className="fee-receipt-no-print flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Fee receipt</h3>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 dark:border-slate-600 overflow-hidden text-xs">
+            <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
               <button
                 type="button"
                 onClick={() => setFormat("A4")}
-                className={`px-3 py-1.5 ${!thermal ? "bg-slate-900 dark:bg-slate-950 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50"}`}
+                className={`px-3 py-1.5 ${!thermal ? "bg-slate-900 dark:bg-slate-950 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`}
               >
                 A4
               </button>
               <button
                 type="button"
                 onClick={() => setFormat("THERMAL_80MM")}
-                className={`px-3 py-1.5 ${thermal ? "bg-slate-900 dark:bg-slate-950 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50"}`}
+                className={`px-3 py-1.5 ${thermal ? "bg-slate-900 dark:bg-slate-950 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`}
               >
                 80 mm thermal
               </button>
@@ -111,7 +111,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ isOpen
         </div>
 
         <div
-          className={`fee-receipt-print text-slate-900 dark:text-slate-100 dark:text-slate-50 ${thermal ? "p-3 font-mono text-[11px] leading-relaxed" : "p-8 text-sm"}`}
+          className={`fee-receipt-print text-slate-900 dark:text-slate-100 ${thermal ? "p-3 font-mono text-[11px] leading-relaxed" : "p-8 text-sm"}`}
           style={{ width: thermal ? "80mm" : undefined, maxWidth: "100%", margin: "0 auto" }}
         >
           <div className={thermal ? "text-center" : "flex items-start justify-between gap-6 border-b-2 border-slate-800 dark:border-slate-600 pb-4"}>
@@ -119,11 +119,11 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ isOpen
               <div className={`font-bold uppercase ${thermal ? "text-[13px]" : "text-xl"}`}>
                 {receipt.school_name || "School fee receipt"}
               </div>
-              <div className={thermal ? "text-[10px]" : "text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50"}>Official fee payment receipt</div>
+              <div className={thermal ? "text-[10px]" : "text-xs text-slate-600 dark:text-slate-300"}>Official fee payment receipt</div>
             </div>
             <div className={thermal ? "mt-1" : "text-right"}>
               <div className={`font-mono font-bold ${thermal ? "" : "text-sm"}`}>{receipt.receipt_number || "UNNUMBERED"}</div>
-              <div className={thermal ? "text-[10px]" : "text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50"}>Issued: {formatDate(receipt.received_at)}</div>
+              <div className={thermal ? "text-[10px]" : "text-xs text-slate-600 dark:text-slate-300"}>Issued: {formatDate(receipt.received_at)}</div>
             </div>
           </div>
 
@@ -153,14 +153,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ isOpen
             ) : (
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className={thermal ? "border-b border-dashed border-slate-500 dark:border-slate-600 text-left" : "border-b border-slate-300 dark:border-slate-700 dark:border-slate-600 text-left text-xs uppercase text-slate-500 dark:text-slate-400"}>
+                  <tr className={thermal ? "border-b border-dashed border-slate-500 dark:border-slate-600 text-left" : "border-b border-slate-300 dark:border-slate-700 text-left text-xs uppercase text-slate-500 dark:text-slate-400"}>
                     <th className="py-1 pr-2">Fee</th>
                     <th className="py-1 text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((line, idx) => (
-                    <tr key={`${line.category}-${line.description}-${idx}`} className={thermal ? "" : "border-b border-slate-100 dark:border-slate-700 dark:border-slate-600"}>
+                    <tr key={`${line.category}-${line.description}-${idx}`} className={thermal ? "" : "border-b border-slate-100 dark:border-slate-700"}>
                       <td className="py-1 pr-2 align-top">
                         <div className="font-medium">{line.category}</div>
                         {line.description && line.description !== line.category && (
@@ -191,7 +191,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({ isOpen
             )}
           </div>
 
-          <div className={thermal ? "mt-2 pt-2 border-t border-dashed border-slate-500 dark:border-slate-600 text-center text-[10px]" : "mt-8 border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 pt-3 text-xs text-slate-500 dark:text-slate-400"}>
+          <div className={thermal ? "mt-2 pt-2 border-t border-dashed border-slate-500 dark:border-slate-600 text-center text-[10px]" : "mt-8 border-t border-slate-200 dark:border-slate-700 pt-3 text-xs text-slate-500 dark:text-slate-400"}>
             <p>Keep this receipt as proof of payment. Fees are receipted against the learner's account only.</p>
             {receipt.receipt_hash && (
               <p className="mt-1 font-mono break-all">Verification: {receipt.receipt_hash.slice(0, 32)}</p>

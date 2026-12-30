@@ -292,28 +292,28 @@ export default function TenantOnboardingPage() {
 
         <Card className="p-6 space-y-5">
           <div className="space-y-1">
-            <h1 className="text-heading font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+            <h1 className="text-heading font-display text-slate-900 dark:text-slate-100">
               {createdTenant.school_name || form.school_name}
             </h1>
-            <p className="text-xs font-mono text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{schoolUrl}</p>
+            <p className="text-xs font-mono text-slate-600 dark:text-slate-300">{schoolUrl}</p>
           </div>
 
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-4">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm border-t border-slate-100 dark:border-slate-700 pt-4">
             <div>
               <dt className="text-xs text-slate-500 dark:text-slate-400">Plan</dt>
-              <dd className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50 mt-0.5">
+              <dd className="font-medium text-slate-900 dark:text-slate-100 mt-0.5">
                 {createdTenant.plan_code || form.plan_code}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-slate-500 dark:text-slate-400">School admin</dt>
-              <dd className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50 mt-0.5 break-all">{form.admin_email}</dd>
+              <dd className="font-medium text-slate-900 dark:text-slate-100 mt-0.5 break-all">{form.admin_email}</dd>
             </div>
           </dl>
 
-          <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 dark:border-slate-600 rounded-xl space-y-2">
-            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">How the school admin signs in</p>
-            <ol className="text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 space-y-1 list-decimal list-inside">
+          <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">How the school admin signs in</p>
+            <ol className="text-xs text-slate-700 dark:text-slate-200 space-y-1 list-decimal list-inside">
               <li>Open <span className="font-mono font-medium">{schoolUrl}</span></li>
               <li>Username / email: <span className="font-mono font-medium break-all">{form.admin_email}</span></li>
               <li>Password: the temporary password below (shown once)</li>
@@ -327,7 +327,7 @@ export default function TenantOnboardingPage() {
                 Temporary admin password (shown once)
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <code className="flex-1 min-w-[160px] bg-white dark:bg-slate-800 px-3 py-2 rounded-lg border border-warning/40 font-mono text-base font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 select-all">
+                <code className="flex-1 min-w-[160px] bg-white dark:bg-slate-800 px-3 py-2 rounded-lg border border-warning/40 font-mono text-base font-semibold text-slate-900 dark:text-slate-100 select-all">
                   {createdTenant.temp_password}
                 </code>
                 <Button type="button" variant="secondary" size="sm" onClick={handleCopyPassword}>
@@ -350,7 +350,7 @@ export default function TenantOnboardingPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
             <Button
               variant="primary"
               onClick={() =>
@@ -381,14 +381,14 @@ export default function TenantOnboardingPage() {
             {t("saas.tenants", { defaultValue: "Tenants" })}
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="text-slate-900 dark:text-slate-100 dark:text-slate-50 font-medium">
+          <span className="text-slate-900 dark:text-slate-100 font-medium">
             {t("saas.onboard", { defaultValue: "Tenant Onboarding" })}
           </span>
         </nav>
-        <h1 className="text-display font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+        <h1 className="text-display font-display text-slate-900 dark:text-slate-100">
           {t("saas.onboard", { defaultValue: "Onboard New School" })}
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Create a school workspace, assign its primary administrator, and choose a termly plan.
         </p>
       </div>
@@ -409,11 +409,11 @@ export default function TenantOnboardingPage() {
             <span className="w-6 h-6 rounded-md bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-xs">
               1
             </span>
-            <h2 className="text-heading font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+            <h2 className="text-heading font-display text-slate-900 dark:text-slate-100">
               {t("saas.school_details", { defaultValue: "School Identity" })}
             </h2>
           </div>
-          <div className="border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-5 space-y-4">
+          <div className="border-t border-slate-100 dark:border-slate-700 pt-5 space-y-4">
             <div>
               <label className="label block mb-1" htmlFor="school_name">
                 {t("common.school_name", { defaultValue: "School Name" })}
@@ -448,7 +448,7 @@ export default function TenantOnboardingPage() {
                   fullWidth
                   className="rounded-r-none font-mono"
                 />
-                <span className="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-slate-300 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs font-mono text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 whitespace-nowrap">
+                <span className="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                   .{platformDomain}
                 </span>
               </div>
@@ -479,11 +479,11 @@ export default function TenantOnboardingPage() {
                     fullWidth
                   />
                   {countyDropdownOpen && filteredCounties.length > 0 && (
-                    <ul className="absolute z-10 w-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:border-slate-600 rounded-lg shadow-lg max-h-56 overflow-auto text-sm">
+                    <ul className="absolute z-10 w-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-56 overflow-auto text-sm">
                       {filteredCounties.map((county) => (
                         <li
                           key={county}
-                          className="px-3.5 py-2 hover:bg-slate-50 dark:bg-slate-900 cursor-pointer text-slate-800 dark:text-slate-100 dark:text-slate-50"
+                          className="px-3.5 py-2 hover:bg-slate-50 cursor-pointer text-slate-800 dark:text-slate-100"
                           onMouseDown={(e) => {
                             e.preventDefault();
                             handleCountySelect(county);
@@ -545,11 +545,11 @@ export default function TenantOnboardingPage() {
             <span className="w-6 h-6 rounded-md bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-xs">
               2
             </span>
-            <h2 className="text-heading font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+            <h2 className="text-heading font-display text-slate-900 dark:text-slate-100">
               {t("saas.admin_user", { defaultValue: "Primary School Admin" })}
             </h2>
           </div>
-          <div className="border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-5 space-y-4">
+          <div className="border-t border-slate-100 dark:border-slate-700 pt-5 space-y-4">
             <div>
               <label className="label block mb-1" htmlFor="admin_full_name">
                 {t("common.admin_full_name", { defaultValue: "Full Name" })}
@@ -590,7 +590,7 @@ export default function TenantOnboardingPage() {
                   {t("common.phone", { defaultValue: "Phone Number" })}
                 </label>
                 <div className="flex items-stretch">
-                  <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs font-mono text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono text-slate-600 dark:text-slate-300">
                     +254
                   </span>
                   <Input
@@ -618,14 +618,14 @@ export default function TenantOnboardingPage() {
               <span className="w-6 h-6 rounded-md bg-brand-100 flex items-center justify-center text-brand-800 font-semibold text-xs">
                 3
               </span>
-              <h2 className="text-heading font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+              <h2 className="text-heading font-display text-slate-900 dark:text-slate-100">
                 {t("saas.plan", { defaultValue: "Subscription Plan" })}
               </h2>
             </div>
             {!plansLoaded && <span className="text-xs text-slate-500 dark:text-slate-400">Loading plans…</span>}
           </div>
-          <div className="border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-5">
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mb-4">
+          <div className="border-t border-slate-100 dark:border-slate-700 pt-5">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
               Select a termly billing plan matching the school’s enrolment. You can change plans later under Subscriptions.
             </p>
             <div
@@ -641,7 +641,7 @@ export default function TenantOnboardingPage() {
                     className={`relative cursor-pointer p-4 rounded-xl border transition-colors ${
                       selected
                         ? "border-brand-800 ring-1 ring-brand-800 bg-brand-50/30"
-                        : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"
+                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300"
                     }`}
                   >
                     <input
@@ -659,12 +659,12 @@ export default function TenantOnboardingPage() {
                     )}
                     <div className="space-y-3">
                       <div>
-                        <h3 className="font-semibold text-base text-slate-900 dark:text-slate-100 dark:text-slate-50">{plan.title}</h3>
+                        <h3 className="font-semibold text-base text-slate-900 dark:text-slate-100">{plan.title}</h3>
                         {plan.description && (
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{plan.description}</p>
                         )}
                       </div>
-                      <p className="text-xl font-bold text-slate-900 dark:text-slate-100 dark:text-slate-50 tabular-nums">
+                      <p className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {plan.priceTermly === 0 ? (
                           <span className="text-success">Free</span>
                         ) : (
@@ -674,11 +674,11 @@ export default function TenantOnboardingPage() {
                           </>
                         )}
                       </p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 tabular-nums">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                         Up to {plan.maxLearners.toLocaleString()} learners · {plan.maxStaff} staff
                       </p>
                       {plan.features.length > 0 && (
-                        <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-2.5">
+                        <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700 pt-2.5">
                           {plan.features.map((feature, idx) => (
                             <li key={idx} className="flex items-start gap-2">
                               <Check
@@ -698,7 +698,7 @@ export default function TenantOnboardingPage() {
           </div>
         </Card>
 
-        <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 pt-4">
+        <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-700 pt-4">
           <Button type="button" variant="ghost" onClick={handleCancel}>
             {t("common.cancel", { defaultValue: "Cancel" })}
           </Button>

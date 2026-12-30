@@ -36,8 +36,8 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
   }, [title]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900 dark:text-slate-100 dark:text-slate-50">
-      <header className="border-b border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800">
+    <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900 dark:text-slate-100">
+      <header className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link
             to="/"
@@ -61,14 +61,14 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
 
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="grid gap-8 lg:grid-cols-[1fr_240px] lg:items-start">
-          <article className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-8">
+          <article className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm sm:p-8">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent-700">
               Legal and data protection
             </p>
             <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-brand-900 sm:text-4xl">
               {title}
             </h1>
-            <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{summary}</p>
+            <p className="mt-4 max-w-[65ch] text-base leading-relaxed text-slate-600 dark:text-slate-300">{summary}</p>
             <p className="mt-2 text-xs text-muted-text">Last updated: {UPDATED}</p>
 
             <div className="mt-8 space-y-8">
@@ -81,12 +81,12 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
                     {section.heading}
                   </h2>
                   {section.paragraphs?.map((paragraph) => (
-                    <p key={paragraph} className="mt-3 max-w-[65ch] text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                    <p key={paragraph} className="mt-3 max-w-[65ch] text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                       {paragraph}
                     </p>
                   ))}
                   {section.bullets && (
-                    <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 sm:text-base">
+                    <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                       {section.bullets.map((bullet) => (
                         <li key={bullet} className="max-w-[65ch]">
                           {bullet}
@@ -100,7 +100,7 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
 
             {children}
 
-            <div className="mt-10 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-[#F4F6F9] p-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <div className="mt-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F4F6F9] p-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Questions about this document or your school&apos;s data? Email{" "}
               <a
                 href={`mailto:${siteContact.dpoEmail}`}
@@ -112,7 +112,7 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
             </div>
           </article>
 
-          <aside className="rounded-2xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-4 shadow-sm lg:sticky lg:top-6">
+          <aside className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm lg:sticky lg:top-6">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
               Documents
             </p>
@@ -125,14 +125,14 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
                   className={`inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 ${
                     currentPath === link.to
                       ? "bg-brand-50 text-brand-900"
-                      : "text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900 hover:text-brand-900"
+                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 hover:text-brand-900"
                   }`}
                 >
                   {link.label}
                 </Link>
               ))}
             </nav>
-            <div className="mt-4 border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 pt-4 text-xs leading-relaxed text-muted-text">
+            <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-4 text-xs leading-relaxed text-muted-text">
               <ShieldCheck className="mb-2 h-4 w-4 text-success" aria-hidden="true" />
               Each school keeps its own records. Termly processes them for the school.
             </div>
@@ -140,7 +140,7 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
         </div>
       </main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800">
+      <footer className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-6 text-xs text-muted-text sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
             {siteContact.companyName} · {siteContact.companyAddress}

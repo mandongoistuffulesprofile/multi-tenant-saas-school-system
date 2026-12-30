@@ -102,7 +102,7 @@ export default function SchoolCoverPage() {
             </Link>
             <a
               href={`https://${platformDomain}`}
-              className="inline-flex min-h-11 items-center rounded-lg border border-white dark:border-slate-800/20 px-5 py-2.5 text-sm font-medium text-white/90 transition-colors hover:bg-white dark:bg-slate-800/10"
+              className="inline-flex min-h-11 items-center rounded-lg border border-white dark:border-slate-800/20 px-5 py-2.5 text-sm font-medium text-white/90 transition-colors hover:bg-white/10"
             >
               About Termly
             </a>

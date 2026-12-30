@@ -149,7 +149,7 @@ export default function FinanceMpesaPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="card p-4">
             <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("mpesa_page.receipts")}</div>
-            <div className="text-2xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100 dark:text-slate-50">{stats.total}</div>
+            <div className="text-2xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{stats.total}</div>
           </div>
           <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40/70 p-4">
             <div className="text-xs uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{t("mpesa_page.allocated")}</div>
@@ -163,7 +163,7 @@ export default function FinanceMpesaPage() {
           </div>
           <div className="card p-4">
             <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("mpesa_page.synced")}</div>
-            <div className="text-2xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100 dark:text-slate-50">{stats.sync_percent}%</div>
+            <div className="text-2xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{stats.sync_percent}%</div>
           </div>
         </div>
 
@@ -188,7 +188,7 @@ export default function FinanceMpesaPage() {
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                   statusFilter === item.id
                     ? "border-brand-800 bg-brand-50 text-brand-900"
-                    : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"
                 }`}
               >
                 {item.label}
@@ -277,7 +277,7 @@ export default function FinanceMpesaPage() {
       >
         {selected && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-3 text-sm space-y-1">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-sm space-y-1">
               <div className="flex justify-between gap-3">
                 <span className="text-slate-500 dark:text-slate-400">{t("mpesa_page.trans_id")}</span>
                 <span className="font-mono font-medium">{selected.trans_id}</span>
@@ -307,7 +307,7 @@ export default function FinanceMpesaPage() {
               </select>
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {

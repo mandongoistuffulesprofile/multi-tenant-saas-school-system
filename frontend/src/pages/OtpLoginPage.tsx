@@ -156,7 +156,7 @@ export default function OtpLoginPage() {
       <div className="w-full max-w-md p-6 space-y-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700">
         <div className="text-center">
           <h1 className="font-display text-2xl font-bold text-brand-800">{t("auth.otp_title")}</h1>
-          <p className="text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 text-sm mt-1">{t("auth.otp_subtitle")}</p>
+          <p className="text-slate-600 dark:text-slate-300 text-sm mt-1">{t("auth.otp_subtitle")}</p>
         </div>
 
         {error && (
@@ -265,7 +265,7 @@ export default function OtpLoginPage() {
                 type="button"
                 onClick={() => handleRequest()}
                 disabled={loading || cooldown > 0}
-                className="font-medium text-brand-800 hover:underline disabled:text-slate-500 dark:text-slate-400 disabled:no-underline"
+                className="font-medium text-brand-800 hover:underline disabled:text-slate-500 disabled:no-underline"
               >
                 {cooldown > 0
                   ? `${t("auth.otp_resend")} (${cooldown}s)`

@@ -124,8 +124,8 @@ export default function SchoolPickerPage() {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center p-4">
         <div className="w-full max-w-2xl space-y-3">
           <div className="h-8 w-56 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse" />
-          <div className="h-24 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:border-slate-600 animate-pulse" />
-          <div className="h-24 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:border-slate-600 animate-pulse" />
+          <div className="h-24 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 animate-pulse" />
+          <div className="h-24 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 animate-pulse" />
         </div>
       </div>
     );
@@ -145,34 +145,34 @@ export default function SchoolPickerPage() {
                 Back to current workspace
               </Link>
             )}
-            <h1 className="text-display font-display text-slate-900 dark:text-slate-100 dark:text-slate-50">
+            <h1 className="text-display font-display text-slate-900 dark:text-slate-100">
               {t("auth.select_school", { defaultValue: "Switch school workspace" })}
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
               Choose a school to open its records, active term calendar, and fee ledger. Press{" "}
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:text-slate-200">
                 1
               </kbd>
               –
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:text-slate-200">
                 {Math.max(1, Math.min(schools.length, 9))}
               </kbd>{" "}
               for instant switching.
             </p>
           </div>
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 tabular-nums">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
             {schools.length} assigned school{schools.length === 1 ? "" : "s"}
           </span>
         </div>
 
         {activeSchool && (
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Currently active session</p>
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 mt-0.5 truncate">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
                 {activeSchool.school_name}
                 <span className="text-slate-400 dark:text-slate-400 font-normal"> · </span>
-                <span className="text-xs font-mono text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{activeSchool.subdomain}</span>
+                <span className="text-xs font-mono text-slate-600 dark:text-slate-300">{activeSchool.subdomain}</span>
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs tabular-nums">
@@ -216,8 +216,8 @@ export default function SchoolPickerPage() {
                 onClick={() => setFilter(tab.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   filter === tab.id
-                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 dark:text-slate-50 shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50"
+                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
                 }`}
               >
                 {tab.label}
@@ -250,8 +250,8 @@ export default function SchoolPickerPage() {
           })}
 
           {filtered.length === 0 && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 p-8 text-center space-y-2">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8 text-center space-y-2">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                 {schools.length === 0 ? t("no_tenants", { defaultValue: "No school workspaces assigned." }) : "No schools match your filter."}
               </p>
               {schools.length > 0 && (

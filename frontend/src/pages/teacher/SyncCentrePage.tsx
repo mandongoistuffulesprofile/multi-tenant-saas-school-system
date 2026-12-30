@@ -33,7 +33,7 @@ type Conflict = {
 function ValueList({ title, values }: { title: string; values?: Record<string, unknown> }) {
   const entries = Object.entries(values || {}).filter(([key]) => key !== "deleted");
   return (
-    <div className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 p-3">
+    <div className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</p>
       {entries.length === 0 ? (
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">No values</p>
@@ -41,8 +41,8 @@ function ValueList({ title, values }: { title: string; values?: Record<string, u
         <dl className="mt-2 space-y-1 text-sm">
           {entries.map(([key, value]) => (
             <div key={key} className="flex flex-wrap gap-x-2">
-              <dt className="font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{key.replace(/_/g, " ")}</dt>
-              <dd className="break-words text-slate-900 dark:text-slate-100 dark:text-slate-50">
+              <dt className="font-medium text-slate-600 dark:text-slate-300">{key.replace(/_/g, " ")}</dt>
+              <dd className="break-words text-slate-900 dark:text-slate-100">
                 {value === null || value === undefined || value === ""
                   ? "—"
                   : typeof value === "object"
@@ -194,9 +194,9 @@ export default function SyncCentrePage() {
               <li key={op.id} className="py-3 space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div className="min-w-0 text-sm">
-                    <div className="flex flex-wrap items-center gap-2 font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
+                    <div className="flex flex-wrap items-center gap-2 font-medium text-slate-900 dark:text-slate-100">
                       <span>{op.type}</span>
-                      <span className="font-mono text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{op.method} {op.endpoint}</span>
+                      <span className="font-mono text-xs text-slate-600 dark:text-slate-300">{op.method} {op.endpoint}</span>
                       {op.dead_letter ? (
                         <Badge variant="danger">Needs attention</Badge>
                       ) : op.retries > 0 ? (
@@ -220,7 +220,7 @@ export default function SyncCentrePage() {
                     </Button>
                   </div>
                 </div>
-                <details className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                <details className="text-xs text-slate-600 dark:text-slate-300">
                   <summary className="cursor-pointer font-medium text-brand-800">View payload</summary>
                   <pre className="mt-2 max-h-56 overflow-auto rounded-lg bg-slate-50 dark:bg-slate-900 p-3 text-xs">
                     {JSON.stringify(op.payload, null, 2)}

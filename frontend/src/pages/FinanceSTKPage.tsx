@@ -314,7 +314,7 @@ export default function FinanceSTKPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button variant="secondary" onClick={() => setModalOpen(false)}>
                 Cancel
               </Button>

@@ -156,7 +156,7 @@ export default function GettingStartedChecklist({
           <h2 id="getting-started-heading" className="text-heading">
             {title}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
             {allDone
               ? "Every setup milestone is complete. The school is ready for full term operations."
               : "Five milestones that turn a configured school into a live campus."}
@@ -173,7 +173,7 @@ export default function GettingStartedChecklist({
               All set ({completed}/{total})
             </p>
           ) : (
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 tabular-nums">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
               {completed} of {total} done
             </p>
           )}
@@ -181,7 +181,7 @@ export default function GettingStartedChecklist({
             type="button"
             onClick={toggleCollapse}
             aria-expanded={!collapsed}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
           >
             {collapsed ? (
               <>
@@ -247,7 +247,7 @@ export default function GettingStartedChecklist({
                   <div className="flex items-center gap-2">
                     <span
                       className={`text-sm font-medium ${
-                        isDone ? "line-through decoration-slate-400 text-slate-500 dark:text-slate-400" : "text-slate-900 dark:text-slate-100 dark:text-slate-50"
+                        isDone ? "line-through decoration-slate-400 text-slate-500 dark:text-slate-400" : "text-slate-900 dark:text-slate-100"
                       }`}
                     >
                       {item.label}
@@ -257,7 +257,7 @@ export default function GettingStartedChecklist({
                     )}
                   </div>
                   {item.description && !isDone && (
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{item.description}</p>
+                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{item.description}</p>
                   )}
                   {locked && (
                     <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300">Complete the previous step first.</p>

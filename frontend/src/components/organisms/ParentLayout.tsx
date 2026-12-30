@@ -112,7 +112,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
             <button
               ref={menuButtonRef}
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
               aria-label={menuOpen ? "Close parent menu" : "Open parent menu"}
               aria-expanded={menuOpen}
               aria-controls="parent-drawer"
@@ -130,7 +130,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
             <button
               type="button"
               onClick={toggleLang}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900 hover:border-slate-400 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
               aria-label="Switch language"
             >
               {lang === "en" ? "EN / SW" : "SW / EN"}
@@ -138,7 +138,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
               aria-label={t("sign_out", { defaultValue: "Sign Out" })}
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -186,7 +186,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close parent menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -202,7 +202,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
                     `nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
                         ? "bg-white dark:bg-slate-800/10 text-white shadow-sm"
-                        : "text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 hover:text-white"
+                        : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                     }`
                   }
                 >
@@ -218,7 +218,7 @@ export default function ParentLayout({ children }: ParentLayoutProps) {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 {t("sign_out", { defaultValue: "Sign Out" })}

@@ -397,7 +397,7 @@ export default function FinancePaymentsPage() {
             />
           )}
           {total > PAGE_SIZE && (
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
               <span className="tabular-nums">
                 Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
               </span>
@@ -494,7 +494,7 @@ export default function FinancePaymentsPage() {
                       ))}
                     </select>
                     {selectedMethodConfig?.instructions && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mt-1">{selectedMethodConfig.instructions}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{selectedMethodConfig.instructions}</p>
                     )}
                   </label>
                   <label className="block">
@@ -543,7 +543,7 @@ export default function FinancePaymentsPage() {
                       </div>
                     </div>
                   )}
-                  <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 pt-4 pb-1">
+                  <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 pt-4 pb-1">
                     <button type="button" onClick={() => setPayModal(false)} className="btn-secondary">
                       {t("finance.payments.cancel", { defaultValue: "Cancel" })}
                     </button>
@@ -568,13 +568,13 @@ export default function FinancePaymentsPage() {
             title="Accepted payment methods"
             className="max-w-lg"
           >
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 mb-3">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
               Switch off methods the desk does not accept. Only active methods appear when recording a payment.
               A required reference blocks a payment with no slip, cheque number or M-Pesa code.
             </p>
             <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
               {methodsDraft.map((m) => (
-                <div key={m.code} className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-3 space-y-2">
+                <div key={m.code} className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2">
                   <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
                     <input
                       type="checkbox"
@@ -584,7 +584,7 @@ export default function FinancePaymentsPage() {
                     <span>{m.code}</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 space-y-1">
+                    <label className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
                       <span>Receipt label</span>
                       <input
                         type="text"
@@ -594,7 +594,7 @@ export default function FinancePaymentsPage() {
                         className="input-field"
                       />
                     </label>
-                    <label className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 space-y-1">
+                    <label className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
                       <span>Instructions (optional)</span>
                       <input
                         type="text"
@@ -605,7 +605,7 @@ export default function FinancePaymentsPage() {
                       />
                     </label>
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={m.requires_reference}
@@ -630,7 +630,7 @@ export default function FinancePaymentsPage() {
             title="Reverse receipt"
             className="max-w-md"
           >
-            <p className="mb-3 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="mb-3 text-sm text-slate-700 dark:text-slate-200">
               This voids the receipt
               {reverseTarget?.payment_reference ? ` ${reverseTarget.payment_reference}` : ""} and
               restores the fee lines it settled. Nothing is deleted: a reversing entry is posted
@@ -651,7 +651,7 @@ export default function FinancePaymentsPage() {
                 className="input-field"
               />
             </label>
-            <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 pt-4">
+            <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 pt-4">
               <Button variant="secondary" onClick={() => setReverseTarget(null)}>
                 Cancel
               </Button>

@@ -20,7 +20,7 @@ export const CBCRubricSelector: React.FC<CBCRubricSelectorProps> = ({
   onChange,
   disabled = false,
 }) => (
-  <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 dark:border-slate-600 overflow-hidden" role="group">
+  <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden" role="group">
     {CBC_LEVELS.map((level) => {
       const config = CBC_RUBRIC_CONFIG[level];
       const selected = value === level;
@@ -32,10 +32,10 @@ export const CBCRubricSelector: React.FC<CBCRubricSelectorProps> = ({
           aria-pressed={selected}
           title={`${config.description} (${config.score}/4)`}
           onClick={() => onChange(level)}
-          className={`px-2 py-1 text-[11px] font-bold border-r border-slate-200 dark:border-slate-700 dark:border-slate-600 last:border-r-0 transition-colors ${
+          className={`px-2 py-1 text-[11px] font-bold border-r border-slate-200 dark:border-slate-700 last:border-r-0 transition-colors ${
             selected
               ? config.badgeClass
-              : "bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-900 disabled:opacity-50"
+              : "bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 disabled:opacity-50"
           }`}
         >
           {level}

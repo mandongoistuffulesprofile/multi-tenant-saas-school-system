@@ -161,7 +161,7 @@ export default function DsrRequestsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-display">Data Subject Requests</h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Process access, rectification, and erasure requests within statutory deadlines.
             </p>
           </div>
@@ -186,12 +186,12 @@ export default function DsrRequestsPage() {
               {
                 key: "request_id",
                 header: "Request ID",
-                render: (r) => <span className="font-mono text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{r.request_id.slice(0, 8)}…</span>,
+                render: (r) => <span className="font-mono text-xs text-slate-600 dark:text-slate-300">{r.request_id.slice(0, 8)}…</span>,
               },
               {
                 key: "user_id",
                 header: "User ID",
-                render: (r) => <span className="font-mono text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{r.user_id.slice(0, 8)}…</span>,
+                render: (r) => <span className="font-mono text-xs text-slate-600 dark:text-slate-300">{r.user_id.slice(0, 8)}…</span>,
               },
               { key: "request_type", header: "Type" },
               { key: "status", header: "Status", render: (r) => statusBadge(r.status) },
@@ -228,7 +228,7 @@ export default function DsrRequestsPage() {
             {!editingRequest && (
               <>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">User ID *</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">User ID *</span>
                   <input
                     type="text"
                     required
@@ -240,7 +240,7 @@ export default function DsrRequestsPage() {
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Request Type *</span>
+                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Request Type *</span>
                     <select
                       required
                       className="input-field"
@@ -253,7 +253,7 @@ export default function DsrRequestsPage() {
                     </select>
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Due Date (optional)</span>
+                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Due Date (optional)</span>
                     <input
                       type="date"
                       className="input-field"
@@ -263,7 +263,7 @@ export default function DsrRequestsPage() {
                   </label>
                 </div>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Description</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Description</span>
                   <textarea
                     rows={3}
                     className="input-field"
@@ -277,7 +277,7 @@ export default function DsrRequestsPage() {
             {editingRequest && (
               <>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Status *</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Status *</span>
                   <select
                     required
                     className="input-field"
@@ -290,7 +290,7 @@ export default function DsrRequestsPage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Response Data (JSON)</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Response Data (JSON)</span>
                   <textarea
                     rows={6}
                     className="input-field font-mono text-xs"
@@ -301,7 +301,7 @@ export default function DsrRequestsPage() {
                 </label>
               </>
             )}
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 type="button"
                 variant="secondary"

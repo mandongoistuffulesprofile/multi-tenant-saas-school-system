@@ -197,7 +197,7 @@ export default function FinanceFeeCategoriesPage() {
                     key={template.code}
                     variant={exists ? "secondary" : "ghost"}
                     size="sm"
-                    className="h-auto py-3 text-left gap-2 border border-slate-200 dark:border-slate-700 dark:border-slate-600"
+                    className="h-auto py-3 text-left gap-2 border border-slate-200 dark:border-slate-700"
                     onClick={() => !exists && openCreateFromTemplate(template)}
                     disabled={exists}
                   >
@@ -228,7 +228,7 @@ export default function FinanceFeeCategoriesPage() {
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
                 >
                   <div>
-                    <div className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
+                    <div className="font-medium text-slate-900 dark:text-slate-100">
                       {category.name}{" "}
                       <span className="text-xs font-mono text-slate-500 dark:text-slate-400">({category.code})</span>
                     </div>
@@ -265,7 +265,7 @@ export default function FinanceFeeCategoriesPage() {
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
               >
                 <div>
-                  <div className="font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
+                  <div className="font-medium text-slate-900 dark:text-slate-100">
                     {category.name}{" "}
                     <span className="text-xs font-mono text-slate-500 dark:text-slate-400">({category.code})</span>
                   </div>
@@ -309,8 +309,8 @@ export default function FinanceFeeCategoriesPage() {
               placeholder="Short note shown to bursars"
             />
 
-            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/70 p-3">
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 p-3">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!form.is_tuition}
@@ -318,7 +318,7 @@ export default function FinanceFeeCategoriesPage() {
                 />
                 {t("is_tuition")}
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!form.is_optional}
@@ -326,7 +326,7 @@ export default function FinanceFeeCategoriesPage() {
                 />
                 {t("is_optional")}
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!!form.requires_consent}
@@ -336,7 +336,7 @@ export default function FinanceFeeCategoriesPage() {
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
               <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                 {t("cancel")}
               </Button>

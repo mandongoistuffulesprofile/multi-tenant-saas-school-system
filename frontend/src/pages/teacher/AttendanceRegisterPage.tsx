@@ -188,7 +188,7 @@ export default function AttendanceRegisterPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {classLearners.map((l) => (
-                <tr key={l.learner_id} className="hover:bg-gray-50 dark:bg-slate-900 transition-colors">
+                <tr key={l.learner_id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-3 py-3 text-sm font-medium text-gray-900 dark:text-slate-100 sticky left-0 bg-white dark:bg-slate-800 z-10 whitespace-nowrap">
                     {l.first_name} {l.last_name}
                   </td>

@@ -179,7 +179,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               aria-label={menuOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={menuOpen}
               aria-controls="platform-nav"
-              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
@@ -198,21 +198,21 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-white hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
           >
             <Search className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400" aria-hidden="true" />
             <span>Quick jump…</span>
-            <kbd className="rounded bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+            <kbd className="rounded bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
               ⌘K
             </kbd>
           </button>
         }
         right={
-          <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700 dark:border-slate-600">
+          <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700">
             <button
               type="button"
               onClick={toggleLang}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-50 dark:bg-slate-900 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
               aria-label="Switch language"
             >
               {lang === "en" ? "EN / SW" : "SW / EN"}
@@ -220,7 +220,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t("sign_out", { defaultValue: "Sign Out" })}</span>
@@ -256,7 +256,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close navigation"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -275,7 +275,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
                       `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                         isActive
                           ? "bg-white dark:bg-slate-800/10 text-white font-medium"
-                          : "text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:bg-white dark:bg-slate-800/10 hover:text-white"
+                          : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                       }`
                     }
                   >

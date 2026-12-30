@@ -345,7 +345,7 @@ export default function GradingGridPage() {
             type="button"
             onClick={handleInstantSync}
             disabled={syncing}
-            className="mt-1 px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 disabled:opacity-50"
+            className="mt-1 px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
             {syncing ? "Syncing…" : 'Sync now'}
           </button>
@@ -387,7 +387,7 @@ export default function GradingGridPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {grid.map((cell) => (
-                <tr key={cell.learnerId} className="hover:bg-gray-50 dark:bg-slate-900 transition-colors">
+                <tr key={cell.learnerId} className="hover:bg-gray-50 transition-colors">
                   <td className="px-3 py-3 text-sm font-medium text-gray-900 dark:text-slate-100 sticky left-0 bg-white dark:bg-slate-800 z-10 whitespace-nowrap">
                     {cell.learnerName}
                   </td>

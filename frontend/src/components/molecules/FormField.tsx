@@ -46,7 +46,7 @@ export function FormField({
           {error}
         </p>
       )}
-      {helper && !error && <p className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{helper}</p>}
+      {helper && !error && <p className="text-xs text-slate-600 dark:text-slate-300">{helper}</p>}
     </div>
   );
 }

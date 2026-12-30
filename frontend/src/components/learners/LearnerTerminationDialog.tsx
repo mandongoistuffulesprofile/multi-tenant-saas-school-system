@@ -80,7 +80,7 @@ export function LearnerTerminationDialog({
       returnFocusRef={firstConfirmRef ?? textareaRef}
     >
       <div className="space-y-5">
-        <p className="text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+        <p className="text-sm text-slate-700 dark:text-slate-200">
           {selectedCount > 0 &&
             `${selectedCount} learner record(s) will be marked as no longer active. This does not delete the record.`}
         </p>
@@ -107,7 +107,7 @@ export function LearnerTerminationDialog({
                   className={`rounded-xl border-2 p-3 text-left text-sm transition-colors ${
                     category === c.value
                       ? "border-red-700 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 font-medium"
-                      : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"
                   }`}
                   onClick={() => setCategory(c.value)}
                 >

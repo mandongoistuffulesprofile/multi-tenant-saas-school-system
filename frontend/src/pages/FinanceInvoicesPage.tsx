@@ -359,7 +359,7 @@ export default function FinanceInvoicesPage() {
         {/* Term invoice run: bills every active learner from the fee structures in scope. */}
         <Dialog open={runOpen} onClose={() => setRunOpen(false)} title="Generate term invoices" className="max-w-xl">
           <div className="space-y-4">
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Bills learners from the fee structures for the year. Structures set to “All grades” apply to every learner;
               grade, residence and opt-in rules narrow the bill. Learners already billed for the year and term are skipped.
             </p>
@@ -412,7 +412,7 @@ export default function FinanceInvoicesPage() {
             </fieldset>
 
             {runForm.scope === "GRADES" && (
-              <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-2 grid grid-cols-2 gap-1">
+              <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 p-2 grid grid-cols-2 gap-1">
                 {runGrades.length === 0 && <span className="text-xs text-slate-500 dark:text-slate-400 p-1">No grades configured.</span>}
                 {runGrades.map((g) => (
                   <label key={g.grade_id} className="flex items-center gap-2 text-sm p-1 cursor-pointer">
@@ -428,7 +428,7 @@ export default function FinanceInvoicesPage() {
             )}
 
             {runForm.scope === "LEARNERS" && (
-              <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-2 space-y-1">
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 p-2 space-y-1">
                 {learners.length === 0 && <span className="text-xs text-slate-500 dark:text-slate-400 p-1">No learners found.</span>}
                 {learners.map((l) => (
                   <label key={l.id} className="flex items-center gap-2 text-sm p-1 cursor-pointer">
@@ -461,13 +461,13 @@ export default function FinanceInvoicesPage() {
                   <div><span className="block text-xs text-slate-500 dark:text-slate-400">Fee lines</span>{runPreview.line_count ?? 0}</div>
                   <div><span className="block text-xs text-slate-500 dark:text-slate-400">Total</span>{formatKES(Number(runPreview.total_amount || 0))}</div>
                 </div>
-                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
                   No invoices are saved yet. Review the scope, then generate. Existing invoices for this term are skipped.
                 </p>
               </div>
             )}
 
-            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 pt-4 pb-1">
+            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 pt-4 pb-1">
               <button type="button" className="btn-secondary" onClick={() => setRunOpen(false)}>Cancel</button>
               <button type="button" className="btn-secondary" onClick={previewInvoiceRun} disabled={runBusy || !runScopeReady()}>
                 {runBusy && !runPreview ? "Checking…" : "Preview"}
@@ -526,7 +526,7 @@ export default function FinanceInvoicesPage() {
                 className="input-field"
               />
             </label>
-            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 pt-4 pb-1">
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 pt-4 pb-1">
               <button type="button" className="btn-secondary" onClick={() => setModalOpen(false)}>
                 Cancel
               </button>
@@ -584,8 +584,8 @@ export default function FinanceInvoicesPage() {
                   ]}
                 />
               </Card>
-              <div className="border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 pt-4">
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 mb-3">Add line</h4>
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Add line</h4>
                 <form onSubmit={handleAddLine} className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                     <select name="category_id" required className="input-field">

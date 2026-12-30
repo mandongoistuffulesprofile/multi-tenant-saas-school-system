@@ -135,7 +135,7 @@ export default function ConsentNoticesPage() {
         Active
       </span>
     ) : (
-      <span className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+      <span className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">
         Inactive
       </span>
     );
@@ -146,7 +146,7 @@ export default function ConsentNoticesPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-display">Consent Notices</h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Manage guardian privacy policies, biometric consent forms, and annual renewal rules.
             </p>
           </div>
@@ -171,7 +171,7 @@ export default function ConsentNoticesPage() {
               {
                 key: "notice_code",
                 header: "Code",
-                render: (r) => <span className="font-mono text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">{r.notice_code}</span>,
+                render: (r) => <span className="font-mono text-xs text-slate-700 dark:text-slate-200">{r.notice_code}</span>,
               },
               { key: "title", header: "Title" },
               { key: "version", header: "Version", render: (r) => `v${r.version}` },
@@ -211,7 +211,7 @@ export default function ConsentNoticesPage() {
           <form onSubmit={editingNotice ? handleUpdate : handleCreate} className="space-y-4">
             {!editingNotice && (
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Notice Code *</span>
+                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Notice Code *</span>
                 <input
                   type="text"
                   required
@@ -223,7 +223,7 @@ export default function ConsentNoticesPage() {
               </label>
             )}
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Title *</span>
+              <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Title *</span>
               <input
                 type="text"
                 required
@@ -234,7 +234,7 @@ export default function ConsentNoticesPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Content Text *</span>
+              <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Content Text *</span>
               <textarea
                 required
                 rows={6}
@@ -247,7 +247,7 @@ export default function ConsentNoticesPage() {
             {!editingNotice && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Version *</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Version *</span>
                   <input
                     type="number"
                     required
@@ -258,7 +258,7 @@ export default function ConsentNoticesPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Renewal Period (days)</span>
+                  <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">Renewal Period (days)</span>
                   <input
                     type="number"
                     min="1"
@@ -268,10 +268,10 @@ export default function ConsentNoticesPage() {
                     onChange={(e) => setNoticeForm({ ...noticeForm, renewal_period_days: e.target.value })}
                   />
                 </label>
-                <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
+                    className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                     checked={noticeForm.requires_renewal}
                     onChange={(e) => setNoticeForm({ ...noticeForm, requires_renewal: e.target.checked })}
                   />
@@ -280,17 +280,17 @@ export default function ConsentNoticesPage() {
               </div>
             )}
             {editingNotice && (
-              <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 dark:border-slate-600 text-brand-800 focus:ring-brand-800"
+                  className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                   checked={noticeForm.is_active}
                   onChange={(e) => setNoticeForm({ ...noticeForm, is_active: e.target.checked })}
                 />
                 <span>Active</span>
               </label>
             )}
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 type="button"
                 variant="secondary"

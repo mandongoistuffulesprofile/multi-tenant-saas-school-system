@@ -75,10 +75,10 @@ export default function PWAInstallCard({
   }
 
   return (
-    <div className="fixed bottom-20 md:bottom-4 right-4 z-40 flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800/95 p-1.5 backdrop-blur shadow-lg">
+    <div className="fixed bottom-20 md:bottom-4 right-4 z-40 flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 p-1.5 backdrop-blur shadow-lg">
       <button
         type="button"
-        className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50 hover:bg-slate-100 dark:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+        className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
         onClick={() =>
           onInstallRequest().then((accepted) => {
             if (accepted) setState({ kind: "none" });
@@ -99,7 +99,7 @@ export default function PWAInstallCard({
             /* ignore */
           }
         }}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-900 dark:text-slate-100 dark:text-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

@@ -907,31 +907,31 @@ export default function LearnersPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 mb-4">
-          <span className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Show:</span>
+          <span className="text-sm text-slate-600 dark:text-slate-300">Show:</span>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success bg-success-50 text-success font-medium" : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success bg-success-50 text-success font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "" : "ACTIVE")}
           >
             Active
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-warning bg-warning-50 text-warning-700 font-medium" : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-warning bg-warning-50 text-warning-700 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "INACTIVE" ? "" : "INACTIVE")}
           >
             Inactive
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-danger bg-danger-50 text-danger font-medium" : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-danger bg-danger-50 text-danger font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "" : "terminated")}
           >
             Terminated / departed
           </button>
           <button
             type="button"
-            className="rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 px-3 py-1 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1 text-sm text-slate-600 dark:text-slate-300 hover:border-slate-300"
             onClick={() => setActiveStatusFilter("")}
           >
             All
@@ -973,7 +973,7 @@ export default function LearnersPage() {
                 checked={isSelected(row.learner_id)}
                 onChange={() => toggleSelect(row.learner_id)}
                 aria-label={`Select ${row.first_name} ${row.last_name}`}
-                className="rounded border-gray-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 dark:text-slate-50 focus:ring-slate-900"
+                className="rounded border-gray-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-slate-900"
               />
             )},
             { key: "status", header: t("status"), render: (row) => (
@@ -997,7 +997,7 @@ export default function LearnersPage() {
           keyField="learner_id"
         />
         {total > PAGE_SIZE && (
-          <div className="mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <div className="mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
             <span className="tabular-nums">
               Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
             </span>
@@ -1053,7 +1053,7 @@ export default function LearnersPage() {
       <Dialog open={Boolean(editingGuardian)} onClose={() => setEditingGuardian(null)} title="Edit Guardian" className="max-w-md">
         {editingGuardian && (
           <div className="space-y-4">
-            <p className="text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               {editingGuardian.full_name} · {editingGuardian.phone_number}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1089,9 +1089,9 @@ export default function LearnersPage() {
                 />
               </FormField>
             </div>
-            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-3">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Consent</div>
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Consent</div>
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={editGuardianForm.consent_photo}
@@ -1099,7 +1099,7 @@ export default function LearnersPage() {
                 />
                 Photo and media consent
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={editGuardianForm.consent_medical}
@@ -1107,7 +1107,7 @@ export default function LearnersPage() {
                 />
                 Emergency medical consent
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={editGuardianForm.consent_data}
@@ -1116,7 +1116,7 @@ export default function LearnersPage() {
                 Data processing consent
               </label>
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 dark:border-slate-600">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button variant="secondary" onClick={() => setEditingGuardian(null)}>Cancel</Button>
               <Button variant="primary" loading={savingGuardian} onClick={saveGuardianOnboarding}>Save</Button>
             </div>
@@ -1306,8 +1306,8 @@ export default function LearnersPage() {
               </div>
 
               {String(form.residence_type).startsWith("DAY_SCHOLAR") && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-4 space-y-4">
-                  <div className="text-caption font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
+                  <div className="text-caption font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
                     Transport (zoned day-scholar routes)
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1355,28 +1355,28 @@ export default function LearnersPage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-800 dark:text-slate-100 dark:text-slate-50">Linked guardians</span>
+                  <span className="text-sm font-medium text-slate-800 dark:text-slate-100">Linked guardians</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">{guardianLinks.length} linked</span>
                 </div>
                 {guardianLinks.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 dark:border-slate-600 p-3 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                  <p className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-3 text-sm text-slate-600 dark:text-slate-300">
                     No guardian linked yet. Search the school's guardian directory or add a new one below.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+                  <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:border-slate-700">
                     {guardianLinks.map((g) => (
                       <li key={g.guardian_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                         <div>
-                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">
+                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
                             {g.full_name}
                             {g.is_primary_payer && (
                               <span className="ml-2 rounded bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-xs text-emerald-800 dark:text-emerald-300">Primary payer</span>
                             )}
                             {g.is_emergency_contact && (
-                              <span className="ml-2 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Emergency contact</span>
+                              <span className="ml-2 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-200">Emergency contact</span>
                             )}
                           </div>
-                          <div className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                          <div className="text-xs text-slate-600 dark:text-slate-300">
                             {g.relationship} · {g.phone_number}{g.email ? ` · ${g.email}` : ""}
                           </div>
                         </div>
@@ -1389,7 +1389,7 @@ export default function LearnersPage() {
                         </button>
                         <button
                           type="button"
-                          className="text-sm text-red-600 dark:text-red-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 dark:text-slate-400"
+                          className="text-sm text-red-600 dark:text-red-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
                           disabled={guardianLinks.length <= 1 || guardianBusy}
                           title={guardianLinks.length <= 1 ? "A learner must keep at least one guardian" : "Unlink this guardian"}
                           onClick={() => removeGuardian(g)}
@@ -1407,18 +1407,18 @@ export default function LearnersPage() {
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-4 space-y-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${guardianMode === "search" ? "border-brand-800 bg-brand-800/10 text-brand-800 font-medium" : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${guardianMode === "search" ? "border-brand-800 bg-brand-800/10 text-brand-800 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
                     onClick={() => setGuardianMode("search")}
                   >
                     Find existing guardian
                   </button>
                   <button
                     type="button"
-                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${guardianMode === "new" ? "border-brand-800 bg-brand-800/10 text-brand-800 font-medium" : "border-slate-200 dark:border-slate-700 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"}`}
+                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${guardianMode === "new" ? "border-brand-800 bg-brand-800/10 text-brand-800 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
                     onClick={() => setGuardianMode("new")}
                   >
                     Add a new guardian
@@ -1449,12 +1449,12 @@ export default function LearnersPage() {
                       </Button>
                     </div>
                     {guardianResults.length > 0 && (
-                      <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+                      <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:border-slate-700">
                         {guardianResults.map((g) => (
                           <li key={g.guardian_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                             <div>
-                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100 dark:text-slate-50">{g.full_name}</div>
-                              <div className="text-xs text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{g.full_name}</div>
+                              <div className="text-xs text-slate-600 dark:text-slate-300">
                                 {g.phone_number}{g.email ? ` · ${g.email}` : ""} · {g.learner_count} learner(s)
                               </div>
                             </div>
@@ -1555,9 +1555,9 @@ export default function LearnersPage() {
                         <option value="OTHER">Other</option>
                       </select>
                     </FormField>
-                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 dark:border-slate-600 p-3">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">Consent</div>
-                      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Consent</div>
+                      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                         <input
                           type="checkbox"
                           checked={newGuardian.consent_photo}
@@ -1565,7 +1565,7 @@ export default function LearnersPage() {
                         />
                         I consent to use of the learner's photo and media
                       </label>
-                      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                         <input
                           type="checkbox"
                           checked={newGuardian.consent_medical}
@@ -1573,7 +1573,7 @@ export default function LearnersPage() {
                         />
                         I consent to emergency medical treatment
                       </label>
-                      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+                      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                         <input
                           type="checkbox"
                           checked={newGuardian.consent_data}
@@ -1635,7 +1635,7 @@ export default function LearnersPage() {
         {t("learner_count", { count: total })}
         {selected.size > 0 && ` · ${selected.size} selected`}
         {departedLearners.length > 0 && (
-          <div className="mt-2 text-sm text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             {departedLearners.length} learner record(s) are no longer active and are retained for audit and recordkeeping.
           </div>
         )}

@@ -88,15 +88,15 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between bg-slate-900 dark:bg-slate-950 text-white px-4 py-3">
           <div>
             <h3 className="text-sm font-bold">M-Pesa Zisizolingana</h3>
-            <p className="text-[11px] text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+            <p className="text-[11px] text-slate-300 dark:text-slate-200">
               Chagua muamala kisha ulinganishe na mwanafunzi.
             </p>
           </div>
-          <button onClick={onClose} className="text-xs font-bold text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50 hover:text-white">
+          <button onClick={onClose} className="text-xs font-bold text-slate-300 dark:text-slate-200 hover:text-white">
             Funga
           </button>
         </div>
@@ -111,10 +111,10 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
               type="button"
               onClick={() => setSelected(tx.trans_id)}
               className={`w-full text-left px-4 py-3 text-xs transition-colors ${
-                selected === tx.trans_id ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-slate-50 dark:bg-slate-900"
+                selected === tx.trans_id ? "bg-emerald-50 dark:bg-emerald-950/40" : "hover:bg-slate-50"
               }`}
             >
-              <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">
+              <div className="flex justify-between font-semibold text-slate-900 dark:text-slate-100">
                 <span>{tx.sender_name}</span>
                 <span>{formatKES(tx.amount)}</span>
               </div>
@@ -129,7 +129,7 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
           ))}
         </div>
 
-        <div className="border-t border-slate-200 dark:border-slate-700 dark:border-slate-600 p-4 flex flex-wrap items-end gap-2 bg-slate-50 dark:bg-slate-900">
+        <div className="border-t border-slate-200 dark:border-slate-700 p-4 flex flex-wrap items-end gap-2 bg-slate-50 dark:bg-slate-900">
           {candidateLoading && (
             <div className="w-full text-[11px] text-slate-500 dark:text-slate-400">Loading suggested learners…</div>
           )}
@@ -141,11 +141,11 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
                   key={cand.learner_id}
                   type="button"
                   className={`text-left text-[11px] rounded p-2 border transition-colors ${
-                    admission === cand.admission_number ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400" : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 dark:border-slate-600 hover:border-slate-300 dark:border-slate-700 dark:border-slate-600"
+                    admission === cand.admission_number ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400" : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
                   }`}
                   onClick={() => setAdmission(cand.admission_number)}
                 >
-                  <div className="font-semibold text-slate-900 dark:text-slate-100 dark:text-slate-50">{cand.learner_name}</div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-100">{cand.learner_name}</div>
                   <div className="text-slate-500 dark:text-slate-400">{cand.admission_number}</div>
                   <div className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">
                     {cand.match_basis} &bull; {Math.round(cand.confidence_score * 100)}%
@@ -154,21 +154,21 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
               ))}
             </div>
           )}
-          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Namba ya Usajili
             <input
               value={admission}
               onChange={(e) => setAdmission(e.target.value)}
               placeholder="ADM-MND-0582"
-              className="mt-1 block w-40 rounded border border-slate-300 dark:border-slate-700 dark:border-slate-600 px-2 py-1 text-xs"
+              className="mt-1 block w-40 rounded border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs"
             />
           </label>
-          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 dark:text-slate-200 dark:text-slate-100 dark:text-slate-50">
+          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Kichwa cha Ada
             <select
               value={votehead}
               onChange={(e) => setVotehead(e.target.value)}
-              className="mt-1 block w-32 rounded border border-slate-300 dark:border-slate-700 dark:border-slate-600 px-2 py-1 text-xs bg-white dark:bg-slate-800"
+              className="mt-1 block w-32 rounded border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs bg-white dark:bg-slate-800"
             >
               <option>Tuition</option>
               <option>Lunch</option>
