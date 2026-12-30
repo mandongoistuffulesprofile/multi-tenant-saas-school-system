@@ -21,10 +21,7 @@ import (
 func TestStaffCompensationIsolation(t *testing.T) {
 	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		url = os.Getenv("TEST_DATABASE_URL")
-	}
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := Connect(url)
 	if err != nil {

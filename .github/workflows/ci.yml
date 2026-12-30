@@ -47,6 +47,7 @@ jobs:
       # drop tables, and the tenant policies still apply to it.
       DATABASE_URL: postgres://skulapp_test:test_password@localhost:5432/skulapp_ci?sslmode=disable
       TEST_DATABASE_URL: postgres://skulapp_test:test_password@localhost:5432/skulapp_ci?sslmode=disable
+      TEST_APP_DATABASE_URL: postgres://skulapp_isolated:isolated_password@localhost:5432/skulapp_ci?sslmode=disable
       ADMIN_DATABASE_URL: postgres://skulapp_app:test_password@localhost:5432/skulapp_ci?sslmode=disable
       REDIS_URL: redis://localhost:6379/0
 
@@ -83,7 +84,8 @@ jobs:
             -c "CREATE ROLE skulapp_isolated LOGIN PASSWORD 'isolated_password'" \
             -c "GRANT USAGE ON SCHEMA public TO skulapp_isolated" \
             -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO skulapp_isolated" \
-            -c "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO skulapp_isolated"
+            -c "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO skulapp_isolated" \
+            -c "GRANT EXECUTE ON FUNCTION public.auth_lookup_credentials(text) TO skulapp_isolated"
 
       # The service container's bootstrap role is a superuser, and a superuser
       # bypasses RLS, so isolation asserts nothing through it. Run the check
