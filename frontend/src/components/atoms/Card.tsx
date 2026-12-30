@@ -73,23 +73,23 @@ export interface KPIStatCardProps {
 
 const FOOTNOTE_TONES: Record<KPITone, string> = {
   default: "text-slate-600 dark:text-slate-300",
-  success: "text-success",
+  success: "text-success-700",
   warning: "text-warning-700",
-  danger: "text-danger",
+  danger: "text-danger-700",
 };
 
 const TOP_ACCENT_TONES: Record<KPITone, string> = {
   default: "border-t-transparent",
-  success: "border-t-success",
-  warning: "border-t-warning",
-  danger: "border-t-danger",
+  success: "border-t-success-500",
+  warning: "border-t-warning-500",
+  danger: "border-t-danger-500",
 };
 
 const PROGRESS_TONES: Record<KPITone, string> = {
   default: "bg-brand-800",
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-danger",
+  success: "bg-success-500",
+  warning: "bg-warning-500",
+  danger: "bg-danger-500",
 };
 
 export function KPIStatCard({
@@ -124,8 +124,8 @@ export function KPIStatCard({
     trend?.direction === "flat"
       ?           "bg-slate-100 dark:bg-slate-800 dark:bg-slate-700 border-slate-200 dark:border-slate-700 dark:border-slate-600 text-slate-600 dark:text-slate-300"
       : trend?.positive
-        ? "bg-success-50 border-success/25 text-success"
-        : "bg-warning-50 border-warning/30 text-warning-700";
+        ? "bg-success-50 border-success-500/25 text-success-700"
+        : "bg-warning-50 border-warning-500/30 text-warning-700";
 
   const content = (
     <div className="flex h-full flex-col justify-between gap-2.5">

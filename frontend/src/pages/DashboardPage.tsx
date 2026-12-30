@@ -606,7 +606,7 @@ export default function DashboardPage() {
                     Balances by band and learners with the largest overdue amounts.
                   </p>
                 </div>
-                <Link to="/finance/reconciliation" className="text-xs font-medium text-brand-800 hover:underline whitespace-nowrap">
+                <Link to="/finance/reconciliation" className="text-xs font-medium text-primary-600 hover:underline whitespace-nowrap">
                   Open reconciliation
                 </Link>
               </div>
@@ -655,10 +655,10 @@ export default function DashboardPage() {
                       <table className="w-full min-w-[540px] text-left text-sm">
                         <thead className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-xs font-medium text-slate-500 dark:text-slate-400">
                           <tr>
-                            <th className="px-5 py-2.5 font-medium">Learner</th>
-                            <th className="px-5 py-2.5 font-medium">Grade</th>
-                            <th className="px-5 py-2.5 font-medium text-right">Outstanding</th>
-                            <th className="px-5 py-2.5 font-medium">Oldest due</th>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Learner</th>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Grade</th>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 text-right">Outstanding</th>
+                            <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Oldest due</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -671,8 +671,10 @@ export default function DashboardPage() {
                               <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
                                 {[row.grade_label, row.stream_name].filter(Boolean).join(" · ") || "—"}
                               </td>
-                              <td className="px-5 py-3 text-right font-medium tabular-nums text-slate-900 dark:text-slate-100">
-                                {formatKES(row.outstanding)}
+                              <td className="px-5 py-3 text-right font-semibold tabular-nums">
+                                <span className={row.outstanding > 10000 ? "text-danger-600" : "text-slate-900 dark:text-slate-100"}>
+                                  {formatKES(row.outstanding)}
+                                </span>
                               </td>
                               <td className="px-5 py-3 text-slate-600 dark:text-slate-300 tabular-nums">{dateLabel(row.oldest_due_date)}</td>
                             </tr>
@@ -948,7 +950,7 @@ export default function DashboardPage() {
             Generates report cards for the current term using <strong>{defaultTemplate?.name || "the default template"}</strong>.
             Existing results are used; marks are not changed.
           </p>
-          <div className="rounded-lg border border-warning/25 bg-warning-50 px-3.5 py-2.5 text-xs text-warning-700">
+          <div className="rounded-lg border border-warning-500/25 bg-warning-50 px-3.5 py-2.5 text-xs text-warning-700">
             Cards are created as drafts. Review them in Reports before publishing to guardians.
           </div>
           <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 pt-4">
