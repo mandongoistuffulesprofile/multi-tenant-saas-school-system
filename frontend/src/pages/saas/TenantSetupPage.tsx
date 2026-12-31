@@ -479,6 +479,7 @@ export default function TenantSetupPage() {
     role: "TEACHER",
   });
   const [editBusy, setEditBusy] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ userId: string; name: string } | null>(null);
   const [copiedInvite, setCopiedInvite] = useState<string | null>(null);
   const [manualInvite, setManualInvite] = useState<{ userId: string; url: string } | null>(null);
@@ -1255,6 +1256,7 @@ export default function TenantSetupPage() {
   };
 
   const openEditStaff = (row: StaffAccessRow) => {
+    setEditError(null);
     setEditStaff(row);
     setEditForm({
       first_name: row.first_name || "",
@@ -1266,6 +1268,7 @@ export default function TenantSetupPage() {
   };
 
   const closeEditStaff = () => {
+    setEditError(null);
     setEditStaff(null);
   };
 
@@ -1276,23 +1279,23 @@ export default function TenantSetupPage() {
     const phone = editForm.phone.trim();
     const email = editForm.email.trim();
     if (!firstName || !lastName) {
-      setError("First and last name are required");
+      setEditError("First and last name are required");
       return;
     }
     if (!phone && !email) {
-      setError("Add a phone number or an email");
+      setEditError("Add a phone number or an email");
       return;
     }
     if (email && !isValidEmail(email)) {
-      setError("Email address looks invalid");
+      setEditError("Email address looks invalid");
       return;
     }
     if (phone && !isValidPhone(phone)) {
-      setError("Phone should be 07XX XXX XXX");
+      setEditError("Phone should be 07XX XXX XXX");
       return;
     }
     setEditBusy(editStaff.user_id);
-    setError(null);
+    setEditError(null);
     try {
       await api.patch(
         `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(editStaff.user_id)}`,
@@ -1307,8 +1310,8 @@ export default function TenantSetupPage() {
       setEditStaff(null);
       await load();
     } catch (e) {
-      const err = e as { response?: { data?: { message?: string } }; message?: string };
-      setError(err?.response?.data?.message || err?.message || "Could not update this staff member");
+      const err = e as { response?: { data?: { message?: string; code?: string } }; message?: string };
+      setEditError(err?.response?.data?.message || err?.message || "Could not update this staff member");
     } finally {
       setEditBusy(null);
     }
@@ -2947,6 +2950,11 @@ export default function TenantSetupPage() {
           <p className="text-[13px] text-slate-600 dark:text-slate-300">
             Update the phone number or email this staff member uses to sign in. The school administrator account can be edited here but cannot be removed.
           </p>
+          {editError && (
+            <div className="rounded-lg border border-danger-500/30 bg-danger-50 px-3 py-2 text-sm text-danger-700" role="alert">
+              {editError}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={closeEditStaff} disabled={editBusy !== null}>
               Cancel
