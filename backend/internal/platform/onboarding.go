@@ -1394,7 +1394,7 @@ func (h *Handler) SetupStaffUpdate(c *gin.Context) {
 			 SET first_name = NULLIF($1, ''),
 			     last_name = NULLIF($2, ''),
 			     phone_number = NULLIF($3, ''),
-			     email = NULLIF($4, '')::citext,
+			     email = NULLIF($4::citext, ''::citext),
 			     email_norm = CASE WHEN $4 = '' THEN NULL ELSE LOWER($4) END,
 			     updated_at = now()
 			 WHERE user_id = $5::uuid`,
