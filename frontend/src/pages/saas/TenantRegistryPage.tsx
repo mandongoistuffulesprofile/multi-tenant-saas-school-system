@@ -207,7 +207,7 @@ export default function TenantRegistryPage() {
             onChange={(e) => setShowDemo(e.target.checked)}
             className="rounded border-slate-300 text-brand-800 focus:ring-brand-600"
           />
-          Show demo schools
+          Show seeded/demo schools
         </label>
       </div>
 
