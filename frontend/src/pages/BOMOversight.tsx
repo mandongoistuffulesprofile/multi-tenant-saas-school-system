@@ -211,13 +211,13 @@ export const BOMOversight: React.FC = () => {
           </div>
           <div className="px-5 py-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{L.collected}</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-success">
+            <p className="mt-1 text-lg font-semibold tabular-nums text-success-700">
               {formatKES(data.collected)}
             </p>
           </div>
           <div className="px-5 py-4">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{L.outstanding}</p>
-            <p className={`mt-1 text-lg font-semibold tabular-nums ${data.outstanding > 0 ? "text-danger" : "text-slate-900 dark:text-slate-100"}`}>
+            <p className={`mt-1 text-lg font-semibold tabular-nums ${data.outstanding > 0 ? "text-danger-700" : "text-slate-900 dark:text-slate-100"}`}>
               {formatKES(data.outstanding)}
             </p>
           </div>

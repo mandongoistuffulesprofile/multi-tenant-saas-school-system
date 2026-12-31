@@ -283,7 +283,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
                     <span className="truncate">{t(tab.labelKey)}</span>
                     {tab.path === "/platform/operations" && pendingHelp > 0 && (
                       <span
-                        className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded bg-warning px-1.5 text-xs font-semibold text-white tabular-nums"
+                        className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded bg-warning-500 px-1.5 text-xs font-semibold text-white tabular-nums"
                         aria-label={`${pendingHelp} password help requests pending`}
                       >
                         {pendingHelp}

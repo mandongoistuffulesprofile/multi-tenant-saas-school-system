@@ -133,7 +133,7 @@ export default function ParentHomePage() {
                   </p>
                   <p
                     className={`mt-1 text-base font-semibold ${
-                      isPositiveMoney(balance) ? "text-warning-700" : "text-success"
+                      isPositiveMoney(balance) ? "text-warning-700" : "text-success-700"
                     }`}
                   >
                     {isPositiveMoney(balance) ? "Due" : "Settled"}

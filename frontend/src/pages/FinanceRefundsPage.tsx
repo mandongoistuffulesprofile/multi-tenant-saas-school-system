@@ -432,7 +432,7 @@ export default function FinanceRefundsPage() {
                   <div className="space-y-1">
                     <Badge variant={statusVariant(r.status)}>{statusLabel(r.status)}</Badge>
                     {r.rejection_reason && (
-                      <div className="text-[11px] text-danger max-w-[180px]">{r.rejection_reason}</div>
+                      <div className="text-[11px] text-danger-700 max-w-[180px]">{r.rejection_reason}</div>
                     )}
                     {r.approval_note && (
                       <div className="text-[11px] text-gray-500 dark:text-slate-400 max-w-[180px]">Note: {r.approval_note}</div>
@@ -461,7 +461,7 @@ export default function FinanceRefundsPage() {
                         </button>
                         <button
                           type="button"
-                          className="text-xs font-medium text-danger hover:underline"
+                          className="text-xs font-medium text-danger-700 hover:underline"
                           onClick={() => openAction("REJECT", r)}
                         >
                           Reject
@@ -488,7 +488,7 @@ export default function FinanceRefundsPage() {
                         {isApprover && (
                           <button
                             type="button"
-                            className="text-xs font-medium text-danger hover:underline"
+                            className="text-xs font-medium text-danger-700 hover:underline"
                             onClick={() => openAction("REJECT", r)}
                           >
                             Reject

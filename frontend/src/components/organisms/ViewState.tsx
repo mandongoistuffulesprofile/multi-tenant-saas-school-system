@@ -47,7 +47,7 @@ export function StaleBanner({
   return (
     <div
       role="status"
-      className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-warning/25 bg-warning-50 px-3.5 py-2.5 text-sm text-warning-700"
+      className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-warning-500/25 bg-warning-50 px-3.5 py-2.5 text-sm text-warning-700"
     >
       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">{message}</span>

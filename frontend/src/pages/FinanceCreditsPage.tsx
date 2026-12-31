@@ -225,7 +225,7 @@ export default function FinanceCreditsPage() {
                   const reserved = Number(r.reserved_amount || 0);
                   return (
                     <div>
-                      <span className={`tabular-nums font-medium ${available > 0 ? "text-success" : "text-slate-500 dark:text-slate-400"}`}>
+                      <span className={`tabular-nums font-medium ${available > 0 ? "text-success-700" : "text-slate-500 dark:text-slate-400"}`}>
                         KES {formatMoney(available)}
                       </span>
                       {reserved > 0 && (

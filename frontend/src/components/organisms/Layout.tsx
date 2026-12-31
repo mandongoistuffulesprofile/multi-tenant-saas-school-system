@@ -614,7 +614,7 @@ export default function Layout({ children }: LayoutProps) {
                           <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                             {isCur ? `Active: ${m.school_name}` : `Switch to ${m.school_name}`}
                           </span>
-                          <span className="text-xs text-success font-medium whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="text-xs text-success-700 font-medium whitespace-nowrap shrink-0 tabular-nums">
                             {termTxt}{winTxt ? ` · ${winTxt}` : ""}
                           </span>
                         </button>
@@ -873,7 +873,7 @@ export default function Layout({ children }: LayoutProps) {
             <div
               role="status"
               aria-live="polite"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-50 px-4 py-3 text-sm text-warning-700 print:hidden"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-500/30 bg-warning-50 px-4 py-3 text-sm text-warning-700 print:hidden"
             >
               <div>
                 <strong>Protect your account.</strong> Add three security questions so you can

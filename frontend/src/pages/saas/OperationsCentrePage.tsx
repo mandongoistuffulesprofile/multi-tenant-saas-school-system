@@ -275,7 +275,7 @@ export default function OperationsCentrePage() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-start gap-3 rounded-xl border border-warning/25 bg-warning-50 px-4 py-3 text-sm text-warning-700"
+          className="flex items-start gap-3 rounded-xl border border-warning-500/25 bg-warning-50 px-4 py-3 text-sm text-warning-700"
         >
           <Badge variant="warning" className="mt-0.5 tabular-nums">
             {pendingHelp} pending
@@ -515,17 +515,17 @@ export default function OperationsCentrePage() {
           </div>
 
           {assistError && (
-            <p className="text-sm text-danger" role="alert">
+            <p className="text-sm text-danger-700" role="alert">
               {assistError}
             </p>
           )}
 
           {issued && (
-            <div className="rounded-lg border border-success/25 bg-success-50 p-4">
+            <div className="rounded-lg border border-success-500/25 bg-success-50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">One-time reset code for {issued.identifier}</p>
-                  <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-success">{issued.code}</p>
+                  <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-success-700">{issued.code}</p>
                 </div>
                 <div className="flex gap-2">
                   <Button size="sm" variant="secondary" onClick={copyCode}>

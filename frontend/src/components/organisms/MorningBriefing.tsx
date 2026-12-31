@@ -99,7 +99,7 @@ export function MorningBriefing({
 
         <div className="flex items-start gap-3">
           <TriangleAlert
-            className={`mt-0.5 h-4 w-4 shrink-0 ${hasArrears ? "text-warning" : "text-slate-500 dark:text-slate-400"}`}
+            className={`mt-0.5 h-4 w-4 shrink-0 ${hasArrears ? "text-warning-700" : "text-slate-500 dark:text-slate-400"}`}
             aria-hidden="true"
           />
           <div>
@@ -126,7 +126,7 @@ export function MorningBriefing({
 
         <div className="flex items-start gap-3">
           <Smartphone
-            className={`mt-0.5 h-4 w-4 shrink-0 ${unmatchedCount > 0 ? "text-warning" : "text-slate-500 dark:text-slate-400"}`}
+            className={`mt-0.5 h-4 w-4 shrink-0 ${unmatchedCount > 0 ? "text-warning-700" : "text-slate-500 dark:text-slate-400"}`}
             aria-hidden="true"
           />
           <div>

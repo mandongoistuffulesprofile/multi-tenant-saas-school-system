@@ -184,7 +184,7 @@ export default function TenantRegistryPage() {
       {conflict && (
         <div
           role="status"
-          className="p-4 bg-warning-50 border border-warning/25 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
+          className="p-4 bg-warning-50 border border-warning-500/25 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
         >
           <p>
             <strong className="font-semibold">{conflict.schoolName}</strong> — {conflict.message}
@@ -277,11 +277,11 @@ export default function TenantRegistryPage() {
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
                           prog.variant === "success"
-                            ? "bg-success"
+                            ? "bg-success-500"
                             : prog.variant === "info"
                               ? "bg-brand-800"
                               : prog.variant === "warning"
-                                ? "bg-warning"
+                                ? "bg-warning-500"
                                 : "bg-slate-300 dark:bg-slate-600"
                         }`}
                         style={{ width: `${prog.percent}%` }}

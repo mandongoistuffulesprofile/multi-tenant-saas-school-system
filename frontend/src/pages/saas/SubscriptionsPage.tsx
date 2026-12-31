@@ -619,7 +619,7 @@ export default function SubscriptionsPage() {
       >
         <div className="space-y-4">
           {planError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-700">
               {planError}
             </p>
           )}

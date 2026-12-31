@@ -559,7 +559,7 @@ export default function TimetablePage() {
                               type="button"
                               onClick={() => void toggleAvailability(day, p)}
                               className={`rounded px-2 py-1 text-xs font-semibold ${
-                                available ? "bg-success-50 text-success" : "bg-danger-50 text-danger"
+                                available ? "bg-success-50 text-success-700" : "bg-danger-50 text-danger-700"
                               }`}
                             >
                               {available ? "Free" : "Busy"}

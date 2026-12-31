@@ -277,14 +277,14 @@ export default function TenantOnboardingPage() {
       <div className="max-w-xl mx-auto py-6 space-y-5">
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-success/30 bg-success-50 p-4 text-success"
+          className="flex items-start gap-3 rounded-xl border border-success-500/30 bg-success-50 p-4 text-success-700"
         >
-          <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" aria-hidden="true" />
+          <CheckCircle2 className="h-5 w-5 text-success-700 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <p className="font-semibold text-sm">
               {t("saas.tenant_created", { defaultValue: "School created successfully" })}
             </p>
-            <p className="text-xs text-success/90 mt-0.5">
+            <p className="text-xs text-success-700/90 mt-0.5">
               Complete the setup wizard to add academic dates, classes, and fee structures before handoff.
             </p>
           </div>
@@ -322,18 +322,18 @@ export default function TenantOnboardingPage() {
           </div>
 
           {createdTenant.temp_password && (
-            <div className="p-4 bg-warning-50 border border-warning/30 rounded-xl space-y-2">
+            <div className="p-4 bg-warning-50 border border-warning-500/30 rounded-xl space-y-2">
               <p className="text-xs font-semibold text-warning-700">
                 Temporary admin password (shown once)
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <code className="flex-1 min-w-[160px] bg-white dark:bg-slate-800 px-3 py-2 rounded-lg border border-warning/40 font-mono text-base font-semibold text-slate-900 dark:text-slate-100 select-all">
+                <code className="flex-1 min-w-[160px] bg-white dark:bg-slate-800 px-3 py-2 rounded-lg border border-warning-500/40 font-mono text-base font-semibold text-slate-900 dark:text-slate-100 select-all">
                   {createdTenant.temp_password}
                 </code>
                 <Button type="button" variant="secondary" size="sm" onClick={handleCopyPassword}>
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                      <Check className="h-3.5 w-3.5 text-success-700" aria-hidden="true" />
                       Copied
                     </>
                   ) : (
@@ -395,10 +395,10 @@ export default function TenantOnboardingPage() {
 
       {error && (
         <div
-          className="flex items-start gap-2.5 p-3.5 bg-danger-50 text-danger text-sm rounded-xl border border-danger/30"
+          className="flex items-start gap-2.5 p-3.5 bg-danger-50 text-danger-700 text-sm rounded-xl border border-danger-500/30"
           role="alert"
         >
-          <AlertTriangle className="h-4 w-4 text-danger shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertTriangle className="h-4 w-4 text-danger-700 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -666,7 +666,7 @@ export default function TenantOnboardingPage() {
                       </div>
                       <p className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {plan.priceTermly === 0 ? (
-                          <span className="text-success">Free</span>
+                          <span className="text-success-700">Free</span>
                         ) : (
                           <>
                             {formatKESCompact(plan.priceTermly)}
@@ -682,7 +682,7 @@ export default function TenantOnboardingPage() {
                           {plan.features.map((feature, idx) => (
                             <li key={idx} className="flex items-start gap-2">
                               <Check
-                                className="w-3.5 h-3.5 text-success shrink-0 mt-0.5"
+                                className="w-3.5 h-3.5 text-success-700 shrink-0 mt-0.5"
                                 aria-hidden="true"
                               />
                               <span>{feature}</span>

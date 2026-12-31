@@ -133,7 +133,7 @@ function LegalLayout({ title, summary, sections, currentPath, children }: LegalL
               ))}
             </nav>
             <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-4 text-xs leading-relaxed text-muted-text">
-              <ShieldCheck className="mb-2 h-4 w-4 text-success" aria-hidden="true" />
+              <ShieldCheck className="mb-2 h-4 w-4 text-success-700" aria-hidden="true" />
               Each school keeps its own records. Termly processes them for the school.
             </div>
           </aside>

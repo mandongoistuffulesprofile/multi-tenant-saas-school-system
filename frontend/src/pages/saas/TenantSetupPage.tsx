@@ -333,7 +333,7 @@ function SelectField({
     <div>
       <label className="label">
         {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
+        {required && <span className="ml-0.5 text-danger-700">*</span>}
       </label>
       <select className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{placeholder}</option>
@@ -365,14 +365,14 @@ function DateField({
     <div>
       <label className="label">{label}</label>
       <input
-        className={`input-field ${invalid || error ? "border-danger" : ""}`}
+        className={`input-field ${invalid || error ? "border-danger-500" : ""}`}
         inputMode="numeric"
         placeholder="dd/mm/yyyy"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
       {(invalid || error) && (
-        <p className="mt-1 text-xs text-danger">{error || "Use dd/mm/yyyy, e.g. 06/01/2027"}</p>
+        <p className="mt-1 text-xs text-danger-700">{error || "Use dd/mm/yyyy, e.g. 06/01/2027"}</p>
       )}
     </div>
   );
@@ -383,7 +383,7 @@ function SaveHint({ savedAt, dirty }: { savedAt?: string; dirty?: boolean }) {
     return <span className="text-[13px] font-medium text-warning-700">Unsaved changes</span>;
   }
   if (savedAt) {
-    return <span className="text-[13px] font-medium text-success">Saved ✓ {savedAt}</span>;
+    return <span className="text-[13px] font-medium text-success-700">Saved ✓ {savedAt}</span>;
   }
   return <span className="text-[13px] text-slate-500 dark:text-slate-400">Not saved yet</span>;
 }
@@ -728,9 +728,9 @@ export default function TenantSetupPage() {
   const stateColor = (state: ReturnType<typeof stepState>) => {
     switch (state) {
       case "done":
-        return "text-success";
+        return "text-success-700";
       case "blocked":
-        return "text-danger";
+        return "text-danger-700";
       default:
         return "text-slate-400 dark:text-slate-400";
     }
@@ -1667,7 +1667,7 @@ export default function TenantSetupPage() {
                     <button
                       type="button"
                       aria-label={`Remove stream ${stream}`}
-                      className="text-slate-500 dark:text-slate-400 hover:text-danger"
+                      className="text-slate-500 dark:text-slate-400 hover:text-danger-700"
                       onClick={() => removeStream(stream)}
                     >
                       ×
@@ -1814,7 +1814,7 @@ export default function TenantSetupPage() {
             <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
               Enter the fee amount in KES for each grade band below. At least one non-zero value is required.
             </p>
-            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-danger bg-danger-50/40" : "border-slate-200 dark:border-slate-700"}`}>
+            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-danger-500 bg-danger-50/40" : "border-slate-200 dark:border-slate-700"}`}>
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm">
                   <tr>
@@ -1872,7 +1872,7 @@ export default function TenantSetupPage() {
                           className={`rounded-md border px-2 py-1 text-xs font-medium ${
                             item.is_mandatory
                               ? "border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-                              : "border-warning/30 bg-warning-50 text-warning-700"
+                              : "border-warning-500/30 bg-warning-50 text-warning-700"
                           }`}
                         >
                           {item.is_mandatory ? "Mandatory" : "Optional"}
@@ -1904,7 +1904,7 @@ export default function TenantSetupPage() {
                           <button
                             type="button"
                             aria-label={`Remove ${item.name || "category"}`}
-                            className="text-xs text-slate-500 dark:text-slate-400 hover:text-danger px-1.5 py-1"
+                            className="text-xs text-slate-500 dark:text-slate-400 hover:text-danger-700 px-1.5 py-1"
                             onClick={() => {
                               setFinance({
                                 ...finance,
@@ -2031,7 +2031,7 @@ export default function TenantSetupPage() {
       case "seeds":
         return (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning-50 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning-500/30 bg-warning-50 px-3 py-2.5">
               <p className="text-[13px] text-warning-700">
                 Optional. Skip this and the school starts empty — everything here can be added after handoff.
               </p>
@@ -2130,7 +2130,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove staff row ${index + 1}`}
-                        className="justify-self-start text-sm text-slate-500 dark:text-slate-400 hover:text-danger sm:justify-self-auto"
+                        className="justify-self-start text-sm text-slate-500 dark:text-slate-400 hover:text-danger-700 sm:justify-self-auto"
                         onClick={() => {
                           setStaffRows(staffRows.length === 1 ? [emptyStaffRow()] : staffRows.filter((r) => r.id !== row.id));
                           touch("seeds");
@@ -2140,7 +2140,7 @@ export default function TenantSetupPage() {
                       </button>
                     </div>
                     {showErrors && (
-                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger">
+                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger-700">
                         {errs.map((err) => (
                           <li key={err}>{err}</li>
                         ))}
@@ -2220,7 +2220,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove learner row ${index + 1}`}
-                        className="justify-self-start text-sm text-slate-500 dark:text-slate-400 hover:text-danger sm:justify-self-auto"
+                        className="justify-self-start text-sm text-slate-500 dark:text-slate-400 hover:text-danger-700 sm:justify-self-auto"
                         onClick={() => {
                           setLearnerRows(
                             learnerRows.length === 1 ? [emptyLearnerRow()] : learnerRows.filter((r) => r.id !== row.id)
@@ -2232,7 +2232,7 @@ export default function TenantSetupPage() {
                       </button>
                     </div>
                     {showErrors && (
-                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger">
+                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger-700">
                         {errs.map((err) => (
                           <li key={err}>{err}</li>
                         ))}
@@ -2332,7 +2332,7 @@ export default function TenantSetupPage() {
               )}
 
               {manualInvite && (
-                <div className="rounded-xl border border-warning/30 bg-warning-50 p-3">
+                <div className="rounded-xl border border-warning-500/30 bg-warning-50 p-3">
                   <p className="text-[13px] text-warning-700">
                     Copy this link and send it to the staff member. It is not stored and cannot be shown again.
                   </p>
@@ -2367,12 +2367,12 @@ export default function TenantSetupPage() {
             </div>
 
             {onboardingStatus === "READY_FOR_HANDOFF" && (
-              <div className="rounded-xl border border-success/30 bg-success-50 p-3 text-[13px] text-success">
+              <div className="rounded-xl border border-success-500/30 bg-success-50 p-3 text-[13px] text-success-700">
                 Marked ready for handoff. Tick the confirmation below, then mark the school handed off.
               </div>
             )}
             {handedOff && (
-              <div className="rounded-xl border border-success/30 bg-success-50 p-3 text-[13px] text-success">
+              <div className="rounded-xl border border-success-500/30 bg-success-50 p-3 text-[13px] text-success-700">
                 Handed off{data?.onboarding?.handed_off_at ? ` on ${String(data.onboarding.handed_off_at).slice(0, 10)}` : ""}.
                 The school is now the owner of this tenant. The school admin finishes the rest of the setup: admissions and learner enrolment, fee structures and payment channels, staff assignments and roles, and parent/guardian linkage.
               </div>
@@ -2541,7 +2541,7 @@ export default function TenantSetupPage() {
       </header>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-danger/30 bg-danger-50 px-3 py-2 text-sm text-danger" role="alert">
+        <div className="mt-4 rounded-xl border border-danger-500/30 bg-danger-50 px-3 py-2 text-sm text-danger-700" role="alert">
           {error}
         </div>
       )}
@@ -2623,7 +2623,7 @@ export default function TenantSetupPage() {
             </ol>
             <div className="mt-3 border-t border-slate-200 dark:border-slate-700 px-3 pt-3 text-[13px] text-slate-600 dark:text-slate-300">
               School admin:{" "}
-              <span className={adminOk ? "font-medium text-success inline-flex items-center gap-1" : "font-medium text-danger inline-flex items-center gap-1"}>
+              <span className={adminOk ? "font-medium text-success-700 inline-flex items-center gap-1" : "font-medium text-danger-700 inline-flex items-center gap-1"}>
                 {adminOk ? (
                   <>assigned <Check className="h-3.5 w-3.5" aria-hidden="true" /></>
                 ) : (
@@ -2655,10 +2655,10 @@ export default function TenantSetupPage() {
             <div className="mt-5">
               {stepErrors[active] && (
                 <div
-                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-danger/50 bg-danger-50 px-4 py-3 text-sm font-medium text-danger"
+                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-danger-500/50 bg-danger-50 px-4 py-3 text-sm font-medium text-danger-700"
                   role="alert"
                 >
-                  <span className="mt-0.5 text-lg font-bold text-danger">!</span>
+                  <span className="mt-0.5 text-lg font-bold text-danger-700">!</span>
                   <span>{stepErrors[active]}</span>
                 </div>
               )}
@@ -2737,9 +2737,9 @@ export default function TenantSetupPage() {
                   key={step.key}
                   className={`h-1.5 w-10 rounded-full ${
                     stepState(step.key) === "done"
-                      ? "bg-success"
+                      ? "bg-success-500"
                       : stepState(step.key) === "blocked"
-                        ? "bg-danger"
+                        ? "bg-danger-500"
                         : "bg-slate-200 dark:bg-slate-700"
                   }`}
                 />
@@ -2797,10 +2797,10 @@ function SummaryRow({
   body: ReactNode;
 }) {
   const styles: Record<typeof state, string> = {
-    done: "text-success",
+    done: "text-success-700",
     pending: "text-slate-400 dark:text-slate-400",
     optional: "text-slate-400 dark:text-slate-400",
-    blocked: "text-danger",
+    blocked: "text-danger-700",
   };
   return (
     <div className="flex items-start gap-3 px-3 py-3">

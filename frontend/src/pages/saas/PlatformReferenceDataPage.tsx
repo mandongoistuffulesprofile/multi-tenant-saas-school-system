@@ -392,7 +392,7 @@ export default function PlatformReferenceDataPage() {
       >
         <form onSubmit={saveProfile} className="space-y-4">
           {formError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-700">
               {formError}
             </p>
           )}
@@ -469,7 +469,7 @@ export default function PlatformReferenceDataPage() {
       >
         <form onSubmit={saveTool} className="space-y-4">
           {formError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-700">
               {formError}
             </p>
           )}

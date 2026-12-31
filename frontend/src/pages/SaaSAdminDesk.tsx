@@ -483,7 +483,7 @@ export const SaaSAdminDesk: React.FC = () => {
       {licenseConflict && (
         <div
           role="status"
-          className="p-4 bg-warning-50 border border-warning/30 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
+          className="p-4 bg-warning-50 border border-warning-500/30 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
         >
           <p>
             <strong className="font-semibold">{licenseConflict.name}</strong> — {licenseConflict.message}
@@ -589,11 +589,11 @@ export const SaaSAdminDesk: React.FC = () => {
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
                               prog.variant === "success"
-                                ? "bg-success"
+                                ? "bg-success-500"
                                 : prog.variant === "info"
                                   ? "bg-brand-800"
                                   : prog.variant === "warning"
-                                    ? "bg-warning"
+                                    ? "bg-warning-500"
                                     : "bg-slate-300 dark:bg-slate-600"
                             }`}
                             style={{ width: `${prog.percent}%` }}
@@ -875,7 +875,7 @@ export const SaaSAdminDesk: React.FC = () => {
         {createdTenant && (
           <div className="space-y-4 text-sm">
             <p className="text-slate-700 dark:text-slate-200 font-medium">{createdTenant.schoolName}</p>
-            <div className="rounded-lg border border-warning/30 bg-warning-50 p-3 text-xs text-warning-700">
+            <div className="rounded-lg border border-warning-500/30 bg-warning-50 p-3 text-xs text-warning-700">
               The temporary password below is shown only once. Copy it now and share it privately with the school
               administrator; it cannot be retrieved again.
             </div>
@@ -903,7 +903,7 @@ export const SaaSAdminDesk: React.FC = () => {
             <div>
               <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{t("saas_desk.temp_password_label")}</span>
               <div className="flex items-center gap-2">
-                <div className="flex-1 font-mono text-base font-semibold text-success bg-success-50 border border-success/30 rounded-lg p-3 select-all">
+                <div className="flex-1 font-mono text-base font-semibold text-success-700 bg-success-50 border border-success-500/30 rounded-lg p-3 select-all">
                   {createdTenant.tempPassword || "—"}
                 </div>
                 {createdTenant.tempPassword && (
@@ -921,7 +921,7 @@ export const SaaSAdminDesk: React.FC = () => {
                       }
                     }}
                   >
-                    {copiedPwd ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedPwd ? <Check className="h-3.5 w-3.5 text-success-700" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedPwd ? "Copied" : "Copy"}
                   </Button>
                 )}

@@ -246,7 +246,7 @@ export default function ValueLedgerPage() {
       label: "Net position",
       value: money(metrics?.net_position),
       hint: surplus ? "Surplus for the period" : "Deficit for the period",
-      tone: surplus ? "text-success" : "text-danger",
+      tone: surplus ? "text-success-700" : "text-danger-700",
     },
     { label: "Outstanding fees", value: money(metrics?.outstanding_fees), hint: "Open balances on unpaid invoices" },
     { label: "Inventory value", value: money(metrics?.inventory_value), hint: "Remaining stock at its recorded unit cost" },
@@ -271,8 +271,8 @@ export default function ValueLedgerPage() {
           {loading && <Skeleton rows={3} columns={3} />}
 
           {!loading && error && (
-            <div className="rounded-lg border border-danger/25 bg-danger-50 p-4">
-              <p className="text-sm font-medium text-danger">{error}</p>
+            <div className="rounded-lg border border-danger-500/25 bg-danger-50 p-4">
+              <p className="text-sm font-medium text-danger-700">{error}</p>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 The ledger could not be read. Nothing is shown rather than showing zeros.
               </p>

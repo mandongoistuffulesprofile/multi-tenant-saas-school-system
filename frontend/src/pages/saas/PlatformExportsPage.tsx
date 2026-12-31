@@ -213,7 +213,7 @@ export default function PlatformExportsPage() {
               sortable: false,
               render: (row: PlatformExport) =>
                 row.error_message ? (
-                  <span className="text-xs text-danger">{row.error_message}</span>
+                  <span className="text-xs text-danger-700">{row.error_message}</span>
                 ) : row.file_name ? (
                   <span className="text-xs font-mono text-slate-600 dark:text-slate-300">{row.file_name}</span>
                 ) : (
@@ -240,7 +240,7 @@ export default function PlatformExportsPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           {formError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-700">
               {formError}
             </p>
           )}

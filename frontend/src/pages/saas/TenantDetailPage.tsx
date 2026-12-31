@@ -448,11 +448,11 @@ export default function TenantDetailPage() {
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   prog.variant === "success"
-                    ? "bg-success"
+                    ? "bg-success-500"
                     : prog.variant === "info"
                       ? "bg-brand-800"
                       : prog.variant === "warning"
-                        ? "bg-warning"
+                        ? "bg-warning-500"
                         : "bg-slate-300 dark:bg-slate-600"
                 }`}
                 style={{ width: `${prog.percent}%` }}
@@ -465,7 +465,7 @@ export default function TenantDetailPage() {
       <Dialog open={editOpen} onClose={() => !editBusy && setEditOpen(false)} title="Edit school details" className="max-w-lg">
         <form onSubmit={handleSaveEdit} className="space-y-4">
           {editError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-700">
               {editError}
             </p>
           )}

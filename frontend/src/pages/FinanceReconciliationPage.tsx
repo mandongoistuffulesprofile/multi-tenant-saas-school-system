@@ -259,7 +259,7 @@ export default function FinanceReconciliationPage() {
                     render: (f) => {
                       const delta = Number(f.delta || 0);
                       return (
-                        <span className={Math.abs(delta) > 0 ? "font-medium text-danger" : "text-slate-500 dark:text-slate-400"}>
+                        <span className={Math.abs(delta) > 0 ? "font-medium text-danger-700" : "text-slate-500 dark:text-slate-400"}>
                           {delta.toFixed(2)}
                         </span>
                       );
