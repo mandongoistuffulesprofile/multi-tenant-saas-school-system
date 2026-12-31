@@ -13,10 +13,22 @@ export default function PWAUpdateBanner() {
 
   useEffect(() => onServiceWorkerUpdate(() => setAvailable(true)), []);
 
-  // A new build is available: fetch it automatically instead of waiting for a
-  // manual click, so users do not stay on a stale bundle after a deploy.
+  // Auto-apply only when no form control is focused, so an open form is not
+  // interrupted. Otherwise the banner waits for the user's confirmation.
   useEffect(() => {
     if (!available || dismissed) return;
+    const isFormFocused = () => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return false;
+      const tag = el.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        el.isContentEditable
+      );
+    };
+    if (isFormFocused()) return;
     const timer = window.setTimeout(() => {
       void applyServiceWorkerUpdate();
     }, 4000);
