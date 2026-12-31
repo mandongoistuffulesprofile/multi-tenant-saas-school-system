@@ -60,7 +60,7 @@ func Load() (*Config, error) {
 		SMTPPass:            env("SMTP_PASS", ""),
 		SMTPFrom:            env("SMTP_FROM", "no-reply@shuleyetu.local"),
 		SMTPFromName:        env("SMTP_FROM_NAME", "Termly"),
-		BillingContactEmail: env("BILLING_CONTACT_EMAIL", "support@shuleyetu.local"),
+		BillingContactEmail: env("BILLING_CONTACT_EMAIL", "info@termly.co.ke"),
 		BillingContactPhone: env("BILLING_CONTACT_PHONE", ""),
 		AccessTTL:           envDuration("ACCESS_TTL", 15*time.Minute),
 		RefreshTTL:          envDuration("REFRESH_TTL", 8*time.Hour),
