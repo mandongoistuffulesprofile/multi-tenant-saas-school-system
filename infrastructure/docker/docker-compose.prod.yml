@@ -195,6 +195,8 @@ services:
       # hang off, so it has to be set before the image is built.
       args:
         VITE_PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?set PLATFORM_DOMAIN}
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-info@termly.co.ke}
+        VITE_DPO_EMAIL: ${VITE_DPO_EMAIL:-info@termly.co.ke}
     image: skulapp-web:${APP_VERSION:-latest}
     restart: unless-stopped
     logging: *default-logging

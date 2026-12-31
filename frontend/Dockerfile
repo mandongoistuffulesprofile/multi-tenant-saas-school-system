@@ -19,8 +19,12 @@ COPY . .
 # print the fallback domain and every school shows the wrong address.
 ARG VITE_PLATFORM_DOMAIN=termly.co.ke
 ARG VITE_API_BASE=/api/v1
+ARG VITE_CONTACT_EMAIL=info@termly.co.ke
+ARG VITE_DPO_EMAIL=info@termly.co.ke
 ENV VITE_PLATFORM_DOMAIN=$VITE_PLATFORM_DOMAIN
 ENV VITE_API_BASE=$VITE_API_BASE
+ENV VITE_CONTACT_EMAIL=$VITE_CONTACT_EMAIL
+ENV VITE_DPO_EMAIL=$VITE_DPO_EMAIL
 RUN npm run build
 
 # The SPA ships precompressed .gz variants that nginx serves with gzip_static.
