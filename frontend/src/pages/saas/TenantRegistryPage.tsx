@@ -143,16 +143,17 @@ export default function TenantRegistryPage() {
     );
   }
 
+  const visibleTenants = showDemo ? tenants : tenants.filter((row) => !row.is_demo);
+
   const countByStatus = {
-    ALL: tenants.length,
-    ACTIVE: tenants.filter((r) => String(r.status || "ACTIVE").toUpperCase() === "ACTIVE").length,
-    GRACE_PERIOD: tenants.filter((r) => String(r.status || "").toUpperCase() === "GRACE_PERIOD").length,
-    SUSPENDED: tenants.filter((r) => String(r.status || "").toUpperCase() === "SUSPENDED").length,
-    ARCHIVED: tenants.filter((r) => String(r.status || "").toUpperCase() === "ARCHIVED").length,
+    ALL: visibleTenants.length,
+    ACTIVE: visibleTenants.filter((r) => String(r.status || "ACTIVE").toUpperCase() === "ACTIVE").length,
+    GRACE_PERIOD: visibleTenants.filter((r) => String(r.status || "").toUpperCase() === "GRACE_PERIOD").length,
+    SUSPENDED: visibleTenants.filter((r) => String(r.status || "").toUpperCase() === "SUSPENDED").length,
+    ARCHIVED: visibleTenants.filter((r) => String(r.status || "").toUpperCase() === "ARCHIVED").length,
   };
 
-  const filtered = tenants.filter((row) => {
-    if (!showDemo && row.is_demo) return false;
+  const filtered = visibleTenants.filter((row) => {
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
