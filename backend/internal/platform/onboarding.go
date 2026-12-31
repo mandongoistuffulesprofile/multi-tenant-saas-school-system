@@ -292,6 +292,7 @@ func (h *Handler) setupStaffAccess(ctx context.Context, tenantID string) ([]Setu
 	rows, err := tx.QueryContext(ctx,
 		`SELECT tm.user_id::text, tm.role,
 		        TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))),
+		        COALESCE(u.first_name,''), COALESCE(u.last_name,''),
 		        COALESCE(u.phone_number,''), COALESCE(u.email::text,''),
 		        (u.password_hash IS NOT NULL AND u.status = 'ACTIVE'),
 		        live.expires_at::text
@@ -314,7 +315,7 @@ func (h *Handler) setupStaffAccess(ctx context.Context, tenantID string) ([]Setu
 		var row SetupStaffAccess
 		var canSignIn bool
 		var expires sql.NullString
-		if err := rows.Scan(&row.UserID, &row.Role, &row.Name, &row.PhoneNumber, &row.Email, &canSignIn, &expires); err != nil {
+		if err := rows.Scan(&row.UserID, &row.Role, &row.Name, &row.FirstName, &row.LastName, &row.PhoneNumber, &row.Email, &canSignIn, &expires); err != nil {
 			return nil, err
 		}
 		switch {
@@ -1034,6 +1035,8 @@ type seededStaffInvite struct {
 type SetupStaffAccess struct {
 	UserID          string  `json:"user_id"`
 	Name            string  `json:"name"`
+	FirstName       string  `json:"first_name"`
+	LastName        string  `json:"last_name"`
 	Role            string  `json:"role"`
 	PhoneNumber     string  `json:"phone_number"`
 	Email           string  `json:"email"`
@@ -1290,7 +1293,145 @@ func (h *Handler) SetupStaffInvite(c *gin.Context) {
 	}
 }
 
-// SetupStaffRevoke deactivates a staff membership for this tenant during setup.
+// SetupStaffUpdate lets the platform admin correct a staff account's sign-in
+// details (name, phone, email). The school administrator account cannot be
+// removed here, but its contact details can be fixed so it can sign in.
+func (h *Handler) SetupStaffUpdate(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	var req struct {
+		FirstName  string `json:"first_name"`
+		LastName   string `json:"last_name"`
+		PhoneNumber string `json:"phone_number"`
+		Email      string `json:"email"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		validation.BadRequest(c, "Invalid request", nil)
+		return
+	}
+	firstName := strings.TrimSpace(req.FirstName)
+	lastName := strings.TrimSpace(req.LastName)
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	phone := strings.TrimSpace(req.PhoneNumber)
+	phone = strings.ReplaceAll(phone, " ", "")
+	phone = strings.ReplaceAll(phone, "(", "")
+	phone = strings.ReplaceAll(phone, ")", "")
+	phone = strings.ReplaceAll(phone, "-", "")
+	if strings.HasPrefix(phone, "+254") {
+		phone = "0" + phone[4:]
+	}
+	if phone != "" && email == "" {
+		// phone alone is allowed
+	}
+	if phone == "" && email == "" {
+		validation.BadRequest(c, "Add a phone number or an email", nil)
+		return
+	}
+	if email != "" {
+		// basic shape check
+		if !strings.Contains(email, "@") || !strings.Contains(email, ".") {
+			validation.BadRequest(c, "Email address looks invalid", nil)
+			return
+		}
+	}
+	if phone != "" {
+		ok := false
+		if len(phone) == 10 && phone[0] == '0' {
+			ok = true
+		}
+		if len(phone) == 12 && strings.HasPrefix(phone, "254") {
+			ok = true
+		}
+		if !ok {
+			validation.BadRequest(c, "Phone should be 07XX XXX XXX", nil)
+			return
+		}
+	}
+
+	actor := c.GetString("user_id")
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		var role string
+		err := tx.QueryRowContext(c.Request.Context(),
+			`SELECT tm.role
+			 FROM tenant_memberships tm
+			 WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'`,
+			tenantID, userID).Scan(&role)
+		if err == sql.ErrNoRows {
+			return errSetupStaffNotFound
+		}
+		if err != nil {
+			return err
+		}
+		// Conflict checks against other accounts.
+		if email != "" {
+			var taken bool
+			if err := tx.QueryRowContext(c.Request.Context(),
+				`SELECT EXISTS (SELECT 1 FROM users WHERE (email = $1::citext OR email_norm = LOWER($1::text)) AND user_id <> $2::uuid)`,
+				email, userID).Scan(&taken); err != nil {
+				return err
+			}
+			if taken {
+				return fmt.Errorf("email in use")
+			}
+		}
+		if phone != "" {
+			var taken bool
+			if err := tx.QueryRowContext(c.Request.Context(),
+				`SELECT EXISTS (SELECT 1 FROM users WHERE phone_number = $1 AND user_id <> $2::uuid)`,
+				phone, userID).Scan(&taken); err != nil {
+				return err
+			}
+			if taken {
+				return fmt.Errorf("phone in use")
+			}
+		}
+		// Update the identity row.
+		_, err = tx.ExecContext(c.Request.Context(),
+			`UPDATE users
+			 SET first_name = NULLIF($1, ''),
+			     last_name = NULLIF($2, ''),
+			     phone_number = NULLIF($3, ''),
+			     email = NULLIF($4, '')::citext,
+			     email_norm = CASE WHEN $4 = '' THEN NULL ELSE LOWER($4) END,
+			     updated_at = now()
+			 WHERE user_id = $5::uuid`,
+			firstName, lastName, phone, email, userID)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case err != nil && strings.Contains(err.Error(), "email in use"):
+		validation.Conflict(c, "An account already uses that email address")
+	case err != nil && strings.Contains(err.Error(), "phone in use"):
+		validation.Conflict(c, "An account already uses that phone number")
+	case err != nil:
+		var pgErr *pq.Error
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if strings.Contains(pgErr.Constraint, "email") {
+				validation.Conflict(c, "An account already uses that email address")
+			} else {
+				validation.Conflict(c, "An account already uses that phone number")
+			}
+			return
+		}
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_UPDATE", map[string]any{"user_id": userID})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id": tenantID,
+			"user_id":   userID,
+		})
+	}
+}
+
+
 // Platform admin can use it to remove a seeded account that should not be there
 // (for example a row saved with the wrong email). The school administrator
 // account itself cannot be removed here.
