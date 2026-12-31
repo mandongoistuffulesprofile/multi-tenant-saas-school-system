@@ -59,10 +59,10 @@ export default function ParentAttendancePage() {
 
 function BadgeVariant({ row }: { row: any }) {
   const colors: Record<string, string> = {
-    PRESENT: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    ABSENT: "bg-red-50 text-red-800 border-red-200",
-    LATE: "bg-amber-50 text-amber-800 border-amber-200",
-    EXCUSED: "bg-sky-50 text-sky-800 border-sky-200",
+    PRESENT: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    ABSENT: "bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800",
+    LATE: "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+    EXCUSED: "bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800",
   };
-  return <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${colors[row.status] || "bg-slate-100 text-slate-700 border-slate-200"}`}>{formatStatus(row.status)}</span>;
+  return <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${colors[row.status] || "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"}`}>{formatStatus(row.status)}</span>;
 }

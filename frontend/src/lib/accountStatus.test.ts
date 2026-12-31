@@ -38,11 +38,19 @@ describe("accountBlockFromError", () => {
 describe("noteApiError", () => {
   beforeEach(() => {
     useAccountStatus.getState().clearBlock();
+    useAccountStatus.getState().setReadOnly(false);
   });
 
   it("sets the block so the app can render it", () => {
     noteApiError(apiError(402, "SUBSCRIPTION_EXPIRED"));
     expect(useAccountStatus.getState().block?.code).toBe("SUBSCRIPTION_EXPIRED");
+  });
+
+  it("sets read-only notice instead of a block for a paused school", () => {
+    useAccountStatus.getState().setReadOnly(false);
+    noteApiError(apiError(403, "TENANT_PAUSED"));
+    expect(useAccountStatus.getState().readOnly).toBe(true);
+    expect(useAccountStatus.getState().block).toBeNull();
   });
 
   it("does not replace a block with an unrelated error", () => {

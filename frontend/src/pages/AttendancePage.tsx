@@ -231,7 +231,7 @@ export default function AttendancePage() {
             <h1 className="text-display">Attendance Registers</h1>
             <p className="text-body">
               Open daily roll-call sheets per class or close completed registers. Default session is set to{" "}
-              <span className="font-medium text-slate-900">{defaultSession.toLowerCase()}</span> in School Settings.
+              <span className="font-medium text-slate-900 dark:text-slate-100">{defaultSession.toLowerCase()}</span> in School Settings.
             </p>
           </div>
           <Button variant="primary" onClick={openCreateRegister}>
@@ -246,11 +246,11 @@ export default function AttendancePage() {
           </div>
           <div className="card p-5">
             <h3 className="text-caption uppercase tracking-wide mb-2">Present Marks</h3>
-            <p className="text-3xl font-bold tabular-nums text-emerald-700">{presentCount}</p>
+            <p className="text-3xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{presentCount}</p>
           </div>
           <div className="card p-5">
             <h3 className="text-caption uppercase tracking-wide mb-2">Absent Marks</h3>
-            <p className="text-3xl font-bold tabular-nums text-slate-900">{absentCount}</p>
+            <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{absentCount}</p>
           </div>
         </div>
 
@@ -299,7 +299,7 @@ export default function AttendancePage() {
                     </button>
                     <button
                       type="button"
-                      className="px-2 py-1 text-sm font-medium text-red-700 hover:underline"
+                      className="px-2 py-1 text-sm font-medium text-red-700 dark:text-red-300 hover:underline"
                       onClick={() => setActionIntent({ kind: "delete", register: r })}
                     >
                       Delete
@@ -312,7 +312,7 @@ export default function AttendancePage() {
         )}
 
         <div className="space-y-3 pt-2">
-          <h2 className="text-lg font-semibold text-slate-900">Recent Roll-Call Marks</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Recent Roll-Call Marks</h2>
           {marks.length > 0 ? (
             <DataTable
               data={marks.slice(0, 100)}
@@ -350,7 +350,7 @@ export default function AttendancePage() {
               ]}
             />
           ) : (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               No marks recorded yet. Class teachers mark learners from the Teacher Roll-Call view.
             </p>
           )}
@@ -368,13 +368,13 @@ export default function AttendancePage() {
         >
           <form onSubmit={handleSaveRegister} className="space-y-4">
             {editingRegister ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
+              <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs text-slate-700 dark:text-slate-200 space-y-1">
                 <div>
-                  <span className="font-semibold text-slate-900">Class:</span>{" "}
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">Class:</span>{" "}
                   {classNameForId(editingRegister.class_group_id)}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-900">Date:</span>{" "}
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">Date:</span>{" "}
                   {fmt(editingRegister.register_date)} · {termLabel(editingRegister.term_id)}
                 </div>
               </div>
@@ -461,7 +461,7 @@ export default function AttendancePage() {
               </select>
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button
                 variant="secondary"
                 onClick={() => {

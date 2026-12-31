@@ -228,7 +228,7 @@ export default function IntegrationsPage() {
     <ErrorBoundary>
       <div className="max-w-5xl mx-auto space-y-6">
         <div>
-          <h1 className="text-heading text-slate-900">M-Pesa Channels & Billing Rules</h1>
+          <h1 className="text-heading text-slate-900 dark:text-slate-100">M-Pesa Channels & Billing Rules</h1>
           <p className="text-caption mt-1">
             Connect Safaricom Paybill, Till, or school bank accounts and set school-wide invoicing behaviour.
           </p>
@@ -242,8 +242,8 @@ export default function IntegrationsPage() {
             <div className="card p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-subheading text-slate-900">Payment Channels</h2>
-                  <p className="text-xs text-slate-600 mt-0.5">
+                  <h2 className="text-subheading text-slate-900 dark:text-slate-100">Payment Channels</h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                     Parents paying via M-Pesa STK Push are routed through the Default active channel below.
                   </p>
                 </div>
@@ -262,18 +262,18 @@ export default function IntegrationsPage() {
                   {channels.map((ch) => (
                     <div
                       key={ch.channel_id}
-                      className="flex flex-wrap justify-between items-center gap-3 p-4 border border-slate-200 rounded-lg bg-white"
+                      className="flex flex-wrap justify-between items-center gap-3 p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                     >
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-sm text-slate-900">{ch.label || ch.channel_id}</span>
+                          <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">{ch.label || ch.channel_id}</span>
                           <Badge variant={ch.status === "ACTIVE" ? "success" : "warning"}>{formatStatus(ch.status)}</Badge>
                           {ch.is_default && <Badge variant="info">Default STK</Badge>}
                         </div>
-                        <div className="text-xs text-slate-600 mt-1 font-mono tabular-nums">
+                        <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                           {ch.channel_type} • {ch.shortcode_or_account} • {ch.environment}
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           Reference format: <span className="font-mono">{ch.reference_format}</span>
                         </div>
                       </div>
@@ -313,8 +313,8 @@ export default function IntegrationsPage() {
             <form onSubmit={saveFinanceSettings} className="card p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-subheading text-slate-900">Finance & Billing Automation</h2>
-                  <p className="text-xs text-slate-600 mt-0.5">
+                  <h2 className="text-subheading text-slate-900 dark:text-slate-100">Finance & Billing Automation</h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                     Adjust switches below and click Save Finance Rules when ready.
                   </p>
                 </div>
@@ -325,18 +325,18 @@ export default function IntegrationsPage() {
                 {FINANCE_TOGGLES.map((item) => (
                   <label
                     key={item.key}
-                    className="flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-slate-300"
+                    className="flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:border-slate-300"
                   >
                     <input
                       type="checkbox"
                       checked={Boolean(financeDraft?.[item.key])}
                       onChange={(e) => updateFinanceField(item.key, e.target.checked)}
                       disabled={savingFinance}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                     />
                     <div>
-                      <span className="text-sm font-medium text-slate-900 block">{item.label}</span>
-                      <span className="text-xs text-slate-600 block mt-0.5 leading-relaxed">{item.helper}</span>
+                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100 block">{item.label}</span>
+                      <span className="text-xs text-slate-600 dark:text-slate-300 block mt-0.5 leading-relaxed">{item.helper}</span>
                     </div>
                   </label>
                 ))}
@@ -379,7 +379,7 @@ export default function IntegrationsPage() {
                 </FormField>
               </div>
 
-              <div className="flex justify-end pt-3 border-t border-slate-100">
+              <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-700">
                 <Button type="submit" variant="primary" loading={savingFinance} disabled={!financeDirty && !savingFinance}>
                   Save Finance Rules
                 </Button>
@@ -465,17 +465,17 @@ export default function IntegrationsPage() {
               </select>
             </FormField>
 
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                 checked={channelForm.is_default}
                 onChange={(e) => setChannelForm({ ...channelForm, is_default: e.target.checked })}
               />
               <span>Use as default STK Push channel</span>
             </label>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button type="button" variant="secondary" onClick={() => setChannelModal(false)}>
                 Cancel
               </Button>

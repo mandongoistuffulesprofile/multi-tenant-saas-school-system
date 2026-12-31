@@ -157,10 +157,10 @@ export default function PlatformExportsPage() {
       </div>
 
       <Card padded={false}>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
           <div>
             <h2 className="text-heading">Export queue</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Newest requests appear first.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Newest requests appear first.</p>
           </div>
           <input
             type="search"
@@ -213,11 +213,11 @@ export default function PlatformExportsPage() {
               sortable: false,
               render: (row: PlatformExport) =>
                 row.error_message ? (
-                  <span className="text-xs text-danger">{row.error_message}</span>
+                  <span className="text-xs text-danger-700">{row.error_message}</span>
                 ) : row.file_name ? (
-                  <span className="text-xs font-mono text-slate-600">{row.file_name}</span>
+                  <span className="text-xs font-mono text-slate-600 dark:text-slate-300">{row.file_name}</span>
                 ) : (
-                  <span className="text-xs text-slate-400">Waiting for worker</span>
+                  <span className="text-xs text-slate-600 dark:text-slate-400">Waiting for worker</span>
                 ),
             },
           ]}
@@ -240,7 +240,7 @@ export default function PlatformExportsPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           {formError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-700">
               {formError}
             </p>
           )}
@@ -272,10 +272,10 @@ export default function PlatformExportsPage() {
               ))}
             </select>
           </FormField>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             This export can contain personal data. Share the file only through an agreed handover channel.
           </p>
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700 pt-3">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)} disabled={saving}>
               Cancel
             </Button>

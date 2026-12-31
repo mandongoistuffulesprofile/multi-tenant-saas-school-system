@@ -139,7 +139,7 @@ export default function IntegrationHealthPage() {
               render: (row: IntegrationHealth) => (
                 <div>
                   <div>{row.name}</div>
-                  {row.detail && <div className="text-xs text-slate-500">{row.detail}</div>}
+                  {row.detail && <div className="text-xs text-slate-500 dark:text-slate-400">{row.detail}</div>}
                 </div>
               ),
             },

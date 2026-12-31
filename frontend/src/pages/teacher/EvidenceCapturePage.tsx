@@ -129,13 +129,13 @@ export default function EvidenceCapturePage() {
 
   if (loadState === "loading") {
     return (
-      <div className="p-4 text-sm text-gray-500">Loading learners and results…</div>
+      <div className="p-4 text-sm text-gray-500 dark:text-slate-400">Loading learners and results…</div>
     );
   }
   if (loadState === "error") {
     return (
       <div className="p-4 space-y-3">
-        <p className="text-sm text-gray-700">Could not load learners or assessment results.</p>
+        <p className="text-sm text-gray-700 dark:text-slate-200">Could not load learners or assessment results.</p>
         <Button variant="secondary" onClick={() => { setLoadState("loading"); setReloadKey((k) => k + 1); }}>
           Retry
         </Button>
@@ -153,17 +153,17 @@ export default function EvidenceCapturePage() {
       </div>
 
       {learners.length === 0 ? (
-        <Card className="p-6 text-sm text-gray-600">
+        <Card className="p-6 text-sm text-gray-600 dark:text-slate-300">
           No learners yet. Enrol learners first, then capture evidence for them.
         </Card>
       ) : (
         <Card className="p-4">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+              <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">{error}</div>
             )}
             {saved && (
-              <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
+              <div className="p-3 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-lg text-sm text-green-800 dark:text-green-300">
                 Evidence recorded ({saved.evidence_id}) — {saved.file_name}
               </div>
             )}
@@ -199,7 +199,7 @@ export default function EvidenceCapturePage() {
                     ))}
                   </select>
                 ) : (
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                     No captured assessment results for this learner yet. Capture a result in the grading grid first.
                   </p>
                 )
@@ -222,7 +222,7 @@ export default function EvidenceCapturePage() {
                 accept="image/*,application/pdf,audio/*"
                 onChange={(e) => handleFile(e.target.files?.[0] || null)}
               />
-              {file && <p className="text-[11px] text-gray-500 mt-1">{file.name} — {Math.round(file.size / 1024)} KB</p>}
+              {file && <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1">{file.name} — {Math.round(file.size / 1024)} KB</p>}
             </div>
             <Button variant="primary" type="submit" fullWidth loading={submitting}>
               {t("record")}

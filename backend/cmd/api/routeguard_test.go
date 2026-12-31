@@ -32,7 +32,9 @@ var publicRoutes = map[string]string{
 	"GET /health/ready": "load-balancer readiness probe",
 	"GET /metrics":      "Prometheus scrape; the handler checks METRICS_TOKEN",
 
+	"GET /events/public": "public school events for visitors; tenant resolved from the school host",
 	"GET /school-host":             "resolves a school subdomain before the sign-in screen is shown",
+	"GET /school-host/manifest":    "per-school web app manifest for Android and iPhone install",
 	"POST /login":                  "sign-in runs before a session exists",
 	"POST /otp/request":            "sign-in step",
 	"POST /otp/verify":             "sign-in step",
@@ -98,5 +100,21 @@ func TestEveryRouteHasRoleGuard(t *testing.T) {
 	if len(unguarded) > 0 {
 		t.Fatalf("routes without a guard (add middleware.RequireRole, or list the route in publicRoutes with a reason):\n  %s",
 			strings.Join(unguarded, "\n  "))
+	}
+}
+
+func TestPublicEventsRouteStaysOutsideAuthGroup(t *testing.T) {
+	source, err := os.ReadFile("server.go")
+	if err != nil {
+		t.Fatalf("read server.go: %v", err)
+	}
+	if !strings.Contains(string(source), `apiV1.GET("/events/public"`) {
+		t.Fatal("public events route is not registered directly on apiV1")
+	}
+	// The route must not be registered through the authenticated events group.
+	for _, line := range strings.Split(string(source), "\n") {
+		if strings.Contains(line, `eventsGroup.`) && strings.Contains(line, `/events/public`) {
+			t.Fatal("public events route moved into the authenticated events group")
+		}
 	}
 }

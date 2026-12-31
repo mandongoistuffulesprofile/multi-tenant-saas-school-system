@@ -44,6 +44,7 @@ export default function SchoolProfilePage() {
   const [loading, setLoading] = useState(true);
 
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
   const [stampPreview, setStampPreview] = useState<string | null>(null);
   const [headSigPreview, setHeadSigPreview] = useState<string | null>(null);
 
@@ -70,8 +71,10 @@ export default function SchoolProfilePage() {
       kra_pin: data?.kra_pin ?? "",
       mpesa_account_format: data?.mpesa_account_format ?? "STUDENT_ADM_NO",
       school_motto: data?.school_motto ?? "",
+      primary_color: data?.primary_color ?? "#16283A",
     });
     setLogoPreview(data?.logo_ref ?? null);
+    setFaviconPreview(data?.favicon_ref ?? null);
     setStampPreview(data?.stamp_ref ?? null);
     setHeadSigPreview(data?.head_signature_ref ?? null);
   };
@@ -108,6 +111,7 @@ export default function SchoolProfilePage() {
         ...form,
         hosts_junior: form.hosts_junior === "true",
         logo_ref: logoPreview,
+        favicon_ref: faviconPreview,
         stamp_ref: stampPreview,
         head_signature_ref: headSigPreview,
       };
@@ -118,7 +122,8 @@ export default function SchoolProfilePage() {
         type: "success",
       });
     } catch (err: any) {
-      toast(err?.response?.data?.message || t("school_profile_page.save_failed"), { type: "error" });
+      const detail = err?.response?.data?.errors?.[0]?.message || err?.response?.data?.error?.details?.[0]?.message;
+      toast(detail || err?.response?.data?.message || t("school_profile_page.save_failed"), { type: "error" });
     } finally {
       setSavingIdentity(false);
     }
@@ -202,12 +207,12 @@ export default function SchoolProfilePage() {
       <ErrorBoundary>
         <div className="max-w-5xl mx-auto">
           <div className="card p-6 animate-pulse space-y-4">
-            <div className="h-6 bg-slate-200 rounded w-1/3" />
+            <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-1/3" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-2">
-                  <div className="h-4 bg-slate-200 rounded w-1/4" />
-                  <div className="h-9 bg-slate-100 rounded w-full" />
+                  <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/4" />
+                  <div className="h-9 bg-slate-100 dark:bg-slate-800 rounded w-full" />
                 </div>
               ))}
             </div>
@@ -239,19 +244,29 @@ export default function SchoolProfilePage() {
         {/* Clean Page Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-heading text-slate-900">{t("school_profile_page.heading")}</h1>
+            <h1 className="text-heading text-slate-900 dark:text-slate-100">{t("school_profile_page.heading")}</h1>
             <p className="text-caption mt-1 max-w-2xl">{t("school_profile_page.heading_subtitle")}</p>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={school.status === "ACTIVE" ? "success" : "warning"}>{school.status ?? "ACTIVE"}</Badge>
-            <span className="text-xs font-mono text-slate-600 bg-white border border-slate-200 rounded-md px-2.5 py-1">
+            <span className="text-xs font-mono text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1">
               {schoolHost(school.subdomain)}
             </span>
+            <button
+              type="button"
+              className="text-xs font-medium text-brand-800 hover:underline"
+              onClick={() => {
+                navigator.clipboard?.writeText(schoolHost(school.subdomain)).catch(() => {});
+              }}
+              aria-label="Copy school code"
+            >
+              Copy
+            </button>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="border-b border-slate-200 flex flex-wrap gap-1" role="tablist" aria-label={t("school_profile_page.tablist_aria")}>
+        <div className="border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-1" role="tablist" aria-label={t("school_profile_page.tablist_aria")}>
           <button
             type="button"
             role="tab"
@@ -259,8 +274,8 @@ export default function SchoolProfilePage() {
             onClick={() => setTab("identity")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               tab === "identity"
-                ? "border-brand-800 text-brand-800 bg-white rounded-t-lg"
-                : "border-transparent text-slate-600 hover:text-slate-900"
+                ? "border-brand-800 text-brand-800 bg-white dark:bg-slate-800 rounded-t-lg"
+                : "border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900"
             }`}
           >
             <Building2 className="w-4 h-4" aria-hidden="true" />
@@ -273,8 +288,8 @@ export default function SchoolProfilePage() {
             onClick={() => setTab("workflows")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               tab === "workflows"
-                ? "border-brand-800 text-brand-800 bg-white rounded-t-lg"
-                : "border-transparent text-slate-600 hover:text-slate-900"
+                ? "border-brand-800 text-brand-800 bg-white dark:bg-slate-800 rounded-t-lg"
+                : "border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900"
             }`}
           >
             <Sliders className="w-4 h-4" aria-hidden="true" />
@@ -287,8 +302,8 @@ export default function SchoolProfilePage() {
             onClick={() => setTab("roles")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               tab === "roles"
-                ? "border-brand-800 text-brand-800 bg-white rounded-t-lg"
-                : "border-transparent text-slate-600 hover:text-slate-900"
+                ? "border-brand-800 text-brand-800 bg-white dark:bg-slate-800 rounded-t-lg"
+                : "border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900"
             }`}
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -300,8 +315,8 @@ export default function SchoolProfilePage() {
         {tab === "identity" && (
           <form onSubmit={handleSaveIdentity} className="card p-6 space-y-6">
             <div>
-              <h2 className="text-subheading text-slate-900">{t("school_profile_page.ministry_heading")}</h2>
-              <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.ministry_desc")}</p>
+              <h2 className="text-subheading text-slate-900 dark:text-slate-100">{t("school_profile_page.ministry_heading")}</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("school_profile_page.ministry_desc")}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -466,70 +481,141 @@ export default function SchoolProfilePage() {
               </FormField>
             </div>
 
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
+              <FormField
+                label="Brand colour"
+                helper="One primary colour for your school pages and app icon theme. Choose a dark colour with at least 4.5:1 contrast with white; pale colours are rejected."
+              >
+                <div className="flex items-center gap-3">
+                  <input
+                    type="color"
+                    aria-label="Brand colour picker"
+                    value={/^#[0-9a-fA-F]{6}$/.test(form.primary_color || "") ? form.primary_color : "#16283A"}
+                    onChange={(e) => setForm((f) => ({ ...f, primary_color: e.target.value.toUpperCase() }))}
+                    className="h-10 w-14 cursor-pointer rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-1"
+                  />
+                  <input
+                    type="text"
+                    className="input-field max-w-[10rem] font-mono"
+                    value={form.primary_color ?? "#16283A"}
+                    onChange={(e) => setForm((f) => ({ ...f, primary_color: e.target.value }))}
+                    placeholder="#16283A"
+                    maxLength={7}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold text-white"
+                    style={{
+                      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(form.primary_color || "")
+                        ? form.primary_color
+                        : "#16283A",
+                    }}
+                  >
+                    Preview
+                  </span>
+                </div>
+                {/^#[0-9a-fA-F]{6}$/.test(form.primary_color || "") &&
+                  (() => {
+                    const hex = (form.primary_color || "").replace("#", "");
+                    const channel = (off: number) => {
+                      const v = parseInt(hex.slice(off, off + 2), 16) / 255;
+                      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+                    };
+                    const lum = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+                    const contrast = 1.05 / (lum + 0.05);
+                    return contrast < 4.5 ? (
+                      <p className="mt-2 text-xs text-red-600 dark:text-red-300">
+                        This colour is too light: it has {contrast.toFixed(1)}:1 contrast with white, below the 4.5:1 minimum. Choose a darker colour.
+                      </p>
+                    ) : null;
+                  })()}
+              </FormField>
+            </div>
+
             {/* Official Stamps & Signatures */}
-            <div className="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-700 grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <label className="label">{t("school_profile_page.logo")}</label>
                 <div className="flex items-center gap-3">
                   {logoPreview ? (
-                    <img src={logoPreview} alt={t("school_profile_page.logo_alt")} className="w-16 h-16 rounded-lg object-cover border border-slate-200" />
+                    <img src={logoPreview} alt={t("school_profile_page.logo_alt")} className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                    <div className="w-16 h-16 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       {t("school_profile_page.no_logo")}
                     </div>
                   )}
                   <input
                     type="file"
                     accept="image/*"
-                    className="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
+                    className="text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
                     onChange={(e) => readImageFile(e.target.files?.[0], setLogoPreview)}
                   />
                 </div>
-                <p className="text-xs text-slate-600">{t("school_profile_page.logo_helper")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{t("school_profile_page.logo_helper")}</p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="label">Favicon</label>
+                <div className="flex items-center gap-3">
+                  {faviconPreview ? (
+                    <img src={faviconPreview} alt="Favicon" className="w-8 h-8 rounded border border-slate-200 dark:border-slate-700" />
+                  ) : (
+                    <div className="w-8 h-8 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
+                      —
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
+                    onChange={(e) => readImageFile(e.target.files?.[0], setFaviconPreview)}
+                  />
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">Small icon shown in browser tabs.</p>
               </div>
 
               <div className="space-y-2">
                 <label className="label">{t("school_profile_page.head_signature")}</label>
                 <div className="flex items-center gap-3">
                   {headSigPreview ? (
-                    <img src={headSigPreview} alt={t("school_profile_page.signature_alt")} className="w-24 h-14 rounded-lg object-contain bg-white border border-slate-200 p-1" />
+                    <img src={headSigPreview} alt={t("school_profile_page.signature_alt")} className="w-24 h-14 rounded-lg object-contain bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1" />
                   ) : (
-                    <div className="w-24 h-14 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                    <div className="w-24 h-14 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       {t("school_profile_page.no_signature")}
                     </div>
                   )}
                   <input
                     type="file"
                     accept="image/*"
-                    className="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
+                    className="text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
                     onChange={(e) => readImageFile(e.target.files?.[0], setHeadSigPreview)}
                   />
                 </div>
-                <p className="text-xs text-slate-600">{t("school_profile_page.signature_helper")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{t("school_profile_page.signature_helper")}</p>
               </div>
 
               <div className="space-y-2">
                 <label className="label">{t("school_profile_page.stamp_label")}</label>
                 <div className="flex items-center gap-3">
                   {stampPreview ? (
-                    <img src={stampPreview} alt={t("school_profile_page.stamp_alt")} className="w-16 h-16 rounded-lg object-contain bg-white border border-slate-200 p-1" />
+                    <img src={stampPreview} alt={t("school_profile_page.stamp_alt")} className="w-16 h-16 rounded-lg object-contain bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                    <div className="w-16 h-16 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       {t("school_profile_page.no_stamp")}
                     </div>
                   )}
                   <input
                     type="file"
                     accept="image/*"
-                    className="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
+                    className="text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium"
                     onChange={(e) => readImageFile(e.target.files?.[0], setStampPreview)}
                   />
                 </div>
-                <p className="text-xs text-slate-600">{t("school_profile_page.stamp_helper")}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{t("school_profile_page.stamp_helper")}</p>
               </div>
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-slate-100">
+            <div className="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-700">
               <Button variant="primary" type="submit" loading={savingIdentity}>
                 {t("school_profile_page.save")}
               </Button>
@@ -551,8 +637,8 @@ export default function SchoolProfilePage() {
           >
             <div className="card p-6 space-y-5">
               <div>
-                <h2 className="text-subheading text-slate-900">{t("school_profile_page.attendance_heading")}</h2>
-                <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.attendance_desc")}</p>
+                <h2 className="text-subheading text-slate-900 dark:text-slate-100">{t("school_profile_page.attendance_heading")}</h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("school_profile_page.attendance_desc")}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -678,10 +764,10 @@ export default function SchoolProfilePage() {
                 </FormField>
               </div>
 
-              <label className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/60 cursor-pointer">
+              <label className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 cursor-pointer">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                   checked={customDraft.school_preferences.auto_sms_absence}
                   onChange={(e) =>
                     setCustomDraft((prev) => ({
@@ -694,16 +780,16 @@ export default function SchoolProfilePage() {
                   }
                 />
                 <div>
-                  <span className="text-sm font-medium text-slate-900">{t("school_profile_page.auto_sms_label")}</span>
-                  <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.auto_sms_helper")}</p>
+                  <span className="text-sm font-medium text-slate-900 dark:text-slate-100">{t("school_profile_page.auto_sms_label")}</span>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("school_profile_page.auto_sms_helper")}</p>
                 </div>
               </label>
             </div>
 
             <div className="card p-6 space-y-5">
               <div>
-                <h2 className="text-subheading text-slate-900">{t("school_profile_page.report_heading")}</h2>
-                <p className="text-xs text-slate-600 mt-0.5">{t("school_profile_page.report_desc")}</p>
+                <h2 className="text-subheading text-slate-900 dark:text-slate-100">{t("school_profile_page.report_heading")}</h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{t("school_profile_page.report_desc")}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -770,11 +856,11 @@ export default function SchoolProfilePage() {
                 ].map((opt) => (
                   <label
                     key={opt.key}
-                    className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-slate-300"
+                    className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:border-slate-300"
                   >
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                       checked={customDraft.report_preferences[opt.key]}
                       onChange={(e) =>
                         setCustomDraft((prev) => ({
@@ -787,14 +873,14 @@ export default function SchoolProfilePage() {
                       }
                     />
                     <div>
-                      <span className="text-sm font-medium text-slate-900">{opt.label}</span>
-                      <p className="text-xs text-slate-600 mt-0.5">{opt.desc}</p>
+                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100">{opt.label}</span>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{opt.desc}</p>
                     </div>
                   </label>
                 ))}
               </div>
 
-              <div className="flex justify-end pt-3 border-t border-slate-100">
+              <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-700">
                 <Button variant="primary" type="submit" loading={savingCustom}>
                   {t("school_profile_page.save_defaults_btn")}
                 </Button>
@@ -806,11 +892,11 @@ export default function SchoolProfilePage() {
         {/* TAB 3: Staff Role Logic & Permissions */}
         {tab === "roles" && (
           <div className="space-y-4">
-            <div className="card p-5 bg-slate-50/70">
+            <div className="card p-5 bg-slate-50 dark:bg-slate-900/70">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-subheading text-slate-900">{t("school_profile_page.roles_heading")}</h2>
-                  <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">{t("school_profile_page.roles_desc")}</p>
+                  <h2 className="text-subheading text-slate-900 dark:text-slate-100">{t("school_profile_page.roles_heading")}</h2>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 max-w-2xl">{t("school_profile_page.roles_desc")}</p>
                 </div>
                 <Button
                   variant="secondary"
@@ -835,15 +921,15 @@ export default function SchoolProfilePage() {
                       onClick={() => setSelectedRole(r.code)}
                       className={`text-left p-3 rounded-lg border transition-colors ${
                         active
-                          ? "border-brand-800 bg-white ring-2 ring-brand-800/15"
-                          : "border-slate-200 bg-white hover:border-slate-300"
+                          ? "border-brand-800 bg-white dark:bg-slate-800 ring-2 ring-brand-800/15"
+                          : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-semibold text-slate-900">{r.label}</span>
-                        <span className="text-xs font-mono text-slate-600 tabular-nums">{count}/12</span>
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{r.label}</span>
+                        <span className="text-xs font-mono text-slate-600 dark:text-slate-300 tabular-nums">{count}/12</span>
                       </div>
-                      <p className="text-xs text-slate-600 mt-1 line-clamp-2">{r.summary}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">{r.summary}</p>
                     </button>
                   );
                 })}
@@ -851,12 +937,12 @@ export default function SchoolProfilePage() {
             </div>
 
             <div className="card p-6 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-700">
                 <div>
-                  <h3 className="text-body font-semibold text-slate-900">
+                  <h3 className="text-body font-semibold text-slate-900 dark:text-slate-100">
                     {t("school_profile_page.permissions_for", { role: activeRoleMeta.label })}
                   </h3>
-                  <p className="text-xs text-slate-600 mt-0.5">{activeRoleMeta.summary}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{activeRoleMeta.summary}</p>
                 </div>
                 <Badge variant="info">
                   {t("school_profile_page.enabled_count", { enabled: enabledCount, total: CAPABILITY_CATALOG.length })}
@@ -867,7 +953,7 @@ export default function SchoolProfilePage() {
                 const items = CAPABILITY_CATALOG.filter((c) => c.category === category);
                 return (
                   <div key={category} className="space-y-2.5">
-                    <h4 className="text-xs font-semibold text-slate-700">{category}</h4>
+                    <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-200">{category}</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {items.map((cap) => {
                         const checked = Boolean(activeRolePerms[cap.key]);
@@ -877,18 +963,18 @@ export default function SchoolProfilePage() {
                             className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors ${
                               checked
                                 ? "border-brand-300 bg-brand-50/30"
-                                : "border-slate-200 bg-white hover:border-slate-300"
+                                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300"
                             }`}
                           >
                             <input
                               type="checkbox"
-                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-brand-800"
+                              className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-brand-800 focus:ring-brand-800"
                               checked={checked}
                               onChange={() => toggleCapability(selectedRole, cap.key)}
                             />
                             <div className="min-w-0">
-                              <span className="text-sm font-medium text-slate-900 block">{cap.label}</span>
-                              <span className="text-xs text-slate-600 block mt-0.5 leading-relaxed">{cap.helper}</span>
+                              <span className="text-sm font-medium text-slate-900 dark:text-slate-100 block">{cap.label}</span>
+                              <span className="text-xs text-slate-600 dark:text-slate-300 block mt-0.5 leading-relaxed">{cap.helper}</span>
                             </div>
                           </label>
                         );
@@ -898,8 +984,8 @@ export default function SchoolProfilePage() {
                 );
               })}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
-                <p className="text-xs text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   {t("school_profile_page.role_note")}
                 </p>
                 <Button

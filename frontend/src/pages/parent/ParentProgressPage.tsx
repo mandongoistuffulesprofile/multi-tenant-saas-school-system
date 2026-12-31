@@ -51,7 +51,7 @@ export default function ParentProgressPage() {
                   <Card key={card.card_id} className="p-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <div className="text-sm font-medium text-gray-900">{card.academic_year_id} — {card.term_id ?? "Term"}</div>
+                        <div className="text-sm font-medium text-gray-900 dark:text-slate-100">{card.academic_year_id} — {card.term_id ?? "Term"}</div>
                         <div className="text-caption text-muted">{card.grade_id}</div>
                       </div>
                       <Badge variant={card.overall_grade === "EE" ? "success" : card.overall_grade === "ME" ? "info" : card.overall_grade === "AE" ? "warning" : "danger"}>
@@ -65,7 +65,7 @@ export default function ParentProgressPage() {
                       <div className="text-sm">{t("parent.position", { defaultValue: "Position" })}: {card.position}</div>
                     )}
                     {card.comment && (
-                      <div className="mt-2 text-sm text-gray-600">{card.comment}</div>
+                      <div className="mt-2 text-sm text-gray-600 dark:text-slate-300">{card.comment}</div>
                     )}
                     <div className="mt-3 flex gap-2">
                       <Link to={`/reports/cards/${card.card_id}/print`} className="text-sm text-brand-800 hover:underline font-medium">

@@ -1,12 +1,16 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import PageTransition from "./components/PageTransition";
 import { onInstallPromptReady, requestInstall, watchInstallPrompt } from "./lib/installPrompt";
-import { PublicSealedDocument } from "./features/sealed/PublicSealedDocument";
-import { getActiveTenantSubdomain, getSchoolHostLabel } from "./utils/tenantResolver";
-import { api } from "./lib/api";
-import { platformDomain } from "./lib/platformDomain";
-import LandingPage from "./pages/LandingPage";
-import SchoolCoverPage from "./pages/SchoolCoverPage";
+const PublicSealedDocument = lazy(() =>
+  import("./features/sealed/PublicSealedDocument").then((m) => ({ default: m.PublicSealedDocument })),
+);
+import { getActiveTenantSubdomain, getSchoolHostLabel, isReservedNonAdminHost } from "./utils/tenantResolver";
+import { adminHost, isAdminHost, isLocalHostname, platformDomain } from "./lib/platformDomain";
+import { useAccountStatus } from "./lib/accountStatus";
+import { applySchoolBranding, type SchoolHostInfo } from "./lib/schoolBranding";
+import { maybeStartSessionBootstrap } from "./lib/sessionStartup";
+import { siteContact } from "./lib/siteContact";
 
 function useInstallPrompt() {
   const [ready, setReady] = useState<boolean | null>(null);
@@ -19,10 +23,11 @@ function useInstallPrompt() {
       // unavailable (no service worker, already installed, or not yet fired).
       setReady(event ? true : false);
     };
-    onInstallPromptReady(handleReady);
+    const unsubscribe = onInstallPromptReady(handleReady);
     watchInstallPrompt();
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -36,14 +41,11 @@ import {
   SCHOOL_ADMIN_ROLES,
   Role,
 } from "./lib/roles";
-import Layout from "./components/organisms/Layout";
-import ParentLayout from "./components/organisms/ParentLayout";
-import TeacherLayout from "./components/organisms/TeacherLayout";
-import SaaSLayout from "./components/organisms/SaaSLayout";
 import RequireRole from "./components/RequireRole";
 import { PWAOfflineSyncBanner } from "./components/PWAOfflineSyncBanner";
 import AccountBlockScreen from "./components/AccountBlockScreen";
 import PWAUpdateBanner from "./components/PWAUpdateBanner";
+import SessionIdleWarning from "./components/SessionIdleWarning";
 
 // Pages are loaded on demand: the entry bundle carries the shell and the
 // router, not every admin, finance and compliance screen.
@@ -99,6 +101,29 @@ const StructurePage = lazy(() => import("./pages/StructurePage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const GateAdminPage = lazy(() => import("./pages/GateAdminPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const SchoolCoverPage = lazy(() => import("./pages/SchoolCoverPage"));
+// Layouts load with their protected route group. Keeping them out of the
+// entry means the public landing page does not download axios or the school
+// shell before it can paint.
+const Layout = lazy(() => import("./components/organisms/Layout"));
+const ParentLayout = lazy(() => import("./components/organisms/ParentLayout"));
+const TeacherLayout = lazy(() => import("./components/organisms/TeacherLayout"));
+const SaaSLayout = lazy(() => import("./components/organisms/SaaSLayout"));
+
+const layoutFallback = <div className="p-6 text-sm text-muted-text">Loading…</div>;
+const PrivacyPage = lazy(() =>
+  import("./pages/legal/LegalPages").then((m) => ({ default: m.PrivacyPage })),
+);
+const TermsPage = lazy(() =>
+  import("./pages/legal/LegalPages").then((m) => ({ default: m.TermsPage })),
+);
+const DataProtectionPage = lazy(() =>
+  import("./pages/legal/LegalPages").then((m) => ({ default: m.DataProtectionPage })),
+);
+const DpaPage = lazy(() =>
+  import("./pages/legal/LegalPages").then((m) => ({ default: m.DpaPage })),
+);
 const ParentHomePage = lazy(() => import("./pages/parent/ParentHomePage"));
 const ParentActivatePage = lazy(() => import("./pages/parent/ParentActivatePage"));
 const InviteAcceptPage = lazy(() => import("./pages/InviteAcceptPage"));
@@ -132,6 +157,9 @@ const ImpersonationPage = lazy(() => import("./pages/saas/ImpersonationPage"));
 const PlatformAuditPage = lazy(() => import("./pages/saas/PlatformAuditPage"));
 const PlatformExportsPage = lazy(() => import("./pages/saas/PlatformExportsPage"));
 const PlatformReferenceDataPage = lazy(() => import("./pages/saas/PlatformReferenceDataPage"));
+const TimetablePage = lazy(() => import("./pages/saas/TimetablePage"));
+const SchoolEventsPage = lazy(() => import("./pages/saas/SchoolEventsPage"));
+const PublicEventsPage = lazy(() => import("./pages/PublicEventsPage"));
 
 import { ErrorBoundary } from "./components/organisms/ErrorBoundary";
 import PWAInstallCard from "./components/PWAInstallCard";
@@ -152,7 +180,7 @@ function Protected() {
   const hydrated = useAuthStore((state) => state.hydrated);
   const userId = useAuthStore((state) => state.userId);
   if (!hydrated) {
-    return <div className="p-4 text-sm text-slate-600">Loading session...</div>;
+    return <div className="p-4 text-sm text-slate-600 dark:text-slate-300">Loading session...</div>;
   }
   if (!userId) {
     return <Navigate to="/login" replace />;
@@ -169,8 +197,10 @@ function guard(roles: string[], element: React.ReactNode) {
  *  route keeps the surrounding layout on screen while the chunk downloads. */
 function page(Component: React.LazyExoticComponent<React.ComponentType<any>>) {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading…</div>}>
-      <Component />
+    <Suspense fallback={<div className="p-6 text-sm text-slate-500 dark:text-slate-400">Loading…</div>}>
+      <PageTransition>
+        <Component />
+      </PageTransition>
     </Suspense>
   );
 }
@@ -205,15 +235,24 @@ function HomeRedirect() {
 // address shows that school's own cover page; its sign-in lives at /login. A
 // signed-in user goes to their role landing.
 function RootRoute() {
-  const hydrated = useAuthStore((state) => state.hydrated);
   const userId = useAuthStore((state) => state.userId);
   const [schoolLabel] = useState(() => getActiveTenantSubdomain());
-  if (!hydrated) {
-    return <div className="p-4 text-sm text-slate-600">Loading session...</div>;
-  }
   if (userId) return <HomeRedirect />;
-  if (schoolLabel) return <SchoolCoverPage />;
-  return <LandingPage />;
+  if (isAdminHost()) return <Navigate to="/login" replace />;
+  if (schoolLabel) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-brand-900" aria-hidden="true" />}>
+        <SchoolCoverPage />
+      </Suspense>
+    );
+  }
+  // While a returning browser checks its session, keep the public page on
+  // screen instead of showing a blank "Loading session" placeholder.
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-brand-900" aria-hidden="true" />}>
+      <LandingPage />
+    </Suspense>
+  );
 }
 
 const SAAS_ROLES = ["SAAS_ADMIN", "SUPER_ADMIN"];
@@ -224,16 +263,19 @@ const PARENT_ROLES: string[] = [Role.Parent, Role.Guardian];
 // instead of a login screen for a school that does not exist.
 function SchoolHostGate({ children }: { children: React.ReactNode }) {
   const [hostedSchool] = useState(() => getSchoolHostLabel());
+  const [reservedHost] = useState(() => isReservedNonAdminHost());
   const [state, setState] = useState<"ok" | "checking" | "not_found" | "suspended" | "error">(
-    hostedSchool ? "checking" : "ok",
+    reservedHost ? "not_found" : hostedSchool ? "checking" : "ok",
   );
 
   useEffect(() => {
-    if (!hostedSchool) return;
+    if (reservedHost || !hostedSchool) return;
     let alive = true;
-    api
-      .get("/auth/school-host")
-      .then(() => {
+    import("./lib/api")
+      .then(({ api }) => api.get<SchoolHostInfo>("/auth/school-host"))
+      .then((res) => {
+        applySchoolBranding(res.data);
+        useAccountStatus.getState().setReadOnly(Boolean(res.data?.read_only));
         if (alive) setState("ok");
       })
       .catch((err: any) => {
@@ -246,19 +288,19 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [hostedSchool]);
+  }, [hostedSchool, reservedHost]);
 
   if (state === "ok") return <>{children}</>;
   if (state === "checking") {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">
+      <div className="min-h-screen flex items-center justify-center text-sm text-slate-600 dark:text-slate-300">
         Checking school address...
       </div>
     );
   }
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center space-y-3 shadow-card">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
         <h1 className="text-xl font-semibold text-brand-800">
           {state === "not_found"
             ? "School not found"
@@ -266,20 +308,32 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
               ? "School unavailable"
               : "Could not check this school address"}
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           {state === "not_found"
-            ? "No school uses this address. Check the link, or sign in at the platform address."
+            ? "No school uses this address. Check the link, or ask your school office for the school's short name."
             : state === "suspended"
               ? "This school's account is suspended. Contact your school administrator."
               : "Check your connection and reload the page."}
         </p>
+        {state === "not_found" && (
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Need help? Email{" "}
+            <a
+              href={`mailto:${siteContact.email}`}
+              className="font-semibold text-brand-800 underline underline-offset-2"
+            >
+              {siteContact.email}
+            </a>
+            .
+          </p>
+        )}
         {state === "error" ? (
           <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
             Reload
           </button>
         ) : (
-          <a className="btn-secondary inline-flex" href={`https://${platformDomain}/login`}>
-            Go to {platformDomain}
+          <a className="btn-secondary inline-flex" href={`https://${platformDomain}/#find-school`}>
+            Find your school on {platformDomain}
           </a>
         )}
       </div>
@@ -287,21 +341,72 @@ function SchoolHostGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+function PausedNotice() {
+  const readOnly = useAccountStatus((state) => state.readOnly);
+  if (!readOnly) return null;
+  return (
+    <div
+      role="status"
+      className="fixed left-0 right-0 top-0 z-[90] border-b border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-2 text-center text-sm font-medium text-amber-900 dark:text-amber-300"
+    >
+      This school is paused. You can view and export records, but changes are turned off. Contact your school
+      administrator.
+    </div>
+  );
+}
+
+// Platform admin lives on its own host. Opening a platform path on a school or
+// the landing host asks the operator to use the admin address instead.
+function AdminHostGate({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  if (isAdminHost() || isLocalHostname()) return <>{children}</>;
+  const target = `https://${adminHost}${location.pathname}${location.search}`;
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 text-center space-y-3 shadow-card">
+        <h1 className="text-xl font-semibold text-brand-800">Platform admin is on {adminHost}</h1>
+        <p className="text-sm text-slate-600 dark:text-slate-300">School and landing hosts cannot change a school's status or plan.</p>
+        <a className="btn-primary inline-flex" href={target}>
+          Open {adminHost}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const canInstall = useInstallPrompt();
+  const location = useLocation();
+
+  // Client-side navigation to a protected route starts the session probe if
+  // the browser had no hint on first load. Public routes stay network-free.
+  useEffect(() => {
+    maybeStartSessionBootstrap(location.pathname);
+  }, [location.pathname]);
+
   return (
     <>
 
       <AccountBlockScreen />
+      <PausedNotice />
       <PWAInstallCard canInstall={canInstall} onInstallRequest={requestInstall} />
       <PWAUpdateBanner />
       <PWAOfflineSyncBanner />
+      <SessionIdleWarning />
       <ErrorBoundary>
         <SchoolHostGate>
         <Routes>
           {/* Public */}
         <Route path="/" element={<RootRoute />} />
+        <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
+        <Route path="/demo" element={<Navigate to="/#demo" replace />} />
+        <Route path="/contact" element={<Navigate to="/#demo" replace />} />
+        <Route path="/privacy" element={page(PrivacyPage)} />
+        <Route path="/terms" element={page(TermsPage)} />
+        <Route path="/data-protection" element={page(DataProtectionPage)} />
+        <Route path="/dpa" element={page(DpaPage)} />
         <Route path="/login" element={page(LoginPage)} />
+        <Route path="/events/public" element={page(PublicEventsPage)} />
         <Route path="/forgot-password" element={page(ForgotPasswordPage)} />
         <Route path="/auth/otp" element={page(OtpLoginPage)} />
         <Route path="/auth/reset" element={page(ResetPasswordPage)} />
@@ -310,13 +415,13 @@ export default function App() {
         <Route path="/invite/accept" element={page(InviteAcceptPage)} />
         <Route path="/parent/forgot" element={page(ParentForgotPage)} />
         {/* Public sealed document verification: zero PII, no auth, QR/short-token lookup. */}
-        <Route path="/v/:token" element={<PublicSealedDocument />} />
+        <Route path="/v/:token" element={page(PublicSealedDocument)} />
 
         {/* Authenticated */}
         <Route element={<Protected />}>
           <Route path="/select-school" element={<SelectSchoolRoute />} />
 
-          <Route element={<Layout />}>
+          <Route element={<Suspense fallback={layoutFallback}><Layout /></Suspense>}>
             <Route path="/dashboard" element={page(DashboardPage)} />
             <Route path="/profile" element={page(ProfilePage)} />
             <Route path="/school" element={guard(SCHOOL_ADMIN_ROLES, page(SchoolProfilePage))} />
@@ -331,6 +436,8 @@ export default function App() {
             <Route path="/grades-streams" element={guard(SCHOOL_ADMIN_ROLES, page(StructurePage))} />
             <Route path="/structure" element={guard(SCHOOL_ADMIN_ROLES, page(StructurePage))} />
             <Route path="/teaching-allocation" element={guard(SCHOOL_ADMIN_ROLES, page(TeachingAllocationPage))} />
+            <Route path="/timetable" element={guard(ADMIN_ROLES, page(TimetablePage))} />
+            <Route path="/events" element={guard(ADMIN_ROLES, page(SchoolEventsPage))} />
             <Route path="/curriculum" element={guard(ACADEMIC_ROLES, page(CurriculumPage))} />
             <Route path="/assessment" element={guard(ACADEMIC_ROLES, page(AssessmentPage))} />
             <Route path="/attendance" element={guard(ACADEMIC_ROLES, page(AttendancePage))} />
@@ -376,7 +483,6 @@ export default function App() {
             <Route path="/assessments" element={<Navigate to="/assessment" replace />} />
             <Route path="/finance/record" element={<Navigate to="/finance/payments?action=record" replace />} />
             <Route path="/record-payment" element={<Navigate to="/finance/payments?action=record" replace />} />
-            <Route path="*" element={page(NotFoundPage)} />
             {/* Non-production demo screens (disabled in production builds) */}
             {import.meta.env.DEV && (
               <>
@@ -390,9 +496,11 @@ export default function App() {
           <Route
             element={guard(
               PARENT_ROLES,
-              <ParentLayout>
-                <Outlet />
-              </ParentLayout>,
+              <Suspense fallback={layoutFallback}>
+                <ParentLayout>
+                  <Outlet />
+                </ParentLayout>
+              </Suspense>,
             )}
           >
             <Route path="/parent" element={page(ParentHomePage)} />
@@ -414,9 +522,11 @@ export default function App() {
           <Route
             element={guard(
               ACADEMIC_ROLES,
-              <TeacherLayout>
-                <Outlet />
-              </TeacherLayout>,
+              <Suspense fallback={layoutFallback}>
+                <TeacherLayout>
+                  <Outlet />
+                </TeacherLayout>
+              </Suspense>,
             )}
           >
             <Route path="/teacher/classes" element={page(MyClassesPage)} />
@@ -433,9 +543,13 @@ export default function App() {
           <Route
             element={guard(
               SAAS_ROLES,
-              <SaaSLayout>
-                <Outlet />
-              </SaaSLayout>,
+              <AdminHostGate>
+                <Suspense fallback={layoutFallback}>
+                  <SaaSLayout>
+                    <Outlet />
+                  </SaaSLayout>
+                </Suspense>
+              </AdminHostGate>,
             )}
           >
             <Route path="/saas-admin" element={<Navigate to="/platform/operations" replace />} />
@@ -457,6 +571,8 @@ export default function App() {
           </Route>
         </Route>
 
+        {/* Public catch-all: unknown paths show a useful 404 page, never /login. */}
+        <Route path="*" element={page(NotFoundPage)} />
 
               </Routes>
         </SchoolHostGate>

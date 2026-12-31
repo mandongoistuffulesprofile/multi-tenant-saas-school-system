@@ -211,7 +211,7 @@ export default function SaaSCurriculumPage() {
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
           </FormField>
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
@@ -229,18 +229,18 @@ export default function SaaSCurriculumPage() {
         className="max-w-lg"
       >
         <div className="space-y-3">
-          <p className="text-xs text-slate-600">{inspectVersion?.description || "KICD learning areas & strands."}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">{inspectVersion?.description || "KICD learning areas & strands."}</p>
           {versionAreas.length === 0 ? (
-            <p className="text-sm text-slate-600 py-4 text-center">No learning areas mapped yet.</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300 py-4 text-center">No learning areas mapped yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:border-slate-700">
               {versionAreas.map((area) => {
                 const areaStrands = strands.filter((s) => s.area_id === area.area_id);
                 return (
                   <div key={area.area_id} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-slate-900">
-                        {area.name} <span className="font-mono text-xs text-slate-500">({area.code})</span>
+                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {area.name} <span className="font-mono text-xs text-slate-500 dark:text-slate-400">({area.code})</span>
                       </span>
                       <Badge variant="default">
                         {String(area.grade_band || "")
@@ -250,7 +250,7 @@ export default function SaaSCurriculumPage() {
                       </Badge>
                     </div>
                     {areaStrands.length > 0 && (
-                      <p className="text-xs text-slate-500 mt-1">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                         Strands: {areaStrands.map((s) => s.name).join(", ")}
                       </p>
                     )}

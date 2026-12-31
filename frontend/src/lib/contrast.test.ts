@@ -58,6 +58,12 @@ describe("approved colour pairs meet WCAG AA", () => {
     expect(ratio(token("border-strong"), WHITE)).toBeGreaterThanOrEqual(3);
   });
 
+  it("muted helper text is readable on the subtle card surface", () => {
+    expect(ratio(token("color-text-muted"), WHITE)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(token("color-text-muted"), token("brand-50"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(token("color-text-muted"), token("color-bg"))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("focus rings and the live status colour on navy", () => {
     expect(ratio(token("accent-500"), token("brand-900"))).toBeGreaterThanOrEqual(3);
     expect(ratio("#4FD1A5", token("brand-900"))).toBeGreaterThanOrEqual(4.5);

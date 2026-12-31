@@ -3,6 +3,7 @@ import { NavLink, useLocation, Outlet, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../../lib/authStore";
 import { api } from "../../lib/api";
+import { warnIfPendingOnLogout } from "../../lib/sync";
 import Button from "../atoms/Button";
 import {
   Layout as LayoutIcon,
@@ -53,6 +54,7 @@ import TenantSwitcher, { formatTermDates, type TenantMembership } from "../molec
 import { getActiveTenantSubdomain } from "../../utils/tenantResolver";
 import { toast } from "../../lib/toast";
 import { hasRoleCapability, useCustomizationsStore, type RoleCapabilityKey } from "../../lib/customizations";
+import { useTheme } from "../../lib/theme";
 import OnboardingTour from "./OnboardingTour";
 import SkipLink from "../atoms/SkipLink";
 
@@ -70,6 +72,7 @@ const SECTION_GROUPS: { id: string; label: string; items: SideItem[] }[] = [
       { path: "/learners", label: "learners" },
       { path: "/grades-streams", label: "grades_streams" },
       { path: "/teaching-allocation", label: "teaching_allocation" },
+      { path: "/timetable", label: "timetable" },
       { path: "/staff", label: "staff" },
     ],
   },
@@ -147,6 +150,7 @@ const ALL_ITEM_ROLES: Record<string, readonly string[]> = {
   "/learners": [...ADMIN_ROLES, "BURSAR", "TEACHER"],
   "/grades-streams": SCHOOL_ADMIN_ROLES,
   "/teaching-allocation": SCHOOL_ADMIN_ROLES,
+  "/timetable": ADMIN_ROLES,
   "/staff": ADMIN_ROLES,
   "/finance/invoices": FINANCE_ROLES,
   "/finance/payments": FINANCE_ROLES,
@@ -258,6 +262,7 @@ const NAV_PAGES: { keys: string; label: string; path: string }[] = [
   { keys: "learners directory students", label: "Learners", path: "/learners" },
   { keys: "grades streams placement", label: "Grades & Streams", path: "/grades-streams" },
   { keys: "teaching allocation subjects teachers", label: "Teaching Allocation", path: "/teaching-allocation" },
+  { keys: "timetable periods lesson cards generate export", label: "Timetable", path: "/timetable" },
   { keys: "staff faculty", label: "Staff", path: "/staff" },
   { keys: "invoices billing invoicing", label: "Invoices", path: "/finance/invoices" },
   { keys: "payments settlements receiving cash", label: "Payments", path: "/finance/payments" },
@@ -315,10 +320,12 @@ export default function Layout({ children }: LayoutProps) {
   const [badges, setBadges] = useState<Record<string, number | string | null>>({});
   const [moduleFlags, setModuleFlags] = useState<Record<string, boolean>>({});
   const [showRecoveryHint, setShowRecoveryHint] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
   const setAuth = useAuthStore((s) => s.setAuth);
   const rolePermissions = useCustomizationsStore((s) => s.data.role_permissions);
   const loadCustomizations = useCustomizationsStore((s) => s.load);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -485,6 +492,7 @@ export default function Layout({ children }: LayoutProps) {
   }, [location.pathname]);
 
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     try {
       await api.post("/auth/logout");
     } catch {
@@ -495,29 +503,29 @@ export default function Layout({ children }: LayoutProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
       {/* Keyboard users land here first, so they can jump the 30 nav links. */}
       <SkipLink />
       {palette.open && (
         <div
-          className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
+          className="fixed inset-0 z-[60] bg-slate-950 dark:bg-slate-950/50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
           onClick={() => setPalette({ open: false, query: "" })}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Quick navigation"
-            className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2 border-b border-slate-200 px-4">
-              <Search className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 px-4">
+              <Search className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
               <input
                 autoFocus
                 value={palette.query}
                 onChange={(e) => setPalette((p) => ({ ...p, query: e.target.value }))}
                 placeholder="Jump to page, receipt:QHK8921JK, or learner:ADM-103"
-                className="w-full py-3 text-sm text-slate-900 placeholder:text-slate-500 outline-none"
+                className="w-full py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 outline-none"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     const q = palette.query.trim();
@@ -561,21 +569,21 @@ export default function Layout({ children }: LayoutProps) {
                 );
                 if (q.startsWith("receipt:")) {
                   return (
-                    <div className="px-4 py-3 text-xs text-slate-600">
+                    <div className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                       Press Enter to open the forensic ledger for{" "}
-                      <b className="font-mono text-slate-900">{palette.query.split(":")[1]}</b>
+                      <b className="font-mono text-slate-900 dark:text-slate-100">{palette.query.split(":")[1]}</b>
                     </div>
                   );
                 }
                 if (q.startsWith("learner:")) {
                   return (
-                    <div className="px-4 py-3 text-xs text-slate-600">
+                    <div className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                       Press Enter to open the Learner Directory
                     </div>
                   );
                 }
                 if (!hits.length && !schoolHits.length) {
-                  return <div className="px-4 py-3 text-xs text-slate-600">No matches</div>;
+                  return <div className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">No matches</div>;
                 }
                 return (
                   <>
@@ -601,12 +609,12 @@ export default function Layout({ children }: LayoutProps) {
                               toast("Failed to switch workspace", { type: "error" });
                             }
                           }}
-                          className="w-full text-left px-4 py-2.5 hover:bg-brand-50/50 border-b border-slate-100 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
+                          className="w-full text-left px-4 py-2.5 hover:bg-brand-50/50 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
                         >
-                          <span className="font-medium text-slate-900 truncate">
+                          <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                             {isCur ? `Active: ${m.school_name}` : `Switch to ${m.school_name}`}
                           </span>
-                          <span className="text-xs text-success font-medium whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="text-xs text-success-700 font-medium whitespace-nowrap shrink-0 tabular-nums">
                             {termTxt}{winTxt ? ` · ${winTxt}` : ""}
                           </span>
                         </button>
@@ -620,10 +628,10 @@ export default function Layout({ children }: LayoutProps) {
                           setPalette({ open: false, query: "" });
                           navTo(n.path);
                         }}
-                        className="w-full text-left px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
+                        className="w-full text-left px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between focus-visible:outline-none focus-visible:bg-slate-100"
                       >
-                        <span className="font-medium text-slate-900">{n.label}</span>
-                        <span className="text-xs font-mono text-slate-500">{n.path}</span>
+                        <span className="font-medium text-slate-900 dark:text-slate-100">{n.label}</span>
+                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{n.path}</span>
                       </button>
                     ))}
                   </>
@@ -640,7 +648,7 @@ export default function Layout({ children }: LayoutProps) {
           <>
             <button
               type="button"
-              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
               aria-label={collapsed ? "Open navigation" : "Close navigation"}
               aria-expanded={!collapsed}
               aria-controls="primary-navigation"
@@ -656,7 +664,7 @@ export default function Layout({ children }: LayoutProps) {
         center={
           <div className="flex items-center gap-3">
             {isSaasAdmin ? (
-              <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
                 Platform View
               </span>
             ) : (
@@ -665,11 +673,11 @@ export default function Layout({ children }: LayoutProps) {
             <button
               type="button"
               onClick={() => setPalette({ open: true, query: "" })}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 hover:bg-white hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-white hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
             >
-              <Search className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <Search className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
               <span>Quick jump…</span>
-              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-xs text-slate-600 border border-slate-200">
+              <kbd className="rounded bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 ⌘K
               </kbd>
             </button>
@@ -677,18 +685,27 @@ export default function Layout({ children }: LayoutProps) {
         }
         right={
           <div className="flex items-center gap-2.5">
-            <span className="hidden xl:inline-block text-xs font-medium text-slate-500 capitalize whitespace-nowrap">
+            <span className="hidden xl:inline-block text-xs font-medium text-slate-500 dark:text-slate-400 capitalize whitespace-nowrap">
               {formatRoles(roles)}
             </span>
-            <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
+            <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={toggleLang}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
                 title="Switch language English / Kiswahili"
                 aria-label="Switch language"
               >
                 {lang === "en" ? "EN / SW" : "SW / EN"}
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+                title="Toggle dark mode"
+                aria-label="Toggle dark mode"
+              >
+                {theme === "dark" ? "Light" : "Dark"}
               </button>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 {t("sign_out")}
@@ -703,23 +720,24 @@ export default function Layout({ children }: LayoutProps) {
       <div className="flex">
         {!collapsed && (
           <div
-            className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden print:hidden"
+            className="fixed inset-0 z-40 bg-slate-950 dark:bg-slate-950/50 lg:hidden print:hidden"
             onClick={() => setCollapsed(true)}
             aria-hidden="true"
           />
         )}
         <aside
           id="primary-navigation"
-          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-brand-800 border-r border-brand-900/40 text-slate-100 transform transition-transform duration-200 ease-out print:hidden ${
+          style={{ backgroundColor: "var(--school-primary)" }}
+          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-brand-800 border-r border-brand-900/40 text-slate-100 dark:text-slate-50 transform transition-transform duration-200 ease-out print:hidden ${
             collapsed ? "-translate-x-full" : "translate-x-0"
           } lg:relative lg:translate-x-0`}
         >
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-white/10 lg:hidden">
+            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-white dark:border-slate-800/10 lg:hidden">
               <span className="font-display text-sm font-bold text-white">Termly</span>
               <button
                 type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
                 aria-label="Close navigation"
                 onClick={() => setCollapsed(true)}
               >
@@ -734,8 +752,8 @@ export default function Layout({ children }: LayoutProps) {
                   className={({ isActive }) =>
                     `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
-                        ? "bg-white/10 text-white shadow-sm"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                        ? "bg-white dark:bg-slate-800/10 text-white shadow-sm"
+                        : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                     }`
                   }
                   end
@@ -751,8 +769,8 @@ export default function Layout({ children }: LayoutProps) {
                   className={({ isActive }) =>
                     `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
-                        ? "bg-white/10 text-white shadow-sm"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                        ? "bg-white dark:bg-slate-800/10 text-white shadow-sm"
+                        : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                     }`
                   }
                 >
@@ -768,12 +786,12 @@ export default function Layout({ children }: LayoutProps) {
                   <div key={group.id} className="pt-2">
                     <button
                       type="button"
-                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition-colors"
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-200 hover:text-white rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition-colors"
                       onClick={() => setOpenSections((o) => ({ ...o, [group.id]: !o[group.id] }))}
                       aria-expanded={isOpen}
                     >
                       <span>{lang === "sw" ? SECTION_LABELS_SW[group.id] : SECTION_LABELS[group.id]}</span>
-                      <span className="flex items-center gap-1 text-slate-400 font-normal tabular-nums">
+                      <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400 font-normal tabular-nums">
                         {items.length}
                         <ChevronRight
                           className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-90" : ""}`}
@@ -793,8 +811,8 @@ export default function Layout({ children }: LayoutProps) {
                               className={({ isActive }) =>
                                 `nav-item flex items-center gap-3 pl-5 pr-3 py-2 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                                   isActive || isComplianceGroup
-                                    ? "bg-white/10 text-white font-medium shadow-sm"
-                                    : "text-slate-200 hover:bg-white/10 hover:text-white"
+                                    ? "bg-white dark:bg-slate-800/10 text-white font-medium shadow-sm"
+                                    : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                                 }`
                               }
                             >
@@ -803,7 +821,7 @@ export default function Layout({ children }: LayoutProps) {
                                 {isKey(item.label) ? t(item.label) : item.label}
                               </span>
                               {badges[item.path] != null && (
-                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-300">
+                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-500 dark:text-slate-200">
                                   {String(badges[item.path])}
                                 </span>
                               )}
@@ -816,15 +834,15 @@ export default function Layout({ children }: LayoutProps) {
                 );
               })}
               {canSeeItem(BOTTOM_ITEM) && (
-                <div className="pt-2 mt-2 border-t border-white/10">
+                <div className="pt-2 mt-2 border-t border-white dark:border-slate-800/10">
                   <NavLink
                     key={BOTTOM_ITEM.path}
                     to={BOTTOM_ITEM.path}
                     className={({ isActive }) =>
                       `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                         isActive
-                          ? "bg-white/10 text-white shadow-sm"
-                          : "text-slate-200 hover:bg-white/10 hover:text-white"
+                          ? "bg-white dark:bg-slate-800/10 text-white shadow-sm"
+                          : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                       }`
                     }
                   >
@@ -834,8 +852,8 @@ export default function Layout({ children }: LayoutProps) {
                 </div>
               )}
             </nav>
-            <div className="px-4 py-3 border-t border-white/10">
-              <p className="text-xs text-slate-400">
+            <div className="px-4 py-3 border-t border-white dark:border-slate-800/10">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Termly School Platform
               </p>
             </div>
@@ -855,7 +873,7 @@ export default function Layout({ children }: LayoutProps) {
             <div
               role="status"
               aria-live="polite"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-50 px-4 py-3 text-sm text-warning-700 print:hidden"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-500/30 bg-warning-50 px-4 py-3 text-sm text-warning-700 print:hidden"
             >
               <div>
                 <strong>Protect your account.</strong> Add three security questions so you can
@@ -878,6 +896,29 @@ export default function Layout({ children }: LayoutProps) {
           <React.Fragment key={tenantId || "default"}>{children ?? <Outlet />}</React.Fragment>
           <OnboardingTour />
         </main>
+      </div>
+      <div className="fixed bottom-6 right-6 z-50 print:hidden">
+        {fabOpen && (
+          <div className="mb-3 flex flex-col items-end gap-2">
+            {roles.some((r) => (ADMIN_ROLES as readonly string[]).includes(r)) && (
+              <NavLink to="/events" className="rounded-full bg-white dark:bg-slate-800 px-4 py-2 text-sm shadow-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50">{t("new_event")}</NavLink>
+            )}
+            {allowed("/learners") && (
+              <NavLink to="/learners" className="rounded-full bg-white dark:bg-slate-800 px-4 py-2 text-sm shadow-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50">{t("add_learner")}</NavLink>
+            )}
+            {allowed("/attendance") && (
+              <NavLink to="/attendance" className="rounded-full bg-white dark:bg-slate-800 px-4 py-2 text-sm shadow-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50">{t("take_attendance")}</NavLink>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setFabOpen((v) => !v)}
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-800 text-white shadow-lg hover:bg-brand-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700"
+          aria-label={t("quick_actions")}
+        >
+          +
+        </button>
       </div>
     </div>
   );
@@ -911,6 +952,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "/kitchen/burn-down": Utensils,
   "/grades-streams": Layers,
   "/teaching-allocation": UserCheck,
+  "/timetable": Calendar,
   "/curriculum": BookOpen,
   "/assessment": ClipboardList,
   "/reports": BarChart3,

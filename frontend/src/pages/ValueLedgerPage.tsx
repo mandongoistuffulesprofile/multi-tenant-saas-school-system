@@ -92,7 +92,7 @@ function LineTrend({ points, series, format }: { points: TrendPoint[]; series: S
           )),
         )}
       </svg>
-      <div className="flex flex-wrap gap-4 justify-center text-xs text-gray-600 mt-1">
+      <div className="flex flex-wrap gap-4 justify-center text-xs text-gray-600 dark:text-slate-300 mt-1">
         {series.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3 h-0.5" style={{ backgroundColor: s.color }} />
@@ -246,7 +246,7 @@ export default function ValueLedgerPage() {
       label: "Net position",
       value: money(metrics?.net_position),
       hint: surplus ? "Surplus for the period" : "Deficit for the period",
-      tone: surplus ? "text-success" : "text-danger",
+      tone: surplus ? "text-success-700" : "text-danger-700",
     },
     { label: "Outstanding fees", value: money(metrics?.outstanding_fees), hint: "Open balances on unpaid invoices" },
     { label: "Inventory value", value: money(metrics?.inventory_value), hint: "Remaining stock at its recorded unit cost" },
@@ -255,7 +255,7 @@ export default function ValueLedgerPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-heading">Value Ledger</h2>
@@ -263,7 +263,7 @@ export default function ValueLedgerPage() {
               Refresh
             </Button>
           </div>
-          <p className="text-sm text-slate-500 mb-6">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
             What the school has earned, spent and is still owed. Figures cover this school only
             and are taken from posted entries up to today.
           </p>
@@ -271,9 +271,9 @@ export default function ValueLedgerPage() {
           {loading && <Skeleton rows={3} columns={3} />}
 
           {!loading && error && (
-            <div className="rounded-lg border border-danger/25 bg-danger-50 p-4">
-              <p className="text-sm font-medium text-danger">{error}</p>
-              <p className="text-xs text-slate-600 mt-1">
+            <div className="rounded-lg border border-danger-500/25 bg-danger-50 p-4">
+              <p className="text-sm font-medium text-danger-700">{error}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 The ledger could not be read. Nothing is shown rather than showing zeros.
               </p>
               <div className="mt-3">
@@ -288,26 +288,26 @@ export default function ValueLedgerPage() {
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {cards.map((card) => (
-                  <div key={card.label} className="bg-white rounded-lg border border-gray-200 p-5">
-                    <p className="text-xs uppercase tracking-wide text-gray-500">{card.label}</p>
-                    <p className={`mt-2 text-2xl font-semibold ${card.tone || "text-gray-900"}`}>{card.value}</p>
-                    <p className="mt-1 text-xs text-gray-500">{card.hint}</p>
+                  <div key={card.label} className="bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-5">
+                    <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">{card.label}</p>
+                    <p className={`mt-2 text-2xl font-semibold ${card.tone || "text-gray-900 dark:text-slate-100"}`}>{card.value}</p>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{card.hint}</p>
                   </div>
                 ))}
               </div>
 
-              <section className="mt-8 bg-white rounded-lg border border-gray-200 p-5">
+              <section className="mt-8 bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Chart of accounts and journal</h3>
-                    <span className="text-xs text-gray-500">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">Chart of accounts and journal</h3>
+                    <span className="text-xs text-gray-500 dark:text-slate-400">
                       Accounts, automatic double-entry postings and the school trial balance.
                     </span>
                   </div>
                   {ledgerVerify && (
                     <span
                       className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                        ledgerVerify.valid ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
+                        ledgerVerify.valid ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300"
                       }`}
                     >
                       {ledgerVerify.valid
@@ -317,7 +317,7 @@ export default function ValueLedgerPage() {
                   )}
                 </div>
                 {ledgerError && (
-                  <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <div className="mb-3 rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-300">
                     {ledgerError}
                   </div>
                 )}
@@ -335,8 +335,8 @@ export default function ValueLedgerPage() {
                       onClick={() => setLedgerTab(key)}
                       className={`px-3 py-1.5 text-xs rounded-md border ${
                         ledgerTab === key
-                          ? "bg-gray-900 text-white border-gray-900"
-                          : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                          ? "bg-gray-900 dark:bg-slate-950 text-white border-gray-900"
+                          : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50"
                       }`}
                     >
                       {label}
@@ -349,7 +349,7 @@ export default function ValueLedgerPage() {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500">
+                          <tr className="border-b border-gray-200 dark:border-slate-700 text-left text-xs uppercase text-gray-500 dark:text-slate-400">
                             <th className="py-2 pr-3">Code</th>
                             <th className="py-2 pr-3">Account</th>
                             <th className="py-2 pr-3">Type</th>
@@ -358,21 +358,21 @@ export default function ValueLedgerPage() {
                         </thead>
                         <tbody>
                           {ledgerAccounts.map((a) => (
-                            <tr key={a.id} className="border-b border-gray-100">
+                            <tr key={a.id} className="border-b border-gray-100 dark:border-slate-700">
                               <td className="py-1.5 pr-3 font-mono text-xs">{a.code}</td>
                               <td className="py-1.5 pr-3">{a.name}</td>
-                              <td className="py-1.5 pr-3 text-xs text-gray-500">{a.type}</td>
+                              <td className="py-1.5 pr-3 text-xs text-gray-500 dark:text-slate-400">{a.type}</td>
                               <td className="py-1.5 text-right tabular-nums">{money(Number(a.balance || 0))}</td>
                             </tr>
                           ))}
                           {ledgerAccounts.length === 0 && (
-                            <tr><td colSpan={4} className="py-4 text-sm text-gray-500">No accounts yet.</td></tr>
+                            <tr><td colSpan={4} className="py-4 text-sm text-gray-500 dark:text-slate-400">No accounts yet.</td></tr>
                           )}
                         </tbody>
                       </table>
                     </div>
-                    <form onSubmit={createAccount} className="mt-4 flex flex-wrap items-end gap-2 border-t border-gray-100 pt-4">
-                      <label className="text-xs text-gray-600 space-y-1">
+                    <form onSubmit={createAccount} className="mt-4 flex flex-wrap items-end gap-2 border-t border-gray-100 dark:border-slate-700 pt-4">
+                      <label className="text-xs text-gray-600 dark:text-slate-300 space-y-1">
                         <span>Code</span>
                         <input
                           className="input-field w-28"
@@ -382,7 +382,7 @@ export default function ValueLedgerPage() {
                           required
                         />
                       </label>
-                      <label className="text-xs text-gray-600 space-y-1 flex-1 min-w-[180px]">
+                      <label className="text-xs text-gray-600 dark:text-slate-300 space-y-1 flex-1 min-w-[180px]">
                         <span>Account name</span>
                         <input
                           className="input-field w-full"
@@ -392,7 +392,7 @@ export default function ValueLedgerPage() {
                           required
                         />
                       </label>
-                      <label className="text-xs text-gray-600 space-y-1">
+                      <label className="text-xs text-gray-600 dark:text-slate-300 space-y-1">
                         <span>Type</span>
                         <select
                           className="input-field"
@@ -415,8 +415,8 @@ export default function ValueLedgerPage() {
 
                 {ledgerTab === "journal" && (
                   <>
-                    <form onSubmit={postAdjustment} className="mb-4 rounded-lg border border-gray-200 p-3 space-y-2">
-                      <div className="text-xs font-semibold text-gray-700">Post a journal adjustment</div>
+                    <form onSubmit={postAdjustment} className="mb-4 rounded-lg border border-gray-200 dark:border-slate-700 p-3 space-y-2">
+                      <div className="text-xs font-semibold text-gray-700 dark:text-slate-200">Post a journal adjustment</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                         <input
                           type="date"
@@ -467,13 +467,13 @@ export default function ValueLedgerPage() {
                     </form>
                     <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
                       {journalEntries.map((entry) => (
-                        <div key={entry.entry_id} className="rounded-lg border border-gray-200">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2 text-xs">
+                        <div key={entry.entry_id} className="rounded-lg border border-gray-200 dark:border-slate-700">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 px-3 py-2 text-xs">
                             <div>
                               <span className="font-semibold text-gray-800">{entry.memo || entry.source_type}</span>
-                              <span className="ml-2 text-gray-500">{String(entry.entry_date || "").slice(0, 10)}</span>
+                              <span className="ml-2 text-gray-500 dark:text-slate-400">{String(entry.entry_date || "").slice(0, 10)}</span>
                             </div>
-                            <span className="font-mono text-gray-500">{entry.source_type}</span>
+                            <span className="font-mono text-gray-500 dark:text-slate-400">{entry.source_type}</span>
                           </div>
                           <table className="w-full text-xs">
                             <tbody>
@@ -494,7 +494,7 @@ export default function ValueLedgerPage() {
                         </div>
                       ))}
                       {journalEntries.length === 0 && (
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-gray-500 dark:text-slate-400">
                           No journal entries yet. Issuing invoices and recording fee payments will post here automatically.
                         </p>
                       )}
@@ -507,7 +507,7 @@ export default function ValueLedgerPage() {
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500">
+                          <tr className="border-b border-gray-200 dark:border-slate-700 text-left text-xs uppercase text-gray-500 dark:text-slate-400">
                             <th className="py-2 pr-3">Code</th>
                             <th className="py-2 pr-3">Account</th>
                             <th className="py-2 pr-3">Type</th>
@@ -519,17 +519,17 @@ export default function ValueLedgerPage() {
                           {(trialBalance.accounts || [])
                             .filter((a: any) => Number(a.total_debit || 0) !== 0 || Number(a.total_credit || 0) !== 0)
                             .map((a: any) => (
-                              <tr key={a.code} className="border-b border-gray-100">
+                              <tr key={a.code} className="border-b border-gray-100 dark:border-slate-700">
                                 <td className="py-1.5 pr-3 font-mono text-xs">{a.code}</td>
                                 <td className="py-1.5 pr-3">{a.name}</td>
-                                <td className="py-1.5 pr-3 text-xs text-gray-500">{a.type}</td>
+                                <td className="py-1.5 pr-3 text-xs text-gray-500 dark:text-slate-400">{a.type}</td>
                                 <td className="py-1.5 pr-3 text-right tabular-nums">{money(Number(a.total_debit || 0))}</td>
                                 <td className="py-1.5 text-right tabular-nums">{money(Number(a.total_credit || 0))}</td>
                               </tr>
                             ))}
                         </tbody>
                         <tfoot>
-                          <tr className="border-t-2 border-gray-300 font-semibold">
+                          <tr className="border-t-2 border-gray-300 dark:border-slate-700 font-semibold">
                             <td colSpan={3} className="py-2 pr-3">Total</td>
                             <td className="py-2 pr-3 text-right tabular-nums">{money(Number(trialBalance.total_debit || 0))}</td>
                             <td className="py-2 text-right tabular-nums">{money(Number(trialBalance.total_credit || 0))}</td>
@@ -537,18 +537,18 @@ export default function ValueLedgerPage() {
                         </tfoot>
                       </table>
                     </div>
-                    <p className={`mt-2 text-xs ${trialBalance.balanced ? "text-emerald-700" : "text-red-700"}`}>
+                    <p className={`mt-2 text-xs ${trialBalance.balanced ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}`}>
                       {trialBalance.balanced ? "Debits equal credits." : "Debits and credits do not match. Check the journal."}
                     </p>
                   </>
                 )}
               </section>
 
-              <section className="mt-8 bg-white rounded-lg border border-gray-200 p-5">
+              <section className="mt-8 bg-white dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Monthly trend</h3>
-                    <span className="text-xs text-gray-500">Posted entries, last {months} months</span>
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">Monthly trend</h3>
+                    <span className="text-xs text-gray-500 dark:text-slate-400">Posted entries, last {months} months</span>
                   </div>
                   <div className="flex gap-1" role="group" aria-label="Trend range">
                     {RANGES.map((range) => (
@@ -559,8 +559,8 @@ export default function ValueLedgerPage() {
                         aria-pressed={months === range}
                         className={`px-2.5 py-1 text-xs rounded-md border transition-colors ${
                           months === range
-                            ? "bg-gray-900 text-white border-gray-900"
-                            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                            ? "bg-gray-900 dark:bg-slate-950 text-white border-gray-900"
+                            : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:bg-gray-50"
                         }`}
                       >
                         {range}m
@@ -579,21 +579,21 @@ export default function ValueLedgerPage() {
                     ]}
                   />
                 ) : (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
                     No posted ledger entries in the last {months} months yet, so there is no trend to draw.
                   </p>
                 )}
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
                   Paid and void invoices are excluded from outstanding fees, and prepayments are not netted off.
                 </p>
               </section>
 
-              <section className="mt-4 bg-white rounded-xl border border-slate-200 p-5 shadow-card">
+              <section className="mt-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-card">
                 <div className="mb-4">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Monthly activity{currentLearners ? ` — ${currentLearners.toLocaleString("en-KE")} learners on the roll` : ""}
                   </h3>
-                  <span className="text-xs text-slate-500">SMS sent and completed payments, last {months} months</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">SMS sent and completed payments, last {months} months</span>
                 </div>
                 {hasUsage ? (
                   <LineTrend
@@ -605,7 +605,7 @@ export default function ValueLedgerPage() {
                     ]}
                   />
                 ) : (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
                     No monthly usage snapshot covers these months yet. The snapshot runs daily and writes once per month.
                   </p>
                 )}

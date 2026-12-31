@@ -132,56 +132,56 @@ export default function InKindIntakePage() {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-        <h2 className="text-base font-black text-slate-900 tracking-tight">Ushauri wa Ukawaji wa Vito (In-Kind Intake Board)</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
+      <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+        <h2 className="text-base font-black text-slate-900 dark:text-slate-100 tracking-tight">Ushauri wa Ukawaji wa Vito (In-Kind Intake Board)</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           Kudumisha ulipo na bei za kufungua, masoko ya vito, na sarakli za ukawaji wa vito.
         </p>
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Vitu vya Usafirishaji</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Vitu vya Usafirishaji</h3>
             <div className="mt-2 space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-6 bg-slate-200 rounded" />
+                <div key={i} className="h-6 bg-slate-200 dark:bg-slate-700 rounded" />
               ))}
             </div>
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Bei za Kufungua</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Bei za Kufungua</h3>
             <div className="mt-2 space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-6 bg-slate-200 rounded" />
+                <div key={i} className="h-6 bg-slate-200 dark:bg-slate-700 rounded" />
               ))}
             </div>
           </div>
           <div className="md:col-span-2">
-            <h3 className="text-sm font-semibold text-slate-900">Sarakli za Ukawaji wa Vito</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Sarakli za Ukawaji wa Vito</h3>
             <div className="mt-2 space-y-2">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-8 bg-slate-200 rounded" />
+                <div key={i} className="h-8 bg-slate-200 dark:bg-slate-700 rounded" />
               ))}
             </div>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Vitu vya Usafirishaji ({inventory.length})</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Vitu vya Usafirishaji ({inventory.length})</h3>
             {inventory.length === 0 ? (
-              <p className="text-xs text-slate-500 mt-2">Hakuna vitu vya usafirishaji vilivyoregistidi.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Hakuna vitu vya usafirishaji vilivyoregistidi.</p>
             ) : (
               <ul className="mt-2 space-y-2">
                 {inventory.slice(0, 10).map((item) => (
-                  <li key={item.id} className="flex justify-between text-xs border-b border-slate-100 pb-1.5">
-                    <span className="font-medium text-slate-900">{item.name}</span>
-                    <span className="text-slate-500">{item.code} / {item.unit}</span>
+                  <li key={item.id} className="flex justify-between text-xs border-b border-slate-100 dark:border-slate-700 pb-1.5">
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{item.name}</span>
+                    <span className="text-slate-500 dark:text-slate-400">{item.code} / {item.unit}</span>
                   </li>
                 ))}
                 {inventory.length > 10 && (
-                  <li className="text-xs text-slate-500 italic">
+                  <li className="text-xs text-slate-500 dark:text-slate-400 italic">
                     ... na {inventory.length - 10} vinginezo.
                   </li>
                 )}
@@ -190,24 +190,24 @@ export default function InKindIntakePage() {
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Bei za Kufungua ({rates.length})</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Bei za Kufungua ({rates.length})</h3>
             {rates.length === 0 ? (
-              <p className="text-xs text-slate-500 mt-2">Hakuna bei za kufungua zilizorejestidi.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Hakuna bei za kufungua zilizorejestidi.</p>
             ) : (
               <ul className="mt-2 space-y-2">
                 {rates.slice(0, 10).map((rate) => (
-                  <li key={rate.id} className="flex justify-between text-xs border-b border-slate-100 pb-1.5">
+                  <li key={rate.id} className="flex justify-between text-xs border-b border-slate-100 dark:border-slate-700 pb-1.5">
                     <div>
-                      <span className="font-medium text-slate-900">{rate.commodity_name}</span>
-                      <span className="text-slate-500 ml-1">({rate.unit})</span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">{rate.commodity_name}</span>
+                      <span className="text-slate-500 dark:text-slate-400 ml-1">({rate.unit})</span>
                     </div>
-                    <span className="font-mono text-slate-800 font-semibold">
+                    <span className="font-mono text-slate-800 dark:text-slate-100 font-semibold">
                       {Number(rate.rate_per_unit).toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </span>
                   </li>
                 ))}
                 {rates.length > 10 && (
-                  <li className="text-xs text-slate-500 italic">
+                  <li className="text-xs text-slate-500 dark:text-slate-400 italic">
                     ... na {rates.length - 10} za kufungua nyinginezo.
                   </li>
                 )}
@@ -216,11 +216,11 @@ export default function InKindIntakePage() {
           </div>
 
           <div className="md:col-span-2">
-            <h3 className="text-sm font-semibold text-slate-900">Sarakli za Ukawaji wa Vito ({intakes.length})</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Sarakli za Ukawaji wa Vito ({intakes.length})</h3>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
+                  <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                     <th className="text-left py-1.5 pr-2">Nambari ya Sarakli</th>
                     <th className="text-left py-1.5 pr-2">Tarehe</th>
                     <th className="text-left py-1.5 pr-2">Hali</th>
@@ -231,26 +231,26 @@ export default function InKindIntakePage() {
                   {intakes.length === 0 ? (
                     <tr>
                       <td className="py-2" colSpan={4}>
-                        <span className="text-slate-500">Hakuna sarakli za ukawaji wa vito zilizojazwa.</span>
+                        <span className="text-slate-500 dark:text-slate-400">Hakuna sarakli za ukawaji wa vito zilizojazwa.</span>
                       </td>
                     </tr>
                   ) : (
                     intakes.map((row) => (
-                      <tr key={row.intake.id} className="border-b border-slate-100">
-                        <td className="py-1.5 pr-2 font-mono text-slate-800">{row.intake.intake_number}</td>
-                        <td className="py-1.5 pr-2 text-slate-700">{row.intake.intake_date}</td>
+                      <tr key={row.intake.id} className="border-b border-slate-100 dark:border-slate-700">
+                        <td className="py-1.5 pr-2 font-mono text-slate-800 dark:text-slate-100">{row.intake.intake_number}</td>
+                        <td className="py-1.5 pr-2 text-slate-700 dark:text-slate-200">{row.intake.intake_date}</td>
                         <td className="py-1.5 pr-2">
                           <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                             row.intake.status === 'VERIFIED'
-                              ? 'bg-emerald-50 text-emerald-800'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
                               : row.intake.status === 'PENDING'
-                              ? 'bg-amber-50 text-amber-800'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                           }`}>
                             {row.intake.status}
                           </span>
                         </td>
-                        <td className="py-1.5 pr-2 text-right font-mono text-slate-900 font-semibold" style={{ width: 120 }}>
+                        <td className="py-1.5 pr-2 text-right font-mono text-slate-900 dark:text-slate-100 font-semibold" style={{ width: 120 }}>
                           {Math.round(row.total_cash_equivalent).toLocaleString('en-KE')}
                         </td>
                       </tr>
@@ -260,7 +260,7 @@ export default function InKindIntakePage() {
               </table>
             </div>
             {intakes.length > 0 && (
-              <p className="text-xs text-slate-500 mt-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
                 {intakes.length} saraki {intakes.length === 1 ? 'ililojaza' : 'zilizojaza'} vito.
               </p>
             )}

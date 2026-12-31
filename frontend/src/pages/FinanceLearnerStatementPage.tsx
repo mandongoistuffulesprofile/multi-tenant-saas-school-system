@@ -126,25 +126,25 @@ export default function FinanceLearnerStatementPage() {
             <div className="card p-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Learner</p>
-                  <p className="font-semibold text-lg text-slate-900 mt-0.5">{statement.learner_name}</p>
+                  <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Learner</p>
+                  <p className="font-semibold text-lg text-slate-900 dark:text-slate-100 mt-0.5">{statement.learner_name}</p>
                   {statement.grade_label && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {statement.grade_label} {statement.stream_name || ""}
                     </p>
                   )}
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Admission No.</p>
-                  <p className="font-mono font-semibold text-slate-900 mt-0.5">
+                  <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Admission No.</p>
+                  <p className="font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                     {statement.admission_number || "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Net Balance Due</p>
+                  <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Net Balance Due</p>
                   <p
                     className={`font-bold text-2xl tabular-nums mt-0.5 ${
-                      Number(statement.total_outstanding || 0) > 0 ? "text-red-700" : "text-emerald-700"
+                      Number(statement.total_outstanding || 0) > 0 ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"
                     }`}
                   >
                     {formatAmount(statement.total_outstanding)}
@@ -154,7 +154,7 @@ export default function FinanceLearnerStatementPage() {
             </div>
 
             <Card padded={false} className="print:border-slate-300 print:shadow-none">
-              <div className="px-5 py-3.5 border-b border-slate-200">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
                 <h2 className="text-heading">Invoices</h2>
               </div>
               {statement.invoices && statement.invoices.length > 0 ? (
@@ -200,12 +200,12 @@ export default function FinanceLearnerStatementPage() {
                   ]}
                 />
               ) : (
-                <p className="px-5 py-6 text-sm text-slate-500">No invoices billed for this learner yet.</p>
+                <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">No invoices billed for this learner yet.</p>
               )}
             </Card>
 
             <Card padded={false} className="print:border-slate-300 print:shadow-none">
-              <div className="px-5 py-3.5 border-b border-slate-200">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
                 <h2 className="text-heading">Payments received</h2>
               </div>
               {statement.payments && statement.payments.length > 0 ? (
@@ -240,12 +240,12 @@ export default function FinanceLearnerStatementPage() {
                   ]}
                 />
               ) : (
-                <p className="px-5 py-6 text-sm text-slate-500">No payments recorded yet.</p>
+                <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">No payments recorded yet.</p>
               )}
             </Card>
 
             <Card padded={false} className="print:border-slate-300 print:shadow-none">
-              <div className="px-5 py-3.5 border-b border-slate-200">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
                 <h2 className="text-heading">Credit notes &amp; adjustments</h2>
               </div>
               {statement.adjustments && statement.adjustments.length > 0 ? (
@@ -269,7 +269,7 @@ export default function FinanceLearnerStatementPage() {
                   ]}
                 />
               ) : (
-                <p className="px-5 py-6 text-sm text-slate-500">No waivers or adjustments recorded.</p>
+                <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">No waivers or adjustments recorded.</p>
               )}
             </Card>
           </div>

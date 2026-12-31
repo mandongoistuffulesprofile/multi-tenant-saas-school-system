@@ -23,6 +23,9 @@ export interface QueuedOp {
   created_at: string;
   retries: number;
   last_attempt?: string | null;
+  next_attempt_at?: string | null;
+  dead_letter?: boolean;
+  last_error?: string | null;
 }
 
 type StoreName = "assessment_results" | "attendance_marks" | "sync_queue" | "reference_cache";
@@ -126,12 +129,53 @@ export async function attachOfflineTenant(tenantId: string): Promise<void> {
 
 export async function detachOfflineTenant(): Promise<void> {
   if (!attachedTenantId) return;
+  // Never delete unsynced work on logout or session expiry. Keep the outbox
+  // and pending records under the tenant database; only clear readable PII
+  // caches so the next person on a shared staffroom PC cannot read them.
   try {
-    await clearOfflineData(attachedTenantId);
+    await clearReadableOfflineCaches(attachedTenantId);
   } catch {
-    /* best-effort: a shared PC still needs the current tenant gone */
+    /* best-effort: a shared PC still needs readable caches gone */
   }
   attachedTenantId = null;
+}
+
+/** Clear readable caches (reference data + localStorage collection copies) while
+ * keeping the outbox and pending records intact. */
+export async function clearReadableOfflineCaches(tenantId: string): Promise<void> {
+  if (!tenantId) return;
+  try {
+    await clearStore(tenantId, "reference_cache");
+  } catch {
+    /* IndexedDB unavailable */
+  }
+  try {
+    if (typeof localStorage === "undefined") return;
+    const prefix = `skulapp_cache_${tenantId}_`;
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) keys.push(key);
+    }
+    keys.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Explicit "Remove offline data from this device" action (shared-PC option).
+ * Purges queued work and cached records for the tenant. */
+export async function purgeOfflineTenantData(tenantId?: string | null): Promise<void> {
+  const target = tenantId || attachedTenantId || (await getOfflineTenantIdFromStorage());
+  if (!target) return;
+  try {
+    await clearOfflineData(target);
+  } catch {
+    /* ignore */
+  }
+  await clearReadableOfflineCaches(target);
+  await forgetOfflineTenantStorage();
+  if (attachedTenantId === target) attachedTenantId = null;
 }
 
 export function currentOfflineTenantId(): string | null {
@@ -261,14 +305,9 @@ export async function clearOfflineData(tenantId: string): Promise<void> {
 const QUEUE_STORE = "sync_queue";
 
 async function enqueueOp(tenantId: string, op: Omit<QueuedOp, "id" | "created_at" | "retries">): Promise<void> {
-  const intentKey =
-    (op as any)?.idempotency_key ??
-    (() => {
-      const p = op.payload as any;
-      if (p?.id != null) return String(p.id);
-      if (p?.entity_id != null) return String(p.entity_id);
-      return crypto.randomUUID();
-    })();
+  // One random key per user intent. Content-derived keys swallowed legitimate
+  // identical operations (for example two equal cash payments) for 24 hours.
+  const intentKey = (op as any)?.idempotency_key || crypto.randomUUID();
 
   await tx(tenantId, QUEUE_STORE, "readwrite", (os) =>
     os.add({ ...op, id: crypto.randomUUID(), idempotency_key: intentKey, created_at: new Date().toISOString(), retries: 0 })
@@ -284,7 +323,11 @@ export async function removeFromQueue(tenantId: string, id: ID): Promise<void> {
   await deleteRecord(tenantId, QUEUE_STORE, id);
 }
 
-export async function bumpRetry(tenantId: string, id: ID): Promise<void> {
+export async function bumpRetry(
+  tenantId: string,
+  id: ID,
+  opts?: { error?: string; nextAttemptAt?: string | null },
+): Promise<void> {
   const database = await ensureTenantDB(tenantId);
   await new Promise((resolve, reject) => {
     const t = database.transaction([QUEUE_STORE], "readwrite");
@@ -295,12 +338,124 @@ export async function bumpRetry(tenantId: string, id: ID): Promise<void> {
       if (!op) { resolve(undefined); return; }
       op.retries += 1;
       op.last_attempt = new Date().toISOString();
+      if (opts?.nextAttemptAt !== undefined) op.next_attempt_at = opts.nextAttemptAt;
+      if (opts?.error !== undefined) op.last_error = opts.error;
       os.put(op);
       t.oncomplete = () => resolve(undefined);
       t.onerror = () => reject(t.error);
     };
     req.onerror = () => reject(req.error);
   });
+}
+
+/** Move an operation to the dead-letter state (non-retryable server error). */
+export async function markDeadLetter(tenantId: string, id: ID, error: string): Promise<void> {
+  const database = await ensureTenantDB(tenantId);
+  await new Promise((resolve, reject) => {
+    const t = database.transaction([QUEUE_STORE], "readwrite");
+    const os = t.objectStore(QUEUE_STORE);
+    const req = os.get(id);
+    req.onsuccess = () => {
+      const op = req.result as QueuedOp | undefined;
+      if (!op) { resolve(undefined); return; }
+      op.dead_letter = true;
+      op.last_error = error.slice(0, 500);
+      op.last_attempt = new Date().toISOString();
+      op.next_attempt_at = null;
+      os.put(op);
+      t.oncomplete = () => resolve(undefined);
+      t.onerror = () => reject(t.error);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Reset retry/backoff state so the user can retry a dead-letter or backed-off op. */
+export async function resetOpRetry(tenantId: string, id: ID): Promise<void> {
+  const database = await ensureTenantDB(tenantId);
+  await new Promise((resolve, reject) => {
+    const t = database.transaction([QUEUE_STORE], "readwrite");
+    const os = t.objectStore(QUEUE_STORE);
+    const req = os.get(id);
+    req.onsuccess = () => {
+      const op = req.result as QueuedOp | undefined;
+      if (!op) { resolve(undefined); return; }
+      op.retries = 0;
+      op.dead_letter = false;
+      op.last_error = null;
+      op.next_attempt_at = null;
+      os.put(op);
+      t.oncomplete = () => resolve(undefined);
+      t.onerror = () => reject(t.error);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Store the authoritative version returned by a push so the next edit sends
+ * the right base version. */
+export async function applyServerVersion(
+  tenantId: string,
+  endpoint: string,
+  clientUUID: string,
+  version: number,
+): Promise<void> {
+  if (!version || !clientUUID) return;
+  const store: StoreName | null =
+    endpoint === "/assessment/results" ? "assessment_results" : endpoint === "/attendance/marks" ? "attendance_marks" : null;
+  if (!store) return;
+  const rows = await getAll<StoredRecord<any>>(tenantId, store);
+  const match = rows.find((r) => String(r.payload?.client_uuid ?? r.id) === clientUUID || r.id === clientUUID);
+  if (!match) return;
+  await putRecord(tenantId, store, {
+    ...match,
+    state: "synced",
+    updated_at: new Date().toISOString(),
+    payload: { ...match.payload, version },
+  });
+}
+
+export interface PullChange {
+  entity_type: string;
+  entity_id: string;
+  client_uuid?: string;
+  version?: number;
+  deleted?: boolean;
+  values?: Record<string, unknown>;
+  changed_at?: string;
+}
+
+/** Apply changes from GET /sync/pull to the local record stores. Pending
+ * outbox operations are not touched; the next push resolves them. */
+export async function applyServerChanges(tenantId: string, changes: PullChange[]): Promise<void> {
+  if (!tenantId || !Array.isArray(changes) || changes.length === 0) return;
+  for (const ch of changes) {
+    const type = String(ch.entity_type || "").toUpperCase();
+    const store: StoreName | null =
+      type === "ASSESSMENT_RESULT" ? "assessment_results" : type === "ATTENDANCE_MARK" ? "attendance_marks" : null;
+    if (!store) continue;
+    const localId = String(ch.client_uuid || ch.entity_id);
+    const values = ch.values || {};
+    const payload = {
+      ...values,
+      id: localId,
+      client_uuid: localId,
+      entity_id: ch.entity_id,
+      version: ch.version ?? Number(values.version ?? 1),
+    };
+    if (ch.deleted) {
+      await deleteRecord(tenantId, store, localId).catch(() => undefined);
+      if (localId !== ch.entity_id) await deleteRecord(tenantId, store, ch.entity_id).catch(() => undefined);
+      continue;
+    }
+    await putRecord(tenantId, store, {
+      id: localId,
+      payload,
+      state: "synced",
+      updated_at: ch.changed_at || new Date().toISOString(),
+      device_id: (values.device_id as string | undefined) ?? null,
+    });
+  }
 }
 
 /* ============ Read-only collection cache ============ */

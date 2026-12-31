@@ -17,14 +17,14 @@ export default function HelpTip({ text }: { text: string }) {
         type="button"
         aria-label="More information"
         aria-describedby={id}
-        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-400 transition hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
+        className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-slate-600 dark:text-slate-400 transition hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/30"
       >
         <Info className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-60 -translate-x-1/2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-normal leading-5 text-slate-100 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+        className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-60 -translate-x-1/2 rounded-lg border border-slate-700 dark:border-slate-600 bg-slate-900 dark:bg-slate-950 px-3 py-2 text-xs font-normal leading-5 text-slate-100 dark:text-slate-50 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
       >
         {text}
       </span>

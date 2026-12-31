@@ -75,15 +75,15 @@ export default function MyClassesPage() {
             {classLearners.map((l) => (
               <div
                 key={l.learner_id}
-                className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200"
+                className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
               >
                 <div className="w-11 h-11 rounded-full bg-brand-800/10 text-brand-800 flex items-center justify-center text-xs font-bold">
                   {initialsOf(l.first_name, l.last_name)}
                 </div>
-                <span className="text-xs font-semibold text-slate-900 truncate w-full text-center">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate w-full text-center">
                   {l.first_name} {l.last_name}
                 </span>
-                <span className="text-xs font-mono text-slate-600">{l.admission_number}</span>
+                <span className="text-xs font-mono text-slate-600 dark:text-slate-300">{l.admission_number}</span>
               </div>
             ))}
           </div>

@@ -63,17 +63,17 @@ export default function OnboardingTour() {
   };
 
   return (
-    <aside aria-label="Guided setup tour" className="fixed bottom-6 right-6 z-50 max-w-sm rounded-2xl border border-brand-200 bg-white p-5 shadow-2xl">
+    <aside aria-label="Guided setup tour" className="fixed bottom-6 right-6 z-50 max-w-sm rounded-2xl border border-brand-200 bg-white dark:bg-slate-800 p-5 shadow-2xl">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-semibold text-brand-800">
           Setup Guide ({step}/{steps.length})
         </span>
-        <button type="button" onClick={handleSkip} className="text-xs text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={handleSkip} className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-600">
           Skip tour
         </button>
       </div>
-      <h3 className="text-base font-bold text-slate-900 mb-1">{current.title}</h3>
-      <p className="text-xs text-slate-600 mb-4 leading-relaxed">{current.desc}</p>
+      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">{current.title}</h3>
+      <p className="text-xs text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">{current.desc}</p>
       <div className="flex justify-end gap-2">
         {step > 1 && (
           <Button size="sm" variant="secondary" onClick={() => setStep(step - 1)}>

@@ -110,7 +110,7 @@ export default function KitchenBurnDownPage() {
       </div>
 
       {report && report.alerts > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-900 dark:text-amber-300">
           {report.alerts} item{report.alerts === 1 ? "" : "s"} need reordering: stock will not last {alertDays} days at
           the current rate, or is already at the reorder level.
         </div>
@@ -118,12 +118,12 @@ export default function KitchenBurnDownPage() {
 
       <Card>
         {items.length === 0 ? (
-          <p className="text-sm text-slate-500">No food items yet. Add them in the store before tracking the burn-down.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">No food items yet. Add them in the store before tracking the burn-down.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr className="border-b border-slate-200 dark:border-slate-700 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Item</th>
                   <th className="py-2 pr-3">On hand</th>
                   <th className="py-2 pr-3">Issued ({report?.window_days}d)</th>
@@ -134,12 +134,12 @@ export default function KitchenBurnDownPage() {
               </thead>
               <tbody>
                 {items.map((item) => (
-                  <tr key={item.inventory_item_id} className="border-b border-slate-100 align-top">
+                  <tr key={item.inventory_item_id} className="border-b border-slate-100 dark:border-slate-700 align-top">
                     <td className="py-3 pr-3">
                       <p className="font-medium">
-                        {item.name} <span className="text-slate-400">({item.code})</span>
+                        {item.name} <span className="text-slate-600 dark:text-slate-400">({item.code})</span>
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {item.calculation.average_daily}
                         {item.by_meal_type.length > 0 && (
                           <>
@@ -161,16 +161,16 @@ export default function KitchenBurnDownPage() {
                       {qty(item.average_daily_qty)} {item.unit}
                     </td>
                     <td className="py-3 pr-3">
-                      <p className={`financial-data ${item.alert ? "font-semibold text-red-600" : ""}`}>
+                      <p className={`financial-data ${item.alert ? "font-semibold text-red-600 dark:text-red-300" : ""}`}>
                         {item.runway_days === null ? "—" : `${item.runway_days.toFixed(1)} days`}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">{item.calculation.runway}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.calculation.runway}</p>
                     </td>
                     <td className="py-3 pr-3">
                       {item.alert ? <Badge variant="danger">Reorder</Badge> : <Badge variant="success">Covered</Badge>}
-                      <p className="mt-1 text-xs text-slate-500">{item.reason}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.reason}</p>
                       {item.reorder_level > 0 && (
-                        <p className="mt-1 text-xs text-slate-400">
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                           Reorder level: {qty(item.reorder_level)} {item.unit}
                         </p>
                       )}

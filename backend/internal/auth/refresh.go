@@ -73,7 +73,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 		}
 	}
 	if req.RefreshToken == "" {
-		if cookie, err := c.Cookie(RefreshCookie); err == nil {
+		if cookie, err := ReadSessionCookie(c, RefreshCookie); err == nil {
 			req.RefreshToken = cookie
 		}
 	}
@@ -115,15 +115,27 @@ func (h *Handler) Refresh(c *gin.Context) {
 	}
 	platformHost := hostCode == "" && isPlatformHost(host)
 
-	// Check refresh token in DB (not revoked, not expired, matches user)
+	if claims.TenantID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": "INVALID_TOKEN", "message": "Refresh token is not tenant-scoped"})
+		return
+	}
+
+	// Check refresh token in DB. A token revoked within the grace window may
+	// still be re-presented (the response to rotation was lost, or another tab
+	// raced the refresh); after that, reuse is treated as theft and the whole
+	// token family is revoked.
+	const refreshGraceWindow = 30 * time.Second
 	var tokenHash string
 	var expiresAt time.Time
 	var revokedAt sql.NullTime
+	var createdAt, lastUsedAt time.Time
+	var familyID string
 	err = h.database.QueryRow(
-		`SELECT token_hash, expires_at, revoked_at FROM refresh_tokens
-		 WHERE user_id = $1 AND token_hash = $2 AND revoked_at IS NULL`,
+		`SELECT token_hash, expires_at, revoked_at,
+		        COALESCE(created_at, CURRENT_TIMESTAMP), COALESCE(last_used_at, CURRENT_TIMESTAMP), family_id
+		 FROM refresh_tokens WHERE user_id = $1 AND token_hash = $2`,
 		claims.UserID, hashToken(req.RefreshToken),
-	).Scan(&tokenHash, &expiresAt, &revokedAt)
+	).Scan(&tokenHash, &expiresAt, &revokedAt, &createdAt, &lastUsedAt, &familyID)
 
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -138,18 +150,31 @@ func (h *Handler) Refresh(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"code": "TOKEN_EXPIRED", "message": "Refresh token has expired"})
 		return
 	}
-
-	// Rotate: revoke old token, issue new pair
-	if _, err := h.database.Exec(
-		`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND token_hash = $2`,
-		claims.UserID, tokenHash,
-	); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to rotate refresh token"})
+	if revokedAt.Valid && time.Since(revokedAt.Time) > refreshGraceWindow {
+		_, _ = h.database.Exec(
+			`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE family_id = $1 AND revoked_at IS NULL`,
+			familyID,
+		)
+		c.JSON(http.StatusUnauthorized, gin.H{"code": "INVALID_TOKEN", "message": "Refresh token reuse detected"})
+		return
+	}
+	if h.idleTTL > 0 && time.Since(lastUsedAt) > h.idleTTL {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": "TOKEN_EXPIRED", "message": "Session expired after inactivity. Sign in again."})
+		return
+	}
+	if h.absoluteTTL > 0 && time.Since(createdAt) > h.absoluteTTL {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": "TOKEN_EXPIRED", "message": "Session lifetime reached. Sign in again."})
 		return
 	}
 
-	if claims.TenantID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": "INVALID_TOKEN", "message": "Refresh token is not tenant-scoped"})
+	// Rotate: revoke old token (once), touch its last-used time, issue new pair
+	// in the same family.
+	if _, err := h.database.Exec(
+		`UPDATE refresh_tokens SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP), last_used_at = CURRENT_TIMESTAMP
+		 WHERE user_id = $1 AND token_hash = $2`,
+		claims.UserID, tokenHash,
+	); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to rotate refresh token"})
 		return
 	}
 
@@ -194,7 +219,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "TOKEN_ERROR", "message": "Failed to generate tokens"})
 		return
 	}
-	if err := h.persistRefreshToken(claims.UserID, tokenPair.RefreshToken); err != nil {
+	if err := h.persistRefreshTokenInFamily(claims.UserID, tokenPair.RefreshToken, familyID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "Failed to store refresh token"})
 		return
 	}
@@ -204,10 +229,22 @@ func (h *Handler) Refresh(c *gin.Context) {
 }
 
 func (h *Handler) persistRefreshToken(userID, token string) error {
+	return h.persistRefreshTokenInFamily(userID, token, "")
+}
+
+func (h *Handler) persistRefreshTokenInFamily(userID, token, familyID string) error {
+	if familyID == "" {
+		_, err := h.database.Exec(
+			`INSERT INTO refresh_tokens (user_id, token_hash, expires_at, revoked_at, last_used_at)
+			 VALUES ($1, $2, $3, NULL, CURRENT_TIMESTAMP)`,
+			userID, hashToken(token), time.Now().Add(h.jwt.RefreshTTL()),
+		)
+		return err
+	}
 	_, err := h.database.Exec(
-		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at, revoked_at)
-		 VALUES ($1, $2, $3, NULL)`,
-		userID, hashToken(token), time.Now().Add(h.jwt.RefreshTTL()),
+		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at, revoked_at, family_id, last_used_at)
+		 VALUES ($1, $2, $3, NULL, $4, CURRENT_TIMESTAMP)`,
+		userID, hashToken(token), time.Now().Add(h.jwt.RefreshTTL()), familyID,
 	)
 	return err
 }
@@ -742,23 +779,40 @@ func (h *Handler) InviteAccept(c *gin.Context) {
 func (h *Handler) Logout(c *gin.Context) {
 	type LogoutRequest struct {
 		RefreshToken string `json:"refresh_token"`
+		// AllDevices is an explicit sign-out everywhere action. The default
+		// sign-out only ends the session that presented the token, so logging
+		// out of a shared staffroom PC does not kill the teacher's phone.
+		AllDevices bool `json:"all_devices"`
 	}
 	var req LogoutRequest
 	_ = c.ShouldBindJSON(&req)
 
-	userID := c.GetString("user_id")
-	if req.RefreshToken != "" {
-		_, _ = h.database.Exec(
-			`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND token_hash = $2`,
-			userID, hashToken(req.RefreshToken),
-		)
+	token := req.RefreshToken
+	if token == "" {
+		if cookie, err := ReadSessionCookie(c, RefreshCookie); err == nil {
+			token = cookie
+		}
 	}
 
-	// Also revoke all refresh tokens for user on full logout
-	_, _ = h.database.Exec(
-		`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL`,
-		userID,
-	)
+	userID := c.GetString("user_id")
+	if userID == "" && token != "" {
+		if claims, err := h.jwt.ValidateToken(token, TokenTypeRefresh); err == nil && claims != nil {
+			userID = claims.UserID
+		}
+	}
+	if userID != "" {
+		if req.AllDevices {
+			_, _ = h.database.Exec(
+				`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL`,
+				userID,
+			)
+		} else if token != "" {
+			_, _ = h.database.Exec(
+				`UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND token_hash = $2`,
+				userID, hashToken(token),
+			)
+		}
+	}
 
 	clearSessionCookies(c)
 	c.JSON(http.StatusOK, gin.H{"code": "LOGGED_OUT", "message": "Logged out successfully"})

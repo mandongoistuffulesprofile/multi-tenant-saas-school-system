@@ -48,6 +48,7 @@ PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -p "$TEST_PORT" \
 
 ADMIN_URL="postgres://postgres:${POSTGRES_PASSWORD}@127.0.0.1:${TEST_PORT}/${DB_NAME}?sslmode=disable"
 TEST_URL="postgres://${APP_ROLE}:${POSTGRES_PASSWORD}@127.0.0.1:${TEST_PORT}/${DB_NAME}?sslmode=disable"
+APP_URL="$TEST_URL"
 
 echo "==> 2. Applying every root migration as the database owner"
 (
@@ -71,7 +72,7 @@ SQL
 echo "==> 4. Running DB-dependent Go tests as ${APP_ROLE}"
 (
     cd "$ROOT_DIR/backend"
-    TEST_DATABASE_URL="$TEST_URL" go test ./...
+    TEST_DATABASE_URL="$TEST_URL" TEST_APP_DATABASE_URL="$TEST_URL" go test ./...
 )
 
 echo "==> 5. Checking tenant isolation as ${APP_ROLE}"

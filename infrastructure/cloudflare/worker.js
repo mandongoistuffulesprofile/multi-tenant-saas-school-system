@@ -41,6 +41,30 @@ export default {
       API_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) ||
       API_EXACT.has(url.pathname);
 
+    // Browsers fetch the manifest link before the SPA can rewrite it. On a
+    // school or admin subdomain, ask the API for that host's branded manifest
+    // and fall back to the static Termly manifest when the host has none.
+    const isSubdomain = host.endsWith(".termly.co.ke");
+    if (!isApi && isSubdomain && url.pathname === "/manifest.webmanifest") {
+      try {
+        const manifestURL = new URL("/api/v1/auth/school-host/manifest", API_ORIGIN);
+        const manifestHeaders = new Headers();
+        manifestHeaders.set("X-Forwarded-Host", url.host);
+        manifestHeaders.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
+        const manifestResponse = await fetch(manifestURL.toString(), { headers: manifestHeaders });
+        if (manifestResponse.ok) {
+          const responseHeaders = new Headers(manifestResponse.headers);
+          responseHeaders.set("Cache-Control", "public, max-age=300");
+          return new Response(manifestResponse.body, {
+            status: 200,
+            headers: responseHeaders,
+          });
+        }
+      } catch (err) {
+        // Fall through to the static Termly manifest below.
+      }
+    }
+
     const origin = isApi ? API_ORIGIN : PAGES_ORIGIN;
     const target = new URL(url.pathname + url.search, origin);
 

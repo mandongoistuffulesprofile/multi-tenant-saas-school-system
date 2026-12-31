@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "../lib/authStore";
 import { api } from "../lib/api";
+import { warnIfPendingOnLogout } from "../lib/sync";
+import { purgeOfflineTenantData } from "../lib/offline";
+import { onInstallPromptReady, requestInstall } from "../lib/installPrompt";
 import Button from "../components/atoms/Button";
 import Badge from "../components/atoms/Badge";
 import Input from "../components/atoms/Input";
@@ -22,6 +25,7 @@ export default function ProfilePage() {
     () => localStorage.getItem("app_lang") || localStorage.getItem("locale") || i18n.language || "en",
   );
   const [loading, setLoading] = useState(false);
+  const [installReady, setInstallReady] = useState(false);
   const { tenantId, roles, userId, clearAuth } = useAuthStore();
   const [schoolName, setSchoolName] = useState<string>("");
 
@@ -142,7 +146,26 @@ export default function ProfilePage() {
     }
   };
 
+  useEffect(() => {
+    const unsubscribe = onInstallPromptReady((event) => setInstallReady(Boolean(event)));
+    return unsubscribe;
+  }, []);
+
+  const handleInstall = async () => {
+    const accepted = await requestInstall();
+    toast(accepted ? "Termly installed." : "Use your browser menu to install, or Share then Add to Home Screen on iPhone or iPad.", {
+      type: accepted ? "success" : "info",
+    });
+  };
+
+  const handleRemoveOffline = async () => {
+    if (!window.confirm("Remove all offline changes and saved records from this device? Unsaved queued changes will be lost.")) return;
+    await purgeOfflineTenantData(tenantId);
+    toast("Offline data removed from this device", { type: "success" });
+  };
+
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     setLoading(true);
     try {
       await api.post("/auth/logout");
@@ -180,23 +203,23 @@ export default function ProfilePage() {
             </select>
           </FormField>
 
-          <div className="pt-4 border-t border-slate-200 space-y-2 text-sm">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-2 text-sm">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Active Workspace
             </h2>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-slate-600">School</span>
-              <span className="font-medium text-slate-900">
+              <span className="text-slate-600 dark:text-slate-300">School</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">
                 {schoolName || (tenantId ? `Workspace ${tenantId.slice(0, 8)}…` : "Platform Console")}
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-slate-600">Assigned Roles</span>
-              <span className="font-medium text-slate-900">{roles.join(", ") || "—"}</span>
+              <span className="text-slate-600 dark:text-slate-300">Assigned Roles</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100">{roles.join(", ") || "—"}</span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-slate-600">Account ID</span>
-              <span className="font-mono text-xs text-slate-500">{userId || "—"}</span>
+              <span className="text-slate-600 dark:text-slate-300">Account ID</span>
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{userId || "—"}</span>
             </div>
           </div>
 
@@ -211,11 +234,38 @@ export default function ProfilePage() {
         </form>
       </div>
 
+            <div className="card p-6 space-y-4" data-section="install">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Install app</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+            Install Termly on this device to open it from your home screen and keep working offline.
+          </p>
+        </div>
+        {installReady ? (
+          <Button type="button" variant="secondary" onClick={() => void handleInstall()}>
+            Install Termly
+          </Button>
+        ) : (
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Open the browser menu and choose &quot;Install app&quot; or &quot;Add to Home screen&quot;. On iPhone or iPad, tap Share, then Add to Home Screen.
+          </p>
+        )}
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-2">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Offline data on this device</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Shared computer? Remove queued changes and saved records after you finish work on this device.
+          </p>
+          <Button type="button" variant="secondary" onClick={() => void handleRemoveOffline()}>
+            Remove offline data from this device
+          </Button>
+        </div>
+      </div>
+
       <div className="card p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Account Recovery Questions</h2>
-            <p className="text-sm text-slate-600 mt-1">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Account Recovery Questions</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
               Answer three memorable questions so you can reset a forgotten password even when SMS is delayed.
             </p>
           </div>
@@ -275,12 +325,12 @@ export default function ProfilePage() {
           </FormField>
 
           {recoveryError && (
-            <p className="text-sm text-red-700" role="alert">
+            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
               {recoveryError}
             </p>
           )}
           {recoveryMessage && (
-            <p className="text-sm text-emerald-700" role="status">
+            <p className="text-sm text-emerald-700 dark:text-emerald-300" role="status">
               {recoveryMessage}
             </p>
           )}

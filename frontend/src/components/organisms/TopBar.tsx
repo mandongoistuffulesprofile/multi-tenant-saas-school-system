@@ -15,7 +15,7 @@ interface TopBarProps {
 export default function TopBar({ left, center, right, banner, className = "" }: TopBarProps) {
   return (
     <header
-      className={`sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 print:hidden ${className}`}
+      className={`sticky top-0 z-40 border-b border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 print:hidden ${className}`}
     >
       {banner}
       <div className="flex h-14 items-center justify-between gap-4 px-4 md:px-6">

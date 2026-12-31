@@ -79,7 +79,7 @@ export function MorningBriefing({
             Live totals from invoices and M-Pesa receipts. Nothing here is estimated.
           </p>
         </div>
-        <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-caption financial-data text-slate-700">
+        <span className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 text-caption financial-data text-slate-700 dark:text-slate-200">
           {formatKES(billed)} billed
         </span>
       </div>
@@ -88,7 +88,7 @@ export function MorningBriefing({
         <div className="flex items-start gap-3">
           <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-brand-800" aria-hidden="true" />
           <div>
-            <p className="text-body font-semibold text-slate-900">
+            <p className="text-body font-semibold text-slate-900 dark:text-slate-100">
               <span className="financial-data">{formatKES(Number(collected))}</span> collected
             </p>
             <p className="text-caption text-muted">
@@ -99,11 +99,11 @@ export function MorningBriefing({
 
         <div className="flex items-start gap-3">
           <TriangleAlert
-            className={`mt-0.5 h-4 w-4 shrink-0 ${hasArrears ? "text-warning" : "text-slate-500"}`}
+            className={`mt-0.5 h-4 w-4 shrink-0 ${hasArrears ? "text-warning-700" : "text-slate-500 dark:text-slate-400"}`}
             aria-hidden="true"
           />
           <div>
-            <p className="text-body font-semibold text-slate-900">
+            <p className="text-body font-semibold text-slate-900 dark:text-slate-100">
               {hasArrears ? (
                 <>
                   <span className="financial-data">{formatKES(Number(outstanding))}</span> outstanding
@@ -126,11 +126,11 @@ export function MorningBriefing({
 
         <div className="flex items-start gap-3">
           <Smartphone
-            className={`mt-0.5 h-4 w-4 shrink-0 ${unmatchedCount > 0 ? "text-warning" : "text-slate-500"}`}
+            className={`mt-0.5 h-4 w-4 shrink-0 ${unmatchedCount > 0 ? "text-warning-700" : "text-slate-500 dark:text-slate-400"}`}
             aria-hidden="true"
           />
           <div>
-            <p className="text-body font-semibold text-slate-900">
+            <p className="text-body font-semibold text-slate-900 dark:text-slate-100">
               {unmatchedCount > 0
                 ? `${unmatchedCount} receipt${unmatchedCount === 1 ? "" : "s"} to match`
                 : "No unmatched receipts"}
@@ -144,7 +144,7 @@ export function MorningBriefing({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 pt-3">
+      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
         {unmatchedCount > 0 && (
           <Link
             to="/finance/reconciliation"

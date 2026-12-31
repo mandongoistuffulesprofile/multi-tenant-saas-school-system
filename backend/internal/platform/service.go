@@ -32,6 +32,19 @@ type Service struct {
 
 	billingContactEmail string
 	billingContactPhone string
+	statusInvalidator   func(tenantID string)
+}
+
+// SetStatusInvalidator lets the platform service clear the tenant status cache
+// after a status change, so a pause takes effect on the next request.
+func (s *Service) SetStatusInvalidator(fn func(tenantID string)) {
+	s.statusInvalidator = fn
+}
+
+func (s *Service) invalidateTenantStatus(tenantID string) {
+	if s.statusInvalidator != nil {
+		s.statusInvalidator(tenantID)
+	}
 }
 
 // SetBillingContact records the renewal contact shown to schools and included
@@ -85,20 +98,20 @@ func (h *Handler) qctx(ctx context.Context) queryer {
 
 // Plan
 type Plan struct {
-	PlanID       string  `json:"plan_id"`
-	PlanCode     string  `json:"plan_code"`
-	Name         string  `json:"name"`
-	Description  string  `json:"description,omitempty"`
+	PlanID       string        `json:"plan_id"`
+	PlanCode     string        `json:"plan_code"`
+	Name         string        `json:"name"`
+	Description  string        `json:"description,omitempty"`
 	PriceTermly  money.Decimal `json:"price_termly"`
 	PriceMonthly money.Decimal `json:"price_monthly"`
 	PriceYearly  money.Decimal `json:"price_yearly"`
-	Currency     string  `json:"currency"`
-	MaxLearners  int     `json:"max_learners"`
-	MaxStaff     int     `json:"max_staff"`
-	Features     string  `json:"features"`
-	IsActive     bool    `json:"is_active"`
-	CreatedAt    string  `json:"created_at"`
-	UpdatedAt    string  `json:"updated_at"`
+	Currency     string        `json:"currency"`
+	MaxLearners  int           `json:"max_learners"`
+	MaxStaff     int           `json:"max_staff"`
+	Features     string        `json:"features"`
+	IsActive     bool          `json:"is_active"`
+	CreatedAt    string        `json:"created_at"`
+	UpdatedAt    string        `json:"updated_at"`
 }
 
 func (h *Handler) ListPlans(c *gin.Context) {
@@ -178,18 +191,18 @@ func (h *Handler) ListSubscriptions(c *gin.Context) {
 
 // PlatformInvoice
 type PlatformInvoice struct {
-	InvoiceID     string  `json:"invoice_id"`
-	TenantID      string  `json:"tenant_id"`
+	InvoiceID     string        `json:"invoice_id"`
+	TenantID      string        `json:"tenant_id"`
 	InvoiceNumber string        `json:"invoice_number"`
 	Amount        money.Decimal `json:"amount"`
-	Currency      string  `json:"currency"`
-	Status        string  `json:"status"`
-	IssueDate     string  `json:"issue_date,omitempty"`
-	DueDate       string  `json:"due_date,omitempty"`
-	PaidAt        string  `json:"paid_at,omitempty"`
-	CreatedBy     string  `json:"created_by,omitempty"`
-	CreatedAt     string  `json:"created_at"`
-	UpdatedAt     string  `json:"updated_at"`
+	Currency      string        `json:"currency"`
+	Status        string        `json:"status"`
+	IssueDate     string        `json:"issue_date,omitempty"`
+	DueDate       string        `json:"due_date,omitempty"`
+	PaidAt        string        `json:"paid_at,omitempty"`
+	CreatedBy     string        `json:"created_by,omitempty"`
+	CreatedAt     string        `json:"created_at"`
+	UpdatedAt     string        `json:"updated_at"`
 }
 
 // Platform invoices belong to every tenant; the platform desk lists them all.

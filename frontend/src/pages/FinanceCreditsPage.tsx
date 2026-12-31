@@ -148,20 +148,20 @@ export default function FinanceCreditsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
-            <p className="text-xs uppercase tracking-wide text-amber-800">Available to use or refund</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-amber-900">KES {formatMoney(totalAvailable)}</p>
-            <p className="text-xs text-amber-800/80">Unapplied credit, minus money reserved by refund requests</p>
+          <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40/60 p-4">
+            <p className="text-xs uppercase tracking-wide text-amber-800 dark:text-amber-300">Available to use or refund</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-amber-900 dark:text-amber-300">KES {formatMoney(totalAvailable)}</p>
+            <p className="text-xs text-amber-800 dark:text-amber-300/80">Unapplied credit, minus money reserved by refund requests</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <p className="text-xs uppercase tracking-wide text-slate-500">Used on fees</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">KES {formatMoney(totalUsed)}</p>
-            <p className="text-xs text-slate-500">Applied to open invoice lines</p>
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+            <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Used on fees</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">KES {formatMoney(totalUsed)}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Applied to open invoice lines</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <p className="text-xs uppercase tracking-wide text-slate-500">Refunded to payers</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">KES {formatMoney(totalRefunded)}</p>
-            <p className="text-xs text-slate-500">Paid out after administrator approval</p>
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+            <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Refunded to payers</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">KES {formatMoney(totalRefunded)}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Paid out after administrator approval</p>
           </div>
         </div>
 
@@ -181,9 +181,9 @@ export default function FinanceCreditsPage() {
                   <div>
                     <div className="font-mono text-xs">{String(r.credit_id || "").slice(0, 8) || "—"}</div>
                     {r.source_payment_id ? (
-                      <div className="text-[11px] text-gray-500">From overpayment</div>
+                      <div className="text-[11px] text-gray-500 dark:text-slate-400">From overpayment</div>
                     ) : (
-                      <div className="text-[11px] text-gray-500">Manual credit note</div>
+                      <div className="text-[11px] text-gray-500 dark:text-slate-400">Manual credit note</div>
                     )}
                   </div>
                 ),
@@ -225,7 +225,7 @@ export default function FinanceCreditsPage() {
                   const reserved = Number(r.reserved_amount || 0);
                   return (
                     <div>
-                      <span className={`tabular-nums font-medium ${available > 0 ? "text-success" : "text-slate-500"}`}>
+                      <span className={`tabular-nums font-medium ${available > 0 ? "text-success-700" : "text-slate-500 dark:text-slate-400"}`}>
                         KES {formatMoney(available)}
                       </span>
                       {reserved > 0 && (
@@ -256,7 +256,7 @@ export default function FinanceCreditsPage() {
                       Request refund
                     </button>
                   ) : (
-                    <span className="text-xs text-gray-400">—</span>
+                    <span className="text-xs text-gray-600 dark:text-slate-400">—</span>
                   ),
               },
             ]}
@@ -265,7 +265,7 @@ export default function FinanceCreditsPage() {
 
         <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Issue credit note" className="max-w-lg">
           <form onSubmit={handleCreateCredit} className="space-y-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
               Use a credit note for a fee waiver, billing correction or sponsor credit. For money a parent
               paid above the fees, record the payment at the Payments desk: the excess becomes a credit
               automatically.
@@ -324,7 +324,7 @@ export default function FinanceCreditsPage() {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
               <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>
                 Cancel
               </Button>

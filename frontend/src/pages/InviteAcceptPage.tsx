@@ -87,7 +87,7 @@ export default function InviteAcceptPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
       <Card className="w-full max-w-md p-6">
         <h1 className="text-display mb-1">Set your password</h1>
         <p className="text-body mb-6">
@@ -95,7 +95,7 @@ export default function InviteAcceptPage() {
         </p>
 
         {!token && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-900 dark:text-amber-300">
             <p className="font-medium">This invite link is incomplete.</p>
             <p className="mt-1">
               Open the link from your SMS again, or ask your school administrator to send a new invitation.
@@ -104,7 +104,7 @@ export default function InviteAcceptPage() {
         )}
 
         {expired && (
-          <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          <div className="rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-4 text-sm text-red-900 dark:text-red-300">
             <p className="font-medium">This invitation is invalid, expired or already used.</p>
             <p className="mt-1">Ask your school administrator for a new invitation, then open the new link.</p>
           </div>
@@ -126,8 +126,8 @@ export default function InviteAcceptPage() {
                 required
                 minLength={12}
               />
-              <p className="mt-1 text-xs text-slate-500">At least 12 characters.</p>
-              {tooShort && <p className="mt-1 text-xs text-red-600">Password must be at least 12 characters.</p>}
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">At least 12 characters.</p>
+              {tooShort && <p className="mt-1 text-xs text-red-600 dark:text-red-300">Password must be at least 12 characters.</p>}
             </div>
 
             <div>
@@ -143,11 +143,11 @@ export default function InviteAcceptPage() {
                 onChange={(e) => setConfirm(e.target.value)}
                 required
               />
-              {mismatch && <p className="mt-1 text-xs text-red-600">The two passwords do not match.</p>}
+              {mismatch && <p className="mt-1 text-xs text-red-600 dark:text-red-300">The two passwords do not match.</p>}
             </div>
 
             {error && (
-              <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+              <p role="alert" className="rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-900 dark:text-red-300">
                 {error}
               </p>
             )}
@@ -158,7 +158,7 @@ export default function InviteAcceptPage() {
           </form>
         )}
 
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-300">
           Already activated? <Link className="text-brand-800 hover:underline" to="/login">Sign in</Link>
         </p>
       </Card>

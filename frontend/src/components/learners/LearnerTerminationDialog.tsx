@@ -80,16 +80,16 @@ export function LearnerTerminationDialog({
       returnFocusRef={firstConfirmRef ?? textareaRef}
     >
       <div className="space-y-5">
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-slate-700 dark:text-slate-200">
           {selectedCount > 0 &&
             `${selectedCount} learner record(s) will be marked as no longer active. This does not delete the record.`}
         </p>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2">
-          <p className="text-sm font-medium text-amber-900">
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40/60 p-4 space-y-2">
+          <p className="text-sm font-medium text-amber-900 dark:text-amber-300">
             {t("terminate_learner_warning")}
           </p>
-          <ul className="text-sm text-amber-900 space-y-1 list-disc list-inside">
+          <ul className="text-sm text-amber-900 dark:text-amber-300 space-y-1 list-disc list-inside">
             <li>The learner record is retained for audit and recordkeeping.</li>
             <li>Choose the category that best describes why the learner is leaving.</li>
             <li>Enter a short reason. This is recorded with the change.</li>
@@ -106,8 +106,8 @@ export function LearnerTerminationDialog({
                   type="button"
                   className={`rounded-xl border-2 p-3 text-left text-sm transition-colors ${
                     category === c.value
-                      ? "border-red-700 bg-red-50 text-red-800 font-medium"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                      ? "border-red-700 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 font-medium"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"
                   }`}
                   onClick={() => setCategory(c.value)}
                 >
@@ -125,13 +125,13 @@ export function LearnerTerminationDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {reason.length}/10 minimum characters
             </p>
           </FormField>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
+        <div className="flex justify-end gap-2 border-t border-gray-100 dark:border-slate-700 pt-4">
           <Button variant="secondary" onClick={onClose} disabled={loading || submitted}>
             {t("cancel")}
           </Button>

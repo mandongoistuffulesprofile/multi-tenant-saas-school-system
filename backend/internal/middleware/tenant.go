@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"crypto/subtle"
+	"database/sql"
 	"net/http"
 	"strings"
 
@@ -46,7 +47,7 @@ func TenantContextMiddleware(jwtManager *auth.JWTManager, database *db.DB) gin.H
 		// refresh cookie). Every other cookie-authenticated mutation needs it.
 		skipCSRF := isSessionEstablishingPath(c.Request.URL.Path)
 		if claims != nil && fromCookie && isUnsafeMethod(c.Request.Method) && !skipCSRF {
-			cookie, _ := c.Cookie(auth.CSRFCookie)
+			cookie := auth.ReadCSRFCookie(c)
 			header := c.GetHeader("X-CSRF-Token")
 			if cookie == "" || subtle.ConstantTimeCompare([]byte(cookie), []byte(header)) != 1 {
 				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
@@ -59,6 +60,41 @@ func TenantContextMiddleware(jwtManager *auth.JWTManager, database *db.DB) gin.H
 		}
 
 		if claims != nil {
+			// A session minted for school A must never work on school B's
+			// subdomain, even if a cookie was copied by hand. The host is the
+			// only tenant identity; the token must agree with it.
+			hostCode := auth.SchoolCodeFromHost(auth.RequestHost(c))
+			if hostCode != "" {
+				tenantForHost := hostCode
+				if database != nil {
+					var resolved string
+					err := database.QueryRowContext(c.Request.Context(),
+						`SELECT tenant_id FROM public_school_by_subdomain($1)`, hostCode).Scan(&resolved)
+					switch {
+					case err == sql.ErrNoRows:
+						c.AbortWithStatusJSON(http.StatusNotFound, gin.H{
+							"code":    "SCHOOL_NOT_FOUND",
+							"message": "This school address does not exist.",
+						})
+						return
+					case err != nil:
+						c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+							"code":    "TENANT_STATUS_UNAVAILABLE",
+							"message": "Cannot confirm the school's address right now. Try again shortly.",
+						})
+						return
+					default:
+						tenantForHost = resolved
+					}
+				}
+				if claims.TenantID != tenantForHost {
+					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+						"code":    "TENANT_HOST_MISMATCH",
+						"message": "This session belongs to another school. Sign in at this school's address.",
+					})
+					return
+				}
+			}
 			c.Set(ContextUserID, claims.UserID)
 			c.Set("current_user_id", claims.UserID)
 			c.Set(ContextTenantID, claims.TenantID)
@@ -121,7 +157,7 @@ func ParseAccessToken(c *gin.Context, jm *auth.JWTManager) (*auth.Claims, bool, 
 	}
 
 	// Fall back to the HttpOnly access_token cookie.
-	cookie, err := c.Cookie(auth.AccessCookie)
+	cookie, err := auth.ReadSessionCookie(c, auth.AccessCookie)
 	if err != nil || cookie == "" {
 		return nil, false, nil
 	}

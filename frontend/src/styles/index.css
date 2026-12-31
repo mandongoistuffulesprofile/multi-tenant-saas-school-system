@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,6 +6,8 @@
 @layer base {
   :root {
     --brand-900: #0F1F2E;
+    /* Per-school primary colour; the default matches brand-800. */
+    --school-primary: #16283A;
     --brand-800: #16283A;
     --brand-700: #1D3550;
     /* Keep these equal to theme.extend.colors.brand / accent in tailwind.config.js. */
@@ -19,7 +22,8 @@
     --color-border: #CBD5E1;
     --color-text-primary: #0F172A;
     --color-text-secondary: #475569;
-    --color-text-muted: #64748B;
+    /* #64748B is only 4.40:1 on #F4F6F9; #5B6778 is 5.31:1 there and 5.74:1 on white. */
+    --color-text-muted: #5B6778;
     --color-accent: #16283A;
     --color-success: #2E6B57;
     /* #A66A1F measured 4.47:1 on white: a fail as text and as white-on-fill.
@@ -65,7 +69,23 @@
     --lh-body: 1.45;
   }
 
+  .dark {
+    --color-bg: #0F172A;
+    --color-surface: #1E293B;
+    --color-border: #334155;
+    --color-text-primary: #F1F5F9;
+    --color-text-secondary: #CBD5E1;
+    --color-text-muted: #94A3B8;
+  }
+  .dark body {
+    background-color: #0F172A;
+    color: #F1F5F9;
+  }
+
   html {
+    /* The public product has one light palette. Declaring it stops mobile
+       browsers from auto-darkening form controls and backgrounds. */
+    color-scheme: light;
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
     /* The sticky bar is 56px plus the breadcrumb strip. Without this, a link or
@@ -90,6 +110,15 @@
     background: var(--accent-400, #b9946d);
   }
 
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+  }
+  button:not(:disabled):active,
+  [role="button"]:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
   body {
     @apply bg-slate-50 text-slate-900 antialiased font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -99,27 +128,42 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 bg-brand-800 text-white text-sm font-medium rounded-lg transition-colors duration-150 hover:bg-brand-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 
+           bg-primary-600 hover:bg-primary-700 active:bg-primary-900
+           text-white text-sm font-medium rounded-lg 
+           shadow-button transition-all duration-200
+           focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 bg-white text-slate-800 border border-slate-300 text-sm font-medium rounded-lg transition-colors duration-150 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap shrink-0;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 
+           bg-white border border-slate-300 text-slate-700 
+           hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400
+           text-sm font-medium rounded-lg 
+           shadow-button transition-all duration-200
+           focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0;
   }
 
   .input-field {
-    @apply block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/20 focus-visible:border-brand-800 transition-colors duration-150;
+    @apply w-full px-3 py-2.5 bg-white border border-slate-300 rounded-lg 
+           text-slate-900 text-sm placeholder:text-slate-600
+           focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 focus:ring-offset-0
+           disabled:bg-slate-50 disabled:text-slate-500 disabled:border-slate-200
+           transition-all duration-200;
   }
 
   .card {
-    @apply bg-white rounded-xl border border-slate-200 shadow-card overflow-hidden;
+    @apply bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-card overflow-hidden;
   }
 
   .label {
-    @apply block text-sm font-medium text-slate-700 mb-1.5;
+    @apply block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5;
   }
 
   .segmented-control {
-    @apply inline-flex items-center gap-0.5 rounded-lg bg-slate-100 p-1 border border-slate-200/70;
+    @apply inline-flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200/70 dark:border-slate-700;
   }
 
   .segmented-tab {
@@ -127,43 +171,43 @@
   }
 
   .segmented-tab-active {
-    @apply bg-white text-slate-900 shadow-xs;
+    @apply bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs;
   }
 
   .segmented-tab-idle {
-    @apply text-slate-600 hover:text-slate-900;
+    @apply text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100;
   }
 
   /* Type scale with balanced headlines & WCAG AA neutral contrast. Sizes
      come from the density tokens in this stylesheet: comfortable on a phone,
      12px again inside .density-compact (finance/admin tables). */
   .text-display {
-    @apply font-display font-semibold text-slate-900 tracking-tight;
+    @apply font-display font-semibold text-slate-900 dark:text-slate-100 tracking-tight;
     font-size: var(--fs-display);
     line-height: var(--lh-display);
     text-wrap: balance;
   }
   .text-heading {
-    @apply font-display font-semibold text-slate-900 tracking-tight;
+    @apply font-display font-semibold text-slate-900 dark:text-slate-100 tracking-tight;
     font-size: var(--fs-heading);
     line-height: var(--lh-heading);
     text-wrap: balance;
   }
   .text-subheading {
-    @apply font-display text-sm font-semibold text-slate-900 tracking-tight;
+    @apply font-display text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-tight;
   }
   .text-body {
-    @apply text-slate-600;
+    @apply text-slate-600 dark:text-slate-300;
     font-size: var(--fs-body);
     line-height: var(--lh-body);
   }
   .text-caption {
-    @apply text-slate-500;
+    @apply text-muted-text dark:text-slate-400;
     font-size: var(--fs-caption);
     line-height: 1.4;
   }
   .text-muted {
-    @apply text-slate-500;
+    @apply text-muted-text dark:text-slate-400;
     font-size: var(--fs-caption);
     line-height: 1.4;
   }
@@ -197,11 +241,7 @@
     letter-spacing: -0.01em;
   }
   .enterprise-card {
-    border-width: 1px;
-    border-color: rgb(203 213 225 / 0.9);
-    border-radius: 0.75rem;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(15, 31, 46, 0.04);
+    @apply rounded-xl border border-slate-200 bg-white dark:bg-slate-800 shadow-card;
   }
   .blink-0 { animation: none; }
 
@@ -249,5 +289,76 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+/* Dark mode: handled via Tailwind dark: variants on components. */
+
+/* Reduced fallback (zero specificity) so any utility class not yet converted
+   still flips in dark mode without overriding intentional dark: variants. */
+:where(.dark) .bg-white { background-color: var(--color-surface); }
+:where(.dark) .bg-slate-50 { background-color: var(--color-bg); }
+:where(.dark) .bg-slate-100 { background-color: #1E293B; }
+:where(.dark) .bg-slate-200 { background-color: #334155; }
+:where(.dark) .bg-slate-300 { background-color: #475569; }
+:where(.dark) .bg-slate-800 { background-color: #1E293B; }
+:where(.dark) .bg-slate-900 { background-color: #0F172A; }
+:where(.dark) .bg-slate-950 { background-color: #020617; }
+:where(.dark) .bg-gray-50 { background-color: var(--color-bg); }
+:where(.dark) .bg-gray-100 { background-color: #1E293B; }
+:where(.dark) .bg-gray-900 { background-color: #0F172A; }
+:where(.dark) .bg-red-50 { background-color: #2D1515; }
+:where(.dark) .bg-red-100 { background-color: #3B1A1A; }
+:where(.dark) .bg-emerald-50 { background-color: #152A22; }
+:where(.dark) .bg-emerald-100 { background-color: #1A3329; }
+:where(.dark) .bg-amber-50 { background-color: #2A2215; }
+:where(.dark) .bg-amber-100 { background-color: #332A1A; }
+:where(.dark) .bg-rose-50 { background-color: #2A151F; }
+:where(.dark) .bg-green-50 { background-color: #152A1F; }
+:where(.dark) .bg-sky-50 { background-color: #15233A; }
+:where(.dark) .bg-blue-100 { background-color: #1A2740; }
+:where(.dark) .text-slate-900, :where(.dark) .text-slate-800 { color: var(--color-text-primary); }
+:where(.dark) .text-slate-700, :where(.dark) .text-slate-600 { color: var(--color-text-secondary); }
+:where(.dark) .text-slate-500, :where(.dark) .text-slate-600 { color: var(--color-text-muted); }
+:where(.dark) .text-slate-500 { color: #CBD5E1; }
+:where(.dark) .text-slate-200 { color: #E2E8F0; }
+:where(.dark) .text-slate-100 { color: #F1F5F9; }
+:where(.dark) .text-gray-900 { color: var(--color-text-primary); }
+:where(.dark) .text-gray-700, :where(.dark) .text-gray-600 { color: var(--color-text-secondary); }
+:where(.dark) .text-gray-500, :where(.dark) .text-gray-600 { color: var(--color-text-muted); }
+:where(.dark) .border-white { border-color: var(--color-surface); }
+:where(.dark) .border-slate-100, :where(.dark) .border-slate-200, :where(.dark) .border-slate-300 { border-color: #334155; }
+:where(.dark) .border-slate-400, :where(.dark) .border-slate-500 { border-color: #475569; }
+:where(.dark) .border-slate-700, :where(.dark) .border-slate-800, :where(.dark) .border-slate-900 { border-color: #475569; }
+:where(.dark) .border-gray-100, :where(.dark) .border-gray-200, :where(.dark) .border-gray-300 { border-color: #334155; }
+:where(.dark) body { background-color: #0F172A; color: #F1F5F9; }
+
+.dark {
+  color-scheme: dark;
+}
+
+/* Animation system: subtle, purposeful, fast (150-300ms) */
+.btn-primary, .btn-secondary {
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-primary:hover { transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); transition-duration: 100ms; }
+.btn-secondary:hover { transform: translateY(-1px); }
+.btn-secondary:active { transform: translateY(0); transition-duration: 100ms; }
+
+.input-field { transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.input-field:focus { transform: translateY(-1px); }
+.input-field:hover:not(:focus):not(:disabled) { border-color: #94a3b8; }
+
+.card { transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.card:hover { transform: translateY(-2px); }
+
+table tbody tr { transition: background-color 150ms; animation: fade-in 200ms ease-out backwards; }
+table tbody tr:hover { background-color: #f8fafc; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

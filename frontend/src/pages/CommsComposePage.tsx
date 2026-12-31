@@ -134,7 +134,7 @@ export default function CommsComposePage() {
 
   if (loadState === "loading") {
     return (
-      <div className="p-8 flex items-center justify-center text-gray-500 text-sm">
+      <div className="p-8 flex items-center justify-center text-gray-500 dark:text-slate-400 text-sm">
         Loading templates…
       </div>
     );
@@ -142,7 +142,7 @@ export default function CommsComposePage() {
   if (loadState === "error") {
     return (
       <div className="p-8 flex flex-col items-center justify-center gap-3">
-        <p className="text-sm text-gray-700">Could not load templates.</p>
+        <p className="text-sm text-gray-700 dark:text-slate-200">Could not load templates.</p>
         <button
           className="btn-secondary"
           onClick={() => { setReloadKey((k) => k + 1); setLoadState("loading"); }}
@@ -157,9 +157,9 @@ export default function CommsComposePage() {
     <div className="space-y-6">
       <div className="max-w-3xl mx-auto">
         <h2 className="text-heading mb-6">Compose Broadcast</h2>
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-5">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 p-6 space-y-5">
           {composeError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{composeError}</div>
+            <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">{composeError}</div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -195,7 +195,7 @@ export default function CommsComposePage() {
             <div>
               <label className="label">{audienceMode === "GRADE" ? "Grades" : "Streams (by grade)"}</label>
               {grades.length === 0 ? (
-                <p className="text-xs text-gray-500">No grades configured yet.</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400">No grades configured yet.</p>
               ) : (
                 <div className="flex flex-wrap gap-2 mt-1">
                   {grades.map((g) => (
@@ -206,7 +206,7 @@ export default function CommsComposePage() {
                       className={`px-3 py-1.5 text-xs rounded-full border transition ${
                         gradeIds.includes(g.grade_id)
                           ? "bg-brand-800 text-white border-brand-800"
-                          : "bg-white text-gray-700 border-gray-300 hover:border-brand-800"
+                          : "bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 border-gray-300 dark:border-slate-700 hover:border-brand-800"
                       }`}
                     >
                       {g.grade_label}
@@ -258,7 +258,7 @@ export default function CommsComposePage() {
           </div>
 
           {result && (
-            <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
+            <div className="p-3 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-lg text-sm text-green-800 dark:text-green-300">
               Broadcast saved ({result.total_recipients} recipient(s)
               {result.excluded_no_consent ? `, ${result.excluded_no_consent} excluded — no consent` : ""}).
               {sendState === "sent" ? " Queued for delivery." : canBroadcast ? " Use “Send” below to queue delivery." : " Broadcast saved as draft (send requires School Admin role)."}
@@ -303,16 +303,16 @@ function SmsSegmentCounter({ body, recipients }: { body: string; recipients?: nu
   const ucs2 = info.encoding === "UCS-2";
 
   return (
-    <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+    <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
         <span
           className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
-            ucs2 ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-700"
+            ucs2 ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
           }`}
         >
           {info.encoding}
         </span>
-        <span className="font-medium tabular-nums text-slate-800">
+        <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100">
           {info.units} / {info.perSegment}
         </span>
         <span aria-hidden="true">·</span>
@@ -324,7 +324,7 @@ function SmsSegmentCounter({ body, recipients }: { body: string; recipients?: nu
         {total > 0 && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="font-medium tabular-nums text-slate-800">
+            <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100">
               {total.toLocaleString()} billed SMS for {recipients?.toLocaleString()} guardians
             </span>
           </>
@@ -338,7 +338,7 @@ function SmsSegmentCounter({ body, recipients }: { body: string; recipients?: nu
             {info.blockingCharacters.map((char, index) => (
               <span key={char}>
                 {index > 0 && ", "}
-                <code className="rounded bg-white px-1 font-mono text-[11px] text-amber-800">{char}</code>
+                <code className="rounded bg-white dark:bg-slate-800 px-1 font-mono text-[11px] text-amber-800 dark:text-amber-300">{char}</code>
               </span>
             ))}
             {info.blockingCharacters.length === 1 ? " which is" : " which are"} not in the GSM-7 alphabet, so it

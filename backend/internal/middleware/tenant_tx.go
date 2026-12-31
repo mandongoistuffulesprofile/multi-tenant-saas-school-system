@@ -3,7 +3,9 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -29,9 +31,10 @@ const (
 // are only ever written after a successful read, so a status that could not be
 // established is never cached as "active".
 type localStatusCache struct {
-	mu      sync.RWMutex
-	entries map[string]localStatusEntry
-	ttl     time.Duration
+	mu         sync.RWMutex
+	entries    map[string]localStatusEntry
+	ttl        time.Duration
+	generation uint64
 }
 
 type localStatusEntry struct {
@@ -39,14 +42,31 @@ type localStatusEntry struct {
 	expiresAt time.Time
 }
 
+var tenantStatusGeneration atomic.Uint64
+
+// InvalidateTenantStatus clears the shared and per-process status caches after
+// an administrator changes a school's status, so a pause takes effect on the
+// very next request.
+func InvalidateTenantStatus(redisClient *redis.Client, tenantID string) {
+	tenantStatusGeneration.Add(1)
+	if redisClient != nil {
+		_ = redisClient.Del(context.Background(), TenantScopedKey(tenantID, "status")).Err()
+	}
+}
+
 func newLocalStatusCache(ttl time.Duration) *localStatusCache {
 	return &localStatusCache{entries: make(map[string]localStatusEntry), ttl: ttl}
 }
 
 func (l *localStatusCache) get(tenantID string) (string, bool) {
-	l.mu.RLock()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.generation != tenantStatusGeneration.Load() {
+		l.entries = make(map[string]localStatusEntry)
+		l.generation = tenantStatusGeneration.Load()
+		return "", false
+	}
 	entry, ok := l.entries[tenantID]
-	l.mu.RUnlock()
 	if !ok || time.Now().After(entry.expiresAt) {
 		return "", false
 	}
@@ -55,6 +75,7 @@ func (l *localStatusCache) get(tenantID string) (string, bool) {
 
 func (l *localStatusCache) set(tenantID, status string) {
 	l.mu.Lock()
+	l.generation = tenantStatusGeneration.Load()
 	l.entries[tenantID] = localStatusEntry{status: status, expiresAt: time.Now().Add(l.ttl)}
 	l.mu.Unlock()
 }
@@ -182,13 +203,31 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 				_ = redisClient.Set(c.Request.Context(), cacheKey, schoolStatus, tenantStatusCacheTTL).Err()
 			}
 		}
-		if schoolStatus != "ACTIVE" {
+		paused := strings.EqualFold(schoolStatus, "PAUSED") || strings.EqualFold(schoolStatus, "SUSPENDED")
+		if schoolStatus != "ACTIVE" && !paused {
 			suspend()
 			return
 		}
 
-		// Subscription check: non-admins only, not cached.
-		if !platformAdmin {
+		// A paused school is read-only: viewing and exports keep working,
+		// sign-in/sign-out keep working, and every other write is refused.
+		pausedWriteAllowed := false
+		if paused {
+			if isUnsafeMethod(c.Request.Method) && pausedAllowsMutation(c.Request.URL.Path) {
+				pausedWriteAllowed = true
+			} else if isUnsafeMethod(c.Request.Method) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+					"code":    "TENANT_PAUSED",
+					"message": "This school is paused. You can view and export records, but changes are turned off.",
+				})
+				return
+			}
+		}
+		pausedReadOnly := paused && !pausedWriteAllowed
+
+		// Subscription check: non-admins only, not cached. A paused school
+		// keeps read/export access while an administrator sorts out billing.
+		if !platformAdmin && !paused {
 			isExpired, err := tenantSubscriptionExpired(c.Request.Context(), db, tenantID)
 			if err != nil {
 				c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
@@ -209,8 +248,9 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 			return
 		}
 
-		// Set read-only mode if the token has read_only claim
-		if readOnly {
+		// Set read-only mode if the token has read_only claim, or when the
+		// school is paused and this is a read/export request.
+		if readOnly || pausedReadOnly {
 			if _, err := tx.ExecContext(c.Request.Context(), "SET TRANSACTION READ ONLY"); err != nil {
 				_ = tx.Rollback()
 				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"code": "DB_ERROR", "message": "failed to set read-only transaction"})
@@ -252,6 +292,17 @@ func TenantTxMiddleware(db *sqlx.DB, redisClient *redis.Client) gin.HandlerFunc 
 		// Best effort: the response has already been sent.
 		_ = tx.Commit()
 	}
+}
+
+// pausedAllowsMutation lists the only write-like operations a paused school may
+// still perform: signing out, and creating/viewing exports. Every other POST,
+// PUT, PATCH or DELETE is refused with TENANT_PAUSED.
+func pausedAllowsMutation(path string) bool {
+	lower := strings.ToLower(strings.TrimSpace(path))
+	if lower == "/api/v1/auth/logout" {
+		return true
+	}
+	return strings.Contains(lower, "export")
 }
 
 // isPlatformAdmin reports whether the signed session carries a SaaS platform

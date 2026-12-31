@@ -2,7 +2,6 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useAccountStatus } from "../lib/accountStatus";
 import { useAuthStore } from "../lib/authStore";
-import { api } from "../lib/api";
 import Button from "./atoms/Button";
 
 /**
@@ -22,6 +21,7 @@ export default function AccountBlockScreen() {
   const signOut = async () => {
     setLeaving(true);
     try {
+      const { api } = await import("../lib/api");
       await api.post("/auth/logout");
     } catch {
       /* the session may already be gone; leave anyway */
@@ -40,17 +40,17 @@ export default function AccountBlockScreen() {
       aria-labelledby="account-block-title"
       aria-describedby="account-block-message"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-        <p className="text-caption font-medium uppercase tracking-wide text-slate-500">
+      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+        <p className="text-caption font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
           {t("account_block.notice", { defaultValue: "Account notice" })}
         </p>
-        <h1 id="account-block-title" className="mt-2 text-display font-display text-slate-900">
+        <h1 id="account-block-title" className="mt-2 text-display font-display text-slate-900 dark:text-slate-100">
           {t(block.titleKey, { defaultValue: block.title })}
         </h1>
-        <p id="account-block-message" className="mt-3 text-sm text-slate-700">
+        <p id="account-block-message" className="mt-3 text-sm text-slate-700 dark:text-slate-200">
           {t(block.messageKey, { defaultValue: block.message })}
         </p>
-        <p className="mt-4 text-caption text-slate-500">
+        <p className="mt-4 text-caption text-slate-500 dark:text-slate-400">
           {t("account_block.reference_code", { defaultValue: "Reference code:" })}{" "}
           <span className="font-mono">{block.code}</span>
         </p>

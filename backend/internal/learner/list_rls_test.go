@@ -27,9 +27,9 @@ import (
 // It needs TEST_DATABASE_URL (a migrated, disposable database) and is skipped
 // otherwise, like the other RLS tests in this repo.
 func TestListLearnersUsesTenantTransaction(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {

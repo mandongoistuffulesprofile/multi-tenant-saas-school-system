@@ -195,7 +195,7 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
   if (hostedSchool) {
     return (
       <div
-        className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-left whitespace-nowrap shrink-0 ${
           compact ? "max-w-[240px]" : "max-w-[380px]"
         }`}
         title={
@@ -205,11 +205,11 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
         }
       >
         <Building2 className="h-3.5 w-3.5 text-brand-800 shrink-0" aria-hidden="true" />
-        <span className="text-xs font-semibold text-slate-900 truncate max-w-[170px]">{schoolLabel}</span>
+        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[170px]">{schoolLabel}</span>
         {activeTermLabel ? (
-          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-600 shrink-0">
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="font-medium text-emerald-700">{activeTermLabel}</span>
+          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 shrink-0">
+            <span aria-hidden="true" className="text-slate-500 dark:text-slate-200">·</span>
+            <span className="font-medium text-emerald-700 dark:text-emerald-300">{activeTermLabel}</span>
           </span>
         ) : null}
       </div>
@@ -230,69 +230,69 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
               ? `${schoolLabel} · ${activeTermLabel} (${activeTermWindow})`
               : schoolLabel
         }
-        className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 whitespace-nowrap shrink-0 ${
           compact ? "max-w-[240px]" : "max-w-[380px]"
         }`}
       >
         <Building2 className="h-3.5 w-3.5 text-brand-800 shrink-0" aria-hidden="true" />
-        <span className="text-xs font-semibold text-slate-900 truncate max-w-[170px]">{schoolLabel}</span>
+        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[170px]">{schoolLabel}</span>
         {activeTermLabel ? (
-          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-600 shrink-0">
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="font-medium text-emerald-700">{activeTermLabel}</span>
+          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 shrink-0">
+            <span aria-hidden="true" className="text-slate-500 dark:text-slate-200">·</span>
+            <span className="font-medium text-emerald-700 dark:text-emerald-300">{activeTermLabel}</span>
           </span>
         ) : activeSchool ? (
-          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-amber-700 shrink-0">
-            <span aria-hidden="true" className="text-slate-300">·</span>
+          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300 shrink-0">
+            <span aria-hidden="true" className="text-slate-500 dark:text-slate-200">·</span>
             <span>No active term</span>
           </span>
         ) : null}
-        {canSwitch && <ChevronDown className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />}
+        {canSwitch && <ChevronDown className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />}
       </button>
 
       {open && (
         <div
           role="menu"
           aria-label="School workspace switcher"
-          className="absolute left-0 top-full z-50 mt-1.5 w-[340px] sm:w-[390px] rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+          className="absolute left-0 top-full z-50 mt-1.5 w-[340px] sm:w-[390px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xl overflow-hidden"
         >
-          <div className="border-b border-slate-100 bg-slate-50 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold text-slate-900">
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 {canSwitch ? "Switch school workspace" : "Active school context"}
               </p>
               {activeSchool?.active_term ? (
-                <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
                   {activeSchool.active_term.term_label}
                   {activeTermWindow ? ` · ${activeTermWindow}` : ""}
                 </p>
               ) : (
-                <p className="text-xs text-amber-700 mt-0.5">Active term not configured yet</p>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">Active term not configured yet</p>
               )}
             </div>
             {canSwitch && (
-              <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                 ⌘⇧S
               </kbd>
             )}
           </div>
 
           {memberships.length > 2 && (
-            <div className="border-b border-slate-100 px-3 py-2 flex items-center gap-2">
-              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <div className="border-b border-slate-100 dark:border-slate-700 px-3 py-2 flex items-center gap-2">
+              <Search className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400 shrink-0" aria-hidden="true" />
               <input
                 ref={searchInputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter schools or active term…"
-                className="w-full text-xs text-slate-900 placeholder:text-slate-400 outline-none"
+                className="w-full text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none"
               />
             </div>
           )}
 
           <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
             {filtered.length === 0 ? (
-              <div className="px-3.5 py-4 text-xs text-slate-500">No matching schools found.</div>
+              <div className="px-3.5 py-4 text-xs text-slate-500 dark:text-slate-400">No matching schools found.</div>
             ) : (
               filtered.map((school) => {
                 const indexInAll = memberships.findIndex((m) => m.tenant_id === school.tenant_id);
@@ -311,35 +311,35 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-semibold text-slate-900 truncate">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {school.school_name}
                         </span>
                         {isCurrent && (
                           <Check className="h-3.5 w-3.5 text-brand-800 shrink-0" aria-label="Active workspace" />
                         )}
                       </div>
-                      <p className="text-xs text-slate-600 mt-0.5 truncate tabular-nums">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate tabular-nums">
                         {school.subdomain}
                         {school.county ? ` · ${school.county}` : ""}
                         {` · ${school.role}`}
                         {typeof school.learner_count === "number" ? ` · ${school.learner_count} learners` : ""}
                       </p>
                       <div className="mt-1 flex items-center gap-1.5 text-xs">
-                        <Calendar className="h-3 w-3 text-slate-400 shrink-0" aria-hidden="true" />
+                        <Calendar className="h-3 w-3 text-slate-600 dark:text-slate-400 shrink-0" aria-hidden="true" />
                         {school.active_term ? (
-                          <span className="text-emerald-700 font-medium tabular-nums">
+                          <span className="text-emerald-700 dark:text-emerald-300 font-medium tabular-nums">
                             {school.active_term.term_label}
                             {termWindow ? (
-                              <span className="text-slate-500 font-normal"> · {termWindow}</span>
+                              <span className="text-slate-500 dark:text-slate-400 font-normal"> · {termWindow}</span>
                             ) : null}
                           </span>
                         ) : (
-                          <span className="text-amber-700 font-medium">No active term set</span>
+                          <span className="text-amber-700 dark:text-amber-300 font-medium">No active term set</span>
                         )}
                       </div>
                     </div>
                     {canSwitch && indexInAll >= 0 && indexInAll < 9 && (
-                      <kbd className="mt-0.5 shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 tabular-nums">
+                      <kbd className="mt-0.5 shrink-0 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
                         Alt+{indexInAll + 1}
                       </kbd>
                     )}
@@ -349,7 +349,7 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
             )}
           </div>
 
-          <div className="border-t border-slate-100 bg-slate-50 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+          <div className="border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
             <Link
               to="/select-school"
               onClick={() => setOpen(false)}
@@ -357,7 +357,7 @@ export default function TenantSwitcher({ compact = false, onSwitched }: TenantSw
             >
               All assigned schools
             </Link>
-            <span className="text-slate-500 tabular-nums">{memberships.length} workspace(s)</span>
+            <span className="text-slate-500 dark:text-slate-400 tabular-nums">{memberships.length} workspace(s)</span>
           </div>
         </div>
       )}

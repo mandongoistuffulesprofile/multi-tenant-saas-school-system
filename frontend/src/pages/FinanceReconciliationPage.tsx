@@ -151,7 +151,7 @@ export default function FinanceReconciliationPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto space-y-8">
           <div className="flex items-center justify-between">
             <h2 className="text-heading">{t("reconciliation_page.title")}</h2>
@@ -159,7 +159,7 @@ export default function FinanceReconciliationPage() {
           </div>
 
           <section>
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">{t("reconciliation_page.unmatched")}</h3>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100 mb-3">{t("reconciliation_page.unmatched")}</h3>
             {loading ? <Skeleton rows={4} columns={6} /> : (
               <DataTable
                 data={txns}
@@ -175,7 +175,7 @@ export default function FinanceReconciliationPage() {
                     key: "action", header: t("reconciliation_page.action"), sortable: false, render: (r) => (
                       <div className="flex flex-wrap items-center gap-2">
                         <select
-                          className="text-xs border border-gray-300 rounded px-2 py-1 max-w-[220px]"
+                          className="text-xs border border-gray-300 dark:border-slate-700 rounded px-2 py-1 max-w-[220px]"
                           value={matchInvoice[r.trans_id] || ""}
                           onChange={(e) => setMatchInvoice((s) => ({ ...s, [r.trans_id]: e.target.value }))}
                         >
@@ -201,24 +201,24 @@ export default function FinanceReconciliationPage() {
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-gray-900 mb-1">{t("reconciliation_page.statement_title")}</h3>
-            <p className="text-xs text-gray-500 mb-3 max-w-3xl">{t("reconciliation_page.statement_hint")}</p>
-            <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-              <label className="block text-xs font-medium text-gray-700">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100 mb-1">{t("reconciliation_page.statement_title")}</h3>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mb-3 max-w-3xl">{t("reconciliation_page.statement_hint")}</p>
+            <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg p-4 space-y-3">
+              <label className="block text-xs font-medium text-gray-700 dark:text-slate-200">
                 {t("reconciliation_page.statement_csv_label")}
                 <textarea
                   rows={3}
                   value={statementCsv}
                   onChange={(e) => { setStatementCsv(e.target.value); setStatementError(""); }}
                   placeholder="Receipt No.,Completion Time,Details,Transaction Status,Paid In,Withdrawn,Balance"
-                  className="mt-1 w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono"
+                  className="mt-1 w-full border border-gray-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs font-mono"
                 />
               </label>
               {statementError && (
-                <pre className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2 whitespace-pre-wrap">{statementError}</pre>
+                <pre className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded p-2 whitespace-pre-wrap">{statementError}</pre>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center px-3 py-1.5 text-xs border border-gray-300 rounded cursor-pointer hover:bg-gray-50">
+                <label className="inline-flex items-center px-3 py-1.5 text-xs border border-gray-300 dark:border-slate-700 rounded cursor-pointer hover:bg-gray-50">
                   {t("reconciliation_page.statement_choose_file")}
                   <input
                     type="file"
@@ -239,8 +239,8 @@ export default function FinanceReconciliationPage() {
 
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-slate-900">Allocation Integrity</h3>
-              <span className="text-xs text-slate-500">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Allocation Integrity</h3>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Checked nightly. A finding means receipts, credits or line balances do not agree.
               </span>
             </div>
@@ -259,7 +259,7 @@ export default function FinanceReconciliationPage() {
                     render: (f) => {
                       const delta = Number(f.delta || 0);
                       return (
-                        <span className={Math.abs(delta) > 0 ? "font-medium text-danger" : "text-slate-500"}>
+                        <span className={Math.abs(delta) > 0 ? "font-medium text-danger-700" : "text-slate-500 dark:text-slate-400"}>
                           {delta.toFixed(2)}
                         </span>
                       );
@@ -271,7 +271,7 @@ export default function FinanceReconciliationPage() {
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-slate-900 mb-3">{t("reconciliation_page.runs")}</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">{t("reconciliation_page.runs")}</h3>
             {loading ? <Skeleton rows={3} columns={6} /> : (
               <DataTable
                 data={runs}
@@ -292,7 +292,7 @@ export default function FinanceReconciliationPage() {
           <Dialog open={refundModalOpen} onClose={() => { setRefundModalOpen(false); setRefundTxn(null); setRefundReason(""); }} title={t("reconciliation_page.refund_title")} className="max-w-md">
             {refundTxn && (
               <div>
-                <p className="text-sm text-gray-600 mb-4">
+                <p className="text-sm text-gray-600 dark:text-slate-300 mb-4">
                   {t("reconciliation_page.refund_confirm", {
                     ref: refundTxn.external_trans_id || refundTxn.trans_id,
                     amount: formatMoney(refundTxn.amount),
@@ -309,7 +309,7 @@ export default function FinanceReconciliationPage() {
                     style={{ width: "100%", padding: "0.5rem", border: "1px solid var(--color-border)", borderRadius: 6 }}
                   />
                 </label>
-                <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 bg-white pt-4 pb-1">
+                <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800 pt-4 pb-1">
                   <button type="button" onClick={() => { setRefundModalOpen(false); setRefundTxn(null); setRefundReason(""); }} style={{ padding: "0.5rem 1rem" }}>{t("reconciliation_page.cancel")}</button>
                   <button type="button" className="btn-primary" disabled={flagging} onClick={doFlagRefund}>
                     {flagging ? t("reconciliation_page.flagging") : t("reconciliation_page.submit_flag")}

@@ -41,7 +41,7 @@ func TestRegisterWrites(t *testing.T) {
 	suffix := time.Now().UnixNano()
 	tenantID := fmt.Sprintf("att-writes-%d", suffix)
 
-	var learnerID, userID string
+	var learnerID, learnerID2, userID string
 	if err := database.WithTenant(ctx, tenantID, "", func(tx *db.Tx) error {
 		if _, err := tx.Exec(
 			`INSERT INTO schools (tenant_id, school_name, subdomain) VALUES ($1, $2, $3)`,
@@ -54,6 +54,13 @@ func TestRegisterWrites(t *testing.T) {
 			 VALUES ($1, $2, 'Amina', 'Wanjiru') RETURNING learner_id`,
 			tenantID, fmt.Sprintf("RW-%d", suffix%1000000),
 		).Scan(&learnerID); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(
+			`INSERT INTO learners (tenant_id, admission_number, first_name, last_name)
+			 VALUES ($1, $2, 'Brian', 'Otieno') RETURNING learner_id`,
+			tenantID, fmt.Sprintf("RW2-%d", suffix%1000000),
+		).Scan(&learnerID2); err != nil {
 			return err
 		}
 		return tx.QueryRow(
@@ -113,12 +120,12 @@ func TestRegisterWrites(t *testing.T) {
 		return registerID
 	}
 
-	addMark := func(t *testing.T, tx *sqlx.Tx, registerID string) {
+	addMark := func(t *testing.T, tx *sqlx.Tx, registerID, lid string) {
 		t.Helper()
 		if _, err := tx.Exec(
 			`INSERT INTO attendance_marks (tenant_id, register_id, learner_id, status)
 			 VALUES ($1, $2, $3, 'PRESENT')`,
-			tenantID, registerID, learnerID,
+			tenantID, registerID, lid,
 		); err != nil {
 			t.Fatalf("create mark: %v", err)
 		}
@@ -185,8 +192,8 @@ func TestRegisterWrites(t *testing.T) {
 	t.Run("delete removes the register, its marks and records an audit row", func(t *testing.T) {
 		tx := freshTx(t)
 		registerID := newRegister(t, tx, "MORNING")
-		addMark(t, tx, registerID)
-		addMark(t, tx, registerID)
+		addMark(t, tx, registerID, learnerID)
+		addMark(t, tx, registerID, learnerID2)
 
 		c, w := request(t, tx, http.MethodDelete, registerID, "")
 		handler.DeleteRegister(c)
@@ -243,7 +250,7 @@ func TestRegisterWrites(t *testing.T) {
 	t.Run("deleting an unknown register is a 404 that touches nothing", func(t *testing.T) {
 		tx := freshTx(t)
 		survivor := newRegister(t, tx, "MORNING")
-		addMark(t, tx, survivor)
+		addMark(t, tx, survivor, learnerID)
 
 		c, w := request(t, tx, http.MethodDelete, "00000000-0000-0000-0000-000000000000", "")
 		handler.DeleteRegister(c)

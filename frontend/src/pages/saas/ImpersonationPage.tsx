@@ -193,7 +193,7 @@ export default function ImpersonationPage() {
                   <h2 className="text-heading">{activeSession.school_name || activeSession.tenant_id}</h2>
                   <Badge variant="info">Active session</Badge>
                 </div>
-                <p className="text-xs text-slate-600 mt-1">Reason: {activeSession.reason}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Reason: {activeSession.reason}</p>
                 <p className="text-xs text-brand-800 font-medium mt-1 font-mono tabular-nums">
                   Time remaining: {formatRemaining(activeSession.expires_at, nowMs)}
                 </p>
@@ -213,8 +213,8 @@ export default function ImpersonationPage() {
 
       {!activeSession && (
       <Card className="p-6 max-w-2xl">
-        <h2 className="text-subheading text-slate-900 mb-1">Start Audited Support Session</h2>
-        <p className="text-xs text-slate-600 mb-4">Maximum duration is 60 minutes. Sessions auto-expire when time runs out.</p>
+        <h2 className="text-subheading text-slate-900 dark:text-slate-100 mb-1">Start Audited Support Session</h2>
+        <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">Maximum duration is 60 minutes. Sessions auto-expire when time runs out.</p>
         <form onSubmit={handleStart} className="space-y-4">
           <FormField label="Target School" required helper="Pick the school that requested assistance.">
             <select
@@ -301,7 +301,7 @@ export default function ImpersonationPage() {
                     End Session
                   </Button>
                 ) : (
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {row.ended_at ? `Closed ${formatShortDateTime(row.ended_at)}` : "Closed"}
                   </span>
                 ),

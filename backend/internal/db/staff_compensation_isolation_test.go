@@ -19,9 +19,9 @@ import (
 // It runs against TEST_DATABASE_URL and is skipped otherwise, matching
 // TestTenantRLS and the finance isolation tests.
 func TestStaffCompensationIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := Connect(url)
 	if err != nil {

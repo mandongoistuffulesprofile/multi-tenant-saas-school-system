@@ -217,7 +217,7 @@ export default function ParentFeesPage() {
             {processing ? t("parent.fees.sending_stk") : t("parent.initiate_mpesa")}
           </Button>
           {lastStatus === "pending" && (
-            <div className="text-sm text-amber-800 flex items-center gap-2" role="status">
+            <div className="text-sm text-amber-800 dark:text-amber-300 flex items-center gap-2" role="status">
               <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t("parent.fees.stk_pending")}</span>
               {pollSecondsRemaining > 0 && (
@@ -228,16 +228,16 @@ export default function ParentFeesPage() {
             </div>
           )}
           {lastStatus === "confirmed" && (
-            <div className="text-sm text-emerald-700 flex items-center gap-2" role="status">
+            <div className="text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2" role="status">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t("parent.fees.confirmed")}</span>
             </div>
           )}
           {lastStatus === "rejected" && (
-            <div className="text-sm text-amber-600">{t("parent.fees.not_enabled")}</div>
+            <div className="text-sm text-amber-600 dark:text-amber-300">{t("parent.fees.not_enabled")}</div>
           )}
           {lastStatus === "failed" && (
-            <div className="text-sm text-red-600">{t("parent.fees.could_not_initiate")}</div>
+            <div className="text-sm text-red-600 dark:text-red-300">{t("parent.fees.could_not_initiate")}</div>
           )}
           <p className="text-caption text-muted">{t("parent.fees.callback_note")}</p>
         </form>

@@ -14,8 +14,8 @@ export const SponsorshipBadge: React.FC<SponsorshipBadgeProps> = ({
 }) => {
   if (!sponsorName) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
-        <User className="w-3 h-3 text-slate-400" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+        <User className="w-3 h-3 text-slate-600 dark:text-slate-400" aria-hidden="true" />
         <span>Self / Guardian</span>
       </span>
     );

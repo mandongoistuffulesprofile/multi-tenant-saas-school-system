@@ -63,25 +63,25 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-slate-950/50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
+      className="fixed inset-0 z-[60] bg-slate-950 dark:bg-slate-950/50 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Platform quick jump"
-        className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-slate-200 px-4">
-          <Search className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 px-4">
+          <Search className="h-4 w-4 text-slate-600 dark:text-slate-400 shrink-0" aria-hidden="true" />
           <input
             autoFocus
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to a console page or school…"
-            className="w-full py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+            className="w-full py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 const dest =
@@ -95,7 +95,7 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
         </div>
         <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-sm">
           {navHits.length === 0 && schoolHits.length === 0 ? (
-            <p className="px-4 py-6 text-center text-xs text-slate-500">No matches</p>
+            <p className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">No matches</p>
           ) : (
             <>
               {schoolHits.slice(0, 5).map((school) => (
@@ -108,10 +108,10 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
                     onClick={() => go(`/platform/tenants/${school.tenant_id}`)}
                     className="text-left min-w-0 flex-1"
                   >
-                    <span className="font-medium text-slate-900 block truncate">
+                    <span className="font-medium text-slate-900 dark:text-slate-100 block truncate">
                       {school.school_name}
                     </span>
-                    <span className="text-xs font-mono text-slate-500 truncate block">
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate block">
                       {school.subdomain || school.county || "School"}
                     </span>
                   </button>
@@ -131,11 +131,11 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
                   onClick={() => go(item.path)}
                   className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-3"
                 >
-                  <span className="flex items-center gap-2.5 text-slate-900 font-medium">
-                    <item.icon className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  <span className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100 font-medium">
+                    <item.icon className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
                     {t(item.labelKey)}
                   </span>
-                  <span className="text-xs font-mono text-slate-400">{item.path}</span>
+                  <span className="text-xs font-mono text-slate-600 dark:text-slate-400">{item.path}</span>
                 </button>
               ))}
             </>

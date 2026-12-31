@@ -21,9 +21,9 @@ import (
 // It runs against TEST_DATABASE_URL (a migrated, disposable database) and is
 // skipped otherwise so `go test ./...` stays hermetic on a laptop.
 func TestReportsTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {
@@ -109,9 +109,9 @@ func TestReportsTenantIsolation(t *testing.T) {
 // error_message, created_by and completed_at; scanning those straight into
 // string used to fail the whole request with a 500.
 func TestListReportRunsHandlesNullColumns(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {

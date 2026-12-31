@@ -233,12 +233,12 @@ export default function LoginPage() {
   if (stage === "pick-school") {
     if (error) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-          <div className="w-full max-w-md p-6 bg-white rounded-xl shadow-card border border-slate-200">
-            <h2 className="text-heading text-brand-800 mb-4">
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+          <div className="w-full max-w-md p-6 bg-white dark:bg-slate-800 rounded-xl shadow-card border border-slate-200 dark:border-slate-700">
+            <h2 className="text-heading text-primary-600 mb-4">
               {t("tenant_id")}
             </h2>
-            <div role="alert" className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
+            <div role="alert" className="p-4 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 text-sm">
               {error}
             </div>
             <button
@@ -257,8 +257,8 @@ export default function LoginPage() {
     }
     if (schools.length === 0) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-          <div className="w-full max-w-md p-6 bg-white rounded-xl shadow-card border border-slate-200 text-center space-y-4">
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+          <div className="w-full max-w-md p-6 bg-white dark:bg-slate-800 rounded-xl shadow-card border border-slate-200 dark:border-slate-700 text-center space-y-4">
             <h2 className="text-heading">No school workspace assigned</h2>
             <p className="text-body">
               Your account signed in successfully, but no active school membership was returned.
@@ -284,9 +284,9 @@ export default function LoginPage() {
       );
     }
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <div className="w-full max-w-md p-6 bg-white rounded-xl shadow-card border border-slate-200">
-          <h2 className="text-heading text-brand-800 mb-1">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 p-4">
+        <div className="w-full max-w-md p-6 bg-white dark:bg-slate-800 rounded-xl shadow-card border border-slate-200 dark:border-slate-700">
+          <h2 className="text-heading text-primary-600 mb-1">
             {t("auth.select_school", { defaultValue: "Choose your school" })}
           </h2>
           <p className="text-body mb-5">
@@ -317,13 +317,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900">
       <header className="flex items-center justify-between px-6 py-4">
-        <span className="font-display text-lg font-bold text-brand-800">Termly</span>
+        <span className="font-display text-lg font-bold text-primary-600">Termly</span>
         <button
           type="button"
           onClick={toggleLang}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+          className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 transition-colors"
           aria-label="Switch language"
         >
           {lang === "en" ? "EN / SW" : "SW / EN"}
@@ -331,9 +331,9 @@ export default function LoginPage() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 pb-12">
-        <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-card space-y-6">
+        <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-6 sm:p-8 shadow-card space-y-6">
           <div>
-            <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand-800/10 text-brand-800">
+            <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
               <Lock className="h-5 w-5" aria-hidden="true" />
             </div>
             <h1 className="text-display text-2xl">{t("auth.welcome")}</h1>
@@ -341,7 +341,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
+            <div role="alert" className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 text-sm">
               <p>{error}</p>
               {schoolLinks.length > 0 && (
                 <ul className="mt-2 space-y-1">
@@ -387,7 +387,7 @@ export default function LoginPage() {
                 </label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-medium text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                  className="text-xs font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                 >
                   {t("forgot_password")}
                 </Link>
@@ -405,7 +405,7 @@ export default function LoginPage() {
                 />
                 <button
                   type="button"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 transition-colors"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? t("auth.hide_password") : t("auth.show_password")}
                 >
@@ -424,7 +424,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowSchoolCode((v) => !v)}
                   aria-expanded={showSchoolCode}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 rounded"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                 >
                   {showSchoolCode ? (
                     <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -453,7 +453,7 @@ export default function LoginPage() {
                     autoComplete="organization"
                   />
                   {hostedSchool && (
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       This school address only signs in to this school.
                     </p>
                   )}
@@ -470,15 +470,15 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="border-t border-slate-200 pt-4 space-y-2 text-center text-xs text-slate-600">
+          <div className="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-2 text-center text-xs text-slate-600 dark:text-slate-300">
             <div>
-              <Link to="/auth/otp" className="font-medium text-brand-800 hover:underline">
+              <Link to="/auth/otp" className="font-medium text-primary-600 hover:underline">
                 {t("auth.otp_link")}
               </Link>
             </div>
             <div>
               {t("auth.no_account")}{" "}
-              <Link to="/parent/activate" className="font-medium text-brand-800 hover:underline">
+              <Link to="/parent/activate" className="font-medium text-primary-600 hover:underline">
                 {t("auth.contact_admin")}
               </Link>
             </div>

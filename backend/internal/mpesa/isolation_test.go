@@ -11,9 +11,9 @@ import (
 )
 
 func TestMpesaInboxTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {
@@ -27,7 +27,9 @@ func TestMpesaInboxTenantIsolation(t *testing.T) {
 		`ALTER TABLE mpesa_raw_inbox ENABLE ROW LEVEL SECURITY`,
 		`ALTER TABLE mpesa_raw_inbox FORCE ROW LEVEL SECURITY`,
 	} {
-		if _, err := database.Exec(stmt); err != nil { t.Logf("prepare RLS skipped: %v", err) }
+		if _, err := database.Exec(stmt); err != nil {
+			t.Logf("prepare RLS skipped: %v", err)
+		}
 	}
 	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 	ta, tb := "mpa-"+suffix, "mpb-"+suffix
@@ -38,7 +40,8 @@ func TestMpesaInboxTenantIsolation(t *testing.T) {
 			return err
 		})
 	}
-	setup(ta); setup(tb)
+	setup(ta)
+	setup(tb)
 	t.Cleanup(func() {
 		for _, tenant := range []string{ta, tb} {
 			_ = database.WithTenant(ctx, tenant, "", func(tx *db.Tx) error {

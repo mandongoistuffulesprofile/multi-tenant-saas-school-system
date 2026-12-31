@@ -96,7 +96,7 @@ function BadgeVariant({ row }: { row: any }) {
   const { t } = useTranslation();
   return (
     <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
-      row.granted ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-red-50 text-red-800 border-red-200"
+      row.granted ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" : "bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800"
     }`}>
       {row.granted ? t("granted") : t("revoked")}
     </span>

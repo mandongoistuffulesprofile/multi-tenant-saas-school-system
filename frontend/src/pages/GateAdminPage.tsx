@@ -314,9 +314,9 @@ export default function GateAdminPage() {
               {pairing ? "Pairing…" : "Pair device"}
             </Button>
             {pairingCode && (
-              <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950">
+              <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm text-emerald-950">
                 Pairing code: <strong className="font-mono tracking-widest">{pairingCode}</strong>
-                <p className="text-caption text-emerald-800 mt-1">Write it down now — it is shown to link this terminal.</p>
+                <p className="text-caption text-emerald-800 dark:text-emerald-300 mt-1">Write it down now — it is shown to link this terminal.</p>
               </div>
             )}
           </div>
@@ -354,14 +354,14 @@ export default function GateAdminPage() {
             <div>
               <label className="label block mb-1" htmlFor="tag-holder-search">Holder</label>
               {selectedHolder ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-gray-300 px-3 py-2">
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-gray-300 dark:border-slate-700 px-3 py-2">
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-gray-900 truncate">{selectedHolder.label}</span>
-                    <span className="block text-xs text-gray-500 truncate">{selectedHolder.hint}</span>
+                    <span className="block text-sm font-medium text-gray-900 dark:text-slate-100 truncate">{selectedHolder.label}</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400 truncate">{selectedHolder.hint}</span>
                   </span>
                   <button
                     type="button"
-                    className="text-xs font-medium text-slate-600 hover:text-brand-800 shrink-0"
+                    className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-brand-800 shrink-0"
                     onClick={() => { setSelectedHolder(null); setTagForm((f) => ({ ...f, holder_id: "" })); }}
                   >
                     Change
@@ -380,15 +380,15 @@ export default function GateAdminPage() {
                   />
                   <p className="text-caption text-muted mt-1">{HOLDER_HELP[tagForm.holder_type]}</p>
                   {holderState === "error" && (
-                    <p className="text-xs text-red-700 mt-1">Could not load the {tagForm.holder_type.toLowerCase()} list.</p>
+                    <p className="text-xs text-red-700 dark:text-red-300 mt-1">Could not load the {tagForm.holder_type.toLowerCase()} list.</p>
                   )}
                   {holderState === "content" && holderMatches.length === 0 && (
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                       {holderQuery.trim() ? "No match." : "Nothing to choose from yet."}
                     </p>
                   )}
                   {holderMatches.length > 0 && (
-                    <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-200 divide-y divide-gray-100">
+                    <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-200 dark:border-slate-700 divide-y divide-gray-100">
                       {holderMatches.map((option) => (
                         <li key={option.id}>
                           <button
@@ -400,8 +400,8 @@ export default function GateAdminPage() {
                               setHolderQuery("");
                             }}
                           >
-                            <span className="block text-sm text-gray-900">{option.label}</span>
-                            <span className="block text-xs text-gray-500">{option.hint}</span>
+                            <span className="block text-sm text-gray-900 dark:text-slate-100">{option.label}</span>
+                            <span className="block text-xs text-gray-500 dark:text-slate-400">{option.hint}</span>
                           </button>
                         </li>
                       ))}
@@ -430,23 +430,23 @@ export default function GateAdminPage() {
           </Button>
         </div>
         {tapsState === "error" ? (
-          <p className="text-sm text-red-700 py-2">Could not load recent taps.</p>
+          <p className="text-sm text-red-700 dark:text-red-300 py-2">Could not load recent taps.</p>
         ) : tapsState === "loading" ? (
-          <p className="text-sm text-gray-500 py-4 text-center">Loading recent taps…</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 py-4 text-center">Loading recent taps…</p>
         ) : taps.length === 0 ? (
-          <p className="text-sm text-gray-500 py-4 text-center">
+          <p className="text-sm text-gray-500 dark:text-slate-400 py-4 text-center">
             No taps recorded yet. Pair a terminal and scan a tag to see activity here.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
                 <tr>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">When</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Event</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Holder</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Tag</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Terminal</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">When</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Event</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Holder</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Tag</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Terminal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -455,15 +455,15 @@ export default function GateAdminPage() {
                   const device = devices.find((candidate) => candidate.device_id === event.device_id);
                   return (
                     <tr key={event.event_id}>
-                      <td className="px-3 py-3 text-sm text-gray-600 whitespace-nowrap">
+                      <td className="px-3 py-3 text-sm text-gray-600 dark:text-slate-300 whitespace-nowrap">
                         {new Date(event.event_ts).toLocaleString()}
                       </td>
                       <td className="px-3 py-3 text-sm">
                         <Badge variant={event.verified ? "success" : "default"}>{event.event_type}</Badge>
                       </td>
-                      <td className="px-3 py-3 text-sm text-gray-900">
+                      <td className="px-3 py-3 text-sm text-gray-900 dark:text-slate-100">
                         {event.holder_name || event.holder_type || "—"}
-                        <span className="block text-xs text-gray-400">
+                        <span className="block text-xs text-gray-600 dark:text-slate-400">
                           {event.holder_name
                             ? event.holder_type
                             : event.holder_id
@@ -471,10 +471,10 @@ export default function GateAdminPage() {
                               : "—"}
                         </span>
                       </td>
-                      <td className="px-3 py-3 text-sm font-mono text-gray-600">
+                      <td className="px-3 py-3 text-sm font-mono text-gray-600 dark:text-slate-300">
                         {tag ? tag.tag_uid : event.tag_id ? "unknown" : "—"}
                       </td>
-                      <td className="px-3 py-3 text-sm text-gray-600">
+                      <td className="px-3 py-3 text-sm text-gray-600 dark:text-slate-300">
                         {device ? device.device_name : "—"}
                       </td>
                     </tr>
@@ -489,29 +489,29 @@ export default function GateAdminPage() {
       <Card className="p-4">
         <h2 className="text-heading mb-3">Devices</h2>
         {devices.length === 0 ? (
-          <p className="text-sm text-gray-500 py-4 text-center">No terminals paired yet.</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 py-4 text-center">No terminals paired yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
                 <tr>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Name</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Type</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Location</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Last seen</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Name</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Type</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Location</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Status</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Last seen</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {devices.map((d) => (
                   <tr key={d.device_id}>
-                    <td className="px-3 py-3 text-sm font-medium text-gray-900">{d.device_name}</td>
-                    <td className="px-3 py-3 text-sm text-gray-600">{d.device_type}</td>
-                    <td className="px-3 py-3 text-sm text-gray-600">{d.location || "—"}</td>
+                    <td className="px-3 py-3 text-sm font-medium text-gray-900 dark:text-slate-100">{d.device_name}</td>
+                    <td className="px-3 py-3 text-sm text-gray-600 dark:text-slate-300">{d.device_type}</td>
+                    <td className="px-3 py-3 text-sm text-gray-600 dark:text-slate-300">{d.location || "—"}</td>
                     <td className="px-3 py-3 text-sm">
                       <Badge variant={d.is_paired ? "success" : "default"}>{d.status || (d.is_paired ? "PAIRED" : "PENDING")}</Badge>
                     </td>
-                    <td className="px-3 py-3 text-sm text-gray-600">
+                    <td className="px-3 py-3 text-sm text-gray-600 dark:text-slate-300">
                       {d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : "Never"}
                     </td>
                   </tr>
@@ -525,30 +525,30 @@ export default function GateAdminPage() {
       <Card className="p-4">
         <h2 className="text-heading mb-3">Tags</h2>
         {tags.length === 0 ? (
-          <p className="text-sm text-gray-500 py-4 text-center">No tags issued yet.</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 py-4 text-center">No tags issued yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700">
                 <tr>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Tag UID</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Holder</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Issued</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-3 py-2 text-xs font-medium text-gray-500 uppercase" />
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Tag UID</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Holder</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Issued</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase">Status</th>
+                  <th className="px-3 py-2 text-xs font-medium text-gray-500 dark:text-slate-400 uppercase" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {tags.map((tag) => (
                   <tr key={tag.tag_id}>
-                    <td className="px-3 py-3 text-sm font-mono text-gray-900">{tag.tag_uid}</td>
-                    <td className="px-3 py-3 text-sm text-gray-900">
+                    <td className="px-3 py-3 text-sm font-mono text-gray-900 dark:text-slate-100">{tag.tag_uid}</td>
+                    <td className="px-3 py-3 text-sm text-gray-900 dark:text-slate-100">
                       {tag.holder_name || tag.holder_type}
-                      <span className={tag.holder_name ? "block text-xs text-gray-400" : "block text-xs text-gray-400 font-mono"}>
+                      <span className={tag.holder_name ? "block text-xs text-gray-600 dark:text-slate-400" : "block text-xs text-gray-600 dark:text-slate-400 font-mono"}>
                         {tag.holder_name ? tag.holder_type : tag.holder_id}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-sm text-gray-600">
+                    <td className="px-3 py-3 text-sm text-gray-600 dark:text-slate-300">
                       {tag.issued_at ? new Date(tag.issued_at).toLocaleDateString() : "—"}
                     </td>
                     <td className="px-3 py-3 text-sm">
@@ -574,7 +574,7 @@ export default function GateAdminPage() {
         <p className="text-caption text-muted mb-3">
           What the gate does when a tag is scanned.
         </p>
-        <div className="space-y-3 text-sm text-gray-500">
+        <div className="space-y-3 text-sm text-gray-500 dark:text-slate-400">
           <p><strong>Note:</strong> Policy enforcement is not yet implemented. The controls below are shown for reference only and do not affect gate behaviour.</p>
           <div className="space-y-2">
             <label className="flex items-start gap-3 cursor-not-allowed opacity-60">

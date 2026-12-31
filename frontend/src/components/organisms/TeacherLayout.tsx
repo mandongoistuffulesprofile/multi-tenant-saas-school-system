@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../lib/api";
+import { warnIfPendingOnLogout } from "../../lib/sync";
 import { useAuthStore } from "../../lib/authStore";
 import TabBar, { type Tab } from "../organisms/TabBar";
 import TenantSwitcher from "../molecules/TenantSwitcher";
@@ -99,6 +100,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
   };
 
   const handleLogout = async () => {
+    if (!(await warnIfPendingOnLogout())) return;
     try {
       await api.post("/auth/logout");
     } catch {
@@ -113,7 +115,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
     : activeDrawer?.label ?? "Termly";
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col">
       {/* Keyboard users land here first, so they can jump the menu and tab bar. */}
       <SkipLink />
       <TopBar
@@ -122,7 +124,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
             <button
               ref={menuButtonRef}
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
               aria-label={menuOpen ? "Close teacher menu" : "Open teacher menu"}
               aria-expanded={menuOpen}
               aria-controls="teacher-drawer"
@@ -143,7 +145,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
             <button
               type="button"
               onClick={toggleLang}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
               aria-label="Switch language"
             >
               {lang === "en" ? "EN / SW" : "SW / EN"}
@@ -151,7 +153,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors whitespace-nowrap"
               aria-label={t("sign_out", { defaultValue: "Sign Out" })}
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -188,26 +190,27 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
       {menuOpen && (
         <>
           <div
-            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm"
+            className="fixed inset-0 z-50 bg-slate-950 dark:bg-slate-950/50 backdrop-blur-sm"
             aria-hidden="true"
             onClick={() => setMenuOpen(false)}
           />
           <aside
             ref={drawerRef}
             id="teacher-drawer"
+            style={{ backgroundColor: "var(--school-primary)" }}
             role="dialog"
             aria-modal="true"
             aria-label="Teacher workspace navigation"
             tabIndex={-1}
-            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 shadow-xl focus:outline-none"
+            className="fixed inset-y-0 left-0 z-[60] flex w-72 flex-col border-r border-brand-900/40 bg-brand-800 text-slate-100 dark:text-slate-50 shadow-xl focus:outline-none"
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+            <div className="flex items-center justify-between border-b border-white dark:border-slate-800/10 px-4 py-3.5">
               <span className="font-display text-base font-bold text-white">Termly</span>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close teacher menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -221,8 +224,8 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
                   className={({ isActive }) =>
                     `nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                       isActive
-                        ? "bg-white/10 text-white shadow-sm"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
+                        ? "bg-white dark:bg-slate-800/10 text-white shadow-sm"
+                        : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                     }`
                   }
                 >
@@ -232,11 +235,11 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
               ))}
             </nav>
 
-            <div className="border-t border-white/10 p-3">
+            <div className="border-t border-white dark:border-slate-800/10 p-3">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 {t("sign_out", { defaultValue: "Sign Out" })}

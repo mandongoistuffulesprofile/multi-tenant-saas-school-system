@@ -3,17 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Termly — Your whole school term in one calm place</title>
+    <title>Termly — School management for Kenyan CBC schools</title>
     <meta
       name="description"
-      content="Mark attendance, record CBC, collect fees and send report cards home — all in one place. Every Kenyan school gets its own web address."
+      content="Termly keeps attendance, CBC assessment, fees and report cards in one place for Kenyan CBC schools. Book a 20-minute demo or find your school's sign-in."
     />
-    <meta property="og:title" content="Termly — Your whole school term in one calm place" />
+    <link rel="canonical" href="https://termly.co.ke/" />
+    <meta property="og:site_name" content="Termly" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://termly.co.ke/" />
+    <meta property="og:title" content="Termly — School management for Kenyan CBC schools" />
     <meta
       property="og:description"
-      content="Mark attendance, record CBC, collect fees and send report cards home — all in one place. Every Kenyan school gets its own web address."
+      content="Termly keeps attendance, CBC assessment, fees and report cards in one place for Kenyan CBC schools. Book a 20-minute demo or find your school's sign-in."
     />
+    <meta property="og:image" content="https://termly.co.ke/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Termly — school management for Kenyan CBC schools" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Termly — School management for Kenyan CBC schools" />
+    <meta
+      name="twitter:description"
+      content="Termly keeps attendance, CBC assessment, fees and report cards in one place for Kenyan CBC schools. Book a 20-minute demo or find your school's sign-in."
+    />
+    <meta name="twitter:image" content="https://termly.co.ke/og-image.png" />
     <meta name="theme-color" content="#16283A" />
+    <meta name="color-scheme" content="light" />
     <!-- Dedicated app window: no browser chrome, but keep the OS status bar
          visible for battery, time and signal. -->
     <meta name="mobile-web-app-capable" content="yes" />
@@ -25,11 +41,51 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://termly.co.ke/#organization",
+            "name": "Termly",
+            "url": "https://termly.co.ke/",
+            "logo": "https://termly.co.ke/icons/icon-512.png",
+            "email": "info@termly.co.ke",
+            "areaServed": { "@type": "Country", "name": "Kenya" }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://termly.co.ke/#website",
+            "url": "https://termly.co.ke/",
+            "name": "Termly",
+            "publisher": { "@id": "https://termly.co.ke/#organization" },
+            "inLanguage": ["en", "sw"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://termly.co.ke/#software",
+            "name": "Termly",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web browser, Android, iOS",
+            "url": "https://termly.co.ke/",
+            "description": "School management for Kenyan CBC schools: attendance, CBC assessment, fees, M-Pesa matching, report cards and a parent portal.",
+            "publisher": { "@id": "https://termly.co.ke/#organization" },
+            "offers": {
+              "@type": "Offer",
+              "priceCurrency": "KES",
+              "description": "Termly is priced per school after a written quote."
+            }
+          }
+        ]
+      }
+    </script>
     <!-- No external font stylesheet: the app uses the device's system fonts so
          first paint has no third-party round trip and the shell works offline. -->
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased font-sans">
     <div id="root"></div>
+    <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

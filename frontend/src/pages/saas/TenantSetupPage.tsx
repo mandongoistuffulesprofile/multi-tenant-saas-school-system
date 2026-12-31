@@ -333,7 +333,7 @@ function SelectField({
     <div>
       <label className="label">
         {label}
-        {required && <span className="ml-0.5 text-danger">*</span>}
+        {required && <span className="ml-0.5 text-danger-700">*</span>}
       </label>
       <select className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{placeholder}</option>
@@ -344,7 +344,7 @@ function SelectField({
           </option>
         ))}
       </select>
-      {helper && <p className="mt-1 text-[13px] text-slate-600">{helper}</p>}
+      {helper && <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-300">{helper}</p>}
     </div>
   );
 }
@@ -365,14 +365,14 @@ function DateField({
     <div>
       <label className="label">{label}</label>
       <input
-        className={`input-field ${invalid || error ? "border-danger" : ""}`}
+        className={`input-field ${invalid || error ? "border-danger-500" : ""}`}
         inputMode="numeric"
         placeholder="dd/mm/yyyy"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
       {(invalid || error) && (
-        <p className="mt-1 text-xs text-danger">{error || "Use dd/mm/yyyy, e.g. 06/01/2027"}</p>
+        <p className="mt-1 text-xs text-danger-700">{error || "Use dd/mm/yyyy, e.g. 06/01/2027"}</p>
       )}
     </div>
   );
@@ -383,9 +383,9 @@ function SaveHint({ savedAt, dirty }: { savedAt?: string; dirty?: boolean }) {
     return <span className="text-[13px] font-medium text-warning-700">Unsaved changes</span>;
   }
   if (savedAt) {
-    return <span className="text-[13px] font-medium text-success">Saved ✓ {savedAt}</span>;
+    return <span className="text-[13px] font-medium text-success-700">Saved ✓ {savedAt}</span>;
   }
-  return <span className="text-[13px] text-slate-500">Not saved yet</span>;
+  return <span className="text-[13px] text-slate-500 dark:text-slate-400">Not saved yet</span>;
 }
 
 type SetupSchool = Record<string, string | null | undefined>;
@@ -728,11 +728,11 @@ export default function TenantSetupPage() {
   const stateColor = (state: ReturnType<typeof stepState>) => {
     switch (state) {
       case "done":
-        return "text-success";
+        return "text-success-700";
       case "blocked":
-        return "text-danger";
+        return "text-danger-700";
       default:
-        return "text-slate-400";
+        return "text-slate-600 dark:text-slate-400";
     }
   };
 
@@ -1410,7 +1410,7 @@ export default function TenantSetupPage() {
                 }}
               />
             </div>
-            <p className="text-[13px] text-slate-600">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300">
               Government codes are optional for small and rural schools. You can add them after handoff.
             </p>
           </div>
@@ -1419,9 +1419,9 @@ export default function TenantSetupPage() {
       case "calendar":
         return (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="text-xs text-slate-700">
-                <span className="font-semibold text-slate-900">Kenya MoE calendar presets:</span>{" "}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3">
+              <div className="text-xs text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">Kenya MoE calendar presets:</span>{" "}
                 pre-fill official 3-term dates, then adjust if this school differs.
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1469,7 +1469,7 @@ export default function TenantSetupPage() {
                 }}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={calendar.set_current}
@@ -1483,11 +1483,11 @@ export default function TenantSetupPage() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">Terms</h3>
-                <span className="text-[13px] text-slate-500">Dates in dd/mm/yyyy</span>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Terms</h3>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">Dates in dd/mm/yyyy</span>
               </div>
               {calendar.terms.map((term, index) => (
-                <div key={index} className="rounded-xl border border-slate-200 p-3">
+                <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                   <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr]">
                     <Input
                       label={`Term ${index + 1} name`}
@@ -1550,7 +1550,7 @@ export default function TenantSetupPage() {
                   + Add term
                 </Button>
               )}
-              <p className="text-[13px] text-slate-500">A Kenyan academic year has three terms.</p>
+              <p className="text-[13px] text-slate-500 dark:text-slate-400">A Kenyan academic year has three terms.</p>
             </div>
           </div>
         );
@@ -1567,9 +1567,9 @@ export default function TenantSetupPage() {
         );
         return (
           <div className="space-y-5">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">KICD CBC Curriculum & Grading</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">KICD CBC Curriculum & Grading</h3>
                 <span className="text-xs font-medium text-brand-800">Pinned on save</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1600,7 +1600,7 @@ export default function TenantSetupPage() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="label mb-0">Quick school level &amp; stream presets</label>
-                <span className="text-xs text-slate-600 tabular-nums">
+                <span className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                   {selectedGrades.length} grade(s) · {classGroupTotal} class group(s)
                 </span>
               </div>
@@ -1653,21 +1653,21 @@ export default function TenantSetupPage() {
 
             <div>
               <label className="label">Streams</label>
-              <p className="mb-2 text-[13px] text-slate-600">
+              <p className="mb-2 text-[13px] text-slate-600 dark:text-slate-300">
                 Add each stream once, e.g. East, West or A, B. Leave empty for single-stream grades.
               </p>
               <div className="flex flex-wrap gap-2">
-                {streams.length === 0 && <span className="text-sm text-slate-500">Single stream per grade.</span>}
+                {streams.length === 0 && <span className="text-sm text-slate-500 dark:text-slate-400">Single stream per grade.</span>}
                 {streams.map((stream) => (
                   <span
                     key={stream}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800"
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1 text-sm text-slate-800 dark:text-slate-100"
                   >
                     {stream}
                     <button
                       type="button"
                       aria-label={`Remove stream ${stream}`}
-                      className="text-slate-500 hover:text-danger"
+                      className="text-slate-500 dark:text-slate-400 hover:text-danger-700"
                       onClick={() => removeStream(stream)}
                     >
                       ×
@@ -1697,7 +1697,7 @@ export default function TenantSetupPage() {
             <div>
               <label className="label">Grades the school teaches</label>
               {grades.length === 0 ? (
-                <p className="text-sm text-slate-600">No grades are configured in the system yet.</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">No grades are configured in the system yet.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {grades.map((grade) => {
@@ -1711,7 +1711,7 @@ export default function TenantSetupPage() {
                         className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
                           selected
                             ? "border-brand-800 bg-brand-50 text-brand-800"
-                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                            : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
                         }`}
                       >
                         {selected ? "✓ " : ""}
@@ -1724,16 +1724,16 @@ export default function TenantSetupPage() {
             </div>
 
             {selectedGrades.length > 0 && (
-              <div className="rounded-xl border border-slate-200">
-                <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-[13px] font-medium text-slate-700">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-[13px] font-medium text-slate-700 dark:text-slate-200">
                   Class groups to create ({classGroupTotal})
                 </div>
                 <div className="divide-y divide-slate-100">
                   {selectedGrades.map((gradeId) => (
                     <div key={gradeId} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-                      <span className="w-28 shrink-0 text-sm font-medium text-slate-900">{gradeLabel(gradeId)}</span>
+                      <span className="w-28 shrink-0 text-sm font-medium text-slate-900 dark:text-slate-100">{gradeLabel(gradeId)}</span>
                       {streams.length === 0 ? (
-                        <span className="text-[13px] text-slate-500">Single class (no stream)</span>
+                        <span className="text-[13px] text-slate-500 dark:text-slate-400">Single class (no stream)</span>
                       ) : (
                         <>
                           {streams.map((stream) => {
@@ -1746,8 +1746,8 @@ export default function TenantSetupPage() {
                                 onClick={() => toggleGradeStream(gradeId, stream)}
                                 className={`rounded-md border px-2.5 py-1 text-[13px] ${
                                   on
-                                    ? "border-slate-900 bg-slate-900 text-white"
-                                    : "border-slate-300 bg-white text-slate-600"
+                                    ? "border-slate-900 dark:border-slate-600 bg-slate-900 dark:bg-slate-950 text-white"
+                                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                                 }`}
                               >
                                 {stream}
@@ -1764,7 +1764,7 @@ export default function TenantSetupPage() {
                 </div>
               </div>
             )}
-            <p className="text-[13px] text-slate-600">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300">
               Class groups and CBC learning areas attach to the current academic year.
             </p>
           </div>
@@ -1793,9 +1793,9 @@ export default function TenantSetupPage() {
 
         return (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="text-xs text-slate-700">
-                <span className="font-semibold text-slate-900">Kenyan fee schedule templates:</span>{" "}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3">
+              <div className="text-xs text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">Kenyan fee schedule templates:</span>{" "}
                 apply a baseline matrix and refine per band.
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1811,12 +1811,12 @@ export default function TenantSetupPage() {
               </div>
             </div>
 
-            <p className="text-sm font-medium text-slate-800">
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
               Enter the fee amount in KES for each grade band below. At least one non-zero value is required.
             </p>
-            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-danger bg-danger-50/40" : "border-slate-200"}`}>
+            <div className={`overflow-x-auto rounded-xl border-2 ${stepErrors.finance ? "border-danger-500 bg-danger-50/40" : "border-slate-200 dark:border-slate-700"}`}>
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm">
                   <tr>
                     <th className="px-3 py-2.5 font-semibold">Category</th>
                     <th className="px-3 py-2.5 font-semibold">Code</th>
@@ -1831,7 +1831,7 @@ export default function TenantSetupPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {finance.items.map((item, idx) => (
-                    <tr key={item.id} className="bg-white">
+                    <tr key={item.id} className="bg-white dark:bg-slate-800">
                       <td className="px-3 py-2 min-w-[160px]">
                         <input
                           aria-label={`Category ${idx + 1} name`}
@@ -1871,8 +1871,8 @@ export default function TenantSetupPage() {
                           }}
                           className={`rounded-md border px-2 py-1 text-xs font-medium ${
                             item.is_mandatory
-                              ? "border-slate-300 bg-slate-100 text-slate-800"
-                              : "border-warning/30 bg-warning-50 text-warning-700"
+                              ? "border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                              : "border-warning-500/30 bg-warning-50 text-warning-700"
                           }`}
                         >
                           {item.is_mandatory ? "Mandatory" : "Optional"}
@@ -1884,7 +1884,7 @@ export default function TenantSetupPage() {
                             aria-label={`${item.name || "Category"} ${b.shortLabel} amount`}
                             type="number"
                             min={0}
-                            className="input-field py-2.5 text-base text-right font-mono tabular-nums bg-white border-2 border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+                            className="input-field py-2.5 text-base text-right font-mono tabular-nums bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
                             value={item.amounts[b.key]}
                             placeholder="0 (e.g. 18000)"
                             onChange={(e) => {
@@ -1904,7 +1904,7 @@ export default function TenantSetupPage() {
                           <button
                             type="button"
                             aria-label={`Remove ${item.name || "category"}`}
-                            className="text-xs text-slate-500 hover:text-danger px-1.5 py-1"
+                            className="text-xs text-slate-500 dark:text-slate-400 hover:text-danger-700 px-1.5 py-1"
                             onClick={() => {
                               setFinance({
                                 ...finance,
@@ -1920,24 +1920,24 @@ export default function TenantSetupPage() {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t border-slate-200 text-sm">
+                <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 text-sm">
                   <tr>
-                    <td colSpan={3} className="px-3 py-2 font-semibold text-slate-700">
+                    <td colSpan={3} className="px-3 py-2 font-semibold text-slate-700 dark:text-slate-200">
                       Mandatory total / term
                     </td>
                     {visibleBands.map((b) => (
-                      <td key={b.key} className="px-3 py-2 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                      <td key={b.key} className="px-3 py-2 text-right font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                         {totalByBand(b.key, true).toLocaleString("en-KE")}
                       </td>
                     ))}
                     <td />
                   </tr>
-                  <tr className="border-t border-slate-100">
-                    <td colSpan={3} className="px-3 py-2 font-medium text-slate-600">
+                  <tr className="border-t border-slate-100 dark:border-slate-700">
+                    <td colSpan={3} className="px-3 py-2 font-medium text-slate-600 dark:text-slate-300">
                       Total incl. optional / term
                     </td>
                     {visibleBands.map((b) => (
-                      <td key={b.key} className="px-3 py-2 text-right font-mono text-slate-700 tabular-nums">
+                      <td key={b.key} className="px-3 py-2 text-right font-mono text-slate-700 dark:text-slate-200 tabular-nums">
                         {totalByBand(b.key, false).toLocaleString("en-KE")}
                       </td>
                     ))}
@@ -1961,13 +1961,13 @@ export default function TenantSetupPage() {
               >
                 + Add fee category
               </Button>
-              <span className="text-xs text-slate-500">All amounts per Kenyan academic term (KES)</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">All amounts per Kenyan academic term (KES)</span>
             </div>
 
             <div>
               <label className="label">Apply schedule to grades</label>
               {grades.length === 0 ? (
-                <p className="text-sm text-slate-600">No grades configured.</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">No grades configured.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {grades.map((grade) => {
@@ -1981,7 +1981,7 @@ export default function TenantSetupPage() {
                         className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
                           selected
                             ? "border-brand-800 bg-brand-50 text-brand-800"
-                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                            : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
                         }`}
                       >
                         {selected ? "✓ " : ""}
@@ -1991,14 +1991,14 @@ export default function TenantSetupPage() {
                   })}
                 </div>
               )}
-              <p className="mt-2 text-[13px] text-slate-600">
+              <p className="mt-2 text-[13px] text-slate-600 dark:text-slate-300">
                 Defaults to grades selected in Step 3. Band columns automatically filter to your selected grades.
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-sm font-medium text-slate-900">M-PESA collection (optional)</p>
-              <p className="mt-1 text-[13px] text-slate-600">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">M-PESA collection (optional)</p>
+              <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-300">
                 Add a Paybill or Till when the school is ready to collect fees by M-PESA. This never blocks handoff.
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -2031,7 +2031,7 @@ export default function TenantSetupPage() {
       case "seeds":
         return (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning-50 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning-500/30 bg-warning-50 px-3 py-2.5">
               <p className="text-[13px] text-warning-700">
                 Optional. Skip this and the school starts empty — everything here can be added after handoff.
               </p>
@@ -2041,15 +2041,15 @@ export default function TenantSetupPage() {
             <section className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Staff</h3>
-                  <p className="text-[13px] text-slate-600">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Staff</h3>
+                  <p className="text-[13px] text-slate-600 dark:text-slate-300">
                     In Kenya most staff have no school email. A phone number alone is enough. Seeded staff are added
                     as teachers; roles can be adjusted after handoff.
                   </p>
                 </div>
-                <span className="text-[13px] text-slate-500">{validStaffRows.length} row(s)</span>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">{validStaffRows.length} row(s)</span>
               </div>
-              <div className="hidden gap-2 text-[13px] font-medium text-slate-600 sm:grid sm:grid-cols-[1fr_1fr_110px_1fr_1fr_auto]">
+              <div className="hidden gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-300 sm:grid sm:grid-cols-[1fr_1fr_110px_1fr_1fr_auto]">
                 <span>First name</span>
                 <span>Last name</span>
                 <span>Role</span>
@@ -2062,7 +2062,7 @@ export default function TenantSetupPage() {
                 const showErrors =
                   errs.length > 0 && (row.first_name || row.last_name || row.phone || row.email);
                 return (
-                  <div key={row.id} className="rounded-xl border border-slate-200 p-3">
+                  <div key={row.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                     <div className="grid gap-3 sm:grid-cols-[1fr_1fr_110px_1fr_1fr_auto] sm:items-center">
                       <Input
                         aria-label={`Staff ${index + 1} first name`}
@@ -2130,7 +2130,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove staff row ${index + 1}`}
-                        className="justify-self-start text-sm text-slate-500 hover:text-danger sm:justify-self-auto"
+                        className="justify-self-start text-sm text-slate-500 dark:text-slate-400 hover:text-danger-700 sm:justify-self-auto"
                         onClick={() => {
                           setStaffRows(staffRows.length === 1 ? [emptyStaffRow()] : staffRows.filter((r) => r.id !== row.id));
                           touch("seeds");
@@ -2140,7 +2140,7 @@ export default function TenantSetupPage() {
                       </button>
                     </div>
                     {showErrors && (
-                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger">
+                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger-700">
                         {errs.map((err) => (
                           <li key={err}>{err}</li>
                         ))}
@@ -2164,15 +2164,15 @@ export default function TenantSetupPage() {
             <section className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Learners</h3>
-                  <p className="text-[13px] text-slate-600">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Learners</h3>
+                  <p className="text-[13px] text-slate-600 dark:text-slate-300">
                     Admission numbers are optional — rural schools often do not have them yet. A temporary number is
                     generated when left blank.
                   </p>
                 </div>
-                <span className="text-[13px] text-slate-500">{validLearnerRows.length} row(s)</span>
+                <span className="text-[13px] text-slate-500 dark:text-slate-400">{validLearnerRows.length} row(s)</span>
               </div>
-              <div className="hidden gap-2 text-[13px] font-medium text-slate-600 sm:grid sm:grid-cols-[1fr_1fr_1fr_auto]">
+              <div className="hidden gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-300 sm:grid sm:grid-cols-[1fr_1fr_1fr_auto]">
                 <span>First name</span>
                 <span>Last name</span>
                 <span>Admission no. (optional)</span>
@@ -2182,7 +2182,7 @@ export default function TenantSetupPage() {
                 const errs = learnerRowErrors(row);
                 const showErrors = errs.length > 0 && (row.first_name || row.last_name || row.admission_number);
                 return (
-                  <div key={row.id} className="rounded-xl border border-slate-200 p-3">
+                  <div key={row.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                     <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
                       <Input
                         aria-label={`Learner ${index + 1} first name`}
@@ -2220,7 +2220,7 @@ export default function TenantSetupPage() {
                       <button
                         type="button"
                         aria-label={`Remove learner row ${index + 1}`}
-                        className="justify-self-start text-sm text-slate-500 hover:text-danger sm:justify-self-auto"
+                        className="justify-self-start text-sm text-slate-500 dark:text-slate-400 hover:text-danger-700 sm:justify-self-auto"
                         onClick={() => {
                           setLearnerRows(
                             learnerRows.length === 1 ? [emptyLearnerRow()] : learnerRows.filter((r) => r.id !== row.id)
@@ -2232,7 +2232,7 @@ export default function TenantSetupPage() {
                       </button>
                     </div>
                     {showErrors && (
-                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger">
+                      <ul className="mt-2 space-y-0.5 text-[13px] text-danger-700">
                         {errs.map((err) => (
                           <li key={err}>{err}</li>
                         ))}
@@ -2251,15 +2251,15 @@ export default function TenantSetupPage() {
               >
                 + Add learner
               </Button>
-              <p className="text-[13px] text-slate-600">
+              <p className="text-[13px] text-slate-600 dark:text-slate-300">
                 Seeded learners are enrolled in the first class group; the school can move them afterwards.
               </p>
             </section>
 
             <section className="space-y-3">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Staff sign-in</h3>
-                <p className="text-[13px] text-slate-600">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Staff sign-in</h3>
+                <p className="text-[13px] text-slate-600 dark:text-slate-300">
                   Seeded teachers are created without a password, so each one needs an invite link before they can sign
                   in. The school cannot be marked ready while a staff account has neither. The school administrator
                   account is created separately when the tenant is provisioned and cannot be removed here.
@@ -2267,9 +2267,9 @@ export default function TenantSetupPage() {
               </div>
 
               {staffAccess.length === 0 ? (
-                <p className="text-sm text-slate-600">No staff accounts yet. Save the staff rows above to create them.</p>
+                <p className="text-sm text-slate-600 dark:text-slate-300">No staff accounts yet. Save the staff rows above to create them.</p>
               ) : (
-                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:border-slate-700">
                   {staffAccess.map((row) => {
                     const name = row.name || row.email || row.phone_number || "Unnamed staff";
                     const contact = [row.phone_number, row.email].filter(Boolean).join(" · ");
@@ -2279,8 +2279,8 @@ export default function TenantSetupPage() {
                         className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900">{name}</p>
-                          <p className="text-[13px] text-slate-600">
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{name}</p>
+                          <p className="text-[13px] text-slate-600 dark:text-slate-300">
                             {row.role}
                             {contact ? ` · ${contact}` : ""}
                             {row.invite_status === "INVITED" && row.invite_expires_at
@@ -2332,7 +2332,7 @@ export default function TenantSetupPage() {
               )}
 
               {manualInvite && (
-                <div className="rounded-xl border border-warning/30 bg-warning-50 p-3">
+                <div className="rounded-xl border border-warning-500/30 bg-warning-50 p-3">
                   <p className="text-[13px] text-warning-700">
                     Copy this link and send it to the staff member. It is not stored and cannot be shown again.
                   </p>
@@ -2367,24 +2367,24 @@ export default function TenantSetupPage() {
             </div>
 
             {onboardingStatus === "READY_FOR_HANDOFF" && (
-              <div className="rounded-xl border border-success/30 bg-success-50 p-3 text-[13px] text-success">
+              <div className="rounded-xl border border-success-500/30 bg-success-50 p-3 text-[13px] text-success-700">
                 Marked ready for handoff. Tick the confirmation below, then mark the school handed off.
               </div>
             )}
             {handedOff && (
-              <div className="rounded-xl border border-success/30 bg-success-50 p-3 text-[13px] text-success">
+              <div className="rounded-xl border border-success-500/30 bg-success-50 p-3 text-[13px] text-success-700">
                 Handed off{data?.onboarding?.handed_off_at ? ` on ${String(data.onboarding.handed_off_at).slice(0, 10)}` : ""}.
                 The school is now the owner of this tenant. The school admin finishes the rest of the setup: admissions and learner enrolment, fee structures and payment channels, staff assignments and roles, and parent/guardian linkage.
               </div>
             )}
 
-            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:border-slate-700">
               <SummaryRow
                 title="School profile"
                 state={stepDone.profile ? "done" : "pending"}
                 body={
                   <>
-                    <span className="font-medium text-slate-900">{profile.school_name || "Not set"}</span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{profile.school_name || "Not set"}</span>
                     {" · "}
                     {[profile.sub_county, profile.county].filter(Boolean).join(", ") || "Location not set"}
                     {" · "}
@@ -2474,7 +2474,7 @@ export default function TenantSetupPage() {
             </div>
 
             <div className="space-y-3">
-              <label className="flex items-start gap-2 text-sm text-slate-700">
+              <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -2493,7 +2493,7 @@ export default function TenantSetupPage() {
                 >
                   Mark handed off
                 </Button>
-                <span className="text-[13px] text-slate-600">
+                <span className="text-[13px] text-slate-600 dark:text-slate-300">
                   {handedOff
                     ? "This school has been handed off."
                     : isReadyForHandoff
@@ -2518,12 +2518,12 @@ export default function TenantSetupPage() {
 
       <header className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-display font-display text-slate-900 break-words">{school.school_name || "School setup"}</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-display font-display text-slate-900 dark:text-slate-100 break-words">{school.school_name || "School setup"}</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {school.subdomain ? (
-              <span className="font-mono text-[13px] text-slate-700">{school.subdomain}</span>
+              <span className="font-mono text-[13px] text-slate-700 dark:text-slate-200">{school.subdomain}</span>
             ) : (
-              <span className="font-mono text-[13px] text-slate-700">{tenantId.slice(0, 8)}</span>
+              <span className="font-mono text-[13px] text-slate-700 dark:text-slate-200">{tenantId.slice(0, 8)}</span>
             )}{" "}
             · platform setup is audited and resumable.
           </p>
@@ -2541,7 +2541,7 @@ export default function TenantSetupPage() {
       </header>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-danger/30 bg-danger-50 px-3 py-2 text-sm text-danger" role="alert">
+        <div className="mt-4 rounded-xl border border-danger-500/30 bg-danger-50 px-3 py-2 text-sm text-danger-700" role="alert">
           {error}
         </div>
       )}
@@ -2549,10 +2549,10 @@ export default function TenantSetupPage() {
       {Array.isArray(data?.other_schools) &&
         data.other_schools.some((s: { has_structure?: boolean; has_finance?: boolean }) => s.has_structure || s.has_finance) &&
         !handedOff && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900">Bootstrap from an existing pilot school</p>
-              <p className="text-xs text-slate-600">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Bootstrap from an existing pilot school</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Copy 3-term dates, KICD CBC stream setup, and fee categories from a configured school, then adjust School-specific Paybill and fees.
               </p>
             </div>
@@ -2588,7 +2588,7 @@ export default function TenantSetupPage() {
       <div className="mt-5 grid gap-6 pb-24 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start">
         <aside className="lg:sticky lg:top-4">
           <Card className="p-3">
-            <p className="px-3 pb-2 pt-1 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
+            <p className="px-3 pb-2 pt-1 text-[12px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Setup progress
             </p>
             <ol className="space-y-1">
@@ -2611,19 +2611,19 @@ export default function TenantSetupPage() {
                         {stateIcon(state)}
                       </span>
                       <span className="min-w-0">
-                        <span className={`block text-sm ${isActive ? "font-bold text-brand-900" : "font-medium text-slate-800"}`}>
+                        <span className={`block text-sm ${isActive ? "font-bold text-brand-900" : "font-medium text-slate-800 dark:text-slate-100"}`}>
                           {index + 1}. {step.title}
                         </span>
-                        <span className="block text-[12px] text-slate-500">{stateLabel(state, step.key)}</span>
+                        <span className="block text-[12px] text-slate-500 dark:text-slate-400">{stateLabel(state, step.key)}</span>
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ol>
-            <div className="mt-3 border-t border-slate-200 px-3 pt-3 text-[13px] text-slate-600">
+            <div className="mt-3 border-t border-slate-200 dark:border-slate-700 px-3 pt-3 text-[13px] text-slate-600 dark:text-slate-300">
               School admin:{" "}
-              <span className={adminOk ? "font-medium text-success inline-flex items-center gap-1" : "font-medium text-danger inline-flex items-center gap-1"}>
+              <span className={adminOk ? "font-medium text-success-700 inline-flex items-center gap-1" : "font-medium text-danger-700 inline-flex items-center gap-1"}>
                 {adminOk ? (
                   <>assigned <Check className="h-3.5 w-3.5" aria-hidden="true" /></>
                 ) : (
@@ -2633,7 +2633,7 @@ export default function TenantSetupPage() {
               {" · "}After handoff the school admin finishes admissions, fee structures, staff assignments, and parent/guardian linkage.
             </div>
           </Card>
-          <p className="mt-3 hidden px-1 text-[13px] text-slate-500 lg:block">
+          <p className="mt-3 hidden px-1 text-[13px] text-slate-500 dark:text-slate-400 lg:block">
             Steps 1–4 are required. Seeds are optional, but every seeded staff account needs an invite link before
             handoff.
           </p>
@@ -2646,8 +2646,8 @@ export default function TenantSetupPage() {
                 <p className="text-[12px] font-semibold uppercase tracking-wider text-brand-700">
                   Step {activeIndex + 1} of {STEPS.length}
                 </p>
-                <h2 className="text-xl font-bold mt-1 text-slate-900">{activeStep.title}</h2>
-                <p className="mt-1 max-w-lg text-sm text-slate-600">{activeStep.blurb}</p>
+                <h2 className="text-xl font-bold mt-1 text-slate-900 dark:text-slate-100">{activeStep.title}</h2>
+                <p className="mt-1 max-w-lg text-sm text-slate-600 dark:text-slate-300">{activeStep.blurb}</p>
               </div>
               {active === "seeds" && <Badge variant="warning">Optional</Badge>}
             </div>
@@ -2655,10 +2655,10 @@ export default function TenantSetupPage() {
             <div className="mt-5">
               {stepErrors[active] && (
                 <div
-                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-danger/50 bg-danger-50 px-4 py-3 text-sm font-medium text-danger"
+                  className="mb-4 flex items-start gap-2 rounded-xl border-2 border-danger-500/50 bg-danger-50 px-4 py-3 text-sm font-medium text-danger-700"
                   role="alert"
                 >
-                  <span className="mt-0.5 text-lg font-bold text-danger">!</span>
+                  <span className="mt-0.5 text-lg font-bold text-danger-700">!</span>
                   <span>{stepErrors[active]}</span>
                 </div>
               )}
@@ -2666,7 +2666,7 @@ export default function TenantSetupPage() {
             </div>
 
             {active !== "review" && (
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-4">
                 <SaveHint savedAt={savedAt[active]} dirty={dirty[active]} />
                 <div className="flex flex-wrap items-center gap-2">
                   {activeIndex > 0 && (
@@ -2717,19 +2717,19 @@ export default function TenantSetupPage() {
           </Card>
 
           {active === "review" && (
-            <p className="text-[13px] text-slate-600">
+            <p className="text-[13px] text-slate-600 dark:text-slate-300">
                 When the required steps are done, mark the school ready for handoff, then hand it over. After handoff the school admin owns this tenant and finishes admissions, fee structures, staff assignments, and parent/guardian linkage.
               </p>
           )}
         </div>
       </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-4 mt-2 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-slate-900">
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
               {requiredDone} of 4 required steps complete
-              <span className="font-normal text-slate-500"> · plus optional staff & review</span>
+              <span className="font-normal text-slate-500 dark:text-slate-400"> · plus optional staff & review</span>
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5" aria-hidden>
               {STEPS.slice(0, 4).map((step) => (
@@ -2737,15 +2737,15 @@ export default function TenantSetupPage() {
                   key={step.key}
                   className={`h-1.5 w-10 rounded-full ${
                     stepState(step.key) === "done"
-                      ? "bg-success"
+                      ? "bg-success-500"
                       : stepState(step.key) === "blocked"
-                        ? "bg-danger"
-                        : "bg-slate-200"
+                        ? "bg-danger-500"
+                        : "bg-slate-200 dark:bg-slate-700"
                   }`}
                 />
               ))}
               {school.subdomain && (
-                <span className="ml-1 text-[13px] font-mono text-slate-500">/{school.subdomain}</span>
+                <span className="ml-1 text-[13px] font-mono text-slate-500 dark:text-slate-400">/{school.subdomain}</span>
               )}
             </div>
             {!canMarkReady && !handedOff && (
@@ -2797,10 +2797,10 @@ function SummaryRow({
   body: ReactNode;
 }) {
   const styles: Record<typeof state, string> = {
-    done: "text-success",
-    pending: "text-slate-400",
-    optional: "text-slate-400",
-    blocked: "text-danger",
+    done: "text-success-700",
+    pending: "text-slate-600 dark:text-slate-400",
+    optional: "text-slate-600 dark:text-slate-400",
+    blocked: "text-danger-700",
   };
   return (
     <div className="flex items-start gap-3 px-3 py-3">
@@ -2814,8 +2814,8 @@ function SummaryRow({
         )}
       </span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-900">{title}</p>
-        <p className="mt-0.5 text-[13px] text-slate-600">{body}</p>
+        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{title}</p>
+        <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300">{body}</p>
       </div>
     </div>
   );

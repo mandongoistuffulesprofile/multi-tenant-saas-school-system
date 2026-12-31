@@ -27,10 +27,14 @@ func gateTestRouter(database *sqlx.DB, tenantID string) (*gin.Engine, *bool) {
 		c.Next()
 	})
 	r.Use(TenantTxMiddleware(database, nil))
-	r.GET("/probe", func(c *gin.Context) {
+	probe := func(c *gin.Context) {
 		reached = true
 		c.JSON(http.StatusOK, gin.H{"ok": true})
-	})
+	}
+	r.GET("/probe", probe)
+	r.POST("/probe", probe)
+	r.POST("/api/v1/auth/logout", probe)
+	r.POST("/api/v1/exports", probe)
 	return r, &reached
 }
 
@@ -93,24 +97,61 @@ func createSchool(t *testing.T, database *sqlx.DB, tenantID, status string) {
 	})
 }
 
-func TestTenantTxMiddlewareBlocksSuspendedTenantWithoutCache(t *testing.T) {
+func TestTenantTxMiddlewarePausedTenantCanReadButNotWrite(t *testing.T) {
 	database := middlewareTestDB(t)
 	tenantID := fmt.Sprintf("mw-sus-%d", time.Now().UnixNano()%1e9)
 	createSchool(t, database, tenantID, "SUSPENDED")
 
 	// nil redis: the gate has to consult the database, not skip the check.
 	router, reached := gateTestRouter(database, tenantID)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/probe", nil))
 
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("got %d, want 403: %s", w.Code, w.Body.String())
+	read := httptest.NewRecorder()
+	router.ServeHTTP(read, httptest.NewRequest(http.MethodGet, "/probe", nil))
+	if read.Code != http.StatusOK {
+		t.Fatalf("read: got %d, want 200: %s", read.Code, read.Body.String())
 	}
-	if body := decodeResponse(t, w); body["code"] != "TENANT_SUSPENDED" {
-		t.Fatalf("code is %v, want TENANT_SUSPENDED", body["code"])
+	if !*reached {
+		t.Fatal("a paused tenant could not read")
+	}
+
+	*reached = false
+	write := httptest.NewRecorder()
+	router.ServeHTTP(write, httptest.NewRequest(http.MethodPost, "/probe", nil))
+	if write.Code != http.StatusForbidden {
+		t.Fatalf("write: got %d, want 403: %s", write.Code, write.Body.String())
+	}
+	if body := decodeResponse(t, write); body["code"] != "TENANT_PAUSED" {
+		t.Fatalf("code is %v, want TENANT_PAUSED", body["code"])
 	}
 	if *reached {
-		t.Fatal("a suspended tenant reached the handler")
+		t.Fatal("a write reached the handler for a paused tenant")
+	}
+}
+
+func TestTenantTxMiddlewarePAUSEDStatusIsReadOnly(t *testing.T) {
+	database := middlewareTestDB(t)
+	tenantID := fmt.Sprintf("mw-paused-%d", time.Now().UnixNano()%1e9)
+	createSchool(t, database, tenantID, "PAUSED")
+	router, reached := gateTestRouter(database, tenantID)
+
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/probe", http.StatusOK},
+		{http.MethodPost, "/probe", http.StatusForbidden},
+		{http.MethodPost, "/api/v1/auth/logout", http.StatusOK},
+		{http.MethodPost, "/api/v1/exports", http.StatusOK},
+	} {
+		*reached = false
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		if w.Code != tc.want {
+			t.Fatalf("%s %s: got %d, want %d: %s", tc.method, tc.path, w.Code, tc.want, w.Body.String())
+		}
+	}
+	if !*reached {
+		t.Fatal("allowed paused request did not reach its handler")
 	}
 }
 
@@ -183,7 +224,7 @@ func TestTenantTxMiddlewareAnswersFromItsOwnCacheWhenTheDatabaseIsGone(t *testin
 
 	router, reached := gateTestRouter(database, tenantID)
 	first := httptest.NewRecorder()
-	router.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/probe", nil))
+	router.ServeHTTP(first, httptest.NewRequest(http.MethodPost, "/probe", nil))
 	if first.Code != http.StatusForbidden {
 		t.Fatalf("first request: got %d, want 403: %s", first.Code, first.Body.String())
 	}
@@ -194,15 +235,15 @@ func TestTenantTxMiddlewareAnswersFromItsOwnCacheWhenTheDatabaseIsGone(t *testin
 	database.Close()
 
 	second := httptest.NewRecorder()
-	router.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/probe", nil))
+	router.ServeHTTP(second, httptest.NewRequest(http.MethodPost, "/probe", nil))
 	if second.Code != http.StatusForbidden {
 		t.Fatalf("second request: got %d, want 403: %s", second.Code, second.Body.String())
 	}
-	if body := decodeResponse(t, second); body["code"] != "TENANT_SUSPENDED" {
-		t.Fatalf("code is %v, want TENANT_SUSPENDED", body["code"])
+	if body := decodeResponse(t, second); body["code"] != "TENANT_PAUSED" {
+		t.Fatalf("code is %v, want TENANT_PAUSED", body["code"])
 	}
 	if *reached {
-		t.Fatal("a suspended tenant reached the handler")
+		t.Fatal("a paused tenant write reached the handler")
 	}
 }
 

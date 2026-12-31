@@ -254,7 +254,7 @@ export default function OperationsCentrePage() {
         <div className="flex items-center gap-2">
           <Link
             to="/platform/desk"
-            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors"
           >
             Tenant registry
           </Link>
@@ -275,7 +275,7 @@ export default function OperationsCentrePage() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-start gap-3 rounded-xl border border-warning/25 bg-warning-50 px-4 py-3 text-sm text-warning-700"
+          className="flex items-start gap-3 rounded-xl border border-warning-500/25 bg-warning-50 px-4 py-3 text-sm text-warning-700"
         >
           <Badge variant="warning" className="mt-0.5 tabular-nums">
             {pendingHelp} pending
@@ -421,19 +421,19 @@ export default function OperationsCentrePage() {
 
         return (
           <Card padded={false}>
-            <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+            <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
               <h2 className="text-heading">Needs attention</h2>
-              <span className="text-xs text-slate-500 tabular-nums">{items.length} item{items.length === 1 ? "" : "s"}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{items.length} item{items.length === 1 ? "" : "s"}</span>
             </div>
             <ul className="divide-y divide-slate-100">
               {items.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-slate-900 truncate">{item.label}</span>
+                      <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{item.label}</span>
                       <Badge variant={item.variant}>{item.badge}</Badge>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{item.detail}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{item.detail}</p>
                   </div>
                   {item.to && (
                     <Link
@@ -452,32 +452,32 @@ export default function OperationsCentrePage() {
 
       {latestUsage && (
         <Card padded={false}>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
             <h2 className="text-heading">Usage snapshot</h2>
-            <span className="text-xs font-mono text-slate-500">{latestUsage.period_month}</span>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{latestUsage.period_month}</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-slate-200">
             <div className="px-5 py-3.5">
-              <span className="text-xs text-slate-500 block">Learners synced</span>
-              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
+              <span className="text-xs text-slate-500 dark:text-slate-400 block">Learners synced</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                 {Number(latestUsage.active_learners ?? 0).toLocaleString()}
               </span>
             </div>
             <div className="px-5 py-3.5">
-              <span className="text-xs text-slate-500 block">SMS dispatched</span>
-              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
+              <span className="text-xs text-slate-500 dark:text-slate-400 block">SMS dispatched</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                 {Number(latestUsage.sms_sent ?? 0).toLocaleString()}
               </span>
             </div>
             <div className="px-5 py-3.5">
-              <span className="text-xs text-slate-500 block">Assessments saved</span>
-              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
+              <span className="text-xs text-slate-500 dark:text-slate-400 block">Assessments saved</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                 {Number(latestUsage.assessments_recorded ?? 0).toLocaleString()}
               </span>
             </div>
             <div className="px-5 py-3.5">
-              <span className="text-xs text-slate-500 block">Payments processed</span>
-              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900">
+              <span className="text-xs text-slate-500 dark:text-slate-400 block">Payments processed</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                 {Number(latestUsage.payments_processed ?? 0).toLocaleString()}
               </span>
             </div>
@@ -490,7 +490,7 @@ export default function OperationsCentrePage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-heading">Password assistance</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Last resort when a user cannot answer security questions. Verify identity by phone before issuing a code.
               </p>
             </div>
@@ -515,17 +515,17 @@ export default function OperationsCentrePage() {
           </div>
 
           {assistError && (
-            <p className="text-sm text-danger" role="alert">
+            <p className="text-sm text-danger-700" role="alert">
               {assistError}
             </p>
           )}
 
           {issued && (
-            <div className="rounded-lg border border-success/25 bg-success-50 p-4">
+            <div className="rounded-lg border border-success-500/25 bg-success-50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">One-time reset code for {issued.identifier}</p>
-                  <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-success">{issued.code}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">One-time reset code for {issued.identifier}</p>
+                  <p className="mt-1 font-mono text-2xl tracking-[0.2em] text-success-700">{issued.code}</p>
                 </div>
                 <div className="flex gap-2">
                   <Button size="sm" variant="secondary" onClick={copyCode}>
@@ -536,7 +536,7 @@ export default function OperationsCentrePage() {
                   </Button>
                 </div>
               </div>
-              <p className="mt-2.5 text-xs text-slate-700">
+              <p className="mt-2.5 text-xs text-slate-700 dark:text-slate-200">
                 Share only with the verified staff member. Expires in {issued.expires_in_minutes} minutes (
                 {new Date(issued.expires_at).toLocaleTimeString()}) and works once.
               </p>
@@ -605,7 +605,7 @@ export default function OperationsCentrePage() {
                     Issue code
                   </Button>
                 ) : (
-                  <span className="text-xs text-slate-500">{row.resolution_method || "Resolved"}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{row.resolution_method || "Resolved"}</span>
                 ),
             },
           ]}

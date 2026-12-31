@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,43 @@ type Handler struct {
 	database *db.DB
 	jwt      *JWTManager
 	redis    *redis.Client
+	// idleTTL and absoluteTTL bound refresh-token reuse. Zero disables the
+	// check (handlers built without SetSessionPolicy keep old behaviour).
+	idleTTL     time.Duration
+	absoluteTTL time.Duration
+}
+
+// SetSessionPolicy configures server-side idle and absolute session limits
+// enforced when a refresh token is presented.
+func (h *Handler) SetSessionPolicy(idleTTL, absoluteTTL time.Duration) {
+	h.idleTTL = idleTTL
+	h.absoluteTTL = absoluteTTL
+}
+
+// loginLockThresholds control the login slow-down. Failures are counted per
+// account+IP (so one hostile address cannot lock the account for everyone),
+// with a progressive delay on the account counter after three misses.
+const (
+	loginPairLockAfter = 10
+	loginPairWindow    = 15 * time.Minute
+	loginAccountWindow = 15 * time.Minute
+	loginDelayAfter    = 3
+)
+
+func loginAccountKey(identifier string) string {
+	return "rl:login:fail:acct:" + strings.ToLower(strings.TrimSpace(identifier))
+}
+
+func loginPairKey(identifier, ip string) string {
+	return "rl:login:fail:ip:" + strings.ToLower(strings.TrimSpace(identifier)) + ":" + ip
+}
+
+func loginRetryAfter(ttl time.Duration) int {
+	minutes := int(ttl.Minutes()) + 1
+	if minutes < 1 {
+		minutes = 1
+	}
+	return minutes
 }
 
 func NewHandler(service *AuthService, database *db.DB, jwt *JWTManager, redisClient *redis.Client) *Handler {
@@ -89,12 +127,33 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 
-	// Per-account lockout via Redis.
+	// Per-account+IP lockout via Redis. Failures from another address must not
+	// block the account owner, so the hard limit is keyed on the pair. The
+	// account counter adds a short progressive delay instead of a wall.
+	clientIP := c.ClientIP()
+	pairKey := loginPairKey(identifier, clientIP)
+	acctKey := loginAccountKey(identifier)
 	if h.redis != nil {
-		key := "rl:login:fail:" + strings.ToLower(identifier)
-		if n, _ := h.redis.Get(c.Request.Context(), key).Int(); n >= 5 {
-			c.JSON(http.StatusTooManyRequests, gin.H{"code": "ACCOUNT_LOCKED", "message": "Too many failed attempts. Try again later."})
+		if n, _ := h.redis.Get(c.Request.Context(), pairKey).Int(); n >= loginPairLockAfter {
+			ttl, _ := h.redis.TTL(c.Request.Context(), pairKey).Result()
+			minutes := loginRetryAfter(ttl)
+			c.Header("Retry-After", strconv.Itoa(minutes*60))
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"code":    "ACCOUNT_LOCKED",
+				"message": "Too many failed attempts from this device. Try again in " + strconv.Itoa(minutes) + " minute(s).",
+			})
 			return
+		}
+		if n, _ := h.redis.Get(c.Request.Context(), acctKey).Int(); n >= loginDelayAfter {
+			delay := 1 << min(n-loginDelayAfter, 2)
+			if delay > 4 {
+				delay = 4
+			}
+			select {
+			case <-time.After(time.Duration(delay) * time.Second):
+			case <-c.Request.Context().Done():
+				return
+			}
 		}
 	}
 
@@ -129,18 +188,19 @@ func (h *Handler) Login(c *gin.Context) {
 	).Scan(&userID, &passwordHash); err != nil ||
 		!VerifyPassword(passwordHash, req.Password) {
 		if h.redis != nil {
-			key := "rl:login:fail:" + strings.ToLower(identifier)
-			n, _ := h.redis.Incr(c.Request.Context(), key).Result()
-			if n == 1 {
-				h.redis.Expire(c.Request.Context(), key, 15*time.Minute)
+			if n, _ := h.redis.Incr(c.Request.Context(), pairKey).Result(); n == 1 {
+				h.redis.Expire(c.Request.Context(), pairKey, loginPairWindow)
+			}
+			if n, _ := h.redis.Incr(c.Request.Context(), acctKey).Result(); n == 1 {
+				h.redis.Expire(c.Request.Context(), acctKey, loginAccountWindow)
 			}
 		}
 		c.JSON(http.StatusUnauthorized, gin.H{"code": "INVALID_CREDENTIALS", "message": "Invalid credentials"})
 		return
 	}
-	// Clear lockout on success.
+	// Clear the failure counters on success.
 	if h.redis != nil {
-		h.redis.Del(c.Request.Context(), "rl:login:fail:"+strings.ToLower(identifier))
+		h.redis.Del(c.Request.Context(), pairKey, acctKey)
 	}
 
 	h.issueLoginSession(c, userID, tenantCode)
@@ -198,7 +258,7 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 		`SELECT tm.tenant_id, s.school_name, s.subdomain, tm.role
 		  FROM tenant_memberships tm
 		  JOIN schools s ON s.tenant_id = tm.tenant_id
-		  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status = 'ACTIVE'
+		  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status IN ('ACTIVE', 'PAUSED', 'SUSPENDED')
 		    AND ($2 = '' OR s.subdomain = $2 OR tm.tenant_id = $2)
 		  ORDER BY tm.created_at`,
 		userID, tenantCode,
@@ -212,14 +272,14 @@ func (h *Handler) issueLoginSession(c *gin.Context, userID, tenantCode string) {
 				`SELECT DISTINCT s.status
 				   FROM tenant_memberships tm
 				   JOIN schools s ON s.tenant_id = tm.tenant_id
-				  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status <> 'ACTIVE'
+				  WHERE tm.user_id = $1 AND tm.status = 'ACTIVE' AND s.status NOT IN ('ACTIVE', 'PAUSED', 'SUSPENDED')
 				    AND ($2 = '' OR s.subdomain = $2 OR tm.tenant_id = $2)`,
 				userID, tenantCode,
 			)
 			if len(suspended) > 0 {
 				c.JSON(http.StatusForbidden, gin.H{
 					"code":    "TENANT_SUSPENDED",
-					"message": "This school's account is suspended. Contact your school administrator.",
+					"message": "This school's account is closed. Contact your school administrator.",
 				})
 				return
 			}

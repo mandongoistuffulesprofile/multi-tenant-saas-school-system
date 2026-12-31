@@ -19,11 +19,18 @@ export const api = axios.create({
 // the school-scoped read-only token while the browser still holds the platform
 // admin's HttpOnly cookies. Ending the support session must use those cookies,
 // not the impersonation bearer token, which is not allowed on platform routes.
+function readCookie(name: string): string | undefined {
+  const prefix = `${name}=`;
+  const row = document.cookie.split("; ").find((item) => item.startsWith(prefix));
+  return row ? decodeURIComponent(row.slice(prefix.length)) : undefined;
+}
+
+function readCsrfToken(): string | undefined {
+  return readCookie("csrf_token") || readCookie("__Host-csrf_token");
+}
+
 export async function postWithSessionCookie(url: string) {
-  const csrf = document.cookie
-    .split("; ")
-    .find((row) => row.startsWith("csrf_token="))
-    ?.split("=")[1];
+  const csrf = readCsrfToken();
   return axios.post(`${API_BASE}${url}`, {}, {
     withCredentials: true,
     headers: {
@@ -96,16 +103,15 @@ function isPublicPath(url?: string) {
   return PUBLIC_PATHS.some((p) => url.includes(p));
 }
 
-// Idempotency key for mutating requests. The backend already honours
-// X-Idempotency-Key (Redis cache + DB ON CONFLICT on payments, refunds,
-// adjustments, credits, STK requests, fee categories, staff, learners...).
-// We attach one derived from method+URL+body so a retry on a spotty Kenyan
-// network never double-charges a parent or creates a duplicate invoice.
-function idempotencyKey(config: { method?: string; url?: string; data?: unknown }): string {
-  const method = (config.method || "GET").toUpperCase();
-  const url = config.url || "";
-  const body = JSON.stringify(config.data ?? "");
-  return `${method}:${url}:${body}`;
+// Idempotency key for mutating requests. One random UUID is generated per user
+// intent (each new request), then reused by transport retries of that same
+// request. A content-derived key swallowed legitimate identical operations
+// (for example two equal cash payments) for 24 hours.
+function newIntentKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `intent-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 // On mutating requests (POST/PUT/PATCH/DELETE) that are not public, echo the
@@ -125,16 +131,15 @@ api.interceptors.request.use((config) => {
     config.method &&
     !["get", "head", "options"].includes(config.method.toLowerCase())
   ) {
-    const token = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("csrf_token="))
-      ?.split("=")[1];
+    const token = readCsrfToken();
     if (token) {
       config.headers["X-CSRF-Token"] = token;
     }
-    // Attach idempotency key for all mutating requests. Backend returns the
-    // cached response on replay, so a double-submit is harmless.
-    config.headers["X-Idempotency-Key"] = idempotencyKey(config);
+    // Attach one idempotency key per intent. Retries reuse the config headers,
+    // so the key stays stable for the same request.
+    if (!config.headers["X-Idempotency-Key"]) {
+      config.headers["X-Idempotency-Key"] = newIntentKey();
+    }
   }
   return config;
 });
@@ -147,14 +152,29 @@ function clearSession() {
   useAuthStore.getState().clearAuth();
 }
 
+async function runWithCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = (navigator as unknown as { locks?: { request?: (name: string, cb: () => Promise<T>) => Promise<T> } })?.locks;
+  if (locks?.request) {
+    try {
+      return await locks.request("termly-auth-refresh", fn);
+    } catch {
+      // Fall through to the local call if the lock API rejects.
+    }
+  }
+  return fn();
+}
+
 async function performRefresh(): Promise<string> {
   // Use a bare axios call so the refresh request itself never re-enters
-  // this interceptor (which would recurse forever on a 401). The refresh
-  // cookie is sent automatically via withCredentials.
-  const { data } = await axios.post(
-    `${API_BASE}/auth/refresh`,
-    {},
-    { headers: { "Content-Type": "application/json" } }
+  // this interceptor (which would recurse forever on a 401). withCredentials
+  // must be explicit: without it a cross-origin API never receives the
+  // HttpOnly refresh cookie.
+  const { data } = await runWithCrossTabLock(() =>
+    axios.post(
+      `${API_BASE}/auth/refresh`,
+      {},
+      { withCredentials: true, headers: { "Content-Type": "application/json" } }
+    )
   );
 
   // The refresh endpoint returns the token pair flat, while login nests it

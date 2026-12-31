@@ -40,6 +40,7 @@ type Tenant struct {
 	PlanName           string  `json:"plan_name,omitempty"`
 	PriceTermly        float64 `json:"price_termly"`
 	IsPlatformInternal bool    `json:"is_platform_internal"`
+	IsDemo             bool    `json:"is_demo"`
 	LastActivity       string  `json:"last_activity"`
 	OnboardingStatus   string  `json:"onboarding_status,omitempty"`
 	OnboardingStep     string  `json:"onboarding_step,omitempty"`
@@ -99,7 +100,8 @@ func (h *Handler) ListTenants(c *gin.Context) {
 			COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 			COALESCE(o.status, ''),
 			COALESCE(o.current_step, ''),
-			COALESCE(s.license_tier, '')
+			COALESCE(s.license_tier, ''),
+			COALESCE(s.is_demo, false)
 		 FROM schools s
 		 LEFT JOIN platform_tenant_onboarding o ON o.tenant_id = s.tenant_id
 		 ORDER BY s.school_name`)
@@ -111,7 +113,8 @@ func (h *Handler) ListTenants(c *gin.Context) {
 				0, '', '', 0,
 				COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 				'', '',
-				COALESCE(s.license_tier, '')
+				COALESCE(s.license_tier, ''),
+				COALESCE(s.is_demo, false)
 			 FROM schools s ORDER BY s.school_name`)
 	}
 	if err != nil {
@@ -126,7 +129,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 		if err := rows.Scan(&t.TenantID, &t.SchoolName, &t.Subdomain, &t.SchoolType,
 			&t.FundingMode, &t.Status, &t.County, &t.Learners, &t.StaffCount,
 			&t.PlanCode, &t.PlanName, &t.PriceTermly, &t.LastActivity,
-			&t.OnboardingStatus, &t.OnboardingStep, &t.LicenseTier); err != nil {
+			&t.OnboardingStatus, &t.OnboardingStep, &t.LicenseTier, &t.IsDemo); err != nil {
 			validation.DBError(c, err)
 			return
 		}
@@ -397,6 +400,26 @@ func (h *Handler) UpdateTenant(c *gin.Context) {
 	}
 	args = append(args, tenantID)
 
+	// Read the previous values so the audit row says what changed.
+	oldValues := map[string]any{}
+	var oldName, oldType, oldFunding, oldCounty, oldTier string
+	if err := h.q(c).QueryRow(
+		`SELECT school_name, COALESCE(school_type,''), COALESCE(funding_mode,''), COALESCE(county,''), COALESCE(license_tier,'')
+		   FROM schools WHERE tenant_id = $1`, tenantID,
+	).Scan(&oldName, &oldType, &oldFunding, &oldCounty, &oldTier); err == nil {
+		oldValues = map[string]any{
+			"school_name": req.SchoolName, "school_type": oldType,
+			"funding_mode": oldFunding, "county": oldCounty, "license_tier": oldTier,
+		}
+		oldValues["school_name"] = oldName
+	} else if err == sql.ErrNoRows {
+		validation.NotFound(c, "Tenant not found")
+		return
+	} else {
+		validation.DBError(c, err)
+		return
+	}
+
 	result, err := h.q(c).Exec(
 		`UPDATE schools SET `+strings.Join(sets, ", ")+` WHERE tenant_id = $`+itoa(len(args)), args...)
 	if err != nil {
@@ -407,10 +430,29 @@ func (h *Handler) UpdateTenant(c *gin.Context) {
 		validation.NotFound(c, "Tenant not found")
 		return
 	}
+	changes := map[string]any{}
+	for field, key := range map[string]string{
+		"school_name": req.SchoolName, "school_type": req.SchoolType,
+		"funding_mode": req.FundingMode, "county": req.County, "license_tier": req.LicenseTier,
+	} {
+		if strings.TrimSpace(key) == "" {
+			continue
+		}
+		next := key
+		if field == "school_type" || field == "funding_mode" || field == "license_tier" {
+			next = strings.ToUpper(strings.TrimSpace(key))
+		}
+		if prev, _ := oldValues[field].(string); prev != next {
+			changes[field] = map[string]any{"from": prev, "to": next}
+		}
+	}
+	if len(changes) > 0 {
+		h.auditPlatform(c, tenantID, "PLATFORM_TENANT_UPDATED", map[string]any{"changes": changes})
+	}
 	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID})
 }
 
-// SetTenantStatus suspends or reactivates a school.
+// SetTenantStatus pauses, suspends, archives or reactivates a school.
 //
 // The console sends the new status in the JSON body
 // (PUT /platform/tenants/:id/status {"status":"SUSPENDED"}). The older
@@ -434,14 +476,14 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 	}
 	status = strings.ToUpper(strings.TrimSpace(status))
 	switch status {
-	case "SUSPENDED", "ACTIVE", "ARCHIVED":
+	case "ACTIVE", "PAUSED", "SUSPENDED", "ARCHIVED":
 	default:
 		validation.BadRequest(c, "Invalid request", []validation.FieldError{
-			{Field: "status", Code: "INVALID_VALUE", Message: "'status' must be ACTIVE, SUSPENDED or ARCHIVED"},
+			{Field: "status", Code: "INVALID_VALUE", Message: "'status' must be ACTIVE, PAUSED, SUSPENDED or ARCHIVED"},
 		})
 		return
 	}
-	if status == "SUSPENDED" || status == "ARCHIVED" {
+	if status == "PAUSED" || status == "SUSPENDED" || status == "ARCHIVED" {
 		var targetSubdomain string
 		if err := h.q(c).QueryRow(`SELECT COALESCE(subdomain, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&targetSubdomain); err == nil && isInternalPlatformSubdomain(targetSubdomain) {
 			validation.JSONError(c, "PLATFORM_TENANT_PROTECTED",
@@ -449,6 +491,16 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 				http.StatusForbidden, nil)
 			return
 		}
+	}
+
+	var previousStatus string
+	if err := h.q(c).QueryRow(`SELECT COALESCE(status, '') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&previousStatus); err != nil {
+		if err == sql.ErrNoRows {
+			validation.NotFound(c, "Tenant not found")
+			return
+		}
+		validation.DBError(c, err)
+		return
 	}
 
 	expected := strings.ToUpper(strings.TrimSpace(req.ExpectedStatus))
@@ -487,6 +539,11 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 			return
 		}
 	}
+	h.auditPlatform(c, tenantID, "PLATFORM_TENANT_STATUS_CHANGED", map[string]any{
+		"from": strings.ToUpper(strings.TrimSpace(previousStatus)),
+		"to":   status,
+	})
+	h.service.invalidateTenantStatus(tenantID)
 	c.JSON(http.StatusOK, gin.H{"tenant_id": tenantID, "status": status})
 }
 
@@ -1157,6 +1214,15 @@ func (h *Handler) UpsertSubscription(c *gin.Context) {
 	if status == "" {
 		status = "ACTIVE"
 	}
+	var oldPlan, oldStatus string
+	_ = h.q(c).QueryRow(
+		`SELECT COALESCE(p.plan_code, ''), COALESCE(s.status, '')
+		   FROM subscriptions s JOIN plans p ON p.plan_id = s.plan_id
+		  WHERE s.tenant_id = $1 ORDER BY s.created_at DESC LIMIT 1`, req.TenantID,
+	).Scan(&oldPlan, &oldStatus)
+	var newPlan string
+	_ = h.q(c).QueryRow(`SELECT COALESCE(plan_code, '') FROM plans WHERE plan_id = $1`, req.PlanID).Scan(&newPlan)
+
 	var subscriptionID string
 	err := h.q(c).QueryRow(
 		`INSERT INTO subscriptions (tenant_id, plan_id, status, auto_renew)
@@ -1169,6 +1235,10 @@ func (h *Handler) UpsertSubscription(c *gin.Context) {
 		validation.DBError(c, err)
 		return
 	}
+	h.auditPlatform(c, req.TenantID, "PLATFORM_SUBSCRIPTION_CHANGED", map[string]any{
+		"from_plan": oldPlan, "to_plan": newPlan,
+		"from_status": oldStatus, "to_status": status,
+	})
 	if status == "ACTIVE" {
 		if err := activateSubscription(h.q(c), subscriptionID); err != nil {
 			validation.DBError(c, err)

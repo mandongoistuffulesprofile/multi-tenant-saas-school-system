@@ -59,16 +59,16 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-md p-6 space-y-6 bg-white rounded-2xl shadow-sm border border-gray-200">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 p-4">
+      <div className="w-full max-w-md p-6 space-y-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700">
         <div className="text-center">
           <h1 className="font-display text-xl font-bold text-brand-800">{t("reset_password_page.title")}</h1>
-          <p className="text-slate-600 text-sm mt-1">{t("reset_password_page.subtitle")}</p>
+          <p className="text-slate-600 dark:text-slate-300 text-sm mt-1">{t("reset_password_page.subtitle")}</p>
         </div>
 
         {!token && (
           <div className="space-y-4" role="alert">
-            <p className="text-sm text-red-600">{t("reset_password_page.missing_token")}</p>
+            <p className="text-sm text-red-600 dark:text-red-300">{t("reset_password_page.missing_token")}</p>
             <Link to="/forgot-password" className="btn-primary w-full block text-center">
               {t("reset_password_page.request_new_link")}
             </Link>
@@ -77,8 +77,8 @@ export default function ResetPasswordPage() {
 
         {token && done && (
           <div className="text-center space-y-4" role="status" aria-live="polite">
-            <h2 className="text-emerald-700 font-semibold">{t("reset_password_page.updated_title")}</h2>
-            <p className="text-gray-600 text-sm">{t("reset_password_page.updated_body")}</p>
+            <h2 className="text-emerald-700 dark:text-emerald-300 font-semibold">{t("reset_password_page.updated_title")}</h2>
+            <p className="text-gray-600 dark:text-slate-300 text-sm">{t("reset_password_page.updated_body")}</p>
             <Link to="/login" className="btn-primary w-full block text-center">
               {t("reset_password_page.sign_in")}
             </Link>
@@ -101,7 +101,7 @@ export default function ResetPasswordPage() {
                 minLength={MIN_PASSWORD_LENGTH}
                 required
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                 {t("reset_password_page.min_length", { count: MIN_PASSWORD_LENGTH })}
               </p>
             </div>
@@ -122,7 +122,7 @@ export default function ResetPasswordPage() {
             </div>
 
             {error && (
-              <p className="text-sm text-red-600" role="alert" aria-live="assertive">
+              <p className="text-sm text-red-600 dark:text-red-300" role="alert" aria-live="assertive">
                 {error}
               </p>
             )}

@@ -11,9 +11,9 @@ import (
 )
 
 func TestPaymentsAndAllocationsTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {
@@ -35,7 +35,9 @@ func TestPaymentsAndAllocationsTenantIsolation(t *testing.T) {
 		`ALTER TABLE payment_allocations ENABLE ROW LEVEL SECURITY`,
 		`ALTER TABLE payment_allocations FORCE ROW LEVEL SECURITY`,
 	} {
-		if _, err := database.Exec(stmt); err != nil { t.Logf("prepare RLS skipped: %v", err) }
+		if _, err := database.Exec(stmt); err != nil {
+			t.Logf("prepare RLS skipped: %v", err)
+		}
 	}
 	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 	ta, tb := "fpa-"+suffix, "fpb-"+suffix
@@ -118,9 +120,9 @@ func TestPaymentsAndAllocationsTenantIsolation(t *testing.T) {
 }
 
 func TestOutboundMessagesAndSyncConflictsTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {
@@ -136,7 +138,9 @@ func TestOutboundMessagesAndSyncConflictsTenantIsolation(t *testing.T) {
 		`ALTER TABLE sync_conflicts ENABLE ROW LEVEL SECURITY`,
 		`ALTER TABLE sync_conflicts FORCE ROW LEVEL SECURITY`,
 	} {
-		if _, err := database.Exec(stmt); err != nil { t.Logf("prepare RLS skipped: %v", err) }
+		if _, err := database.Exec(stmt); err != nil {
+			t.Logf("prepare RLS skipped: %v", err)
+		}
 	}
 	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 	ta, tb := "fom-"+suffix, "fob-"+suffix
@@ -157,7 +161,8 @@ func TestOutboundMessagesAndSyncConflictsTenantIsolation(t *testing.T) {
 			t.Skipf("setup incompatible: %v", err)
 		}
 	}
-	setup(ta); setup(tb)
+	setup(ta)
+	setup(tb)
 	t.Cleanup(func() {
 		for _, tenant := range []string{ta, tb} {
 			_ = database.WithTenant(ctx, tenant, "", func(tx *db.Tx) error {

@@ -37,7 +37,7 @@ const STRIP_COLS: Record<number, string> = {
 export function KPIStrip({ children, columns = 4, className = "", ...props }: KPIStripProps) {
   return (
     <div
-      className={`grid ${STRIP_COLS[columns]} overflow-hidden rounded-xl border border-slate-300 bg-white shadow-xs divide-y sm:divide-y-0 sm:divide-x divide-slate-200 ${className}`}
+      className={`grid ${STRIP_COLS[columns]} overflow-hidden rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-700 ${className}`}
       {...props}
     >
       {children}
@@ -72,24 +72,24 @@ export interface KPIStatCardProps {
 }
 
 const FOOTNOTE_TONES: Record<KPITone, string> = {
-  default: "text-slate-600",
-  success: "text-success",
+  default: "text-slate-600 dark:text-slate-300",
+  success: "text-success-700",
   warning: "text-warning-700",
-  danger: "text-danger",
+  danger: "text-danger-700",
 };
 
 const TOP_ACCENT_TONES: Record<KPITone, string> = {
   default: "border-t-transparent",
-  success: "border-t-success",
-  warning: "border-t-warning",
-  danger: "border-t-danger",
+  success: "border-t-success-500",
+  warning: "border-t-warning-500",
+  danger: "border-t-danger-500",
 };
 
 const PROGRESS_TONES: Record<KPITone, string> = {
   default: "bg-brand-800",
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-danger",
+  success: "bg-success-500",
+  warning: "bg-warning-500",
+  danger: "bg-danger-500",
 };
 
 export function KPIStatCard({
@@ -122,31 +122,31 @@ export function KPIStatCard({
 
   const trendBadgeClass =
     trend?.direction === "flat"
-      ? "bg-slate-100 border-slate-200 text-slate-600"
+      ?           "bg-slate-100 dark:bg-slate-800 dark:bg-slate-700 border-slate-200 dark:border-slate-700 dark:border-slate-600 text-slate-600 dark:text-slate-300"
       : trend?.positive
-        ? "bg-success-50 border-success/25 text-success"
-        : "bg-warning-50 border-warning/30 text-warning-700";
+        ? "bg-success-50 border-success-500/25 text-success-700"
+        : "bg-warning-50 border-warning-500/30 text-warning-700";
 
   const content = (
     <div className="flex h-full flex-col justify-between gap-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-slate-600">
+        <span className="inline-flex min-w-0 items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
           <span className="truncate">{title}</span>
           {hint && <HelpTip text={hint} />}
         </span>
         {Icon && (
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200/80 bg-slate-50 text-slate-500 transition-colors duration-150 group-hover:border-slate-300 group-hover:text-brand-800">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700/80 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 dark:bg-slate-700 text-slate-500 dark:text-slate-400 dark:text-slate-300 transition-colors duration-150 group-hover:border-slate-300 dark:group-hover:border-slate-500 group-hover:text-brand-800">
             <Icon className="h-3.5 w-3.5 stroke-[1.75]" aria-hidden="true" />
           </span>
         )}
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        <span className="kpi-value text-[1.625rem] font-semibold text-slate-900 leading-none">
+        <span className="kpi-value text-[1.625rem] font-semibold text-slate-900 dark:text-slate-100 leading-none">
           {value}
         </span>
         {subtitle && (
-          <span className="text-xs font-medium text-slate-500 whitespace-nowrap tabular-nums">
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
             {subtitle}
           </span>
         )}
@@ -154,7 +154,7 @@ export function KPIStatCard({
 
       {clampedProgress !== null && (
         <div
-          className="h-1 w-full overflow-hidden rounded-full bg-slate-100"
+          className="h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 dark:bg-slate-700"
           role="progressbar"
           aria-valuenow={Math.round(clampedProgress)}
           aria-valuemin={0}
@@ -193,12 +193,12 @@ export function KPIStatCard({
   const shellClass = bare
     ? `group p-5 border-t-2 ${TOP_ACCENT_TONES[tone]} transition-[background-color,border-color] duration-150 ease-out ${
         interactive
-          ? "hover:bg-slate-50/80 hover:border-t-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-800"
+          ? "hover:bg-slate-50/80 dark:hover:bg-slate-700/80 hover:border-t-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-800"
           : ""
       } ${className}`
-    : `group rounded-xl border border-slate-300 border-t-2 ${TOP_ACCENT_TONES[tone]} bg-white p-5 h-full shadow-xs transition-[background-color,border-color] duration-150 ease-out ${
+    : `group rounded-xl border border-slate-300 dark:border-slate-700 border-t-2 ${TOP_ACCENT_TONES[tone]} bg-white dark:bg-slate-800 p-5 h-full shadow-xs transition-[background-color,border-color] duration-150 ease-out ${
         interactive
-          ? "hover:bg-slate-50/80 hover:border-slate-400 hover:border-t-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
+          ? "hover:bg-slate-50/80 dark:hover:bg-slate-700/80 hover:border-slate-400 dark:hover:border-slate-500 hover:border-t-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
           : ""
       } ${className}`;
 

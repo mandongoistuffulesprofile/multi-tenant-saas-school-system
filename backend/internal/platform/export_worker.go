@@ -53,12 +53,49 @@ func (w *ExportWorker) Run(ctx context.Context) {
 	defer ticker.Stop()
 
 	for {
+		w.reap(ctx)
 		w.drain(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
+	}
+}
+
+// exportLeaseTimeout is how long a PROCESSING row may sit without progress
+// before the reaper assumes its worker died and returns it to the queue.
+const (
+	exportLeaseTimeout = 10 * time.Minute
+	exportMaxAttempts  = 3
+)
+
+// reap resets exports stranded in PROCESSING by a crashed or restarted
+// worker. After exportMaxAttempts it marks the job FAILED with a reason so a
+// poison job cannot retry forever.
+func (w *ExportWorker) reap(ctx context.Context) {
+	err := w.withWorkerTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE exports
+			SET status = CASE WHEN attempt_count >= $2 THEN 'FAILED' ELSE 'PENDING' END,
+			    error_message = CASE WHEN attempt_count >= $2
+			        THEN 'Export worker stopped before completing after ' || attempt_count || ' attempt(s)'
+			        ELSE error_message END,
+			    completed_at = CASE WHEN attempt_count >= $2 THEN now() ELSE completed_at END,
+			    claimed_at = NULL
+			WHERE status = 'PROCESSING'
+			  AND (claimed_at IS NULL OR claimed_at < now() - ($1 * interval '1 second'))`,
+			int(exportLeaseTimeout.Seconds()), exportMaxAttempts)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			w.logger.Warn("export_worker: reaped stale processing exports", "count", n)
+		}
+		return nil
+	})
+	if err != nil {
+		w.logger.Error("export_worker: reaper failed", "error", err)
 	}
 }
 
@@ -137,7 +174,8 @@ func (w *ExportWorker) claim(ctx context.Context) (*pendingExport, error) {
 
 	err := w.withWorkerTx(ctx, func(tx *sql.Tx) error {
 		row := tx.QueryRowContext(ctx, `
-			UPDATE exports SET status = 'PROCESSING'
+			UPDATE exports SET status = 'PROCESSING', claimed_at = now(),
+			    attempt_count = attempt_count + 1
 			WHERE export_id = (
 				SELECT export_id FROM exports
 				WHERE status = 'PENDING'

@@ -79,3 +79,34 @@ func TestCORSWildcardSubdomainPreflight(t *testing.T) {
 		t.Fatalf("foreign preflight status = %d, want 403", refused.Code)
 	}
 }
+
+// A foreign Origin must not be able to send a write, even when the browser
+// would hide the response. Safe reads keep browser CORS behaviour (no headers),
+// while writes are refused at the server.
+func TestCORSRefusesForeignOriginWrites(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("APP_ENV", "production")
+	router := gin.New()
+	router.Use(CORS(""))
+	router.POST("/write", func(c *gin.Context) { c.Status(http.StatusOK) })
+	router.GET("/read", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	write := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/write", nil)
+	req.Host = "school-a.termly.co.ke"
+	req.Header.Set("Origin", "https://evil.test")
+	router.ServeHTTP(write, req)
+	if write.Code != http.StatusForbidden {
+		t.Fatalf("foreign write status = %d, want 403", write.Code)
+	}
+
+	same := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/write", nil)
+	req.Host = "school-a.termly.co.ke"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("Origin", "https://school-a.termly.co.ke")
+	router.ServeHTTP(same, req)
+	if same.Code != http.StatusOK {
+		t.Fatalf("same-origin write status = %d, want 200", same.Code)
+	}
+}

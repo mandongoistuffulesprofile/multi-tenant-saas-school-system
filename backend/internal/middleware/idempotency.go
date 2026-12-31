@@ -1,8 +1,11 @@
 package middleware
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -110,14 +113,23 @@ func IdempotencyMiddleware(rc *redis.Client) gin.HandlerFunc {
 			return
 		}
 
-		key := c.GetHeader("X-Idempotency-Key")
-		if key == "" {
+		key := strings.TrimSpace(c.GetHeader("X-Idempotency-Key"))
+		if key == "" || len(key) > 200 {
 			c.Next()
 			return
 		}
 
+		// Scope the cached answer by user as well as tenant: two teachers
+		// submitting identical payloads must not receive each other's response.
+		userID := c.GetString(ContextUserID)
+		scope := "anonymous"
+		if userID != "" {
+			sum := sha256.Sum256([]byte(userID))
+			scope = hex.EncodeToString(sum[:8])
+		}
 		tenantID := c.GetString(ContextTenantID)
-		cacheKey := TenantScopedKey(tenantID, "idempotency", key, c.Request.Method, c.FullPath())
+		cacheKey := TenantScopedKey(tenantID, "idempotency", scope, key, c.Request.Method, c.FullPath())
+		lockKey := cacheKey + ":lock"
 
 		// Replay check: return cached response if present.
 		if cached, err := rc.Get(c.Request.Context(), cacheKey).Result(); err == nil {
@@ -139,6 +151,22 @@ func IdempotencyMiddleware(rc *redis.Client) gin.HandlerFunc {
 			}
 		}
 
+		// In-flight lock: concurrent requests with the same key get 409 instead
+		// of both executing the mutation. The lock expires on its own if the
+		// process dies before releasing it.
+		acquired, lockErr := rc.SetNX(c.Request.Context(), lockKey, "1", 30*time.Second).Result()
+		if lockErr == nil && !acquired {
+			c.JSON(http.StatusConflict, gin.H{
+				"code":    "IDEMPOTENCY_IN_PROGRESS",
+				"message": "An identical request is still being processed. Retry shortly.",
+			})
+			c.Abort()
+			return
+		}
+		if lockErr == nil {
+			defer rc.Del(c.Request.Context(), lockKey)
+		}
+
 		// Buffer the response so we can cache it before committing.
 		proxy := &idempotencyBufferWriter{
 			ResponseWriter: c.Writer,
@@ -148,9 +176,9 @@ func IdempotencyMiddleware(rc *redis.Client) gin.HandlerFunc {
 
 		c.Next()
 
-		// Cache only fully buffered responses; oversized bodies have already
-		// been streamed to the client and must not be replayed from Redis.
-		if !proxy.tooLarge {
+		// Cache only successful, fully buffered responses. A transient 5xx (or a
+		// validation failure) must never be replayed for 24 hours.
+		if !proxy.tooLarge && proxy.statusCode >= 200 && proxy.statusCode < 300 {
 			resp := idempotencyResponse{
 				StatusCode: proxy.statusCode,
 				Header:     proxy.Header(),
@@ -159,6 +187,8 @@ func IdempotencyMiddleware(rc *redis.Client) gin.HandlerFunc {
 			if payload, err := json.Marshal(resp); err == nil {
 				_ = rc.Set(c.Request.Context(), cacheKey, payload, 24*time.Hour).Err()
 			}
+		} else if proxy.statusCode >= 500 {
+			_ = rc.Del(c.Request.Context(), cacheKey).Err()
 		}
 
 		proxy.commit(proxy.statusCode, proxy.body)

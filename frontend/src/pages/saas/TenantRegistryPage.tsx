@@ -43,6 +43,7 @@ export default function TenantRegistryPage() {
     message: string;
   } | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
 
   const fetchTenants = useCallback(async (showSpinner = true) => {
     if (showSpinner) setState("loading");
@@ -142,15 +143,17 @@ export default function TenantRegistryPage() {
     );
   }
 
+  const visibleTenants = showDemo ? tenants : tenants.filter((row) => !row.is_demo);
+
   const countByStatus = {
-    ALL: tenants.length,
-    ACTIVE: tenants.filter((r) => String(r.status || "ACTIVE").toUpperCase() === "ACTIVE").length,
-    GRACE_PERIOD: tenants.filter((r) => String(r.status || "").toUpperCase() === "GRACE_PERIOD").length,
-    SUSPENDED: tenants.filter((r) => String(r.status || "").toUpperCase() === "SUSPENDED").length,
-    ARCHIVED: tenants.filter((r) => String(r.status || "").toUpperCase() === "ARCHIVED").length,
+    ALL: visibleTenants.length,
+    ACTIVE: visibleTenants.filter((r) => String(r.status || "ACTIVE").toUpperCase() === "ACTIVE").length,
+    GRACE_PERIOD: visibleTenants.filter((r) => String(r.status || "").toUpperCase() === "GRACE_PERIOD").length,
+    SUSPENDED: visibleTenants.filter((r) => String(r.status || "").toUpperCase() === "SUSPENDED").length,
+    ARCHIVED: visibleTenants.filter((r) => String(r.status || "").toUpperCase() === "ARCHIVED").length,
   };
 
-  const filtered = tenants.filter((row) => {
+  const filtered = visibleTenants.filter((row) => {
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
@@ -181,10 +184,37 @@ export default function TenantRegistryPage() {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          { label: "All schools", value: countByStatus.ALL, tone: "text-slate-600" },
+          { label: "Active", value: countByStatus.ACTIVE, tone: "text-success-600" },
+          { label: "Grace period", value: countByStatus.GRACE_PERIOD, tone: "text-warning-600" },
+          { label: "Suspended", value: countByStatus.SUSPENDED, tone: "text-danger-600" },
+          { label: "Archived", value: countByStatus.ARCHIVED, tone: "text-slate-600" },
+        ].map((item) => (
+          <div key={item.label} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{item.label}</p>
+            <p className={`mt-1 text-2xl font-bold tabular-nums ${item.tone}`}>{item.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showDemo}
+            onChange={(e) => setShowDemo(e.target.checked)}
+            className="rounded border-slate-300 text-brand-800 focus:ring-brand-600"
+          />
+          Show seeded/demo schools
+        </label>
+      </div>
+
       {conflict && (
         <div
           role="status"
-          className="p-4 bg-warning-50 border border-warning/25 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
+          className="p-4 bg-warning-50 border border-warning-500/25 text-warning-700 text-sm rounded-xl flex flex-wrap items-center justify-between gap-3"
         >
           <p>
             <strong className="font-semibold">{conflict.schoolName}</strong> — {conflict.message}
@@ -244,11 +274,11 @@ export default function TenantRegistryPage() {
                 <div>
                   <Link
                     to={`/platform/tenants/${row.tenant_id}`}
-                    className="font-medium text-slate-900 hover:text-brand-800 hover:underline block"
+                    className="font-medium text-slate-900 dark:text-slate-100 hover:text-brand-800 hover:underline block"
                   >
                     {row.school_name}
                   </Link>
-                  <span className="text-xs text-slate-500">{row.county || "Kenya"}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{row.county || "Kenya"}</span>
                 </div>
               ),
             },
@@ -269,20 +299,20 @@ export default function TenantRegistryPage() {
                 const prog = describeOnboardingProgress(row.onboarding_status, row.onboarding_step);
                 return (
                   <div className="min-w-[150px]">
-                    <div className="flex items-center justify-between text-xs text-slate-500 mb-1 gap-2">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1 gap-2">
                       <span>{prog.label}</span>
-                      <span className="tabular-nums font-medium text-slate-700">{prog.percent}%</span>
+                      <span className="tabular-nums font-medium text-slate-700 dark:text-slate-200">{prog.percent}%</span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
                           prog.variant === "success"
-                            ? "bg-success"
+                            ? "bg-success-500"
                             : prog.variant === "info"
                               ? "bg-brand-800"
                               : prog.variant === "warning"
-                                ? "bg-warning"
-                                : "bg-slate-300"
+                                ? "bg-warning-500"
+                                : "bg-slate-300 dark:bg-slate-600"
                         }`}
                         style={{ width: `${prog.percent}%` }}
                       />
@@ -343,7 +373,7 @@ export default function TenantRegistryPage() {
                         </Button>
                       </>
                     ) : (
-                      <span className="text-xs text-slate-500 self-center">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 self-center">
                         Open to restore or purge
                       </span>
                     )}

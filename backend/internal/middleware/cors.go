@@ -42,10 +42,15 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
-		permitted := wildcard || allowed[origin] || matchesSubdomainRule(subdomains, origin)
+		permitted := wildcard || allowed[origin] || matchesSubdomainRule(subdomains, origin) || sameOriginRequest(c, origin)
 		if origin != "" && !permitted {
-			if c.Request.Method == http.MethodOptions {
-				c.AbortWithStatus(http.StatusForbidden)
+			// Preflights and actual writes from a foreign origin are refused.
+			// Safe reads are left to the browser's CORS policy (no headers).
+			if c.Request.Method == http.MethodOptions || isUnsafeMethod(c.Request.Method) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+					"code":    "ORIGIN_FORBIDDEN",
+					"message": "This origin may not send requests to this API.",
+				})
 				return
 			}
 			c.Next()
@@ -70,6 +75,36 @@ func CORS(allowedOrigins string) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// sameOriginRequest reports whether the browser origin is the same host that
+// served the page. Each school calls /api on its own subdomain, so same-origin
+// requests are legitimate without an environment allowlist entry.
+func sameOriginRequest(c *gin.Context, origin string) bool {
+	if origin == "" {
+		return false
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return false
+	}
+	requestHost := c.GetHeader("X-Forwarded-Host")
+	if requestHost == "" {
+		requestHost = c.Request.Host
+	}
+	requestHost = strings.ToLower(strings.TrimSpace(strings.Split(requestHost, ",")[0]))
+	if requestHost == "" || !strings.EqualFold(parsed.Host, requestHost) {
+		return false
+	}
+	requestScheme := c.GetHeader("X-Forwarded-Proto")
+	if requestScheme == "" {
+		if c.Request.TLS != nil {
+			requestScheme = "https"
+		} else {
+			requestScheme = "http"
+		}
+	}
+	return strings.EqualFold(parsed.Scheme, strings.TrimSpace(strings.Split(requestScheme, ",")[0]))
 }
 
 // subdomainRule is one "https://*.example.com" entry, split into the scheme and

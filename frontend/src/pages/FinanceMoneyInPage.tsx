@@ -192,7 +192,7 @@ export default function FinanceMoneyInPage() {
 
   if (loading) return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4">
         <Skeleton rows={6} columns={6} />
       </div>
     </ErrorBoundary>
@@ -200,12 +200,12 @@ export default function FinanceMoneyInPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-slate-50 p-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-heading">{t("money_in.title", { defaultValue: "Money In" })}</h2>
-              <p className="text-sm text-slate-600">{t("money_in.subtitle", { defaultValue: "Today's receipts, matches, and arrears follow-up" })}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{t("money_in.subtitle", { defaultValue: "Today's receipts, matches, and arrears follow-up" })}</p>
             </div>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
               {t("common.refresh", { defaultValue: "Refresh" })}
@@ -215,34 +215,34 @@ export default function FinanceMoneyInPage() {
           {/* KPI strip */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4 mb-6">
             <div className="card p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("money_in.collected_today", { defaultValue: "Collected today" })}</div>
-              <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">KES {formatMoney(collectedToday)}</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t("money_in.collected_today", { defaultValue: "Collected today" })}</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">KES {formatMoney(collectedToday)}</div>
             </div>
-            <div className="card p-4 border-l-4 border-amber-500 bg-amber-50">
-              <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">{t("money_in.unmatched", { defaultValue: "Unmatched receipts" })}</div>
-              <div className="mt-1 text-2xl font-bold text-amber-900 tabular-nums">{unmatchedCount}</div>
-              <p className="mt-1 text-xs text-amber-600">{t("money_in.unmatched_hint", { defaultValue: "Match to invoices below" })}</p>
+            <div className="card p-4 border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-950/40">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">{t("money_in.unmatched", { defaultValue: "Unmatched receipts" })}</div>
+              <div className="mt-1 text-2xl font-bold text-amber-900 dark:text-amber-300 tabular-nums">{unmatchedCount}</div>
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-300">{t("money_in.unmatched_hint", { defaultValue: "Match to invoices below" })}</p>
             </div>
-            <div className="card p-4 border-l-4 border-rose-500 bg-rose-50">
-              <div className="text-xs font-semibold uppercase tracking-wide text-rose-800">{t("money_in.failed", { defaultValue: "Failed" })}</div>
-              <div className="mt-1 text-2xl font-bold text-rose-900 tabular-nums">{failedCount}</div>
-              <p className="mt-1 text-xs text-rose-600">{t("money_in.failed_hint", { defaultValue: "Retry or flag" })}</p>
+            <div className="card p-4 border-l-4 border-rose-500 bg-rose-50 dark:bg-rose-950/40">
+              <div className="text-xs font-semibold uppercase tracking-wide text-rose-800 dark:text-rose-300">{t("money_in.failed", { defaultValue: "Failed" })}</div>
+              <div className="mt-1 text-2xl font-bold text-rose-900 dark:text-rose-300 tabular-nums">{failedCount}</div>
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-300">{t("money_in.failed_hint", { defaultValue: "Retry or flag" })}</p>
             </div>
-            <div className="card p-4 border-l-4 border-rose-600 bg-rose-50">
-              <div className="text-xs font-semibold uppercase tracking-wide text-rose-900">{t("money_in.outstanding", { defaultValue: "Outstanding fees" })}</div>
-              <div className="mt-1 text-2xl font-bold text-rose-900 tabular-nums">KES {formatMoney(outstandingTotal)}</div>
+            <div className="card p-4 border-l-4 border-rose-600 bg-rose-50 dark:bg-rose-950/40">
+              <div className="text-xs font-semibold uppercase tracking-wide text-rose-900 dark:text-rose-300">{t("money_in.outstanding", { defaultValue: "Outstanding fees" })}</div>
+              <div className="mt-1 text-2xl font-bold text-rose-900 dark:text-rose-300 tabular-nums">KES {formatMoney(outstandingTotal)}</div>
             </div>
           </div>
 
           {/* Section 1: Money In Queue (needs action) */}
           <section className="mb-6">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900">{t("money_in.queue", { defaultValue: "Money In Queue" })}</h3>
-              <p className="text-xs text-slate-500">{t("money_in.queue_hint", { defaultValue: "Receipts waiting to be matched to an invoice" })}</p>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t("money_in.queue", { defaultValue: "Money In Queue" })}</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t("money_in.queue_hint", { defaultValue: "Receipts waiting to be matched to an invoice" })}</p>
             </div>
             {events.length === 0 ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
-                <p className="text-sm text-slate-500">{t("money_in.no_unmatched", { defaultValue: "No unmatched receipts" })}</p>
+              <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-6 text-center">
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t("money_in.no_unmatched", { defaultValue: "No unmatched receipts" })}</p>
               </div>
             ) : (
               <DataTable
@@ -259,7 +259,7 @@ export default function FinanceMoneyInPage() {
                     render: (r) => (
                       <div className="flex flex-wrap items-center gap-2">
                         <select
-                          className="text-xs border border-gray-300 rounded px-2 py-1 max-w-[240px]"
+                          className="text-xs border border-gray-300 dark:border-slate-700 rounded px-2 py-1 max-w-[240px]"
                           value={matching[r.trans_id] || ""}
                           onChange={(e) => setMatching((m) => ({ ...m, [r.trans_id]: e.target.value }))}
                         >
@@ -290,23 +290,23 @@ export default function FinanceMoneyInPage() {
           {/* Section 2: Record Payment (manual) */}
           <section className="mb-6">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900">{t("money_in.record_manual", { defaultValue: "Record Payment" })}</h3>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t("money_in.record_manual", { defaultValue: "Record Payment" })}</h3>
               <button
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 hover:bg-slate-50 transition"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition"
                 onClick={() => setPayModal(true)}
               >
                 {t("money_in.new_payment", { defaultValue: "+ New Payment" })}
               </button>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="text-sm text-slate-500 mb-3">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+              <div className="text-sm text-slate-500 dark:text-slate-400 mb-3">
                 {t("money_in.record_manual_hint", { defaultValue: "Cash, bank transfer, cheque, or M-Pesa paid directly at the office. Allocates to the learner's oldest unpaid invoice." })}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">{t("money_in.learner", { defaultValue: "Learner" })}</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">{t("money_in.learner", { defaultValue: "Learner" })}</label>
                   <select
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                    className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                     value={payForm.learner_id}
                     onChange={(e) => setPayForm({ ...payForm, learner_id: e.target.value })}
                   >
@@ -317,9 +317,9 @@ export default function FinanceMoneyInPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">{t("money_in.amount", { defaultValue: "Amount (KES)" })}</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">{t("money_in.amount", { defaultValue: "Amount (KES)" })}</label>
                   <input
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                    className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                     type="number"
                     min="1"
                     step="0.01"
@@ -328,9 +328,9 @@ export default function FinanceMoneyInPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">{t("money_in.method", { defaultValue: "Method" })}</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">{t("money_in.method", { defaultValue: "Method" })}</label>
                   <select
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                    className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                     value={payForm.source}
                     onChange={(e) => setPayForm({ ...payForm, source: e.target.value })}
                   >
@@ -340,11 +340,11 @@ export default function FinanceMoneyInPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     {t("money_in.reference", { defaultValue: selectedMethod?.requires_reference ? "Reference (required)" : "Reference" })}
                   </label>
                   <input
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                    className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                     type="text"
                     value={payForm.reference}
                     onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
@@ -368,11 +368,11 @@ export default function FinanceMoneyInPage() {
           {/* Section 3: Recent payments */}
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900">{t("money_in.recent", { defaultValue: "Recent Payments" })}</h3>
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t("money_in.recent", { defaultValue: "Recent Payments" })}</h3>
             </div>
             {payments.length === 0 ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
-                <p className="text-sm text-slate-500">{t("money_in.no_payments", { defaultValue: "No payments recorded yet" })}</p>
+              <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-6 text-center">
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t("money_in.no_payments", { defaultValue: "No payments recorded yet" })}</p>
               </div>
             ) : (
               <DataTable
@@ -398,9 +398,9 @@ export default function FinanceMoneyInPage() {
         >
           <form onSubmit={(e) => { e.preventDefault(); recordPayment(); }}>
             <div className="space-y-3">
-              <label className="block text-xs font-medium text-slate-700">{t("money_in.learner", { defaultValue: "Learner" })}</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200">{t("money_in.learner", { defaultValue: "Learner" })}</label>
               <select
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                 value={payForm.learner_id}
                 onChange={(e) => setPayForm({ ...payForm, learner_id: e.target.value })}
                 required
@@ -412,9 +412,9 @@ export default function FinanceMoneyInPage() {
               </select>
             </div>
             <div className="space-y-3">
-              <label className="block text-xs font-medium text-slate-700">{t("money_in.amount", { defaultValue: "Amount (KES)" })}</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200">{t("money_in.amount", { defaultValue: "Amount (KES)" })}</label>
               <input
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                 type="number"
                 min="1"
                 step="0.01"
@@ -424,9 +424,9 @@ export default function FinanceMoneyInPage() {
               />
             </div>
             <div className="space-y-3">
-              <label className="block text-xs font-medium text-slate-700">{t("money_in.method", { defaultValue: "Method" })}</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200">{t("money_in.method", { defaultValue: "Method" })}</label>
               <select
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                 value={payForm.source}
                 onChange={(e) => setPayForm({ ...payForm, source: e.target.value })}
               >
@@ -436,9 +436,9 @@ export default function FinanceMoneyInPage() {
               </select>
             </div>
             <div className="space-y-3">
-              <label className="block text-xs font-medium text-slate-700">{t("money_in.reference", { defaultValue: selectedMethod?.requires_reference ? "Reference (required)" : "Reference (optional)" })}</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200">{t("money_in.reference", { defaultValue: selectedMethod?.requires_reference ? "Reference (required)" : "Reference (optional)" })}</label>
               <input
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
+                className="w-full border border-gray-300 dark:border-slate-700 rounded px-3 py-2 text-sm"
                 type="text"
                 required={Boolean(selectedMethod?.requires_reference)}
                 value={payForm.reference}
@@ -447,7 +447,7 @@ export default function FinanceMoneyInPage() {
               />
             </div>
             <div className="flex justify-end gap-2 pt-4 border-t">
-              <button type="button" className="px-4 py-2 rounded-lg border border-gray-300 text-sm text-slate-700 hover:bg-slate-50" onClick={() => setPayModal(false)}>
+              <button type="button" className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50" onClick={() => setPayModal(false)}>
                 {t("common.cancel", { defaultValue: "Cancel" })}
               </button>
               <button type="submit" className="btn-primary" disabled={recording}>

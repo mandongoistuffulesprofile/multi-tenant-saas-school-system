@@ -11,9 +11,9 @@ import (
 )
 
 func TestInvoicesTenantIsolation(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
+	url := os.Getenv("TEST_APP_DATABASE_URL")
 	if url == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+		t.Skip("TEST_APP_DATABASE_URL not set")
 	}
 	database, err := db.Connect(url)
 	if err != nil {
@@ -31,7 +31,9 @@ func TestInvoicesTenantIsolation(t *testing.T) {
 		`ALTER TABLE invoices ENABLE ROW LEVEL SECURITY`,
 		`ALTER TABLE invoices FORCE ROW LEVEL SECURITY`,
 	} {
-		if _, err := database.Exec(stmt); err != nil { t.Logf("prepare RLS skipped: %v", err) }
+		if _, err := database.Exec(stmt); err != nil {
+			t.Logf("prepare RLS skipped: %v", err)
+		}
 	}
 	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 	ta, tb := "fia-"+suffix, "fib-"+suffix

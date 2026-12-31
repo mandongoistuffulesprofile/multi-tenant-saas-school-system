@@ -115,7 +115,7 @@ export default function ImpersonationBanner() {
       </span>
       <div className="flex items-center gap-3">
         {error && (
-          <span role="alert" className="font-bold text-danger-50 bg-danger px-2 py-0.5 rounded">
+          <span role="alert" className="font-bold text-danger-50 bg-danger-500 px-2 py-0.5 rounded">
             {error}
           </span>
         )}

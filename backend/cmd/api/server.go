@@ -30,6 +30,8 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/daraja"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/db"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/email"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/events"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/exports"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/finance"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/grading"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/holdingtank"
@@ -48,6 +50,7 @@ import (
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sms"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/staff"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/structure"
+	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/timetable"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/sync"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/valueledger"
 	"github.com/mandongoistuffulesprofile/multi-tenant-saas-school-system/backend/internal/wizard"
@@ -82,9 +85,10 @@ func Run() error {
 	// Redis-backed rate limiters (fail-closed — deny if Redis is down).
 	authLimiter := middleware.NewRedisRateLimiter(redisClient.Client, "rl:auth:ip", 600, time.Minute)
 
-	jwtManager := auth.NewJWTManager(cfg.JWTSigningKey, 15*time.Minute, 30*24*time.Hour)
+	jwtManager := auth.NewJWTManager(cfg.JWTSigningKey, cfg.AccessTTL, cfg.RefreshTTL)
 	authService := auth.NewAuthService(cfg.JWTSigningKey)
 	authHandler := auth.NewHandler(authService, database, jwtManager, redisClient.Client)
+	authHandler.SetSessionPolicy(cfg.RefreshIdleTTL, cfg.RefreshAbsoluteTTL)
 	auth.InitResetLimiters(redisClient.Client)
 
 	// Email sender: SMTP when credentials are configured, otherwise dev/log-only.
@@ -143,6 +147,11 @@ func Run() error {
 	commsService := comms.NewService(database)
 	commsHandler := comms.NewHandler(commsService)
 
+	eventsService := events.NewService(database)
+	eventsHandler := events.NewHandler(eventsService)
+
+	exportsHandler := exports.NewHandler()
+
 	complianceService := compliance.NewService(database)
 	complianceHandler := compliance.NewHandler(complianceService)
 
@@ -151,6 +160,9 @@ func Run() error {
 
 	platformService := platform.NewService(database, jwtManager)
 	platformService.SetBillingContact(cfg.BillingContactEmail, cfg.BillingContactPhone)
+	platformService.SetStatusInvalidator(func(tenantID string) {
+		middleware.InvalidateTenantStatus(redisClient.Client, tenantID)
+	})
 	platformHandler := platform.NewHandler(platformService)
 
 	financeService := finance.NewService(database)
@@ -158,6 +170,9 @@ func Run() error {
 
 	structureService := structure.NewService(database)
 	structureHandler := structure.NewHandler(structureService)
+
+	timetableService := timetable.NewService(database)
+	timetableHandler := timetable.NewHandler(timetableService)
 
 	academicService := academic.NewService(database)
 	academicHandler := academic.NewHandler(academicService)
@@ -428,7 +443,7 @@ func Run() error {
 		// has its own token check, and a Redis outage must not make the service
 		// look dead or drop M-Pesa callbacks.
 		path := c.Request.URL.Path
-		if path == "/health" || path == "/health/ready" || path == "/metrics" || strings.HasPrefix(path, "/webhooks/") {
+		if path == "/health" || path == "/health/ready" || path == "/healthz" || path == "/metrics" || strings.HasPrefix(path, "/webhooks/") {
 			c.Next()
 			return
 		}
@@ -601,6 +616,7 @@ func Run() error {
 			return c.ClientIP()
 		}))
 		authGroup.GET("/school-host", authHandler.SchoolHost)
+		authGroup.GET("/school-host/manifest", authHandler.SchoolManifest)
 		authGroup.POST("/login", authHandler.Login)
 		authGroup.POST("/otp/request", authHandler.RequestOTP)
 		authGroup.POST("/otp/verify", authHandler.VerifyOTP)
@@ -761,6 +777,43 @@ func Run() error {
 		staffGroup.POST("/substitutions", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapManageStaff), staffHandler.AssignSubstitution)
 	}
 
+	// Public school events (no auth, tenant from host)
+	apiV1.GET("/events/public", eventsHandler.ListPublicEvents)
+
+	// Events (school events posted by admins)
+	eventsGroup := apiV1.Group("/events")
+	eventsGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		eventsGroup.GET("", middleware.RequireRole(middleware.RoleAdministrationStaff...), eventsHandler.ListEvents)
+		eventsGroup.POST("", middleware.RequireRole(middleware.RoleSchoolAdministrators...), eventsHandler.CreateEvent)
+		eventsGroup.DELETE("/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), eventsHandler.DeleteEvent)
+	}
+
+	// Timetable module (periods and lesson cards)
+	timetableGroup := apiV1.Group("/timetable")
+	timetableGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		timetableGroup.GET("/periods", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListPeriods)
+		timetableGroup.POST("/periods", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreatePeriod)
+		timetableGroup.GET("/lesson-cards", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListLessonCards)
+		timetableGroup.POST("/lesson-cards", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreateLessonCard)
+		timetableGroup.GET("/generate", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.GenerateTimetable)
+		timetableGroup.POST("/generate", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.GenerateTimetable)
+		timetableGroup.GET("/export", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetable)
+		timetableGroup.POST("/export", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.ExportTimetable)
+		timetableGroup.GET("/pdf", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetable)
+		timetableGroup.GET("/export.csv", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetableCSV)
+		timetableGroup.GET("/export.xlsx", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetableXLSX)
+		timetableGroup.GET("/export.ics", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ExportTimetableICS)
+		timetableGroup.GET("/timetables", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListGeneratedTimetables)
+		timetableGroup.POST("/timetables", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.CreateGeneratedTimetable)
+		timetableGroup.GET("/timetables/:id", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.GetGeneratedTimetable)
+		timetableGroup.DELETE("/timetables/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.DeleteGeneratedTimetable)
+		timetableGroup.PUT("/timetables/:id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.UpdateGeneratedTimetable)
+		timetableGroup.GET("/availability", middleware.RequireRole(middleware.RoleAdministrationStaff...), timetableHandler.ListTeacherAvailability)
+		timetableGroup.POST("/availability", middleware.RequireRole(middleware.RoleSchoolAdministrators...), timetableHandler.SetTeacherAvailability)
+	}
+
 	// Guardian directory: the gate tag form picks a person by name, the learner
 	// form searches by phone or email and creates a card before linking it.
 	guardianGroup := apiV1.Group("/guardians")
@@ -785,6 +838,16 @@ func Run() error {
 		learnerGroup.GET("/:id/guardians", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), learnerHandler.ListLearnerGuardians)
 		learnerGroup.POST("/:id/guardians", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.LinkGuardian)
 		learnerGroup.DELETE("/:id/guardians/:guardian_id", middleware.RequireRole(middleware.RoleSchoolAdministrators...), middleware.RequireCapability(middleware.CapEditLearners), learnerHandler.UnlinkGuardian)
+	}
+
+	// Export routes (CSV/XLSX)
+	exportsGroup := apiV1.Group("/exports")
+	exportsGroup.Use(middleware.RequireAuthGin(jwtManager))
+	{
+		exportsGroup.GET("/learners", middleware.RequireRole(middleware.RoleAcademicStaff...), middleware.RequireCapability(middleware.CapViewLearners), exportsHandler.ExportLearners)
+		exportsGroup.GET("/events", middleware.RequireRole(middleware.RoleAdministrationStaff...), exportsHandler.ExportEvents)
+		exportsGroup.GET("/invoices", middleware.RequireRole(middleware.RoleFinanceStaff...), exportsHandler.ExportInvoices)
+		exportsGroup.GET("/payments", middleware.RequireRole(middleware.RoleFinanceStaff...), exportsHandler.ExportPayments)
 	}
 
 	// Curriculum routes (M5)
@@ -1097,7 +1160,7 @@ func Run() error {
 
 	// Platform routes (M13, M15) — tenant-scoped billing and usage
 	platformGroup := apiV1.Group("/platform")
-	platformGroup.Use(middleware.RequireAuthGin(jwtManager))
+	platformGroup.Use(middleware.RequireAuthGin(jwtManager), middleware.RequireAdminHost())
 	{
 		platformGroup.GET("/plans", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListPlans)
 		platformGroup.GET("/subscriptions", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListSubscriptions)
@@ -1216,6 +1279,52 @@ func Run() error {
 			"status":  "healthy",
 			"version": os.Getenv("APP_VERSION"),
 		})
+	})
+
+	// Healthz: liveness + dependency + RLS policy check for monitoring tools.
+	router.GET("/healthz", func(c *gin.Context) {
+		checks := gin.H{}
+		status := http.StatusOK
+		if err := database.PingContext(c); err != nil {
+			checks["database"] = "unreachable"
+			status = http.StatusServiceUnavailable
+		} else {
+			checks["database"] = "ok"
+		}
+		if err := redisClient.Client.Ping(c.Request.Context()).Err(); err != nil {
+			checks["redis"] = "unreachable"
+			status = http.StatusServiceUnavailable
+		} else {
+			checks["redis"] = "ok"
+		}
+		var rlsPolicies int
+		if err := database.DB.QueryRowContext(c.Request.Context(), "SELECT count(*) FROM pg_policies WHERE schemaname='public'").Scan(&rlsPolicies); err != nil {
+			checks["rls"] = "unknown"
+		} else {
+			checks["rls"] = rlsPolicies
+		}
+		consumerKey := os.Getenv("MPESA_CONSUMER_KEY")
+		consumerSecret := os.Getenv("MPESA_CONSUMER_SECRET")
+		shortcode := os.Getenv("MPESA_SHORTCODE")
+		if consumerKey == "" || consumerSecret == "" || shortcode == "" {
+			checks["mpesa"] = "not_configured"
+		} else {
+			isSandbox := os.Getenv("MPESA_ENV") != "production"
+			// Probe Daraja without touching the OAuth token cache used by real
+			// requests, so health checks cannot poison or race the cache.
+			if _, err := daraja.GetOAuthTokenNoCache(consumerKey, consumerSecret, isSandbox); err != nil {
+				checks["mpesa"] = "unreachable"
+				status = http.StatusServiceUnavailable
+			} else {
+				checks["mpesa"] = "ok"
+			}
+		}
+		c.JSON(status, gin.H{"status": func() string {
+			if status == http.StatusOK {
+				return "ok"
+			}
+			return "degraded"
+		}(), "checks": checks})
 	})
 
 	// Prometheus-format counters. Protect with METRICS_TOKEN in production or

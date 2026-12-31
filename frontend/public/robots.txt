@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /auth/
+Disallow: /invite/
+Disallow: /parent/
+
+Sitemap: https://termly.co.ke/sitemap.xml

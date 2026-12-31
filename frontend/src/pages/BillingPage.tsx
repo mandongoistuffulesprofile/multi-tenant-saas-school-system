@@ -92,7 +92,7 @@ export default function BillingPage() {
   return (
     <div className="p-4 space-y-6">
       <div>
-        <h1 className="text-display font-display text-slate-900">Billing</h1>
+        <h1 className="text-display font-display text-slate-900 dark:text-slate-100">Billing</h1>
         <p className="text-caption mt-1">
           Your plan, the amount due and when it is due. This page is read only; the Skulapp team sets these
           details.
@@ -100,7 +100,7 @@ export default function BillingPage() {
       </div>
 
       {needsAttention && (
-        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="alert" className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-900 dark:text-amber-300">
           <p className="font-semibold">
             {billing.overdue ? "Your payment is overdue." : "Your subscription is not active."}
           </p>
@@ -113,21 +113,21 @@ export default function BillingPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
-          <p className="text-caption text-slate-500">Plan</p>
-          <p className="mt-1 text-lg font-semibold text-slate-900">{billing.plan?.name || "No plan"}</p>
-          <p className="text-caption text-slate-500">{billing.plan?.plan_code || ""}</p>
+          <p className="text-caption text-slate-500 dark:text-slate-400">Plan</p>
+          <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{billing.plan?.name || "No plan"}</p>
+          <p className="text-caption text-slate-500 dark:text-slate-400">{billing.plan?.plan_code || ""}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-caption text-slate-500">Status</p>
+          <p className="text-caption text-slate-500 dark:text-slate-400">Status</p>
           <div className="mt-2">{statusBadge(billing.status)}</div>
-          <p className="mt-1 text-caption text-slate-500">
+          <p className="mt-1 text-caption text-slate-500 dark:text-slate-400">
             {billing.auto_renew ? "Renews automatically" : "Renewal is manual"}
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-caption text-slate-500">Due date</p>
-          <p className="mt-1 text-lg font-semibold text-slate-900">{showDate(billing.due_date)}</p>
-          <p className="text-caption text-slate-500">
+          <p className="text-caption text-slate-500 dark:text-slate-400">Due date</p>
+          <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">{showDate(billing.due_date)}</p>
+          <p className="text-caption text-slate-500 dark:text-slate-400">
             {billing.days_left === null
               ? "No due date set"
               : billing.days_left >= 0
@@ -136,18 +136,18 @@ export default function BillingPage() {
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-caption text-slate-500">Amount due</p>
-          <p className="mt-1 text-lg font-semibold text-slate-900">
+          <p className="text-caption text-slate-500 dark:text-slate-400">Amount due</p>
+          <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
             {showMoney(billing.amount_due, billing.currency)}
           </p>
-          <p className="text-caption text-slate-500">{cycle}</p>
+          <p className="text-caption text-slate-500 dark:text-slate-400">{cycle}</p>
         </Card>
       </div>
 
       <Card className="p-4">
-        <h2 className="text-lg font-semibold text-slate-900">Renewal contact</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Renewal contact</h2>
         <p className="text-caption mt-1">Contact this team to renew your plan or ask about an invoice.</p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-900">
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-900 dark:text-slate-100">
           {billing.renewal_contact?.email && (
             <a className="font-medium text-brand-700 underline" href={`mailto:${billing.renewal_contact.email}`}>
               {billing.renewal_contact.email}
@@ -165,7 +165,7 @@ export default function BillingPage() {
       </Card>
 
       <Card className="p-4">
-        <h2 className="text-lg font-semibold text-slate-900">Invoices</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Invoices</h2>
         <p className="text-caption mt-1">Invoices Skulapp has issued to your school.</p>
         <div className="mt-4">
           <DataTable

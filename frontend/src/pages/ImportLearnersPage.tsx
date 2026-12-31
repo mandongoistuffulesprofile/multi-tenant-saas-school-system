@@ -101,12 +101,12 @@ export default function ImportLearnersPage() {
             onChange={(e) => { setCsv(e.target.value); setPreview(null); }}
             placeholder="admission_number,first_name,middle_name,last_name,grade_label,stream_name,guardian_phone"
           />
-          <p className="text-caption mt-1 text-gray-500">{t("import_learners.csv_hint")}</p>
+          <p className="text-caption mt-1 text-gray-500 dark:text-slate-400">{t("import_learners.csv_hint")}</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+            className="rounded-lg bg-slate-800 dark:bg-slate-800 px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
             disabled={busy !== null}
             onClick={() => void submit(true)}
           >
@@ -135,41 +135,41 @@ export default function ImportLearnersPage() {
               [t("import_learners.invalid"), preview.invalid],
             ].map(([label, value]) => (
               <div key={String(label)}>
-                <p className="text-caption uppercase tracking-wide text-gray-500">{label}</p>
-                <p className="text-2xl font-bold text-gray-900">{value}</p>
+                <p className="text-caption uppercase tracking-wide text-gray-500 dark:text-slate-400">{label}</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-slate-100">{value}</p>
               </div>
             ))}
           </div>
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50">
+              <thead className="border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900">
                 <tr>
-                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500">{t("import_learners.col_line")}</th>
-                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500">{t("import_learners.col_admission")}</th>
-                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500">{t("import_learners.col_status")}</th>
-                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500">{t("import_learners.col_notes")}</th>
+                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500 dark:text-slate-400">{t("import_learners.col_line")}</th>
+                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500 dark:text-slate-400">{t("import_learners.col_admission")}</th>
+                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500 dark:text-slate-400">{t("import_learners.col_status")}</th>
+                  <th className="px-3 py-2 text-xs font-medium uppercase text-gray-500 dark:text-slate-400">{t("import_learners.col_notes")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {preview.rows.map((row, i) => (
                   <tr key={`${row.line}-${row.admission_number}-${i}`}>
-                    <td className="px-3 py-2 font-mono text-xs text-gray-500">{row.line}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-gray-500 dark:text-slate-400">{row.line}</td>
                     <td className="px-3 py-2 font-mono text-xs">{row.admission_number || "—"}</td>
                     <td className="px-3 py-2">
                       <span
                         className={`rounded px-2 py-0.5 text-xs font-medium ${
                           row.status === "IMPORTABLE"
-                            ? "bg-green-100 text-green-800"
+                            ? "bg-green-100 text-green-800 dark:text-green-300"
                             : row.status === "DUPLICATE"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-red-100 text-red-800"
+                              ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                              : "bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300"
                         }`}
                       >
                         {formatStatus(row.status)}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-xs text-gray-600">
+                    <td className="px-3 py-2 text-xs text-gray-600 dark:text-slate-300">
                       {row.reasons?.join("; ") || "—"}
                     </td>
                   </tr>
