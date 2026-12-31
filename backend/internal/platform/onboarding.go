@@ -1337,14 +1337,16 @@ func (h *Handler) SetupStaffUpdate(c *gin.Context) {
 	}
 	if phone != "" {
 		ok := false
-		if len(phone) == 10 && phone[0] == '0' {
+		// Kenyan mobile numbers: 07XXXXXXXX or 01XXXXXXXX (10 digits), or
+		// 2547XXXXXXXX / 2541XXXXXXXX (12 digits). Reject anything else.
+		if len(phone) == 10 && (strings.HasPrefix(phone, "07") || strings.HasPrefix(phone, "01")) {
 			ok = true
 		}
-		if len(phone) == 12 && strings.HasPrefix(phone, "254") {
+		if len(phone) == 12 && (strings.HasPrefix(phone, "2547") || strings.HasPrefix(phone, "2541")) {
 			ok = true
 		}
 		if !ok {
-			fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "INVALID", Message: "Phone should be 07XX XXX XXX"})
+			fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "INVALID", Message: "Phone should be a valid Kenyan mobile number, e.g. 07XX XXX XXX"})
 		}
 	}
 	if len(fieldErrors) > 0 {
