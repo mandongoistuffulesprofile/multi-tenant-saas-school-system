@@ -846,6 +846,18 @@ export default function LearnersPage() {
     setSelected(new Set());
   };
 
+  const handleExport = (format: "csv" | "xlsx") => {
+    const url = `/exports/learners?format=${format}`;
+    api.get(url, { responseType: "blob" }).then((r) => {
+      const blob = new Blob([r.data]);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `learners.${format}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }).catch(() => toast("Export failed", { type: "error" }));
+  };
+
   if (state === "loading") return <ViewState state="loading" />;
   if (state === "error") return <ViewState state="error" onRetry={() => loadLearners(page)} />;
   if (state === "forbidden") return <ViewState state="forbidden" onDismiss={() => history.back()} />;
@@ -862,6 +874,12 @@ export default function LearnersPage() {
           <Link to="/imports/learners" className="text-sm font-medium text-brand-800 hover:underline">
             Import CSV
           </Link>
+          <Button variant="secondary" size="sm" onClick={() => handleExport("csv")}>
+            Export CSV
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => handleExport("xlsx")}>
+            Export XLSX
+          </Button>
           <Button
             variant="ghost"
             disabled={selected.size === 0}
@@ -910,21 +928,21 @@ export default function LearnersPage() {
           <span className="text-sm text-slate-600 dark:text-slate-300">Show:</span>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success bg-success-50 text-success font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "ACTIVE" ? "border-success-500 bg-success-50 text-success-700 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "ACTIVE" ? "" : "ACTIVE")}
           >
             Active
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-warning bg-warning-50 text-warning-700 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "INACTIVE" ? "border-warning-500 bg-warning-50 text-warning-700 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "INACTIVE" ? "" : "INACTIVE")}
           >
             Inactive
           </button>
           <button
             type="button"
-            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-danger bg-danger-50 text-danger font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
+            className={`rounded-lg border px-3 py-1 text-sm transition-colors ${activeStatusFilter === "terminated" ? "border-danger-500 bg-danger-50 text-danger-700 font-medium" : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300"}`}
             onClick={() => setActiveStatusFilter(activeStatusFilter === "terminated" ? "" : "terminated")}
           >
             Terminated / departed
