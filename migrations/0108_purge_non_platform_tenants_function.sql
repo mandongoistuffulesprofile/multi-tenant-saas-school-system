@@ -18,9 +18,24 @@ DECLARE
     v_t text;
     v_progress boolean;
     v_errors text[] := ARRAY[]::text[];
+    v_exclusive_users text[] := ARRAY[]::text[];
+    v_uid text;
 BEGIN
     -- Disable the append-only trigger for the duration of this transaction.
     ALTER TABLE public.audit_events DISABLE TRIGGER audit_events_immutable;
+
+    -- Capture user accounts that belong exclusively to the purged schools,
+    -- before tenant_memberships rows are removed. Platform admins are kept.
+    SELECT array_agg(DISTINCT tm.user_id::text) INTO v_exclusive_users
+      FROM tenant_memberships tm
+     WHERE tm.tenant_id IN (SELECT tenant_id FROM public.schools WHERE subdomain NOT IN ('platform-ops','platform'))
+       AND tm.role NOT IN ('SAAS_ADMIN', 'SUPER_ADMIN')
+       AND NOT EXISTS (
+             SELECT 1 FROM tenant_memberships other
+              WHERE other.user_id = tm.user_id
+                AND other.tenant_id NOT IN (SELECT tenant_id FROM public.schools WHERE subdomain NOT IN ('platform-ops','platform'))
+           );
+    v_exclusive_users := COALESCE(v_exclusive_users, ARRAY[]::text[]);
 
     -- Collect every tenant-scoped base table except schools and audit_events.
     SELECT array_agg(c.table_name ORDER BY c.table_name) INTO v_pending
@@ -72,6 +87,21 @@ BEGIN
      WHERE subdomain NOT IN ('platform-ops','platform');
     DELETE FROM public.schools
      WHERE subdomain NOT IN ('platform-ops','platform');
+
+    -- Delete user accounts that belong exclusively to the purged schools, so no
+    -- orphaned logins remain. Users with memberships in kept schools, or whose
+    -- deletion fails, are retained.
+    FOREACH v_uid IN ARRAY v_exclusive_users LOOP
+        IF EXISTS (SELECT 1 FROM public.tenant_memberships WHERE user_id::text = v_uid) THEN
+            CONTINUE;
+        END IF;
+        BEGIN
+            DELETE FROM public.users WHERE user_id::text = v_uid;
+        EXCEPTION WHEN OTHERS THEN
+            -- retain the account if deletion fails
+            NULL;
+        END;
+    END LOOP;
 
     -- Re-enable the append-only trigger.
     ALTER TABLE public.audit_events ENABLE TRIGGER audit_events_immutable;
