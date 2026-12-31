@@ -1089,10 +1089,10 @@ export default function LandingPage() {
               {t("landing.social_proof_heading")}
             </p>
             <div className="flex flex-wrap justify-center items-center gap-6 md:gap-12 opacity-60 grayscale">
-              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_1")}</span>
-              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_2")}</span>
-              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_3")}</span>
-              <span className="text-lg font-bold text-slate-400">{t("landing.social_proof_cat_4")}</span>
+              <span className="text-lg font-bold text-slate-600">{t("landing.social_proof_cat_1")}</span>
+              <span className="text-lg font-bold text-slate-600">{t("landing.social_proof_cat_2")}</span>
+              <span className="text-lg font-bold text-slate-600">{t("landing.social_proof_cat_3")}</span>
+              <span className="text-lg font-bold text-slate-600">{t("landing.social_proof_cat_4")}</span>
             </div>
           </div>
         </section>
@@ -1529,7 +1529,7 @@ export default function LandingPage() {
                     <span>{faq.question}</span>
                     <ChevronDown
                       aria-hidden="true"
-                      className="h-5 w-5 shrink-0 text-slate-400 dark:text-slate-400 transition-transform duration-200 group-open:rotate-180"
+                      className="h-5 w-5 shrink-0 text-slate-600 dark:text-slate-400 transition-transform duration-200 group-open:rotate-180"
                     />
                   </summary>
                   <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:px-6 sm:pb-6 sm:text-base">
