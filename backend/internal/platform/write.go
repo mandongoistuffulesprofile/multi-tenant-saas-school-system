@@ -40,6 +40,7 @@ type Tenant struct {
 	PlanName           string  `json:"plan_name,omitempty"`
 	PriceTermly        float64 `json:"price_termly"`
 	IsPlatformInternal bool    `json:"is_platform_internal"`
+	IsDemo             bool    `json:"is_demo"`
 	LastActivity       string  `json:"last_activity"`
 	OnboardingStatus   string  `json:"onboarding_status,omitempty"`
 	OnboardingStep     string  `json:"onboarding_step,omitempty"`
@@ -99,7 +100,8 @@ func (h *Handler) ListTenants(c *gin.Context) {
 			COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 			COALESCE(o.status, ''),
 			COALESCE(o.current_step, ''),
-			COALESCE(s.license_tier, '')
+			COALESCE(s.license_tier, ''),
+			COALESCE(s.is_demo, false)
 		 FROM schools s
 		 LEFT JOIN platform_tenant_onboarding o ON o.tenant_id = s.tenant_id
 		 ORDER BY s.school_name`)
@@ -111,7 +113,8 @@ func (h *Handler) ListTenants(c *gin.Context) {
 				0, '', '', 0,
 				COALESCE((SELECT MAX(a.created_at)::text FROM audit_events a WHERE a.tenant_id = s.tenant_id), ''),
 				'', '',
-				COALESCE(s.license_tier, '')
+				COALESCE(s.license_tier, ''),
+				COALESCE(s.is_demo, false)
 			 FROM schools s ORDER BY s.school_name`)
 	}
 	if err != nil {
@@ -126,7 +129,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 		if err := rows.Scan(&t.TenantID, &t.SchoolName, &t.Subdomain, &t.SchoolType,
 			&t.FundingMode, &t.Status, &t.County, &t.Learners, &t.StaffCount,
 			&t.PlanCode, &t.PlanName, &t.PriceTermly, &t.LastActivity,
-			&t.OnboardingStatus, &t.OnboardingStep, &t.LicenseTier); err != nil {
+			&t.OnboardingStatus, &t.OnboardingStep, &t.LicenseTier, &t.IsDemo); err != nil {
 			validation.DBError(c, err)
 			return
 		}

@@ -1112,6 +1112,7 @@ export interface Tenant {
   license_tier?: string;
   price_termly?: number | string;
   is_platform_internal?: boolean;
+  is_demo?: boolean;
   last_activity?: string;
   onboarding_status?: string;
   onboarding_step?: string;

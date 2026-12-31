@@ -43,6 +43,7 @@ export default function TenantRegistryPage() {
     message: string;
   } | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
 
   const fetchTenants = useCallback(async (showSpinner = true) => {
     if (showSpinner) setState("loading");
@@ -151,6 +152,7 @@ export default function TenantRegistryPage() {
   };
 
   const filtered = tenants.filter((row) => {
+    if (!showDemo && row.is_demo) return false;
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
@@ -179,6 +181,33 @@ export default function TenantRegistryPage() {
             Onboard school
           </Button>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          { label: "All schools", value: countByStatus.ALL, tone: "text-slate-600" },
+          { label: "Active", value: countByStatus.ACTIVE, tone: "text-success-600" },
+          { label: "Grace period", value: countByStatus.GRACE_PERIOD, tone: "text-warning-600" },
+          { label: "Suspended", value: countByStatus.SUSPENDED, tone: "text-danger-600" },
+          { label: "Archived", value: countByStatus.ARCHIVED, tone: "text-slate-400" },
+        ].map((item) => (
+          <div key={item.label} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{item.label}</p>
+            <p className={`mt-1 text-2xl font-bold tabular-nums ${item.tone}`}>{item.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showDemo}
+            onChange={(e) => setShowDemo(e.target.checked)}
+            className="rounded border-slate-300 text-brand-800 focus:ring-brand-600"
+          />
+          Show demo schools
+        </label>
       </div>
 
       {conflict && (
