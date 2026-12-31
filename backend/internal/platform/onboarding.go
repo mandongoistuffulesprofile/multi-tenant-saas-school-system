@@ -1293,6 +1293,53 @@ func (h *Handler) SetupStaffInvite(c *gin.Context) {
 	}
 }
 
+// SetupStaffReset mints a fresh invite for any active staff account, including
+// one that can already sign in. Accepting the invite sets a new password, so
+// it works as a platform-admin password reset after an email correction.
+func (h *Handler) SetupStaffReset(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	actor := c.GetString("user_id")
+	inviteURL := ""
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		var exists bool
+		err := tx.QueryRowContext(c.Request.Context(),
+			`SELECT EXISTS (
+				SELECT 1 FROM tenant_memberships tm JOIN users u ON u.user_id = tm.user_id
+				WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'
+			)`, tenantID, userID).Scan(&exists)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return errSetupStaffNotFound
+		}
+		token, err := issueStaffInvite(c.Request.Context(), tx, tenantID, userID, c.ClientIP())
+		if err != nil {
+			return err
+		}
+		inviteURL = inviteAcceptURL(c.Request.Context(), tx, tenantID, token)
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case err != nil:
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_RESET", map[string]any{"user_id": userID})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id":     tenantID,
+			"user_id":       userID,
+			"invite_status": "INVITED",
+			"invite_url":    inviteURL,
+		})
+	}
+}
+
 // SetupStaffUpdate lets the platform admin correct a staff account's sign-in
 // details (name, phone, email). The school administrator account cannot be
 // removed here, but its contact details can be fixed so it can sign in.

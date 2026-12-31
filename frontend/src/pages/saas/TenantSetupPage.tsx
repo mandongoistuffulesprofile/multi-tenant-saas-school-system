@@ -466,6 +466,9 @@ export default function TenantSetupPage() {
   const [learnerRows, setLearnerRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
   const [handoffAck, setHandoffAck] = useState(false);
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState<string | null>(null);
+  const [copiedReset, setCopiedReset] = useState<string | null>(null);
+  const [manualReset, setManualReset] = useState<{ userId: string; url: string } | null>(null);
   const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
   const [editStaff, setEditStaff] = useState<StaffAccessRow | null>(null);
   const [editForm, setEditForm] = useState<{ first_name: string; last_name: string; phone: string; email: string }>({
@@ -1305,6 +1308,32 @@ export default function TenantSetupPage() {
       setError(err?.response?.data?.message || err?.message || "Could not update this staff member");
     } finally {
       setEditBusy(null);
+    }
+  };
+
+  const copyResetLink = async (userId: string) => {
+    setResetBusy(userId);
+    setError(null);
+    try {
+      const res = await api.post(
+        `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(userId)}/reset`
+      );
+      const url = String(res.data?.invite_url || "");
+      if (!url) throw new Error("The server did not return a reset link");
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedReset(userId);
+        setManualReset(null);
+        setTimeout(() => setCopiedReset((current) => (current === userId ? null : current)), 2000);
+      } catch {
+        setManualReset({ userId, url });
+      }
+      await load();
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string } }; message?: string };
+      setError(err?.response?.data?.message || err?.message || "Could not create a reset link");
+    } finally {
+      setResetBusy(null);
     }
   };
 
@@ -2380,6 +2409,16 @@ export default function TenantSetupPage() {
                                 ? "Invited"
                                 : "No invite"}
                           </Badge>
+                          {row.invite_status === "CAN_SIGN_IN" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              loading={resetBusy === row.user_id}
+                              onClick={() => copyResetLink(row.user_id)}
+                            >
+                              {copiedReset === row.user_id ? "Copied ✓" : "Reset password"}
+                            </Button>
+                          )}
                           {row.invite_status !== "CAN_SIGN_IN" && (
                             <Button
                               variant="secondary"
@@ -2416,6 +2455,20 @@ export default function TenantSetupPage() {
                     className="input-field mt-2 font-mono text-[13px]"
                     readOnly
                     value={manualInvite.url}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </div>
+              )}
+
+              {manualReset && (
+                <div className="rounded-xl border border-warning-500/30 bg-warning-50 p-3">
+                  <p className="text-[13px] text-warning-700">
+                    Copy this reset link and send it to the staff member. It is not stored and cannot be shown again.
+                  </p>
+                  <input
+                    className="input-field mt-2 font-mono text-[13px]"
+                    readOnly
+                    value={manualReset.url}
                     onFocus={(e) => e.currentTarget.select()}
                   />
                 </div>
