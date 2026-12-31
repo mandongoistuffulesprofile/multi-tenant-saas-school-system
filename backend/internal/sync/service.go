@@ -338,7 +338,7 @@ func (h *Handler) applyAssessmentResult(tx *sqlx.Tx, tenantID, userID string, it
 		switch {
 		case item.ClientVersion > 0 && serverVersion > item.ClientVersion:
 			conflict = true
-		case item.ClientVersion == 0 && !(deleted && serverDeleted.Valid):
+		case item.ClientVersion == 0 && (!deleted || !serverDeleted.Valid):
 			// Unknown base version: never overwrite a different server value silently.
 			conflict = true
 		}
@@ -474,7 +474,7 @@ func (h *Handler) applyAttendanceMark(tx *sqlx.Tx, tenantID, userID string, item
 		switch {
 		case item.ClientVersion > 0 && serverVersion > item.ClientVersion:
 			conflict = true
-		case item.ClientVersion == 0 && !(deleted && serverDeleted.Valid):
+		case item.ClientVersion == 0 && (!deleted || !serverDeleted.Valid):
 			// Attendance payloads used to carry no version; keep their work
 			// instead of silently overwriting a newer server mark.
 			conflict = true
@@ -1057,7 +1057,7 @@ func uuidParse(s string) (string, error) {
 			}
 			continue
 		}
-		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
 			return "", fmt.Errorf("invalid uuid")
 		}
 		u = s

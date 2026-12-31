@@ -133,9 +133,9 @@ func (h *Handler) ExportLearners(c *gin.Context) {
 	var b strings.Builder
 	b.WriteString("Admission No,First Name,Middle Name,Last Name,Status,Grade,Stream,Guardian Phone\n")
 	for _, r := range rows {
-		b.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s\n",
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%s,%s\n",
 			csvEscape(r.Admission), csvEscape(r.First), csvEscape(r.Middle), csvEscape(r.Last),
-			csvEscape(r.Status), csvEscape(r.Grade), csvEscape(r.Stream), csvEscape(r.GuardianPhone)))
+			csvEscape(r.Status), csvEscape(r.Grade), csvEscape(r.Stream), csvEscape(r.GuardianPhone))
 	}
 	c.Header("Content-Type", "text/csv")
 	c.Header("Content-Disposition", `attachment; filename="learners.csv"`)
@@ -207,7 +207,7 @@ func (h *Handler) ExportEvents(c *gin.Context) {
 	var b strings.Builder
 	b.WriteString("Title,Description,Event Date,Image URL,Created At\n")
 	for _, e := range out {
-		b.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s\n", csvEscape(e.Title), csvEscape(e.Desc), csvEscape(e.Date), csvEscape(e.Image), csvEscape(e.Created)))
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s\n", csvEscape(e.Title), csvEscape(e.Desc), csvEscape(e.Date), csvEscape(e.Image), csvEscape(e.Created))
 	}
 	c.Header("Content-Type", "text/csv")
 	c.Header("Content-Disposition", `attachment; filename="events.csv"`)
@@ -282,9 +282,9 @@ func (h *Handler) ExportInvoices(c *gin.Context) {
 	var b strings.Builder
 	b.WriteString("Invoice No,Admission No,Learner,Status,Currency,Total,Paid,Outstanding,Issue Date,Due Date,Paid At,Created At\n")
 	for _, r := range out {
-		b.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
 			csvEscape(r.Number), csvEscape(r.Admission), csvEscape(r.Name), csvEscape(r.Status), csvEscape(r.Currency),
-			csvEscape(r.Total), csvEscape(r.Paid), csvEscape(r.Outstanding), csvEscape(r.Issue), csvEscape(r.Due), csvEscape(r.PaidAt), csvEscape(r.Created)))
+			csvEscape(r.Total), csvEscape(r.Paid), csvEscape(r.Outstanding), csvEscape(r.Issue), csvEscape(r.Due), csvEscape(r.PaidAt), csvEscape(r.Created))
 	}
 	c.Header("Content-Type", "text/csv")
 	c.Header("Content-Disposition", `attachment; filename="invoices.csv"`)
@@ -358,9 +358,9 @@ func (h *Handler) ExportPayments(c *gin.Context) {
 	var b strings.Builder
 	b.WriteString("Payment Ref,Admission No,Learner,Source,Amount,Currency,Status,M-Pesa Trans ID,Received At,Created At\n")
 	for _, r := range out {
-		b.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
 			csvEscape(r.Ref), csvEscape(r.Admission), csvEscape(r.Name), csvEscape(r.Source), csvEscape(r.Amount),
-			csvEscape(r.Currency), csvEscape(r.Status), csvEscape(r.Mpesa), csvEscape(r.Received), csvEscape(r.Created)))
+			csvEscape(r.Currency), csvEscape(r.Status), csvEscape(r.Mpesa), csvEscape(r.Received), csvEscape(r.Created))
 	}
 	c.Header("Content-Type", "text/csv")
 	c.Header("Content-Disposition", `attachment; filename="payments.csv"`)

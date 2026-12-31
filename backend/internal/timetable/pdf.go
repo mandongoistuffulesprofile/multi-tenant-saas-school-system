@@ -193,9 +193,9 @@ func hexToRGB(hex string) string {
 	}
 	// parse hex
 	var rv, gv, bv int
-	fmt.Sscanf(hex[0:2], "%x", &rv)
-	fmt.Sscanf(hex[2:4], "%x", &gv)
-	fmt.Sscanf(hex[4:6], "%x", &bv)
+	_, _ = fmt.Sscanf(hex[0:2], "%x", &rv)
+	_, _ = fmt.Sscanf(hex[2:4], "%x", &gv)
+	_, _ = fmt.Sscanf(hex[4:6], "%x", &bv)
 	return fmt.Sprintf("%.3f %.3f %.3f", float64(rv)/255.0, float64(gv)/255.0, float64(bv)/255.0)
 }
 

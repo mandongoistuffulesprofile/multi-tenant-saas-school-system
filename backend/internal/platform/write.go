@@ -401,7 +401,7 @@ func (h *Handler) UpdateTenant(c *gin.Context) {
 	args = append(args, tenantID)
 
 	// Read the previous values so the audit row says what changed.
-	oldValues := map[string]any{}
+	var oldValues map[string]any
 	var oldName, oldType, oldFunding, oldCounty, oldTier string
 	if err := h.q(c).QueryRow(
 		`SELECT school_name, COALESCE(school_type,''), COALESCE(funding_mode,''), COALESCE(county,''), COALESCE(license_tier,'')
@@ -554,7 +554,7 @@ func (h *Handler) SetTenantStatus(c *gin.Context) {
 // audit_events and its partitions are always preserved.
 func (h *Handler) PurgeTenant(c *gin.Context) {
 	tenantID := c.Param("id")
-	var q queryer = h.q(c)
+	q := h.q(c)
 	var localTx *sql.Tx
 	if middleware.TxFromGin(c) == nil {
 		tx, err := h.service.database.BeginTx(c.Request.Context(), nil)

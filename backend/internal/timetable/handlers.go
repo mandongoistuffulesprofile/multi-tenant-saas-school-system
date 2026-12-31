@@ -571,7 +571,7 @@ func (h *Handler) GenerateTimetable(c *gin.Context) {
 		return
 	}
 	unavail := loadTeacherUnavailability(tx, tenantID, periods)
-	schedule, unplaced := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
+	schedule, unplaced := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { _, _ = fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	c.JSON(http.StatusOK, gin.H{
 		"periods":          periods,
 		"schedule":         schedule,
@@ -597,7 +597,7 @@ func (h *Handler) ExportTimetable(c *gin.Context) {
 		return
 	}
 	unavail := loadTeacherUnavailability(tx, tenantID, periods)
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { _, _ = fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	var schoolName, primaryColor string
 	_ = tx.QueryRow(`SELECT COALESCE(school_name, ''), COALESCE(primary_color, '#16283A') FROM schools WHERE tenant_id = $1`, tenantID).Scan(&schoolName, &primaryColor)
 	pdf := TimetablePDF{SchoolName: schoolName, PrimaryColor: primaryColor, Schedule: schedule, Periods: periods}
@@ -802,11 +802,11 @@ func (h *Handler) ExportTimetableCSV(c *gin.Context) {
 		return
 	}
 	unavail := loadTeacherUnavailability(tx, tenantID, periods)
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { _, _ = fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	var b strings.Builder
 	b.WriteString("Day,Period,Start,End,Subject,Room\n")
 	for _, s := range schedule {
-		b.WriteString(fmt.Sprintf("%s,%d,%s,%s,%s,%s\n", s.DayLabel, s.PeriodNum, s.StartTime, s.EndTime, csvEscape(s.SubjectName), csvEscape(s.Room)))
+		fmt.Fprintf(&b, "%s,%d,%s,%s,%s,%s\n", s.DayLabel, s.PeriodNum, s.StartTime, s.EndTime, csvEscape(s.SubjectName), csvEscape(s.Room))
 	}
 	c.Header("Content-Type", "text/csv")
 	c.Header("Content-Disposition", `attachment; filename="timetable.csv"`)
@@ -830,7 +830,7 @@ func (h *Handler) ExportTimetableXLSX(c *gin.Context) {
 		return
 	}
 	unavail := loadTeacherUnavailability(tx, tenantID, periods)
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { _, _ = fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -888,7 +888,7 @@ func (h *Handler) ExportTimetableICS(c *gin.Context) {
 		return
 	}
 	unavail := loadTeacherUnavailability(tx, tenantID, periods)
-	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
+	schedule, _ := generateSchedule(periods, cards, func() int { d := 5; if raw := c.Query("days"); raw != "" { _, _ = fmt.Sscanf(raw, "%d", &d) }; return d }(), unavail)
 	// base Monday
 	base := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
 	var b strings.Builder
@@ -925,7 +925,7 @@ func parseTime(v string) (int, int) {
 		return 0, 0
 	}
 	var h, m int
-	fmt.Sscanf(v, "%d:%d", &h, &m)
+	_, _ = fmt.Sscanf(v, "%d:%d", &h, &m)
 	return h, m
 }
 
