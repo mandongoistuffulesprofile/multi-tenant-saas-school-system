@@ -17,6 +17,7 @@ DECLARE
     v_next text[];
     v_t text;
     v_progress boolean;
+    v_errors text[] := ARRAY[]::text[];
 BEGIN
     -- Disable the append-only trigger for the duration of this transaction.
     ALTER TABLE public.audit_events DISABLE TRIGGER audit_events_immutable;
@@ -35,7 +36,9 @@ BEGIN
     v_pending := COALESCE(v_pending, ARRAY[]::text[]);
 
     -- Delete tenant-scoped rows for every non-platform school, retrying in
-    -- passes so foreign-key ordering resolves without aborting.
+    -- passes so foreign-key ordering resolves without aborting. Any table that
+    -- still fails after all passes is recorded and raised as one exception so
+    -- the transaction aborts and rolls back cleanly.
     LOOP
         v_progress := false;
         v_next := ARRAY[]::text[];
@@ -47,11 +50,17 @@ BEGIN
                 v_progress := true;
             EXCEPTION WHEN OTHERS THEN
                 v_next := v_next || v_t;
+                v_errors := v_errors || (v_t || ': ' || SQLERRM);
             END;
         END LOOP;
         v_pending := v_next;
         EXIT WHEN array_length(v_pending, 1) IS NULL OR NOT v_progress;
     END LOOP;
+
+    IF array_length(v_pending, 1) IS NOT NULL THEN
+        RAISE EXCEPTION 'purge_non_platform_tenants failed for tables: %',
+            array_to_string(v_errors, '; ');
+    END IF;
 
     -- Delete audit rows for the same schools.
     DELETE FROM public.audit_events
