@@ -3,6 +3,7 @@ package sealed
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -122,6 +123,18 @@ func (h *Handler) VerifyDocument(c *gin.Context) {
 	}
 
 	doc, err := h.service.VerifyDocument(c.Request.Context(), token)
+	var revoked *RevokedDocumentError
+	if errors.As(err, &revoked) {
+		c.JSON(http.StatusGone, gin.H{
+			"code":             "DOCUMENT_REVOKED",
+			"message":          "This document has been revoked and is no longer valid",
+			"doc_id":          revoked.Doc.DocID,
+			"status":          revoked.Doc.Status,
+			"revoked_at":      revoked.Doc.RevokedAt,
+			"revocation_reason": revoked.Doc.RevocationReason,
+		})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"code":    "VERIFICATION_ERROR",
@@ -134,18 +147,6 @@ func (h *Handler) VerifyDocument(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    "DOCUMENT_NOT_FOUND",
 			"message": "Document not found or not yet publicly verifiable",
-		})
-		return
-	}
-
-	if _, isRevoked := err.(*RevokedDocumentError); isRevoked {
-		c.JSON(http.StatusGone, gin.H{
-			"code":            "DOCUMENT_REVOKED",
-			"message":         "This document has been revoked and is no longer valid",
-			"doc_id":         doc.DocID,
-			"status":         doc.Status,
-			"revoked_at":     doc.RevokedAt,
-			"revocation_reason": doc.RevocationReason,
 		})
 		return
 	}
