@@ -44,6 +44,8 @@ export default function TenantRegistryPage() {
   } | null>(null);
   const [updating, setUpdating] = useState(false);
   const [showDemo, setShowDemo] = useState(false);
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const [purging, setPurging] = useState(false);
 
   const fetchTenants = useCallback(async (showSpinner = true) => {
     if (showSpinner) setState("loading");
@@ -114,6 +116,25 @@ export default function TenantRegistryPage() {
     );
   };
 
+  const handlePurgeAll = async () => {
+    setPurging(true);
+    try {
+      const res = await api.post("/platform/tenants/purge-non-platform");
+      const count = Number(res.data?.purged ?? 0);
+      toast(`Removed ${count} non-platform school${count === 1 ? "" : "s"}.`, {
+        title: "Registry cleaned",
+        type: "success",
+      });
+      setPurgeOpen(false);
+      await fetchTenants(true);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast(e?.response?.data?.message || "Failed to purge non-platform schools.", { type: "error" });
+    } finally {
+      setPurging(false);
+    }
+  };
+
   const retryConflict = async () => {
     if (!conflict) return;
     const fresh = tenants.find((row) => row.tenant_id === conflict.tenantId);
@@ -178,6 +199,9 @@ export default function TenantRegistryPage() {
           <Link to="/platform/subscriptions" className="btn-secondary">
             Subscriptions
           </Link>
+          <Button variant="danger-outline" onClick={() => setPurgeOpen(true)}>
+            Purge non-platform schools
+          </Button>
           <Button onClick={() => navigate("/platform/onboard")}>
             Onboard school
           </Button>
@@ -396,6 +420,19 @@ export default function TenantRegistryPage() {
           keyField="tenant_id"
         />
       </Card>
+
+      <ConfirmDialog
+        open={purgeOpen}
+        onClose={() => setPurgeOpen(false)}
+        onConfirm={handlePurgeAll}
+        loading={purging}
+        variant="danger"
+        requireTypedMatch="PURGE"
+        title="Purge all non-platform schools?"
+        description="This permanently deletes every non-platform school, all of its tenant data, and its audit rows. Platform schools are kept."
+        consequence="This cannot be undone."
+        confirmLabel="Purge all"
+      />
 
       <ConfirmDialog
         open={Boolean(pendingAction)}
