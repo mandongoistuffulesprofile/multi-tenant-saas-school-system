@@ -36,7 +36,7 @@ export default function PWAUpdateBanner() {
       </button>
       <button
         type="button"
-        className="rounded-md p-1 text-slate-300 dark:text-slate-200 hover:bg-slate-800 hover:text-white"
+        className="rounded-md p-1 text-slate-500 dark:text-slate-200 hover:bg-slate-800 hover:text-white"
         aria-label="Dismiss update notice"
         onClick={() => setDismissed(true)}
       >

@@ -217,7 +217,7 @@ export default function PlatformExportsPage() {
                 ) : row.file_name ? (
                   <span className="text-xs font-mono text-slate-600 dark:text-slate-300">{row.file_name}</span>
                 ) : (
-                  <span className="text-xs text-slate-400 dark:text-slate-400">Waiting for worker</span>
+                  <span className="text-xs text-slate-600 dark:text-slate-400">Waiting for worker</span>
                 ),
             },
           ]}

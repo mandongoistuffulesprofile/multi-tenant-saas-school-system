@@ -68,7 +68,7 @@ export default function OnboardingTour() {
         <span className="text-xs font-semibold text-brand-800">
           Setup Guide ({step}/{steps.length})
         </span>
-        <button type="button" onClick={handleSkip} className="text-xs text-slate-400 dark:text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={handleSkip} className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-600">
           Skip tour
         </button>
       </div>

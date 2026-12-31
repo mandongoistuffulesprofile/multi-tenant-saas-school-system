@@ -1407,7 +1407,7 @@ export default function LearnersPage() {
                         </button>
                         <button
                           type="button"
-                          className="text-sm text-red-600 dark:text-red-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
+                          className="text-sm text-red-600 dark:text-red-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-600"
                           disabled={guardianLinks.length <= 1 || guardianBusy}
                           title={guardianLinks.length <= 1 ? "A learner must keep at least one guardian" : "Unlink this guardian"}
                           onClick={() => removeGuardian(g)}

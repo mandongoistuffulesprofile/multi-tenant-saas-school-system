@@ -137,7 +137,7 @@ export default function KitchenBurnDownPage() {
                   <tr key={item.inventory_item_id} className="border-b border-slate-100 dark:border-slate-700 align-top">
                     <td className="py-3 pr-3">
                       <p className="font-medium">
-                        {item.name} <span className="text-slate-400 dark:text-slate-400">({item.code})</span>
+                        {item.name} <span className="text-slate-600 dark:text-slate-400">({item.code})</span>
                       </p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {item.calculation.average_daily}
@@ -170,7 +170,7 @@ export default function KitchenBurnDownPage() {
                       {item.alert ? <Badge variant="danger">Reorder</Badge> : <Badge variant="success">Covered</Badge>}
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.reason}</p>
                       {item.reorder_level > 0 && (
-                        <p className="mt-1 text-xs text-slate-400 dark:text-slate-400">
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                           Reorder level: {qty(item.reorder_level)} {item.unit}
                         </p>
                       )}

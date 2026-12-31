@@ -463,7 +463,7 @@ export default function GateAdminPage() {
                       </td>
                       <td className="px-3 py-3 text-sm text-gray-900 dark:text-slate-100">
                         {event.holder_name || event.holder_type || "—"}
-                        <span className="block text-xs text-gray-400 dark:text-slate-400">
+                        <span className="block text-xs text-gray-600 dark:text-slate-400">
                           {event.holder_name
                             ? event.holder_type
                             : event.holder_id
@@ -544,7 +544,7 @@ export default function GateAdminPage() {
                     <td className="px-3 py-3 text-sm font-mono text-gray-900 dark:text-slate-100">{tag.tag_uid}</td>
                     <td className="px-3 py-3 text-sm text-gray-900 dark:text-slate-100">
                       {tag.holder_name || tag.holder_type}
-                      <span className={tag.holder_name ? "block text-xs text-gray-400 dark:text-slate-400" : "block text-xs text-gray-400 dark:text-slate-400 font-mono"}>
+                      <span className={tag.holder_name ? "block text-xs text-gray-600 dark:text-slate-400" : "block text-xs text-gray-600 dark:text-slate-400 font-mono"}>
                         {tag.holder_name ? tag.holder_type : tag.holder_id}
                       </span>
                     </td>

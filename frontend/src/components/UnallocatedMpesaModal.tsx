@@ -92,11 +92,11 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
         <div className="flex items-center justify-between bg-slate-900 dark:bg-slate-950 text-white px-4 py-3">
           <div>
             <h3 className="text-sm font-bold">M-Pesa Zisizolingana</h3>
-            <p className="text-[11px] text-slate-300 dark:text-slate-200">
+            <p className="text-[11px] text-slate-500 dark:text-slate-200">
               Chagua muamala kisha ulinganishe na mwanafunzi.
             </p>
           </div>
-          <button onClick={onClose} className="text-xs font-bold text-slate-300 dark:text-slate-200 hover:text-white">
+          <button onClick={onClose} className="text-xs font-bold text-slate-500 dark:text-slate-200 hover:text-white">
             Funga
           </button>
         </div>
@@ -147,7 +147,7 @@ export const UnallocatedMpesaModal: React.FC<UnallocatedMpesaModalProps> = ({
                 >
                   <div className="font-semibold text-slate-900 dark:text-slate-100">{cand.learner_name}</div>
                   <div className="text-slate-500 dark:text-slate-400">{cand.admission_number}</div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">
+                  <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
                     {cand.match_basis} &bull; {Math.round(cand.confidence_score * 100)}%
                   </div>
                 </button>

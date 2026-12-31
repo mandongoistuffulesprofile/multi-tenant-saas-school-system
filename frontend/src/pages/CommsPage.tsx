@@ -623,7 +623,7 @@ export default function CommsPage() {
                           Retry
                         </button>
                       ) : (
-                        <span className="text-slate-400 dark:text-slate-400">—</span>
+                        <span className="text-slate-600 dark:text-slate-400">—</span>
                       ),
                   },
                 ]}
@@ -676,7 +676,7 @@ export default function CommsPage() {
                           Restore Messaging
                         </button>
                       ) : (
-                        <span className="text-slate-400 dark:text-slate-400">—</span>
+                        <span className="text-slate-600 dark:text-slate-400">—</span>
                       ),
                   },
                 ]}

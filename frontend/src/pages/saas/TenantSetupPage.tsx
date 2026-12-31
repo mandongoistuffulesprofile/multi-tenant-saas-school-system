@@ -732,7 +732,7 @@ export default function TenantSetupPage() {
       case "blocked":
         return "text-danger-700";
       default:
-        return "text-slate-400 dark:text-slate-400";
+        return "text-slate-600 dark:text-slate-400";
     }
   };
 
@@ -2798,8 +2798,8 @@ function SummaryRow({
 }) {
   const styles: Record<typeof state, string> = {
     done: "text-success-700",
-    pending: "text-slate-400 dark:text-slate-400",
-    optional: "text-slate-400 dark:text-slate-400",
+    pending: "text-slate-600 dark:text-slate-400",
+    optional: "text-slate-600 dark:text-slate-400",
     blocked: "text-danger-700",
   };
   return (

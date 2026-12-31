@@ -540,7 +540,7 @@ export default function SchoolProfilePage() {
                   {logoPreview ? (
                     <img src={logoPreview} alt={t("school_profile_page.logo_alt")} className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400 dark:text-slate-400">
+                    <div className="w-16 h-16 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       {t("school_profile_page.no_logo")}
                     </div>
                   )}
@@ -560,7 +560,7 @@ export default function SchoolProfilePage() {
                   {faviconPreview ? (
                     <img src={faviconPreview} alt="Favicon" className="w-8 h-8 rounded border border-slate-200 dark:border-slate-700" />
                   ) : (
-                    <div className="w-8 h-8 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400 dark:text-slate-400">
+                    <div className="w-8 h-8 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       —
                     </div>
                   )}
@@ -580,7 +580,7 @@ export default function SchoolProfilePage() {
                   {headSigPreview ? (
                     <img src={headSigPreview} alt={t("school_profile_page.signature_alt")} className="w-24 h-14 rounded-lg object-contain bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1" />
                   ) : (
-                    <div className="w-24 h-14 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400 dark:text-slate-400">
+                    <div className="w-24 h-14 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       {t("school_profile_page.no_signature")}
                     </div>
                   )}
@@ -600,7 +600,7 @@ export default function SchoolProfilePage() {
                   {stampPreview ? (
                     <img src={stampPreview} alt={t("school_profile_page.stamp_alt")} className="w-16 h-16 rounded-lg object-contain bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1" />
                   ) : (
-                    <div className="w-16 h-16 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400 dark:text-slate-400">
+                    <div className="w-16 h-16 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-400">
                       {t("school_profile_page.no_stamp")}
                     </div>
                   )}

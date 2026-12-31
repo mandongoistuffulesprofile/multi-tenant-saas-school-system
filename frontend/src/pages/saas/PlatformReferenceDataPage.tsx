@@ -307,7 +307,7 @@ export default function PlatformReferenceDataPage() {
                 key: "is_default",
                 header: "Default",
                 render: (row: WeightingProfile) =>
-                  row.is_default ? <Badge variant="success">Default</Badge> : <span className="text-xs text-slate-400 dark:text-slate-400">—</span>,
+                  row.is_default ? <Badge variant="success">Default</Badge> : <span className="text-xs text-slate-600 dark:text-slate-400">—</span>,
               },
               {
                 key: "actions",

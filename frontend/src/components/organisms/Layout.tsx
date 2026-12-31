@@ -737,7 +737,7 @@ export default function Layout({ children }: LayoutProps) {
               <span className="font-display text-sm font-bold text-white">Termly</span>
               <button
                 type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
                 aria-label="Close navigation"
                 onClick={() => setCollapsed(true)}
               >
@@ -786,12 +786,12 @@ export default function Layout({ children }: LayoutProps) {
                   <div key={group.id} className="pt-2">
                     <button
                       type="button"
-                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-300 dark:text-slate-200 hover:text-white rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition-colors"
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-200 hover:text-white rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 transition-colors"
                       onClick={() => setOpenSections((o) => ({ ...o, [group.id]: !o[group.id] }))}
                       aria-expanded={isOpen}
                     >
                       <span>{lang === "sw" ? SECTION_LABELS_SW[group.id] : SECTION_LABELS[group.id]}</span>
-                      <span className="flex items-center gap-1 text-slate-400 dark:text-slate-400 font-normal tabular-nums">
+                      <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400 font-normal tabular-nums">
                         {items.length}
                         <ChevronRight
                           className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-90" : ""}`}
@@ -821,7 +821,7 @@ export default function Layout({ children }: LayoutProps) {
                                 {isKey(item.label) ? t(item.label) : item.label}
                               </span>
                               {badges[item.path] != null && (
-                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-300 dark:text-slate-200">
+                                <span className="ml-auto text-xs font-medium tabular-nums text-slate-500 dark:text-slate-200">
                                   {String(badges[item.path])}
                                 </span>
                               )}
@@ -853,7 +853,7 @@ export default function Layout({ children }: LayoutProps) {
               )}
             </nav>
             <div className="px-4 py-3 border-t border-white dark:border-slate-800/10">
-              <p className="text-xs text-slate-400 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Termly School Platform
               </p>
             </div>

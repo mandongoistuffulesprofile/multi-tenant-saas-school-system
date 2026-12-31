@@ -74,14 +74,14 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 px-4">
-          <Search className="h-4 w-4 text-slate-400 dark:text-slate-400 shrink-0" aria-hidden="true" />
+          <Search className="h-4 w-4 text-slate-600 dark:text-slate-400 shrink-0" aria-hidden="true" />
           <input
             autoFocus
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to a console page or school…"
-            className="w-full py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none"
+            className="w-full py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-600 outline-none"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 const dest =
@@ -132,10 +132,10 @@ export default function PlatformQuickJump({ items, onClose }: PlatformQuickJumpP
                   className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-3"
                 >
                   <span className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100 font-medium">
-                    <item.icon className="h-4 w-4 text-slate-400 dark:text-slate-400" aria-hidden="true" />
+                    <item.icon className="h-4 w-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
                     {t(item.labelKey)}
                   </span>
-                  <span className="text-xs font-mono text-slate-400 dark:text-slate-400">{item.path}</span>
+                  <span className="text-xs font-mono text-slate-600 dark:text-slate-400">{item.path}</span>
                 </button>
               ))}
             </>

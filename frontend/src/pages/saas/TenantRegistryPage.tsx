@@ -189,7 +189,7 @@ export default function TenantRegistryPage() {
           { label: "Active", value: countByStatus.ACTIVE, tone: "text-success-600" },
           { label: "Grace period", value: countByStatus.GRACE_PERIOD, tone: "text-warning-600" },
           { label: "Suspended", value: countByStatus.SUSPENDED, tone: "text-danger-600" },
-          { label: "Archived", value: countByStatus.ARCHIVED, tone: "text-slate-400" },
+          { label: "Archived", value: countByStatus.ARCHIVED, tone: "text-slate-600" },
         ].map((item) => (
           <div key={item.label} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{item.label}</p>

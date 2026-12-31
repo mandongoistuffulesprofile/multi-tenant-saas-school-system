@@ -78,7 +78,7 @@ export default function RoleCard({
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <Calendar className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
+            <Calendar className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
             {activeTermLabel ? (
               <span className="font-medium text-emerald-700 dark:text-emerald-300">
                 {activeTermLabel}

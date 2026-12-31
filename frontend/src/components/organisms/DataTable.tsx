@@ -440,7 +440,7 @@ export default function DataTable<T extends Record<string, any>>({
                           <ChevronDown className="h-3.5 w-3.5 text-brand-800" aria-hidden="true" />
                         )
                       ) : (
-                        <ChevronsUpDown className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400" aria-hidden="true" />
+                        <ChevronsUpDown className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
                       )}
                     </button>
                   ) : (

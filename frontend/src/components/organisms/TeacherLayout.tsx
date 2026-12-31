@@ -210,7 +210,7 @@ export default function TeacherLayout({ children }: TeacherLayoutProps) {
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close teacher menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

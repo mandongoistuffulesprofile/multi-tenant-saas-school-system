@@ -408,17 +408,17 @@ export default function DashboardPage() {
         </div>
         <div className="card grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Link to="/platform/operations" className="block p-5 transition-colors hover:bg-slate-50/70">
-            <BarChart3 className="mb-2.5 h-5 w-5 text-slate-400 dark:text-slate-400 stroke-[1.75]" />
+            <BarChart3 className="mb-2.5 h-5 w-5 text-slate-600 dark:text-slate-400 stroke-[1.75]" />
             <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Operations Centre</div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Live tenant health and onboarding state.</p>
           </Link>
           <Link to="/platform/tenants" className="block p-5 transition-colors hover:bg-slate-50/70">
-            <Users className="mb-2.5 h-5 w-5 text-slate-400 dark:text-slate-400 stroke-[1.75]" />
+            <Users className="mb-2.5 h-5 w-5 text-slate-600 dark:text-slate-400 stroke-[1.75]" />
             <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Tenant Registry</div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Schools, plans and provisioning.</p>
           </Link>
           <Link to="/platform/subscriptions" className="block p-5 transition-colors hover:bg-slate-50/70">
-            <FileText className="mb-2.5 h-5 w-5 text-slate-400 dark:text-slate-400 stroke-[1.75]" />
+            <FileText className="mb-2.5 h-5 w-5 text-slate-600 dark:text-slate-400 stroke-[1.75]" />
             <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Subscriptions</div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Billing and plan assignments.</p>
           </Link>
@@ -728,7 +728,7 @@ export default function DashboardPage() {
               <div className="flex-1 divide-y divide-slate-100">
                 {events.length === 0 ? (
                   <div className="px-5 py-10 text-center">
-                    <Smartphone className="mx-auto h-6 w-6 text-slate-400 dark:text-slate-400 stroke-[1.5]" />
+                    <Smartphone className="mx-auto h-6 w-6 text-slate-600 dark:text-slate-400 stroke-[1.5]" />
                     <p className="mt-2 text-sm font-medium text-slate-900 dark:text-slate-100">No receipts yet</p>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Receipts appear once the paybill callback is connected and payments arrive.
@@ -864,18 +864,18 @@ export default function DashboardPage() {
               className="flex items-center justify-between px-5 py-3 text-sm text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-50"
             >
               <span className="inline-flex items-center gap-2.5">
-                <CalendarCheck className="h-4 w-4 text-slate-400 dark:text-slate-400" /> Daily roll call
+                <CalendarCheck className="h-4 w-4 text-slate-600 dark:text-slate-400" /> Daily roll call
               </span>
-              <ChevronRight className="h-4 w-4 text-slate-400 dark:text-slate-400" />
+              <ChevronRight className="h-4 w-4 text-slate-600 dark:text-slate-400" />
             </Link>
             <Link
               to="/finance/payments?action=record"
               className="flex items-center justify-between px-5 py-3 text-sm text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-50"
             >
               <span className="inline-flex items-center gap-2.5">
-                <CreditCard className="h-4 w-4 text-slate-400 dark:text-slate-400" /> Record fee payment
+                <CreditCard className="h-4 w-4 text-slate-600 dark:text-slate-400" /> Record fee payment
               </span>
-              <ChevronRight className="h-4 w-4 text-slate-400 dark:text-slate-400" />
+              <ChevronRight className="h-4 w-4 text-slate-600 dark:text-slate-400" />
             </Link>
             {canAcademic && (
               <Link
@@ -883,9 +883,9 @@ export default function DashboardPage() {
                 className="flex items-center justify-between px-5 py-3 text-sm text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-50"
               >
                 <span className="inline-flex items-center gap-2.5">
-                  <ClipboardList className="h-4 w-4 text-slate-400 dark:text-slate-400" /> CBC rubric entry
+                  <ClipboardList className="h-4 w-4 text-slate-600 dark:text-slate-400" /> CBC rubric entry
                 </span>
-                <ChevronRight className="h-4 w-4 text-slate-400 dark:text-slate-400" />
+                <ChevronRight className="h-4 w-4 text-slate-600 dark:text-slate-400" />
               </Link>
             )}
           </div>

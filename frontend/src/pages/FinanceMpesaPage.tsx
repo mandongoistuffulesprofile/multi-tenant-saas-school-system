@@ -245,7 +245,7 @@ export default function FinanceMpesaPage() {
                 sortable: false,
                 render: (e) =>
                   e.status === "ALLOCATED" ? (
-                    <span className="text-xs text-slate-400 dark:text-slate-400">{t("mpesa_page.reconciled")}</span>
+                    <span className="text-xs text-slate-600 dark:text-slate-400">{t("mpesa_page.reconciled")}</span>
                   ) : (
                     <Button
                       variant="secondary"

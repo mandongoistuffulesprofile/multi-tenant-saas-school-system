@@ -69,7 +69,7 @@ export default function CompliancePage() {
                     <span className="text-xs font-medium uppercase tracking-wide text-slate-600 dark:text-slate-300">
                       {c.label}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400 group-hover:text-brand-800 transition-colors" aria-hidden="true" />
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400 group-hover:text-brand-800 transition-colors" aria-hidden="true" />
                   </div>
                   <p className={`mt-2 text-2xl font-bold tabular-nums ${c.tone}`}>{c.count}</p>
                 </Link>

@@ -200,7 +200,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
             onClick={() => setPaletteOpen(true)}
             className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-white hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 transition-colors"
           >
-            <Search className="h-3.5 w-3.5 text-slate-400 dark:text-slate-400" aria-hidden="true" />
+            <Search className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
             <span>Quick jump…</span>
             <kbd className="rounded bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
               ⌘K
@@ -256,7 +256,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Close navigation"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -264,7 +264,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
           <nav aria-label="Console sections" className="px-3 py-4 space-y-5 overflow-y-auto flex-1">
             {NAV_GROUPS.map((group) => (
               <div key={group.heading} className="space-y-0.5">
-                <p className="px-3 pb-1 text-xs font-medium text-slate-400 dark:text-slate-400">
+                <p className="px-3 pb-1 text-xs font-medium text-slate-600 dark:text-slate-400">
                   {group.heading}
                 </p>
                 {group.items.map((tab) => (
@@ -295,7 +295,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
             ))}
           </nav>
           <div className="px-4 py-3 border-t border-white dark:border-slate-800/10">
-            <p className="text-xs text-slate-400 dark:text-slate-400">Termly Operations</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400">Termly Operations</p>
           </div>
         </aside>
         <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-5 md:p-6 lg:p-8 focus:outline-none">

@@ -171,12 +171,12 @@ export default function SchoolPickerPage() {
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Currently active session</p>
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
                 {activeSchool.school_name}
-                <span className="text-slate-400 dark:text-slate-400 font-normal"> · </span>
+                <span className="text-slate-600 dark:text-slate-400 font-normal"> · </span>
                 <span className="text-xs font-mono text-slate-600 dark:text-slate-300">{activeSchool.subdomain}</span>
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs tabular-nums">
-              <Calendar className="h-4 w-4 text-slate-400 dark:text-slate-400 shrink-0" aria-hidden="true" />
+              <Calendar className="h-4 w-4 text-slate-600 dark:text-slate-400 shrink-0" aria-hidden="true" />
               {activeSchool.active_term ? (
                 <span className="font-medium text-emerald-700 dark:text-emerald-300">
                   {activeSchool.active_term.term_label}
@@ -193,7 +193,7 @@ export default function SchoolPickerPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="h-4 w-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <Search className="h-4 w-4 text-slate-600 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="search"
               value={query}

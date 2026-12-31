@@ -100,7 +100,7 @@ function CrumbLink({ item, showHome }: { item: BreadcrumbItem; showHome?: boolea
 }
 
 function Separator() {
-  return <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-400 dark:text-slate-400" aria-hidden="true" />;
+  return <ChevronRight className="h-4 w-4 flex-shrink-0 text-slate-600 dark:text-slate-400" aria-hidden="true" />;
 }
 
 function HiddenCrumbs({ items }: { items: BreadcrumbItem[] }) {

@@ -51,7 +51,7 @@ export default function KioskPage() {
           <span className="font-display font-bold text-base tracking-tight text-white">
             Termly
           </span>
-          <span className="text-slate-400 dark:text-slate-400" aria-hidden="true">·</span>
+          <span className="text-slate-600 dark:text-slate-400" aria-hidden="true">·</span>
           <span className="font-mono font-medium text-xs tracking-wide text-status-live">
             Gate Terminal
           </span>
@@ -76,7 +76,7 @@ export default function KioskPage() {
               <h1 className="font-display text-2xl font-bold tracking-tight text-white">
                 {t("gate.title", { defaultValue: "Gate Access" })}
               </h1>
-              <p className="text-sm text-slate-300 dark:text-slate-200">
+              <p className="text-sm text-slate-500 dark:text-slate-200">
                 {t("gate.subtitle", {
                   defaultValue: "Clerk-operated badge scanner terminal",
                 })}
@@ -92,7 +92,7 @@ export default function KioskPage() {
               <h2 className="font-display text-xl font-semibold text-status-live mb-2">
                 {t("gate.access_granted", { defaultValue: "Access granted" })}
               </h2>
-              <p className="text-slate-300 dark:text-slate-200 text-sm">
+              <p className="text-slate-500 dark:text-slate-200 text-sm">
                 {t("gate.welcome_verified", {
                   defaultValue: "Badge verified. Proceed to entry.",
                 })}
@@ -158,7 +158,7 @@ export default function KioskPage() {
       </main>
 
       <footer className="border-t border-brand-700/60 px-6 py-4 text-center">
-        <span className="text-xs text-slate-300 dark:text-slate-200 font-mono">
+        <span className="text-xs text-slate-500 dark:text-slate-200 font-mono">
           {t("gate.high_contrast", { defaultValue: "High-contrast gate scanner mode" })}
         </span>
       </footer>

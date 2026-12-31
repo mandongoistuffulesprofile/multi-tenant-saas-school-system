@@ -504,7 +504,7 @@ export default function FinanceRefundsPage() {
                       </span>
                     );
                   }
-                  return <span className="text-xs text-gray-400 dark:text-slate-400">—</span>;
+                  return <span className="text-xs text-gray-600 dark:text-slate-400">—</span>;
                 },
               },
             ]}
