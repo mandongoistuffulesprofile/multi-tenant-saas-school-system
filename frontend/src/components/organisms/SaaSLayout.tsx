@@ -274,7 +274,7 @@ export default function SaaSLayout({ children }: SaaSLayoutProps) {
                     className={({ isActive }) =>
                       `nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 ${
                         isActive
-                          ? "bg-white dark:bg-slate-800/10 text-white font-medium"
+                          ? "bg-white/20 dark:bg-slate-800/40 text-white font-medium"
                           : "text-slate-200 dark:text-slate-100 hover:bg-white/10 hover:text-white"
                       }`
                     }
