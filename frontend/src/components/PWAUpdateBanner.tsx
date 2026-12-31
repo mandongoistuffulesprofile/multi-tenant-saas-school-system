@@ -29,10 +29,22 @@ export default function PWAUpdateBanner() {
       );
     };
     if (isFormFocused()) return;
+    let cancelled = false;
     const timer = window.setTimeout(() => {
+      // Check again right before applying, in case a form gained focus while
+      // waiting. Cancel the reload in that case instead of interrupting input.
+      if (cancelled || isFormFocused()) return;
       void applyServiceWorkerUpdate();
     }, 4000);
-    return () => window.clearTimeout(timer);
+    const onFocusIn = () => {
+      if (isFormFocused()) window.clearTimeout(timer);
+    };
+    window.addEventListener("focusin", onFocusIn);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("focusin", onFocusIn);
+    };
   }, [available, dismissed]);
 
   if (!available || dismissed) return null;
