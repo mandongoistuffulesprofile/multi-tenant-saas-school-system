@@ -48,6 +48,7 @@ vi.mock("./OnboardingTour", () => ({ __esModule: true, default: () => null }));
 vi.mock("./TabBar", () => ({ __esModule: true, default: () => <nav aria-label="Sections" /> }));
 
 import "../../i18n";
+import { ThemeProvider } from "../../lib/theme";
 import Layout from "./Layout";
 import TeacherLayout from "./TeacherLayout";
 import ParentLayout from "./ParentLayout";
@@ -99,12 +100,14 @@ async function renderAt(path: string) {
   await act(async () => {
     root.render(
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/dashboard" element={<p>Dashboard page</p>} />
-            <Route path="/learners" element={<p>Learner directory</p>} />
-          </Route>
-        </Routes>
+        <ThemeProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/dashboard" element={<p>Dashboard page</p>} />
+              <Route path="/learners" element={<p>Learner directory</p>} />
+            </Route>
+          </Routes>
+        </ThemeProvider>
       </MemoryRouter>,
     );
   });
