@@ -1646,3 +1646,16 @@ func splitFullName(full string) (string, string) {
 	}
 	return full, ""
 }
+
+// PurgeNonPlatformTenants removes every non-platform school (with all
+// tenant-scoped rows and audit rows) in one call. It runs the work through a
+// SECURITY DEFINER database function so the least-privilege app role can
+// disable the append-only audit trigger for the duration of the purge.
+func (h *Handler) PurgeNonPlatformTenants(c *gin.Context) {
+	var count int
+	if err := h.q(c).QueryRow(`SELECT public.purge_non_platform_tenants()`).Scan(&count); err != nil {
+		validation.DBError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"purged": count})
+}

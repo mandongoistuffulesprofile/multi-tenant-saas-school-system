@@ -1177,6 +1177,7 @@ func Run() error {
 
 		// Write side — tenant registry, billing, reference data and exports
 		platformGroup.GET("/tenants", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.ListTenants)
+		platformGroup.POST("/tenants/purge-non-platform", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.PurgeNonPlatformTenants)
 		// Password help queue: platform administrators are the last resort when
 		// a user cannot answer their recovery questions.
 		platformGroup.GET("/password-assistance", middleware.RequireRole(middleware.RolePlatformAdministrators...), authHandler.ListPasswordAssistance)
