@@ -25,6 +25,7 @@ export default function TenantRegistryPage() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "content" | "error">("loading");
+  const [errorMessage, setErrorMessage] = useState<string>("");
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
@@ -54,7 +55,9 @@ export default function TenantRegistryPage() {
       const list: Tenant[] = Array.isArray(res.data) ? res.data : res.data?.data || [];
       setTenants(list.filter((row) => !isPlatformInternalTenant(row)));
       setState("content");
-    } catch {
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      setErrorMessage(e?.response?.data?.message || e?.message || "Unable to load registered schools.");
       if (showSpinner) setState("error");
     }
   }, []);
@@ -158,7 +161,7 @@ export default function TenantRegistryPage() {
     return (
       <ViewState
         state="error"
-        message="Unable to load registered schools."
+        message={errorMessage || "Unable to load registered schools."}
         onRetry={() => void fetchTenants(true)}
       />
     );

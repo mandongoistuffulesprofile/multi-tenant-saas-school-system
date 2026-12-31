@@ -89,7 +89,31 @@ func validateSubdomain(subdomain string) string {
 }
 
 func (h *Handler) ListTenants(c *gin.Context) {
-	rows, err := h.q(c).Query(
+	// Platform routes are not wrapped in TenantTxMiddleware, so there is no
+	// request transaction carrying the SAAS_ADMIN role that the bypass policies
+	// key on. Open one here so the registry can read across tenants even when
+	// the app role is not a superuser.
+	tx := middleware.TxFromGin(c)
+	ownTx := false
+	if tx == nil {
+		started, err := h.service.database.Beginx()
+		if err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		if _, err := started.Exec(`SELECT set_config('app.current_user_role', 'SAAS_ADMIN', true)`); err != nil {
+			_ = started.Rollback()
+			validation.DBError(c, err)
+			return
+		}
+		tx = started
+		ownTx = true
+	}
+	if ownTx {
+		defer func() { _ = tx.Rollback() }()
+	}
+
+	rows, err := tx.Query(
 		`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
 			s.status, COALESCE(s.county, ''),
 			(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
@@ -106,7 +130,7 @@ func (h *Handler) ListTenants(c *gin.Context) {
 		 LEFT JOIN platform_tenant_onboarding o ON o.tenant_id = s.tenant_id
 		 ORDER BY s.school_name`)
 	if err != nil {
-		rows, err = h.q(c).Query(
+		rows, err = tx.Query(
 			`SELECT s.tenant_id, s.school_name, s.subdomain, s.school_type, s.funding_mode,
 				s.status, COALESCE(s.county, ''),
 				(SELECT COUNT(*) FROM learners l WHERE l.tenant_id = s.tenant_id AND l.status = 'ACTIVE'),
@@ -135,6 +159,13 @@ func (h *Handler) ListTenants(c *gin.Context) {
 		}
 		t.IsPlatformInternal = isInternalPlatformSubdomain(t.Subdomain)
 		tenants = append(tenants, t)
+	}
+	if ownTx {
+		if err := tx.Commit(); err != nil {
+			validation.DBError(c, err)
+			return
+		}
+		ownTx = false
 	}
 	c.JSON(http.StatusOK, validation.List(tenants))
 }
