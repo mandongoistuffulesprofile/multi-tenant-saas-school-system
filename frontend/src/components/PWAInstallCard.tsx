@@ -16,6 +16,7 @@ const SUPPRESSED_PREFIXES = [
   "/invite/accept",
   "/v/",
   "/gate",
+  "/posters",
 ];
 
 const DISMISS_KEY = "pwa_install_dismissed_until";

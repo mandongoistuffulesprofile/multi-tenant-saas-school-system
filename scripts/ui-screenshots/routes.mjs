@@ -162,6 +162,7 @@ export const routes = [
   { path: "/privacy", skip: { reason: "public legal page; not in screenshot set" } },
   { path: "/terms", skip: { reason: "public legal page; not in screenshot set" } },
   { path: "/timetable", skip: { reason: "admin timetable page; not in screenshot set" } },
+  { path: "/posters", skip: { reason: "unlisted print sheets for marketing; use scripts/posters/capture.mjs" } },
   { path: "/fees", skip: { reason: "redirect alias for /finance/invoices" } },
   { path: "/students", skip: { reason: "redirect alias for /learners" } },
   { path: "/invoices", skip: { reason: "redirect alias for /finance/invoices" } },

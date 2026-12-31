@@ -138,6 +138,7 @@ const ParentChildPage = lazy(() => import("./pages/parent/ParentChildPage"));
 // The gate terminal is a full-screen kiosk, so it loads outside the school shell.
 const KioskPage = lazy(() => import("./pages/KioskPage"));
 const SaaSAdminDesk = lazy(() => import("./pages/SaaSAdminDesk").then((m) => ({ default: m.SaaSAdminDesk })));
+const MarketingPosters = lazy(() => import("./pages/MarketingPosters"));
 const MyClassesPage = lazy(() => import("./pages/teacher/MyClassesPage"));
 const GradingGridPage = lazy(() => import("./pages/teacher/GradingGridPage"));
 const AttendanceRegisterPage = lazy(() => import("./pages/teacher/AttendanceRegisterPage"));
@@ -212,6 +213,15 @@ function SelectSchoolRoute() {
     return <Navigate to="/" replace />;
   }
   return page(SchoolPickerPage);
+}
+
+// Print-ready marketing sheets. Keep this on the platform host and out of the
+// public cover; the page also sets noindex on itself.
+function PostersRoute() {
+  if (getActiveTenantSubdomain()) {
+    return <Navigate to="/" replace />;
+  }
+  return page(MarketingPosters);
 }
 
 function HomeRedirect() {
@@ -405,6 +415,7 @@ export default function App() {
         <Route path="/terms" element={page(TermsPage)} />
         <Route path="/data-protection" element={page(DataProtectionPage)} />
         <Route path="/dpa" element={page(DpaPage)} />
+        <Route path="/posters" element={<PostersRoute />} />
         <Route path="/login" element={page(LoginPage)} />
         <Route path="/events/public" element={page(PublicEventsPage)} />
         <Route path="/forgot-password" element={page(ForgotPasswordPage)} />
