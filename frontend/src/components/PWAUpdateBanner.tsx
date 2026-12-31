@@ -13,6 +13,16 @@ export default function PWAUpdateBanner() {
 
   useEffect(() => onServiceWorkerUpdate(() => setAvailable(true)), []);
 
+  // A new build is available: fetch it automatically instead of waiting for a
+  // manual click, so users do not stay on a stale bundle after a deploy.
+  useEffect(() => {
+    if (!available || dismissed) return;
+    const timer = window.setTimeout(() => {
+      void applyServiceWorkerUpdate();
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [available, dismissed]);
+
   if (!available || dismissed) return null;
 
   return (

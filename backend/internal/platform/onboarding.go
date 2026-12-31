@@ -1302,14 +1302,15 @@ func (h *Handler) SetupStaffUpdate(c *gin.Context) {
 		return
 	}
 	userID := c.Param("user_id")
-	var req struct {
-		FirstName  string `json:"first_name"`
-		LastName   string `json:"last_name"`
-		PhoneNumber string `json:"phone_number"`
-		Email      string `json:"email"`
+	type setupStaffUpdateRequest struct {
+		FirstName   string `json:"first_name" binding:"required,max=100"`
+		LastName    string `json:"last_name" binding:"required,max=100"`
+		PhoneNumber string `json:"phone_number" binding:"max=20"`
+		Email       string `json:"email" binding:"omitempty,email,max=255"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		validation.BadRequest(c, "Invalid request", nil)
+	var req setupStaffUpdateRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
 		return
 	}
 	firstName := strings.TrimSpace(req.FirstName)
@@ -1323,19 +1324,16 @@ func (h *Handler) SetupStaffUpdate(c *gin.Context) {
 	if strings.HasPrefix(phone, "+254") {
 		phone = "0" + phone[4:]
 	}
-	if phone != "" && email == "" {
-		// phone alone is allowed
+
+	fieldErrors := make([]validation.FieldError, 0)
+	if firstName == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "first_name", Code: "REQUIRED", Message: "first_name is required"})
+	}
+	if lastName == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "last_name", Code: "REQUIRED", Message: "last_name is required"})
 	}
 	if phone == "" && email == "" {
-		validation.BadRequest(c, "Add a phone number or an email", nil)
-		return
-	}
-	if email != "" {
-		// basic shape check
-		if !strings.Contains(email, "@") || !strings.Contains(email, ".") {
-			validation.BadRequest(c, "Email address looks invalid", nil)
-			return
-		}
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "REQUIRED", Message: "Add a phone number or an email"})
 	}
 	if phone != "" {
 		ok := false
@@ -1346,9 +1344,12 @@ func (h *Handler) SetupStaffUpdate(c *gin.Context) {
 			ok = true
 		}
 		if !ok {
-			validation.BadRequest(c, "Phone should be 07XX XXX XXX", nil)
-			return
+			fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "INVALID", Message: "Phone should be 07XX XXX XXX"})
 		}
+	}
+	if len(fieldErrors) > 0 {
+		validation.BadRequest(c, "Invalid request", fieldErrors)
+		return
 	}
 
 	actor := c.GetString("user_id")
