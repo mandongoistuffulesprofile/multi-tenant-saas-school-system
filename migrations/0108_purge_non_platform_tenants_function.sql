@@ -1,9 +1,11 @@
 -- Migration 0108: platform purge of all non-platform schools
 --
 -- Adds a SECURITY DEFINER function that platform operators can call to remove
--- every non-platform school, including audit rows. The app role cannot disable
--- the append-only trigger on audit_events directly, so the work runs as the
--- function owner (the migration role), which can.
+-- every non-platform school, including audit rows and exclusive user accounts.
+-- The app role cannot disable the append-only / immutability triggers on several
+-- tables directly, so the work runs as the function owner (the migration role),
+-- which can. Trigger disabling is scoped to this transaction and rolls back if
+-- the purge fails.
 
 CREATE OR REPLACE FUNCTION public.purge_non_platform_tenants()
 RETURNS integer
@@ -21,8 +23,14 @@ DECLARE
     v_exclusive_users text[] := ARRAY[]::text[];
     v_uid text;
 BEGIN
-    -- Disable the append-only trigger for the duration of this transaction.
+    -- Disable the append-only / immutability triggers for the duration of this
+    -- transaction so audit and financial history can be removed on a clean slate.
     ALTER TABLE public.audit_events DISABLE TRIGGER audit_events_immutable;
+    ALTER TABLE public.issued_documents DISABLE TRIGGER issued_documents_immutable;
+    ALTER TABLE public.national_assessment_results DISABLE TRIGGER trg_national_assessment_results_append_only;
+    ALTER TABLE public.payment_ledger DISABLE TRIGGER trg_prevent_ledger_mutation;
+    ALTER TABLE public.report_card_revisions DISABLE TRIGGER trg_report_card_revisions_immutable;
+    ALTER TABLE public.state_transition_logs DISABLE TRIGGER trg_prevent_transition_log_mutation;
 
     -- Capture user accounts that belong exclusively to the purged schools,
     -- before tenant_memberships rows are removed. Platform admins are kept.
@@ -47,13 +55,13 @@ BEGIN
        AND c.column_name = 'tenant_id'
        AND c.table_name NOT IN ('schools')
        AND c.table_name NOT LIKE 'audit_events%';
-
     v_pending := COALESCE(v_pending, ARRAY[]::text[]);
 
     -- Delete tenant-scoped rows for every non-platform school, retrying in
-    -- passes so foreign-key ordering resolves without aborting. Any table that
-    -- still fails after all passes is recorded and raised as one exception so
-    -- the transaction aborts and rolls back cleanly.
+    -- passes so foreign-key ordering (and ON DELETE SET NULL side effects such
+    -- as payment_allocations) resolves without aborting. Any table that still
+    -- fails after all passes is recorded and raised as one exception so the
+    -- transaction aborts and rolls back cleanly.
     LOOP
         v_progress := false;
         v_next := ARRAY[]::text[];
@@ -103,8 +111,13 @@ BEGIN
         END;
     END LOOP;
 
-    -- Re-enable the append-only trigger.
+    -- Re-enable the append-only / immutability triggers.
     ALTER TABLE public.audit_events ENABLE TRIGGER audit_events_immutable;
+    ALTER TABLE public.issued_documents ENABLE TRIGGER issued_documents_immutable;
+    ALTER TABLE public.national_assessment_results ENABLE TRIGGER trg_national_assessment_results_append_only;
+    ALTER TABLE public.payment_ledger ENABLE TRIGGER trg_prevent_ledger_mutation;
+    ALTER TABLE public.report_card_revisions ENABLE TRIGGER trg_report_card_revisions_immutable;
+    ALTER TABLE public.state_transition_logs ENABLE TRIGGER trg_prevent_transition_log_mutation;
 
     RETURN v_count;
 END;

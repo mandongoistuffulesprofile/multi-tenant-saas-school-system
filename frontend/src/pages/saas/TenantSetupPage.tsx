@@ -7,6 +7,7 @@ import Button from "../../components/atoms/Button";
 import Badge from "../../components/atoms/Badge";
 import ViewState from "../../components/organisms/ViewState";
 import ConfirmDialog from "../../components/dialog/ConfirmDialog";
+import Dialog from "../../components/dialog/Dialog";
 import { api } from "../../lib/api";
 import { useBreadcrumbLabel } from "../../lib/breadcrumbLabels";
 import { KENYA_COUNTY_NAMES, subCountiesFor } from "../../data/kenyaLocations";
@@ -114,6 +115,8 @@ type Term = { term_name: string; start_date: string; end_date: string };
 type StaffAccessRow = {
   user_id: string;
   name: string;
+  first_name?: string;
+  last_name?: string;
   role: string;
   phone_number: string;
   email: string;
@@ -463,7 +466,20 @@ export default function TenantSetupPage() {
   const [learnerRows, setLearnerRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
   const [handoffAck, setHandoffAck] = useState(false);
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState<string | null>(null);
+  const [copiedReset, setCopiedReset] = useState<string | null>(null);
+  const [manualReset, setManualReset] = useState<{ userId: string; url: string } | null>(null);
   const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
+  const [editStaff, setEditStaff] = useState<StaffAccessRow | null>(null);
+  const [editForm, setEditForm] = useState<{ first_name: string; last_name: string; phone: string; email: string; role: string }>({
+    first_name: "",
+    last_name: "",
+    phone: "",
+    email: "",
+    role: "TEACHER",
+  });
+  const [editBusy, setEditBusy] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ userId: string; name: string } | null>(null);
   const [copiedInvite, setCopiedInvite] = useState<string | null>(null);
   const [manualInvite, setManualInvite] = useState<{ userId: string; url: string } | null>(null);
@@ -1236,6 +1252,94 @@ export default function TenantSetupPage() {
       setError(err?.response?.data?.message || err?.message || "Could not create an invite link");
     } finally {
       setInviteBusy(null);
+    }
+  };
+
+  const openEditStaff = (row: StaffAccessRow) => {
+    setEditError(null);
+    setEditStaff(row);
+    setEditForm({
+      first_name: row.first_name || "",
+      last_name: row.last_name || "",
+      phone: row.phone_number || "",
+      email: row.email || "",
+      role: row.role || "TEACHER",
+    });
+  };
+
+  const closeEditStaff = () => {
+    setEditError(null);
+    setEditStaff(null);
+  };
+
+  const saveEditStaff = async () => {
+    if (!editStaff) return;
+    const firstName = editForm.first_name.trim();
+    const lastName = editForm.last_name.trim();
+    const phone = editForm.phone.trim();
+    const email = editForm.email.trim();
+    if (!firstName || !lastName) {
+      setEditError("First and last name are required");
+      return;
+    }
+    if (!phone && !email) {
+      setEditError("Add a phone number or an email");
+      return;
+    }
+    if (email && !isValidEmail(email)) {
+      setEditError("Email address looks invalid");
+      return;
+    }
+    if (phone && !isValidPhone(phone)) {
+      setEditError("Phone should be 07XX XXX XXX");
+      return;
+    }
+    setEditBusy(editStaff.user_id);
+    setEditError(null);
+    try {
+      await api.patch(
+        `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(editStaff.user_id)}`,
+        {
+          first_name: firstName,
+          last_name: lastName,
+          phone_number: normalizePhone(phone),
+          email,
+          role: editForm.role,
+        }
+      );
+      setEditStaff(null);
+      await load();
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string; code?: string } }; message?: string };
+      setEditError(err?.response?.data?.message || err?.message || "Could not update this staff member");
+    } finally {
+      setEditBusy(null);
+    }
+  };
+
+  const copyResetLink = async (userId: string) => {
+    setResetBusy(userId);
+    setError(null);
+    try {
+      const res = await api.post(
+        `/platform/tenants/${encodeURIComponent(tenantId)}/setup/staff/${encodeURIComponent(userId)}/reset`
+      );
+      const url = String(res.data?.invite_url || "");
+      if (!url) throw new Error("The server did not return a reset link");
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopiedReset(userId);
+        setManualReset(null);
+        setTimeout(() => setCopiedReset((current) => (current === userId ? null : current)), 2000);
+      } catch {
+        setManualReset({ userId, url });
+      }
+      await load();
+    } catch (e) {
+      const err = e as { response?: { data?: { message?: string } }; message?: string };
+      setError(err?.response?.data?.message || err?.message || "Could not create a reset link");
+    } finally {
+      setResetBusy(null);
     }
   };
 
@@ -2289,6 +2393,13 @@ export default function TenantSetupPage() {
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openEditStaff(row)}
+                          >
+                            Edit
+                          </Button>
                           <Badge
                             variant={
                               row.invite_status === "CAN_SIGN_IN"
@@ -2304,6 +2415,16 @@ export default function TenantSetupPage() {
                                 ? "Invited"
                                 : "No invite"}
                           </Badge>
+                          {row.invite_status === "CAN_SIGN_IN" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              loading={resetBusy === row.user_id}
+                              onClick={() => copyResetLink(row.user_id)}
+                            >
+                              {copiedReset === row.user_id ? "Copied ✓" : "Reset password"}
+                            </Button>
+                          )}
                           {row.invite_status !== "CAN_SIGN_IN" && (
                             <Button
                               variant="secondary"
@@ -2340,6 +2461,20 @@ export default function TenantSetupPage() {
                     className="input-field mt-2 font-mono text-[13px]"
                     readOnly
                     value={manualInvite.url}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                </div>
+              )}
+
+              {manualReset && (
+                <div className="rounded-xl border border-warning-500/30 bg-warning-50 p-3">
+                  <p className="text-[13px] text-warning-700">
+                    Copy this reset link and send it to the staff member. It is not stored and cannot be shown again.
+                  </p>
+                  <input
+                    className="input-field mt-2 font-mono text-[13px]"
+                    readOnly
+                    value={manualReset.url}
                     onFocus={(e) => e.currentTarget.select()}
                   />
                 </div>
@@ -2771,6 +2906,65 @@ export default function TenantSetupPage() {
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={editStaff !== null}
+        onClose={closeEditStaff}
+        title="Edit staff sign-in"
+        className="max-w-md"
+      >
+        <div className="space-y-3">
+          <Input
+            label="First name"
+            value={editForm.first_name}
+            onChange={(e) => setEditForm({ ...editForm, first_name: e.target.value })}
+          />
+          <Input
+            label="Last name"
+            value={editForm.last_name}
+            onChange={(e) => setEditForm({ ...editForm, last_name: e.target.value })}
+          />
+          <Input
+            label="Phone number"
+            value={editForm.phone}
+            onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+          />
+          <Input
+            label="Email address"
+            value={editForm.email}
+            onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+          />
+          <SelectField
+            label="Role"
+            value={editForm.role}
+            options={[
+              { value: "SCHOOL_ADMIN", label: "School admin" },
+              { value: "HEAD", label: "Head teacher" },
+              { value: "DEPUTY", label: "Deputy" },
+              { value: "BURSAR", label: "Bursar" },
+              { value: "CLERK", label: "Clerk" },
+              { value: "TEACHER", label: "Teacher" },
+            ]}
+            onChange={(value) => setEditForm({ ...editForm, role: value })}
+          />
+          <p className="text-[13px] text-slate-600 dark:text-slate-300">
+            Update the phone number or email this staff member uses to sign in. The school administrator account can be edited here but cannot be removed.
+          </p>
+          {editError && (
+            <div className="rounded-lg border border-danger-500/30 bg-danger-50 px-3 py-2 text-sm text-danger-700" role="alert">
+              {editError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={closeEditStaff} disabled={editBusy !== null}>
+              Cancel
+            </Button>
+            <Button variant="primary" loading={editBusy !== null} onClick={() => void saveEditStaff()}>
+              Save changes
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       <ConfirmDialog
         open={confirmRevoke !== null}

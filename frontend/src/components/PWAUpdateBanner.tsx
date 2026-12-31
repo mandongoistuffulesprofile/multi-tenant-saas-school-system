@@ -13,6 +13,40 @@ export default function PWAUpdateBanner() {
 
   useEffect(() => onServiceWorkerUpdate(() => setAvailable(true)), []);
 
+  // Auto-apply only when no form control is focused, so an open form is not
+  // interrupted. Otherwise the banner waits for the user's confirmation.
+  useEffect(() => {
+    if (!available || dismissed) return;
+    const isFormFocused = () => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return false;
+      const tag = el.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        el.isContentEditable
+      );
+    };
+    if (isFormFocused()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      // Check again right before applying, in case a form gained focus while
+      // waiting. Cancel the reload in that case instead of interrupting input.
+      if (cancelled || isFormFocused()) return;
+      void applyServiceWorkerUpdate();
+    }, 4000);
+    const onFocusIn = () => {
+      if (isFormFocused()) window.clearTimeout(timer);
+    };
+    window.addEventListener("focusin", onFocusIn);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("focusin", onFocusIn);
+    };
+  }, [available, dismissed]);
+
   if (!available || dismissed) return null;
 
   return (

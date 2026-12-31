@@ -51,10 +51,11 @@ export function registerServiceWorker() {
 
   window.addEventListener("load", () => {
     navigator.serviceWorker
-      .register("/sw.js", { scope: "/" })
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .then((reg) => {
         // A worker may already be waiting from a previous visit.
         announceUpdate(reg);
+        reg.update().catch(() => undefined);
 
         reg.addEventListener("updatefound", () => {
           const installing = reg.installing;
@@ -66,7 +67,11 @@ export function registerServiceWorker() {
           });
         });
 
-        // Check for a new deployment when the app returns to the foreground.
+        // Check for a new deployment on a timer and when the app returns to the
+        // foreground, so a stale tab notices a deploy without a manual refresh.
+        setInterval(() => {
+          reg.update().catch(() => undefined);
+        }, 5 * 60 * 1000);
         document.addEventListener("visibilitychange", () => {
           if (!document.hidden) reg.update().catch(() => undefined);
         });

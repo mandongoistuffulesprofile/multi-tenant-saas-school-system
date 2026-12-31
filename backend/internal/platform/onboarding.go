@@ -292,6 +292,7 @@ func (h *Handler) setupStaffAccess(ctx context.Context, tenantID string) ([]Setu
 	rows, err := tx.QueryContext(ctx,
 		`SELECT tm.user_id::text, tm.role,
 		        TRIM(CONCAT(COALESCE(u.first_name,''), ' ', COALESCE(u.last_name,''))),
+		        COALESCE(u.first_name,''), COALESCE(u.last_name,''),
 		        COALESCE(u.phone_number,''), COALESCE(u.email::text,''),
 		        (u.password_hash IS NOT NULL AND u.status = 'ACTIVE'),
 		        live.expires_at::text
@@ -314,7 +315,7 @@ func (h *Handler) setupStaffAccess(ctx context.Context, tenantID string) ([]Setu
 		var row SetupStaffAccess
 		var canSignIn bool
 		var expires sql.NullString
-		if err := rows.Scan(&row.UserID, &row.Role, &row.Name, &row.PhoneNumber, &row.Email, &canSignIn, &expires); err != nil {
+		if err := rows.Scan(&row.UserID, &row.Role, &row.Name, &row.FirstName, &row.LastName, &row.PhoneNumber, &row.Email, &canSignIn, &expires); err != nil {
 			return nil, err
 		}
 		switch {
@@ -1034,6 +1035,8 @@ type seededStaffInvite struct {
 type SetupStaffAccess struct {
 	UserID          string  `json:"user_id"`
 	Name            string  `json:"name"`
+	FirstName       string  `json:"first_name"`
+	LastName        string  `json:"last_name"`
 	Role            string  `json:"role"`
 	PhoneNumber     string  `json:"phone_number"`
 	Email           string  `json:"email"`
@@ -1044,7 +1047,9 @@ type SetupStaffAccess struct {
 var (
 	errSetupStaffNotFound  = errors.New("staff member not found in this school")
 	errSetupStaffActive    = errors.New("staff member can already sign in")
-	errSetupStaffProtected = errors.New("protected staff account cannot be removed here")
+	errSetupStaffProtected  = errors.New("protected staff account cannot be removed here")
+	errSetupStaffInvalidRole = errors.New("invalid staff role")
+	errSetupStaffLastAdmin   = errors.New("last active school admin")
 )
 
 // schoolBaseForTenant is the origin the school's pages live on, so an invite
@@ -1290,7 +1295,300 @@ func (h *Handler) SetupStaffInvite(c *gin.Context) {
 	}
 }
 
-// SetupStaffRevoke deactivates a staff membership for this tenant during setup.
+// SetupStaffReset mints a fresh invite for any active staff account, including
+// one that can already sign in. Accepting the invite sets a new password, so
+// it works as a platform-admin password reset after an email correction.
+func (h *Handler) SetupStaffReset(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	actor := c.GetString("user_id")
+	inviteURL := ""
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		var exists bool
+		err := tx.QueryRowContext(c.Request.Context(),
+			`SELECT EXISTS (
+				SELECT 1 FROM tenant_memberships tm JOIN users u ON u.user_id = tm.user_id
+				WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'
+			)`, tenantID, userID).Scan(&exists)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return errSetupStaffNotFound
+		}
+		token, err := issueStaffInvite(c.Request.Context(), tx, tenantID, userID, c.ClientIP())
+		if err != nil {
+			return err
+		}
+		inviteURL = inviteAcceptURL(c.Request.Context(), tx, tenantID, token)
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case err != nil:
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_RESET", map[string]any{"user_id": userID})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id":     tenantID,
+			"user_id":       userID,
+			"invite_status": "INVITED",
+			"invite_url":    inviteURL,
+		})
+	}
+}
+
+var validStaffRoles = map[string]bool{
+	"SCHOOL_ADMIN": true,
+	"HEAD":         true,
+	"DEPUTY":       true,
+	"BURSAR":       true,
+	"CLERK":        true,
+	"TEACHER":      true,
+}
+
+// changeStaffRole updates a staff member's role inside a tenant transaction.
+// It refuses to remove the last active school administrator.
+func (h *Handler) changeStaffRole(ctx context.Context, tx *sql.Tx, tenantID, userID, newRole string) error {
+	newRole = strings.ToUpper(strings.TrimSpace(newRole))
+	if !validStaffRoles[newRole] {
+		return errSetupStaffInvalidRole
+	}
+	var current string
+	err := tx.QueryRowContext(ctx,
+		`SELECT tm.role
+		 FROM tenant_memberships tm
+		 WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'`,
+		tenantID, userID).Scan(&current)
+	if err == sql.ErrNoRows {
+		return errSetupStaffNotFound
+	}
+	if err != nil {
+		return err
+	}
+	current = strings.ToUpper(strings.TrimSpace(current))
+	if current == "SCHOOL_ADMIN" && newRole != "SCHOOL_ADMIN" {
+		var count int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM tenant_memberships
+			 WHERE tenant_id = $1 AND role = 'SCHOOL_ADMIN' AND status = 'ACTIVE'`,
+			tenantID).Scan(&count); err != nil {
+			return err
+		}
+		if count <= 1 {
+			return errSetupStaffLastAdmin
+		}
+	}
+	_, err = tx.ExecContext(ctx,
+		`UPDATE tenant_memberships
+		 SET role = $1, updated_at = now()
+		 WHERE tenant_id = $2 AND user_id = $3 AND status = 'ACTIVE'`,
+		newRole, tenantID, userID)
+	return err
+}
+
+// SetupStaffRole changes a staff member's role. The last active school
+// administrator cannot be demoted.
+func (h *Handler) SetupStaffRole(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	var req struct {
+		Role string `json:"role" binding:"required"`
+	}
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	actor := c.GetString("user_id")
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		return h.changeStaffRole(c.Request.Context(), tx, tenantID, userID, req.Role)
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case errors.Is(err, errSetupStaffInvalidRole):
+		validation.BadRequest(c, "Invalid staff role", nil)
+	case errors.Is(err, errSetupStaffLastAdmin):
+		validation.Conflict(c, "The last active school administrator cannot be changed here")
+	case err != nil:
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_ROLE", map[string]any{"user_id": userID, "role": strings.ToUpper(strings.TrimSpace(req.Role))})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id": tenantID,
+			"user_id":   userID,
+			"role":      strings.ToUpper(strings.TrimSpace(req.Role)),
+		})
+	}
+}
+
+// validateStaffUpdate checks the editable staff sign-in fields. It returns the
+// field errors so callers can report them without a database round trip.
+func validateStaffUpdate(firstName, lastName, phone, email string) []validation.FieldError {
+	fieldErrors := make([]validation.FieldError, 0)
+	if strings.TrimSpace(firstName) == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "first_name", Code: "REQUIRED", Message: "first_name is required"})
+	}
+	if strings.TrimSpace(lastName) == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "last_name", Code: "REQUIRED", Message: "last_name is required"})
+	}
+	if strings.TrimSpace(phone) == "" && strings.TrimSpace(email) == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "REQUIRED", Message: "Add a phone number or an email"})
+	}
+	if strings.TrimSpace(phone) != "" {
+		ok := false
+		// Kenyan mobile numbers: 07XXXXXXXX or 01XXXXXXXX (10 digits), or
+		// 2547XXXXXXXX / 2541XXXXXXXX (12 digits). Reject anything else.
+		if len(phone) == 10 && (strings.HasPrefix(phone, "07") || strings.HasPrefix(phone, "01")) {
+			ok = true
+		}
+		if len(phone) == 12 && (strings.HasPrefix(phone, "2547") || strings.HasPrefix(phone, "2541")) {
+			ok = true
+		}
+		if !ok {
+			fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "INVALID", Message: "Phone should be a valid Kenyan mobile number, e.g. 07XX XXX XXX"})
+		}
+	}
+	return fieldErrors
+}
+
+// SetupStaffUpdate lets the platform admin correct a staff account's sign-in
+// details (name, phone, email). The school administrator account cannot be
+// removed here, but its contact details can be fixed so it can sign in.
+func (h *Handler) SetupStaffUpdate(c *gin.Context) {
+	tenantID, ok := h.requireSetupTenant(c)
+	if !ok {
+		return
+	}
+	userID := c.Param("user_id")
+	type setupStaffUpdateRequest struct {
+		FirstName   string `json:"first_name" binding:"required,max=100"`
+		LastName    string `json:"last_name" binding:"required,max=100"`
+		PhoneNumber string `json:"phone_number" binding:"max=20"`
+		Email       string `json:"email" binding:"omitempty,email,max=255"`
+		Role        string `json:"role" binding:"omitempty,oneof=SCHOOL_ADMIN HEAD DEPUTY BURSAR CLERK TEACHER"`
+	}
+	var req setupStaffUpdateRequest
+	if errs := validation.BindJSON(c, &req); errs != nil {
+		validation.BadRequest(c, "Invalid request", errs)
+		return
+	}
+	firstName := strings.TrimSpace(req.FirstName)
+	lastName := strings.TrimSpace(req.LastName)
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	requestedRole := strings.ToUpper(strings.TrimSpace(req.Role))
+	phone := strings.TrimSpace(req.PhoneNumber)
+	phone = strings.ReplaceAll(phone, " ", "")
+	phone = strings.ReplaceAll(phone, "(", "")
+	phone = strings.ReplaceAll(phone, ")", "")
+	phone = strings.ReplaceAll(phone, "-", "")
+	if strings.HasPrefix(phone, "+254") {
+		phone = "0" + phone[4:]
+	}
+
+	fieldErrors := validateStaffUpdate(firstName, lastName, phone, email)
+	if len(fieldErrors) > 0 {
+		validation.BadRequest(c, "Invalid request", fieldErrors)
+		return
+	}
+
+	actor := c.GetString("user_id")
+	err := h.withTenantTx(c.Request.Context(), tenantID, actor, func(tx *sql.Tx) error {
+		var role string
+		err := tx.QueryRowContext(c.Request.Context(),
+			`SELECT tm.role
+			 FROM tenant_memberships tm
+			 WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.status = 'ACTIVE'`,
+			tenantID, userID).Scan(&role)
+		if err == sql.ErrNoRows {
+			return errSetupStaffNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if requestedRole != "" {
+			if err := h.changeStaffRole(c.Request.Context(), tx, tenantID, userID, requestedRole); err != nil {
+				return err
+			}
+		}
+		// Conflict checks against other accounts.
+		if email != "" {
+			var taken bool
+			if err := tx.QueryRowContext(c.Request.Context(),
+				`SELECT EXISTS (SELECT 1 FROM users WHERE (email = $1::citext OR email_norm = LOWER($1::text)) AND user_id <> $2::uuid)`,
+				email, userID).Scan(&taken); err != nil {
+				return err
+			}
+			if taken {
+				return fmt.Errorf("email in use")
+			}
+		}
+		if phone != "" {
+			var taken bool
+			if err := tx.QueryRowContext(c.Request.Context(),
+				`SELECT EXISTS (SELECT 1 FROM users WHERE phone_number = $1 AND user_id <> $2::uuid)`,
+				phone, userID).Scan(&taken); err != nil {
+				return err
+			}
+			if taken {
+				return fmt.Errorf("phone in use")
+			}
+		}
+		// Update the identity row.
+		_, err = tx.ExecContext(c.Request.Context(),
+			`UPDATE users
+			 SET first_name = NULLIF($1, ''),
+			     last_name = NULLIF($2, ''),
+			     phone_number = NULLIF($3, ''),
+			     email = NULLIF($4::citext, ''::citext),
+			     email_norm = CASE WHEN $4 = '' THEN NULL ELSE LOWER($4) END,
+			     updated_at = now()
+			 WHERE user_id = $5::uuid`,
+			firstName, lastName, phone, email, userID)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errSetupStaffNotFound):
+		validation.NotFound(c, "Staff member not found in this school")
+	case errors.Is(err, errSetupStaffInvalidRole):
+		validation.BadRequest(c, "Invalid staff role", nil)
+	case errors.Is(err, errSetupStaffLastAdmin):
+		validation.Conflict(c, "The last active school administrator cannot be changed here")
+	case err != nil && strings.Contains(err.Error(), "email in use"):
+		validation.Conflict(c, "An account already uses that email address")
+	case err != nil && strings.Contains(err.Error(), "phone in use"):
+		validation.Conflict(c, "An account already uses that phone number")
+	case err != nil:
+		var pgErr *pq.Error
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if strings.Contains(pgErr.Constraint, "email") {
+				validation.Conflict(c, "An account already uses that email address")
+			} else {
+				validation.Conflict(c, "An account already uses that phone number")
+			}
+			return
+		}
+		validation.DBError(c, err)
+	default:
+		h.auditPlatform(c, tenantID, "PLATFORM_SETUP_STAFF_UPDATE", map[string]any{"user_id": userID})
+		c.JSON(http.StatusOK, gin.H{
+			"tenant_id": tenantID,
+			"user_id":   userID,
+		})
+	}
+}
+
+
 // Platform admin can use it to remove a seeded account that should not be there
 // (for example a row saved with the wrong email). The school administrator
 // account itself cannot be removed here.
