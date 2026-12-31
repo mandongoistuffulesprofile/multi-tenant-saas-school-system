@@ -1008,10 +1008,10 @@ export default function LandingPage() {
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-400" />
                 {t("landing.eyebrow")}
               </p>
-              <h1 className="mt-5 max-w-xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.55rem]">
+              <h1 className="mt-5 max-w-xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.55rem] animate-fade-in">
                 {t("landing.hero_title")}
               </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 sm:text-lg">
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 sm:text-lg animate-fade-in" style={{ animationDelay: "120ms" }}>
                 {t("landing.hero_body")}
               </p>
 
@@ -1111,7 +1111,7 @@ export default function LandingPage() {
             </Reveal>
 
             <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-6 lg:gap-6">
-              <Reveal className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-brand-900/5 sm:p-7 lg:col-span-4">
+              <Reveal className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm transition-shadow duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-900/5 sm:p-7 lg:col-span-4">
                 <div className="grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center">
                   <div>
                     <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-800 text-white">
