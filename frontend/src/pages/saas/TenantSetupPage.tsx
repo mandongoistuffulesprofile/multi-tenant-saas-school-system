@@ -471,11 +471,12 @@ export default function TenantSetupPage() {
   const [manualReset, setManualReset] = useState<{ userId: string; url: string } | null>(null);
   const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
   const [editStaff, setEditStaff] = useState<StaffAccessRow | null>(null);
-  const [editForm, setEditForm] = useState<{ first_name: string; last_name: string; phone: string; email: string }>({
+  const [editForm, setEditForm] = useState<{ first_name: string; last_name: string; phone: string; email: string; role: string }>({
     first_name: "",
     last_name: "",
     phone: "",
     email: "",
+    role: "TEACHER",
   });
   const [editBusy, setEditBusy] = useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ userId: string; name: string } | null>(null);
@@ -1260,6 +1261,7 @@ export default function TenantSetupPage() {
       last_name: row.last_name || "",
       phone: row.phone_number || "",
       email: row.email || "",
+      role: row.role || "TEACHER",
     });
   };
 
@@ -1299,6 +1301,7 @@ export default function TenantSetupPage() {
           last_name: lastName,
           phone_number: normalizePhone(phone),
           email,
+          role: editForm.role,
         }
       );
       setEditStaff(null);
@@ -2927,6 +2930,19 @@ export default function TenantSetupPage() {
             label="Email address"
             value={editForm.email}
             onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+          />
+          <SelectField
+            label="Role"
+            value={editForm.role}
+            options={[
+              { value: "SCHOOL_ADMIN", label: "School admin" },
+              { value: "HEAD", label: "Head teacher" },
+              { value: "DEPUTY", label: "Deputy" },
+              { value: "BURSAR", label: "Bursar" },
+              { value: "CLERK", label: "Clerk" },
+              { value: "TEACHER", label: "Teacher" },
+            ]}
+            onChange={(value) => setEditForm({ ...editForm, role: value })}
           />
           <p className="text-[13px] text-slate-600 dark:text-slate-300">
             Update the phone number or email this staff member uses to sign in. The school administrator account can be edited here but cannot be removed.

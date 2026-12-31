@@ -1222,6 +1222,7 @@ func Run() error {
 		platformGroup.POST("/tenants/:id/setup/staff/:user_id/invite", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffInvite)
 		platformGroup.POST("/tenants/:id/setup/staff/:user_id/reset", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffReset)
 		platformGroup.POST("/tenants/:id/setup/staff/:user_id/reset-password", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffReset)
+		platformGroup.PATCH("/tenants/:id/setup/staff/:user_id/role", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffRole)
 		platformGroup.PATCH("/tenants/:id/setup/staff/:user_id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffUpdate)
 		platformGroup.DELETE("/tenants/:id/setup/staff/:user_id", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.SetupStaffRevoke)
 		platformGroup.POST("/tenants/:id/setup/complete", middleware.RequireRole(middleware.RolePlatformAdministrators...), platformHandler.CompleteSetup)
