@@ -141,7 +141,12 @@ function Reveal({
       { rootMargin: "0px 0px -32px 0px", threshold: 0.06 },
     );
     observer.observe(element);
-    return () => observer.disconnect();
+    // Safety net: never leave content hidden if the observer never fires.
+    const fallback = window.setTimeout(() => setShown(true), 1500);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(fallback);
+    };
   }, []);
 
   return (
