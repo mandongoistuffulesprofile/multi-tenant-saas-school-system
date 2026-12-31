@@ -1429,6 +1429,36 @@ func (h *Handler) SetupStaffRole(c *gin.Context) {
 	}
 }
 
+// validateStaffUpdate checks the editable staff sign-in fields. It returns the
+// field errors so callers can report them without a database round trip.
+func validateStaffUpdate(firstName, lastName, phone, email string) []validation.FieldError {
+	fieldErrors := make([]validation.FieldError, 0)
+	if strings.TrimSpace(firstName) == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "first_name", Code: "REQUIRED", Message: "first_name is required"})
+	}
+	if strings.TrimSpace(lastName) == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "last_name", Code: "REQUIRED", Message: "last_name is required"})
+	}
+	if strings.TrimSpace(phone) == "" && strings.TrimSpace(email) == "" {
+		fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "REQUIRED", Message: "Add a phone number or an email"})
+	}
+	if strings.TrimSpace(phone) != "" {
+		ok := false
+		// Kenyan mobile numbers: 07XXXXXXXX or 01XXXXXXXX (10 digits), or
+		// 2547XXXXXXXX / 2541XXXXXXXX (12 digits). Reject anything else.
+		if len(phone) == 10 && (strings.HasPrefix(phone, "07") || strings.HasPrefix(phone, "01")) {
+			ok = true
+		}
+		if len(phone) == 12 && (strings.HasPrefix(phone, "2547") || strings.HasPrefix(phone, "2541")) {
+			ok = true
+		}
+		if !ok {
+			fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "INVALID", Message: "Phone should be a valid Kenyan mobile number, e.g. 07XX XXX XXX"})
+		}
+	}
+	return fieldErrors
+}
+
 // SetupStaffUpdate lets the platform admin correct a staff account's sign-in
 // details (name, phone, email). The school administrator account cannot be
 // removed here, but its contact details can be fixed so it can sign in.
@@ -1463,30 +1493,7 @@ func (h *Handler) SetupStaffUpdate(c *gin.Context) {
 		phone = "0" + phone[4:]
 	}
 
-	fieldErrors := make([]validation.FieldError, 0)
-	if firstName == "" {
-		fieldErrors = append(fieldErrors, validation.FieldError{Field: "first_name", Code: "REQUIRED", Message: "first_name is required"})
-	}
-	if lastName == "" {
-		fieldErrors = append(fieldErrors, validation.FieldError{Field: "last_name", Code: "REQUIRED", Message: "last_name is required"})
-	}
-	if phone == "" && email == "" {
-		fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "REQUIRED", Message: "Add a phone number or an email"})
-	}
-	if phone != "" {
-		ok := false
-		// Kenyan mobile numbers: 07XXXXXXXX or 01XXXXXXXX (10 digits), or
-		// 2547XXXXXXXX / 2541XXXXXXXX (12 digits). Reject anything else.
-		if len(phone) == 10 && (strings.HasPrefix(phone, "07") || strings.HasPrefix(phone, "01")) {
-			ok = true
-		}
-		if len(phone) == 12 && (strings.HasPrefix(phone, "2547") || strings.HasPrefix(phone, "2541")) {
-			ok = true
-		}
-		if !ok {
-			fieldErrors = append(fieldErrors, validation.FieldError{Field: "phone_number", Code: "INVALID", Message: "Phone should be a valid Kenyan mobile number, e.g. 07XX XXX XXX"})
-		}
-	}
+	fieldErrors := validateStaffUpdate(firstName, lastName, phone, email)
 	if len(fieldErrors) > 0 {
 		validation.BadRequest(c, "Invalid request", fieldErrors)
 		return
